@@ -1,0 +1,19 @@
+【タイトル】
+Can four formulas make an EDM drop? A golden-ratio kick and a Fibonacci melody #Shorts #EDM #math
+
+【説明】
+Each formula on screen is exactly how its sound is made (130 BPM; x is the beat, n counts eighth notes). The chords follow the Canon progression (D A Bm F#m G D G A).
+
+#1 Golden-ratio kick, y = ⌊(n+3)/φ²⌋: a kick every time the staircase steps up. φ is irrational, so the rhythm never repeats
+#2 Fibonacci melody, note = F_n mod 7: Fibonacci numbers divided by 7 leave a remainder from 0 to 6, which picks the note of the D major scale. The remainders loop every 16 notes
+#3 Sliding 808, y = b + (a − b)e^(−6u): the bass slides exponentially from one Canon root to the next (two beats each)
+#4 Distortion, y = tanh(g·sin θ) with g = 2^(x/2): as g grows, the sine wave turns square and the bass starts to growl
+Build-up, x_k = 8(1 − 0.85^k): the snare hits squeeze closer and closer to beat 8
+#∞: all four together
+
+Which formula sounds best to you? Tell us the number.
+
+Graphs, sound and animation: original (made with Python)
+
+【タグ】
+EDM, bass, Canon progression, math, formula, Fibonacci, golden ratio, graph, music, satisfying
