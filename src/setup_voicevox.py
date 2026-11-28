@@ -21,7 +21,7 @@ def fetch(url, out, retries=3):
     raise RuntimeError(f"ダウンロード失敗: {url}")
 
 # 追加の声（チャンネルごと）。キャッシュがあっても足りないものだけ取る
-EXTRA = ["10.vvm", "12.vvm", "15.vvm", "6.vvm", "1.vvm"]   # 1=冥鳴ひまり（怪談）
+EXTRA = ["10.vvm", "12.vvm", "15.vvm", "6.vvm", "1.vvm", "5.vvm"]   # 1=冥鳴ひまり（怪談）、5=ささやき（ずんだもん 22・ヒソヒソ 38。持ち主 11/29 了承）
 def extra():
     for v in EXTRA:
         if not os.path.exists(f"{A}/{v}"):
