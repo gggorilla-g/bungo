@@ -1,0 +1,45 @@
+{
+ "rules": {
+  "preset-ja-technical-writing": {
+   "sentence-length": {
+    "max": 60
+   },
+   "max-ten": {
+    "max": 4
+   },
+   "ja-no-mixed-period": {
+    "allowPeriodMarks": [
+     "……",
+     "…"
+    ]
+   },
+   "no-exclamation-question-mark": false,
+   "ja-no-weak-phrase": false,
+   "no-doubled-joshi": {
+    "strict": false
+   },
+   "max-kanji-continuous-len": {
+    "max": 6
+   },
+   "arabic-kanji-numbers": false,
+   "ja-no-successive-word": {
+    "allow": [
+     "…"
+    ]
+   }
+  },
+  "preset-japanese": {
+   "sentence-length": false,
+   "max-ten": false,
+   "no-doubled-joshi": false
+  },
+  "ja-no-redundant-expression": true,
+  "ja-hiragana-keishikimeishi": true,
+  "ja-no-orthographic-variants": true,
+  "prh": {
+   "rulePaths": [
+    "./prh.yml"
+   ]
+  }
+ }
+}

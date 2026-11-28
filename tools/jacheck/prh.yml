@@ -1,0 +1,10 @@
+version: 1
+rules:
+  - expected: ずんだもん
+    patterns: [ズンダモン]
+  - expected: ひとつ
+    patterns: [一つ]
+  - expected: ふたつ
+    patterns: [二つ]
+  - expected: みっつ
+    patterns: [三つ]
