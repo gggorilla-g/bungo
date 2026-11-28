@@ -1108,4 +1108,7 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     tf = float(a[a.index("--from") + 1]) if "--from" in a else None
     tt_ = float(a[a.index("--to") + 1]) if "--to" in a else None
+    if "--skip-check" not in sys.argv:                                                     # 台本チェック（持ち主 11/29「常にスキルは通してね」）。通らなければ声にしない
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "jacheck")); import check as JC
+        if JC.run(a[0], yomi=True): sys.exit("台本チェックを通っていない。tools/jacheck/check.py の指摘を直してから（古い台本の作り直しだけは --skip-check）")
     build(a[0], a[1], tf, tt_)

@@ -243,5 +243,8 @@ def audio(S, V, L, C, DUR, path):
 
 if __name__ == "__main__":
     S = json.load(open(sys.argv[1])); os.makedirs("build_yoru", exist_ok=True); os.makedirs("output", exist_ok=True)
+    if "--skip-check" not in sys.argv:                                                     # 台本チェック（持ち主 11/29「常にスキルは通してね」）。通らなければ声にしない
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "jacheck")); import check as JC
+        if JC.run(sys.argv[1], yomi=True): sys.exit("台本チェックを通っていない。tools/jacheck/check.py の指摘を直してから（古い台本の作り直しだけは --skip-check）")
     mode = sys.argv[2] if len(sys.argv) > 2 else "all"
     render(S, "stills" if mode == "stills" else f"output/{os.path.splitext(os.path.basename(sys.argv[1]))[0]}.mp4")
