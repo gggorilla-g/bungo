@@ -65,10 +65,13 @@ BG = make_bg()
 TQ = [np.array([proj(x + sx * .43, 0, z + sz * .43)[:2] for sx, sz in ((-1, 1), (1, 1), (1, -1), (-1, -1))]).round().astype(np.int32) for (x, z, r) in CELLS]   # タイルの面（光らせる用）
 GLOWC = np.array([1.0, .66, .32], np.float32)   # 床の光の色（あたたかい琥珀）
 SPR = {}
-BALL0, BALL1 = np.array([176, 128, 86.]), np.array([255, 208, 140.])   # 玉は全部同じ色（キャラメル）。接地した瞬間だけ明るい琥珀に（持ち主 11/30「球の色全部同じに」）
-def spr(lv, r):
-    k = (lv, int(round(r)))
-    if k not in SPR: c = BALL0 + (BALL1 - BALL0) * (lv / 6); SPR[k] = T.sprite(tuple(int(v) for v in c), max(3, k[1]))
+CIN, COUT, BALL1 = np.array([222, 190, 128.]), np.array([118, 76, 54.]), np.array([255, 210, 142.])   # 玉の色は真ん中（蜂蜜）→ 外（栗）のグラデーション（持ち主 11/30「ボールの並び自体で中央からのグラデーション」）。接地した瞬間だけ明るい琥珀に
+NGR = 14
+GRB = [min(NGR - 1, int((c[2] - RMIN) / (RMAX - RMIN + 1e-9) * NGR)) for c in CELLS]   # 真ん中からの距離で 0 … NGR−1
+def spr(gb, lv, r):
+    k = (gb, lv, int(round(r)))
+    if k not in SPR:
+        base = CIN + (COUT - CIN) * (gb / (NGR - 1)); c = base + (BALL1 - base) * (lv / 6); SPR[k] = T.sprite(tuple(int(v) for v in c), max(3, k[2]))
     return SPR[k]
 GL = T.glow(30)
 RB = .34   # ボールの半径（タイル1枚＝1）
@@ -79,18 +82,18 @@ def make_frame(fi):
     for k, (x, z, r) in enumerate(CELLS):
         l = LV[k]; y = yh(l, t)
         e_ = (min((t - INTRO) % PER[l], t - INTRO) if t < INTRO + CYC + .5 else t - INTRO - CYC) if t >= INTRO else 9.0
-        st.append((z, x, y, l, e_))
+        st.append((z, x, y, l, e_, GRB[k]))
     # 影（床の上、高いほど小さく薄く）と、着地したタイルのやわらかい光
     sh = np.zeros((H, W), np.float32)
-    for z, x, y, l, e_ in st:
+    for z, x, y, l, e_, _g in st:
         sx, sy, zc = proj(x, 0, z); s = FOC * RB / zc * (1.05 - .25 * min(1, y / HMAX)); al = .55 * (1 - .6 * min(1, y / HMAX))
         cv2.ellipse(sh, (int(sx), int(sy)), (max(1, int(s)), max(1, int(s * .42))), 0, 0, 360, al, -1, cv2.LINE_AA)
     buf *= (1 - cv2.GaussianBlur(sh, (0, 0), 3))[..., None]
     # 床は光らせない（持ち主 11/30「床光らせないで、接地した玉だけ光らせる」）
     # ボール（奥から手前へ）
-    for z, x, y, l, e_ in sorted(st, key=lambda s_: -s_[0]):
+    for z, x, y, l, e_, gb_ in sorted(st, key=lambda s_: -s_[0]):
         sx, sy, zc = proj(x, y + RB, z); r = FOC * RB / zc
-        g_ = math.exp(-e_ / .16) if e_ < .7 else 0.0; sp = spr(int(round(g_ * 6)), r)   # 接地してからの時間で明るさ（7段）
+        g_ = math.exp(-e_ / .16) if e_ < .7 else 0.0; sp = spr(gb_, int(round(g_ * 6)), r)   # 接地してからの時間で明るさ（7段）
         if e_ < .2:   # 着地で少しつぶれる
             kq = 1 - .16 * math.exp(-e_ / .045); h_, w_ = sp.shape[:2]; sp = cv2.resize(sp, (max(2, int(w_ / math.sqrt(kq))), max(2, int(h_ * kq))), interpolation=cv2.INTER_LINEAR); sy += r * (1 - kq)
         T.blit(buf, sp, sx, sy)
