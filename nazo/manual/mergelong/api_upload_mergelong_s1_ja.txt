@@ -1,12 +1,13 @@
 {
  "thumb": "",
  "thumb_error": "",
- "id": "cZHy3uGJRPM",
- "url": "https://youtube.com/watch?v=cZHy3uGJRPM",
- "requested_publishAt": "",
+ "id": "qWqqaGloyHc",
+ "url": "https://youtube.com/watch?v=qWqqaGloyHc",
+ "requested_publishAt": "2026-11-29T12:00:00Z",
  "returned_status": {
   "uploadStatus": "uploaded",
-  "privacyStatus": "public",
+  "privacyStatus": "private",
+  "publishAt": "2026-11-29T12:00:00Z",
   "license": "youtube",
   "embeddable": true,
   "publicStatsViewable": true,
