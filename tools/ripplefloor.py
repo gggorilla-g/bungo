@@ -62,6 +62,8 @@ def make_bg():
         b = np.where(mm, b * .35 + np.array([.30, .20, .12], np.float32) * .3, b)
     return np.clip(b, 0, 1).astype(np.float32)
 BG = make_bg()
+TQ = [np.array([proj(x + sx * .43, 0, z + sz * .43)[:2] for sx, sz in ((-1, 1), (1, 1), (1, -1), (-1, -1))]).round().astype(np.int32) for (x, z, r) in CELLS]   # タイルの面（光らせる用）
+GLOWC = np.array([1.0, .66, .32], np.float32)   # 床の光の色（あたたかい琥珀）
 SPR = {}
 def spr(l, r):
     k = (l, int(round(r)))
@@ -83,8 +85,13 @@ def make_frame(fi):
         sx, sy, zc = proj(x, 0, z); s = FOC * RB / zc * (1.05 - .25 * min(1, y / HMAX)); al = .55 * (1 - .6 * min(1, y / HMAX))
         cv2.ellipse(sh, (int(sx), int(sy)), (max(1, int(s)), max(1, int(s * .42))), 0, 0, 360, al, -1, cv2.LINE_AA)
     buf *= (1 - cv2.GaussianBlur(sh, (0, 0), 3))[..., None]
-    for z, x, y, l, e_ in st:
-        if e_ < .5: sx, sy, zc = proj(x, 0, z); T.add_glow(buf, GL, sx, sy, col(l), .05 * math.exp(-e_ / .10))
+    # 床が光る（持ち主 11/29「床が発光するなどの工夫」）：玉が近いほどタイルがほのかに明るく、着地の瞬間に少し強く光ってすぐ消える → 床そのものに波の模様が出る
+    lm = np.zeros((H, W), np.float32)
+    for k, (z, x, y, l, e_) in enumerate(st):
+        v = .40 * math.exp(-y / 1.0) + (.9 * math.exp(-e_ / .14) if e_ < .5 else 0)
+        if v > .02: cv2.fillConvexPoly(lm, TQ[k], float(v), cv2.LINE_AA)
+    lm = lm + cv2.GaussianBlur(lm, (0, 0), 16) * 1.1
+    buf[:] = 1 - (1 - buf) * (1 - np.clip(lm, 0, 1)[..., None] * GLOWC * .8)
     # ボール（奥から手前へ）
     for z, x, y, l, e_ in sorted(st, key=lambda s_: -s_[0]):
         sx, sy, zc = proj(x, y + RB, z); r = FOC * RB / zc
