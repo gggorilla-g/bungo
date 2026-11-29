@@ -321,7 +321,11 @@ def mux(sp, raw, wv, out):
     """絵と音を1本にする。spec の post_hue（度）・post_pitch（半音）があれば、題名より下の絵の色相と、音の高さをずらす。
     （オーナー 11/23「英語版でも出したい。完コピだと弾かれそうなのでマイナーチェンジで、書き出し負担が少ないもの」→ 作り直さず、この段だけで変える）"""
     hue, pit = sp.get("post_hue"), sp.get("post_pitch"); af = f"loudnorm=I={sp.get('lufs', -19)}:TP={-1.5 if sp.get('lufs') else -3}:LRA=11"
-    if sp.get("lufs"): af = af + "," + af   # 音が少ない動画は1回では目標に届かないので2回かける
+    if sp.get("lufs"):   # 音が少ない動画は loudnorm 1回では目標に届かない → 先に測って、足りない分を音量で足してから loudnorm
+        import re as _re
+        e = subprocess.run(["ffmpeg", "-v", "info", "-i", wv, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr
+        m = _re.findall(r"I:\s+(-?[\d.]+) LUFS", e); cur = float(m[-1]) if m else sp["lufs"]
+        af = f"volume={sp['lufs'] - cur + 1.0:.2f}dB,alimiter=limit=0.84:attack=2:release=60"   # 限りで削れる分を 1dB 見込む
     if pit: r = 2 ** (pit / 12.0); af = f"asetrate={SR}*{r:.6f},aresample={SR},atempo={1 / r:.6f}," + af
     cmd = ["ffmpeg", "-v", "error", "-y", "-i", raw, "-i", wv]
     if hue: y0 = int(H * .215) // 2 * 2; cmd += ["-filter_complex", f"[0:v]split[a][b];[b]crop={W}:{H - y0}:0:{y0},hue=h={hue},lumakey=threshold=0:tolerance={sp.get('post_key', 0.07)}:softness=0.06[c];[a][c]overlay=0:{y0}[v]", "-map", "[v]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p"]
