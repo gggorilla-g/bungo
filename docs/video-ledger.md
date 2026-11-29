@@ -872,3 +872,4 @@
 - 2026-11-29 妄想 dropvote1_ja uKYWcskWjPs（trend の流れ。11/29 21:00 JST に公開予約、見本は 2026-11-28 に送付）
 - 2026-11-29 妄想 podfill1_ja ZYD2pgVHi0k（trend の流れ。11/29 21:00 JST に公開予約、見本は 2026-11-28 に送付）
 - 2026-11-29 朝：release で formulabeat1_ja asuk4Yci6Cg（Studio では予約でなく公開になっていた。原因未確認）・dropvote1_ja uKYWcskWjPs・podfill1_ja ZYD2pgVHi0k（21:00 予約）。持ち主「ビート系の♾️パートは数式も見せた方がいい」→ dropvote1_ja の予約を非公開に。formulabeat1_ja は公開中のため持ち主に確認中
+- 2026-11-29 30分の長尺 mergelong_s1_ja → qWqqaGloyHc（11/29 21:00 JST 公開予約で上げた。Studio で予約になっているか要確認）
