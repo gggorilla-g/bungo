@@ -50,7 +50,10 @@ def tex_img(s, col):
     matplotlib.rcParams["mathtext.fontset"] = "cm"; fig = plt.figure(figsize=(11, 1.8), dpi=100); fig.patch.set_alpha(0)
     fig.text(.5, .5, s, ha="center", va="center", fontsize=36, color=np.array(col) / 255); buf = io.BytesIO(); fig.savefig(buf, format="png", transparent=True, dpi=100); plt.close(fig)
     im = Image.open(buf).convert("RGBA"); bb = im.getbbox(); return im.crop(bb) if bb else im
-TEXI = [tex_img(TEX[i], COL[i]) for i in range(ND)]; TEXBI = tex_img(r"$x_k=8\,(1-0.85^{k})\ \longrightarrow\ 8$", CB)
+TEXI = [tex_img(TEX[i], COL[i]) for i in range(ND)]; TEXS = []
+for i_ in range(ND):
+    im_ = tex_img(TEX[i_], COL[i_]); sc_ = min(.95, 500 / im_.width); TEXS.append(im_.resize((int(im_.width * sc_), int(im_.height * sc_)), Image.LANCZOS))
+TEXBI = tex_img(r"$x_k=8\,(1-0.85^{k})\ \longrightarrow\ 8$", CB)
 BXK = [0.0]
 for k_ in range(1, 80):
     v_ = 8 * (1 - .85 ** k_)
@@ -129,6 +132,7 @@ def make_frame(fi):
             yc = 600 + j * 250; d.line([(GX0, yc + 90), (GX1, yc + 90)], fill=(70, 60, 100, 100), width=1)
             draw_layer(d, buf, j, x0, x, yc, 80, 4)
             d.text((GX0, yc - 115), f"#{j + 1}  " + T.tr(NAME[j][0], NAME[j][1]), font=T.fnt(30), fill=COL[j] + (230,), anchor="lm")
+            im = TEXS[j]; ov.alpha_composite(im, (int(GX1 - im.width), int(yc - 115 - im.height / 2)))   # #∞ でも数式を見せる（持ち主 11/29「ビート系の♾️パートは数式も見せた方がいい」）
         buf = buf + np.float32(.07 * pulse)
         if fin: buf = buf + np.float32(.06 * math.exp(-(t - TEND) * 2.5))
         return finish(buf, ov, fi, t)
