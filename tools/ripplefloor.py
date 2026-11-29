@@ -12,7 +12,7 @@ import trendkit as T
 import kalimba as K
 
 W, H, FPS = T.W, T.H, T.FPS
-NG, NL, CYC, INTRO, OUTRO = 14, 10, 18.0, .9, 2.8; NB0 = 8   # 14×14、輪は10段階。真ん中 8回 … 角 17回（持ち主 11/29「もっと密度。密度があればウェーブが絵に見える」）
+NG, NL, CYC, INTRO, OUTRO = 20, 12, 18.0, .9, 2.8; NB0 = 8   # 14×14、輪は10段階。真ん中 8回 … 角 17回（持ち主 11/29「もっと密度。密度があればウェーブが絵に見える」）
 DUR = INTRO + CYC + OUTRO; NF = int(DUR * FPS)
 MATS3 = ("wood", "bamboo", "hollow"); CHL = CYC / 8
 # ---- マス目と輪 ----
@@ -22,9 +22,9 @@ for gi in range(NG):
         x, z = gi - (NG - 1) / 2, gj - (NG - 1) / 2; CELLS.append((x, z, math.hypot(x, z)))
 RMIN, RMAX = min(c[2] for c in CELLS), max(c[2] for c in CELLS)
 LV = [min(NL - 1, int((c[2] - RMIN) / (RMAX - RMIN + 1e-9) * NL)) for c in CELLS]   # 真ん中からの距離で 0 … NL−1（同じ幅の輪）
-PER = [CYC / (NB0 + l) for l in range(NL)]; HMAX = 9.0; G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
+PER = [CYC / (NB0 + l) for l in range(NL)]; HMAX = 12.5; G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
 def chord_at(t): return int(math.floor((t - INTRO + 1e-6) / CHL)) % 8 if t >= INTRO - 1e-6 else 0
-def tones(ci): return K.canon_tones(ci, 52, 110)[:NL]
+def tones(ci): tn = K.canon_tones(ci, 48, 112); return (tn * 2)[:NL]
 def yh(l, t):
     """床からの高さ。t=INTRO で全員が着地。その前は上から落ちてくる"""
     if t < INTRO:
@@ -33,15 +33,14 @@ def yh(l, t):
 EV = sorted((INTRO + k * PER[l], l) for l in range(NL) for k in range(int((DUR - .3 - INTRO) / PER[l]) + 1))
 TE = np.array([e[0] for e in EV])
 # ---- カメラ（斜め上から） ----
-CAMH, CAMD, FOC, CY0 = 17.5, 16.6, 1330.0, 980.0
+CAMH, CAMD, FOC, CY0 = 25.0, 23.7, 1330.0, 980.0
 TH = math.atan2(CAMH, CAMD) * .92
 def proj(x, y, z):
     py, pz = y - CAMH, z + CAMD
     yc = py * math.cos(TH) + pz * math.sin(TH); zc = -py * math.sin(TH) + pz * math.cos(TH)
     return W / 2 + FOC * x / zc, CY0 - FOC * yc / zc, zc
-def col(l):   # やわらかい色（マット）：桃 → 橙 → 黄（chordwood と同じ並び）
-    u = l / (NL - 1); a, b, c = np.array([226, 132, 150.]), np.array([234, 170, 112.]), np.array([228, 206, 120.])
-    return tuple(int(v) for v in (a + (b - a) * min(1, u * 2) if u < .5 else b + (c - b) * (u * 2 - 1)))
+PAL = [(242, 200, 110), (240, 150, 120), (226, 120, 150), (170, 130, 214), (120, 170, 226), (150, 206, 150)]   # podfill1 のパステル6色
+def col(l): return PAL[l % len(PAL)]   # 輪ごとに順に（木の色と離して、輪の形を見やすく）
 # ---- 背景（暗い木の部屋）と床（タイルは止まっているので、最初に1回だけ描く） ----
 DARK = (np.array([.30, .20, .13], np.float32), np.array([.22, .14, .09], np.float32))
 def make_bg():
@@ -49,7 +48,7 @@ def make_bg():
     b[:panel.shape[0]] = panel[..., :3] * panel[..., 3:4]; b[panel.shape[0]:] = panel[-1:, :, :3] * .6
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     b *= (1 - .55 * np.clip(np.hypot((xx - W / 2) / W, (yy - 1250) / H) * 1.6 - .2, 0, 1) ** 1.5)[..., None]; b *= .55
-    TILE = (np.array([.80, .62, .42], np.float32), np.array([.62, .44, .28], np.float32)); gap = .10
+    TILE = (np.array([.50, .38, .27], np.float32), np.array([.38, .28, .19], np.float32)); gap = .10   # タイルは落ち着いた暗めの木（ボールが浮くように）
     for k, (x, z, r) in sorted(enumerate(CELLS), key=lambda e: -e[1][1]):   # 奥から
         q = [proj(x + sx * (.5 - gap), 0, z + sz * (.5 - gap))[:2] for sx, sz in ((-1, 1), (1, 1), (1, -1), (-1, -1))]
         tex = T.wood_stack(160, 160, 1, seed=200 + k, gap=0, tones=TILE)
@@ -84,7 +83,7 @@ def make_frame(fi):
         cv2.ellipse(sh, (int(sx), int(sy)), (max(1, int(s)), max(1, int(s * .42))), 0, 0, 360, al, -1, cv2.LINE_AA)
     buf *= (1 - cv2.GaussianBlur(sh, (0, 0), 3))[..., None]
     for z, x, y, l, e_ in st:
-        if e_ < .5: sx, sy, zc = proj(x, 0, z); T.add_glow(buf, GL, sx, sy, col(l), .30 * math.exp(-e_ / .14))
+        if e_ < .5: sx, sy, zc = proj(x, 0, z); T.add_glow(buf, GL, sx, sy, col(l), .12 * math.exp(-e_ / .12))
     # ボール（奥から手前へ）
     for z, x, y, l, e_ in sorted(st, key=lambda s_: -s_[0]):
         sx, sy, zc = proj(x, y + RB, z); r = FOC * RB / zc
@@ -95,7 +94,7 @@ def make_frame(fi):
     nland = int(np.searchsorted(TE, t, "right"))
     def draw(d):
         INK = (246, 238, 226, 255)
-        T.fit_text(d, (W / 2, 168), T.tr("196個のボールを、カノン進行で", "196 balls, Pachelbel's Canon chords"), 64, 980, (255, 214, 128, 255))
+        T.fit_text(d, (W / 2, 168), T.tr("400個のボールを、カノン進行で", "400 balls, Pachelbel's Canon chords"), 64, 980, (255, 214, 128, 255))
         T.fit_text(d, (W / 2, 250), T.tr("18秒後、全部そろう？", "Do they ALL line up at 18 s?"), 64, 980, INK)
         d.text((W / 2, 340), T.tr(f"鳴った音 {nland}", f"Notes played {nland}"), font=T.fnt(44), fill=(232, 224, 210, 255), anchor="mm")
         cap = None; tc = t - INTRO
@@ -104,7 +103,7 @@ def make_frame(fi):
         if cap:
             a0 = (INTRO + 8.7) if tc < 12 else (INTRO + CYC - .15); a = int(255 * min(1, (t - a0) / .25))
             T.fit_text(d, (W / 2, 1650), cap, 54, 980, (255, 226, 150, a))
-        T.fit_text(d, (W / 2, 1790), T.tr("真ん中から 8回、9回 … 角は 17回。18秒でちょうど整数回はねる", "Center 8 bounces, then 9 … corners 17, in exactly 18 s"), 32, 980, (190, 178, 160, 255), bold=False)
+        T.fit_text(d, (W / 2, 1790), T.tr("真ん中から 8回、9回 … 角は 19回。18秒でちょうど整数回はねる", "Center 8 bounces, then 9 … corners 19, in exactly 18 s"), 32, 980, (190, 178, 160, 255), bold=False)
     out = T.to_frame(buf, draw, grain=fi); g = min(T.sstep(0, .3, t), 1 - T.sstep(DUR - .5, DUR, t))
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
