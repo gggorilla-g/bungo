@@ -15,7 +15,7 @@ W, H, FPS = T.W, T.H, T.FPS
 MAT = os.environ.get("MAT", "bamboo")
 X, YT = .8, 2.30                                    # 鏡の半幅、上の線の高さ（世界の単位）
 FS = [.30, .2, .15, .115, .092, .076]          # 回ごとの焦点距離（だんだん深く）
-MS = [6, 8, 10, 10, 12, 12]                         # 回ごとの玉の数（少なく、間をあける）
+MS = [12, 16, 20, 20, 24, 24]                         # 回ごとの玉の数（少なく、間をあける）
 V = float(os.environ.get("V", ".5"))                # 玉の速さ（世界の単位/秒）
 GAP, MO, TAIL = .9, .7, 2.8
 SC = 420 / X; BX, BY = W / 2, 1735                  # 世界 → 画面
@@ -113,7 +113,16 @@ def make_frame(i):
 
 def audio(path):
     a = T.Audio(DUR, lo=62, hi=88, mat=MAT, max_same=2, window=.04)
-    for (t, x, y, c, u) in HITS: a.hit(t, .04 + .92 * min(1, u), vel=.72)
+    # カノンの旋律（持ち主 11/29「カノンは継続」）：前の旋律の音から 0.24 秒以上あいた当たりで、旋律が1音進む（D の調。和音も旋律に合わせて進む）。
+    #   あいだの当たりは、今の和音の音（当たった場所が上ほど高い）を小さめに
+    P1 = [76, 74, 72, 71, 69, 67, 69, 71]; P2 = [72, 76, 79, 77, 76, 72, 76, 74, 72, 69, 72, 79, 77, 81, 79, 77]
+    MEL = [(m + 2, i) for i, m in enumerate(P1)] + [(m + 2, i // 2) for i, m in enumerate(P2)]
+    k = -1; last = -9
+    for (t, x, y, c, u) in HITS:
+        if t - last >= .24:
+            k += 1; last = t; m, ci = MEL[k % len(MEL)]; a.note(t, m, vel=.80, pan=.5)
+        else:
+            ci = MEL[max(k, 0) % len(MEL)][1]; a.hit(t, .04 + .92 * min(1, u), vel=.50, chord=ci)
     return a.write(path)
 
 if __name__ == "__main__":
