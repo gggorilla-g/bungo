@@ -1,0 +1,15 @@
+【タイトル】
+Each pass grows a spike. The edge grows forever. How big can the area get? #Shorts #math #fractal
+
+【説明】
+A ball goes once around a triangle. Each time it passes an edge, a new spike (a small equilateral triangle) grows out of the middle third of that edge, so one edge becomes four.
+Every lap, the number of edges is multiplied by 4 (3, 12, 48, 192, 768, 3072) and the perimeter by 4/3. You can keep going forever, so the perimeter grows without end.
+The area, though, goes 1.33, 1.48, 1.55, 1.58, 1.59 times the triangle, growing less and less each time, and it never goes past 1.6 times (8/5). This shape is called the Koch snowflake.
+
+- Every sound is the ball that draws the new spikes turning a corner. Sharp tips sound higher, dips sound lower.
+- More edges means more corners, so the rhythm gets finer and finer.
+
+Simulation, sound and animation: original (made with Python)
+
+【タグ】
+koch snowflake, fractal, math, infinity, snowflake, satisfying, oddly satisfying

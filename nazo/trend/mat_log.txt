@@ -19,3 +19,4 @@ flipcross1 stone
 windowrain1 stone
 podfill1 bamboo
 deepen1 wood
+kochgrow1 bamboo
