@@ -1,0 +1,39 @@
+name: Tabi short (zundamon travel)
+# tools/tabi.py をずんだもんの立ち絵つき（assets/enc を復号）で書き出し、tabi-out-<名前> ブランチに置く
+on:
+  workflow_dispatch:
+    inputs:
+      spec: { description: "nazo/tabi/<名前>.json", required: true }
+permissions:
+  contents: write
+jobs:
+  tabi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Cache VOICEVOX assets
+        uses: actions/cache@v4
+        with: { path: vv_assets, key: vv-assets-0.16.4 }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - env:
+          ASSET_KEY: ${{ secrets.ASSET_KEY }}
+        run: |
+          for i in 1 2 3; do
+            timeout 300 sudo apt-get update -q && timeout 600 sudo apt-get install -y -q ffmpeg fonts-noto-cjk fonts-noto-cjk-extra && break
+            sleep 10
+          done
+          pip install -q -r requirements.txt
+          pip install -q opencv-python-headless scipy pillow budoux
+          ( cd tools/jacheck && npm ci --silent )
+          python src/setup_voicevox.py
+          if [ -n "$ASSET_KEY" ]; then for f in assets/enc/*.enc; do [ -e "$f" ] && openssl enc -d -aes-256-cbc -pbkdf2 -in "$f" -out "${f%.enc}" -pass env:ASSET_KEY; done; for t in assets/enc/*.tar; do [ -e "$t" ] && tar xf "$t" -C assets/enc; done; fi
+          mkdir -p output
+          S="${{ inputs.spec }}"; N=$(basename "$S" .json)
+          python tools/tabi.py "$S" 2> >(tee err.txt >&2) || { tail -n 8 err.txt | sed "s/^/::error::/"; exit 1; }
+          mkdir -p ../out && cp "output/tabi_$N.mp4" ../out/
+          cd ../out && git init -q && git add . && git -c user.name=bungo-bot -c user.email=bot@users.noreply.github.com commit -q -m "tabi $N" \
+            && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/tabi-out-$N
