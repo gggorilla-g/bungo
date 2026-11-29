@@ -1,0 +1,15 @@
+{
+ "id": "mirascope1_ja",
+ "kind": "mirascope",
+ "mat": "hollow",
+ "style": "big",
+ "mark": "妄想科学",
+ "bloom": 1.15,
+ "title": [
+  "{お椀の鏡}の底から、全方向に打つ",
+  "[全部]、上の穴から出てくる？"
+ ],
+ "count_label": "ボール：",
+ "bed": true,
+ "lufs": -15.5
+}

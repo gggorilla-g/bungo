@@ -398,6 +398,59 @@ def lissajous(sp):
     sim.finish(total)
 
 
+def mirascope(sp):
+    """立体ミラージュ（ミラスコープ）。お椀の鏡を2枚、口を合わせて重ねる。下の鏡の焦点は上の鏡のてっぺん（穴）、上の鏡の焦点は下の鏡の底。
+    底から上向きに全方向へ打つと、上の鏡でまっすぐ下向きになり、下の鏡で穴に集まって、外へ飛び出す。道の長さはどの向きも 3f で同じなので、全部同時に穴を通る。
+    1回ごとにボールを2倍。最後はふちぎりぎりの角度まで打つ"""
+    f, v = 1.0, sp.get("v", 1.45); hole = sp.get("hole", .26); rim = math.sqrt(2) * f; LX = sp.get("exit", 1.15)
+    ms = sp.get("rounds", [1, 2, 4, 8, 16, 32, 64]) + [sp.get("last", 256)]; intro, tail = .5, 2.4
+    T = 3 * f / v; TX = LX / v
+    sim = Sim(sp, (-1.55, -.12, 1.55, f + LX + .05), area=(.05, .30, .95, .86))
+    xs = np.linspace(-rim, rim, 241); sim.neon([(x, x * x / (4 * f)) for x in xs])
+    for sg in (-1, 1): sim.neon([(sg * x, f - x * x / (4 * f)) for x in np.linspace(hole, rim, 121)])
+    sim.ring((0, 0), 9, color=(255, 210, 90), width=4); sim.title()
+    rounds = []
+    for r, m in enumerate(ms):
+        t0 = intro + r * T; balls = []; wide = .985 if r == len(ms) - 1 else .90   # 最後だけ、ふちぎりぎりまで
+        lo, hi = math.atan2(hole + .03, f - (hole + .03) ** 2 / (4 * f)), math.atan2(rim * wide, f - (rim * wide) ** 2 / (4 * f))
+        for i in range(m):
+            if m == 1: side, u = 1, .55
+            else: side = 1 if i % 2 == 0 else -1; u = (i // 2 + .5) / ((m + 1) // 2)
+            a = lo + (hi - lo) * u; c, s_ = math.cos(a), math.sin(a)   # 縦から a だけ傾けて打つ。上の鏡 y=f−x²/4f に当たる点（焦点(0,0)からの距離 ρ=2f/(1+cos a)）
+            rho = 2 * f / (1 + c); x1 = side * rho * s_; y1 = rho * c; y2 = x1 * x1 / (4 * f)
+            d = (-x1, f - y2); dn = math.hypot(*d); pe = (d[0] / dn * LX, f + d[1] / dn * LX)
+            L1 = rho; L2 = y1 - y2; L3 = y2 + f
+            balls.append(dict(pts=[(0, 0), (x1, y1), (x1, y2), (0, f), pe], cum=[0, L1, L1 + L2, 3 * f, 3 * f + LX], col=hsv(((u * .45) + (0 if side > 0 else .5) + .06 * r) % 1), done=0))
+        n = len(balls); g = .9 / math.sqrt(n); dec = 4 + 3 * math.sqrt(n / 5); stp = max(1, n // 48)
+        for bi_, b in enumerate(balls):
+            if bi_ % stp: continue
+            for q in (1, 2): sim.note(t0 + b["cum"][q] / v, PENTA[int(min(1, abs(b["pts"][q][0]) / rim) * 13 + .5) + (2 if q == 1 else 0)], g, .5 + .3 * b["pts"][q][0] / rim, dec)
+        top = [60, 67, 72] if r < len(ms) - 1 else [60, 64, 67, 72, 76]
+        sim.chord(t0 + T, top, gain=.42 if r < len(ms) - 1 else .6, dec=3 if r < len(ms) - 1 else 5); rounds.append((t0, balls))
+    total = intro + len(ms) * T + TX + tail
+    sim.notes = [nt for nt in sim.notes if nt[0] < total - .02]
+    for fi in range(int(total * FPS)):
+        t = fi / FPS; r = min(len(rounds) - 1, max(0, int((t - intro) // T)))
+        segs = []; live, dots, fl = [], [], []; arrived = 0; nb = len(rounds[r][1])
+        for rr_ in range(max(0, r - 1), r + 1):
+            t0, balls = rounds[rr_]; s = max(0, t - t0) * v; n = len(balls); lw = max(1.0, 2.0 * min(1, 10 / math.sqrt(n))); br = .30 * min(1, 5 / math.sqrt(n))
+            for b in balls:
+                cum, pts = b["cum"], b["pts"]; sc = min(s, cum[-1])
+                while b["done"] < 4 and cum[b["done"] + 1] <= sc: segs.append((pts[b["done"]], pts[b["done"] + 1], dim(b["col"], br))); b["done"] += 1
+                k = b["done"]
+                if rr_ == r and sc >= 3 * f: arrived += 1
+                if k >= 4 or s <= 0: continue
+                pnt = lerp(pts[k], pts[k + 1], (sc - cum[k]) / (cum[k + 1] - cum[k])); live.append((pts[k], pnt, dim(b["col"], .75 * min(1, 8 / math.sqrt(n))), lw))
+                dots.append((pnt, b["col"], 5 if n <= 32 else 4 if n <= 128 else 2.8))
+                e = (sc - cum[k]) / v
+                if k in (1, 2) and e < .2 and n <= 64: fl.append((pts[k], 8 + e * 70, dim(b["col"], 1 - e / .2), 2))
+        sim.commit(segs, width=1.6)
+        t0 = rounds[r][0]; e = t - (t0 + T)
+        if 0 <= e < .5: fl.append(((0, f), 12 + 90 * e, dim((255, 240, 190), 1 - e / .5), 4))   # 全部そろって穴を通った瞬間
+        sim.frame(t, live, dots, (sp.get("count_label", "ボール："), f"{nb:,}"), fl)
+    sim.finish(total)
+
+
 def koch(sp):
     """三角形のふちをボールが1周するたびに、通った辺の真ん中1/3を外へ折り曲げて、ふちを4/3倍にする（コッホ曲線）。
     6段まで。ふちの長さは 3, 4, 5.33, 7.11 … と増え続けるが、面積は最初の三角形の1.6倍を超えない"""
@@ -3961,7 +4014,7 @@ def merge2(sp):
     sim.finish(total)
 
 
-KINDS = {"merge2": merge2, "pendcone": pendcone, "radwave": radwave, "ringsong": ringsong, "whisper": whisper, "picollide": picollide, "metronomes": metronomes, "spiro2": spiro2, "slinky3d": slinky3d, "fifths": fifths, "slinky": slinky, "chordballs": chordballs, "canonstairs": canonstairs, "koch2": koch2, "polywheel": polywheel, "circlefill": circlefill, "dots45": dots45, "spiralglass": spiralglass, "dominoes2": dominoes2, "hearts2": hearts2, "cupcaustic": cupcaustic, "dominoes": dominoes, "merge": merge, "hearts": hearts, "bricks": bricks, "pendwave3d": pendwave3d, "spiro": spiro, "lens": lens, "koch": koch, "pendwave": pendwave, "orbits": orbits, "phyllo": phyllo, "zoomsalt": zoomsalt, "layers": layers, "pixels": pixels, "sortviz": sortviz, "polyfocus": polyfocus, "heliostat": heliostat, "dragon": dragon, "rhythm": rhythm, "lissatable": lissatable, "plotter": plotter, "threebody": threebody, "pendswing": pendswing, "golden": golden, "piphase": piphase, "maurer": maurer, "harmono": harmono, "spiropens": spiropens, "star": star, "throw": throw, "tusi": tusi, "chain": chain, "basket": basket, "koch": koch, "cycloid": cycloid, "pendulums": pendulums, "lissajous": lissajous, "corner": corner, "sunflower": sunflower, "ulam": ulam, "parabola": parabola, "rings": rings, "venus": venus, "cardioid": cardioid, "mirrors2": mirrors2, "picount": picount}
+KINDS = {"merge2": merge2, "pendcone": pendcone, "radwave": radwave, "ringsong": ringsong, "whisper": whisper, "picollide": picollide, "metronomes": metronomes, "spiro2": spiro2, "slinky3d": slinky3d, "fifths": fifths, "slinky": slinky, "chordballs": chordballs, "canonstairs": canonstairs, "koch2": koch2, "polywheel": polywheel, "circlefill": circlefill, "dots45": dots45, "spiralglass": spiralglass, "dominoes2": dominoes2, "hearts2": hearts2, "cupcaustic": cupcaustic, "dominoes": dominoes, "merge": merge, "hearts": hearts, "bricks": bricks, "pendwave3d": pendwave3d, "spiro": spiro, "lens": lens, "mirascope": mirascope, "koch": koch, "pendwave": pendwave, "orbits": orbits, "phyllo": phyllo, "zoomsalt": zoomsalt, "layers": layers, "pixels": pixels, "sortviz": sortviz, "polyfocus": polyfocus, "heliostat": heliostat, "dragon": dragon, "rhythm": rhythm, "lissatable": lissatable, "plotter": plotter, "threebody": threebody, "pendswing": pendswing, "golden": golden, "piphase": piphase, "maurer": maurer, "harmono": harmono, "spiropens": spiropens, "star": star, "throw": throw, "tusi": tusi, "chain": chain, "basket": basket, "koch": koch, "cycloid": cycloid, "pendulums": pendulums, "lissajous": lissajous, "corner": corner, "sunflower": sunflower, "ulam": ulam, "parabola": parabola, "rings": rings, "venus": venus, "cardioid": cardioid, "mirrors2": mirrors2, "picount": picount}
 
 if __name__ == "__main__":
     sp = json.load(open(sys.argv[1], encoding="utf-8")); KINDS[sp["kind"]](sp); kit(sp)
