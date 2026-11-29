@@ -12,9 +12,9 @@ import trendkit as T
 import kalimba as K
 
 W, H, FPS = T.W, T.H, T.FPS
-NG, NL, CYC, INTRO, OUTRO = 30, 14, 18.0, 0.0, 0.0; NB0 = 4; SUBC = 9.0   # 30×30、輪14段階。9秒の間に 真ん中 4回 … 角 17回 → 9秒ごとに全部そろう＝曲1周（18秒）で2回（持ち主 11/29「一回の音楽で二回揃いたい」「ループできるように」）
-DUR = INTRO + CYC + OUTRO; NF = int(DUR * FPS)
-MATS3 = ("wood", "bamboo", "hollow"); CHL = CYC / 8
+NG, NL, CYC, INTRO, OUTRO = 30, 14, 18.0, 1.25, 1.25; NB0 = 4; SUBC = 9.0   # 30×30、輪14段階。9秒の間に 真ん中 4回 … 角 17回 → 9秒ごとに全部そろう＝曲1周（18秒）で2回（持ち主 11/29「一回の音楽で二回揃いたい」「ループできるように」）
+DUR = INTRO + CYC + OUTRO; NF = int(round(DUR * FPS))   # はじめ：高い所から全部いっしょに落ちる（INTRO 秒）。おわり：全部いっしょに同じ高さまで跳び上がる → 頭につながる（ループ）
+MATS3 = ("wood", "bamboo", "hollow"); CHL = DUR / 8   # 和音は動画1本でちょうど1周（ループでつながる）
 # ---- マス目と輪 ----
 CELLS = []
 for gi in range(NG):
@@ -23,14 +23,14 @@ for gi in range(NG):
 RMIN, RMAX = min(c[2] for c in CELLS), max(c[2] for c in CELLS)
 LV = [min(NL - 1, int((c[2] - RMIN) / (RMAX - RMIN + 1e-9) * NL)) for c in CELLS]   # 真ん中からの距離で 0 … NL−1（同じ幅の輪）
 PER = [SUBC / (NB0 + l) for l in range(NL)]; HMAX = 7.0; G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
-def chord_at(t): return int(math.floor((t - INTRO + 1e-6) / CHL)) % 8 if t >= INTRO - 1e-6 else 0
+def chord_at(t): return int(math.floor((t % DUR + 1e-6) / CHL)) % 8
 def tones(ci): tn = K.canon_tones(ci, 48, 112); return (tn * 2)[:NL]
 def yh(l, t):
     """床からの高さ。t=INTRO で全員が着地。その前は上から落ちてくる"""
-    if t < INTRO:
-        tau = INTRO - t; return max(0.0, .5 * G * tau * (PER[l] - tau)) if tau < PER[l] / 2 else HT[l]
+    if t < INTRO: tau = INTRO - t; return .5 * G * tau * tau                    # 落ちてくる（全部同じ高さから）
+    if t >= INTRO + CYC: tau = t - INTRO - CYC; return .5 * G * tau * (2 * OUTRO - tau)   # 跳び上がる（てっぺんで終わる＝はじめと同じ高さ）
     ph = (t - INTRO) % PER[l]; return .5 * G * ph * (PER[l] - ph)
-EV = sorted((k * PER[l], l) for l in range(NL) for k in range(int(round(CYC / PER[l]))))   # 0 秒から 18 秒の手前まで（18 秒＝次の周の 0 秒）
+EV = sorted((INTRO + k * PER[l], l) for l in range(NL) for k in range(int(round(CYC / PER[l])) + 1))   # 0 秒から 18 秒の手前まで（18 秒＝次の周の 0 秒）
 TE = np.array([e[0] for e in EV])
 # ---- カメラ（斜め上から） ----
 CAMH, CAMD, FOC, CY0 = 37.5, 35.5, 1330.0, 1000.0
@@ -39,7 +39,7 @@ def proj(x, y, z):
     py, pz = y - CAMH, z + CAMD
     yc = py * math.cos(TH) + pz * math.sin(TH); zc = -py * math.sin(TH) + pz * math.cos(TH)
     return W / 2 + FOC * x / zc, CY0 - FOC * yc / zc, zc
-PAL = [(190, 162, 108), (178, 122, 100), (164, 112, 122), (126, 112, 150), (100, 126, 152), (122, 146, 114)]   # 渋い6色（持ち主 11/29「球の色をもっと渋く」）：からし・弁柄・小豆・藤鼠・藍鼠・青磁鼠
+PAL = [(206, 170, 122), (184, 134, 90), (214, 182, 118), (166, 112, 82), (196, 164, 136), (148, 100, 74)]   # 茶色寄りの6色（持ち主 11/29「球は茶色傾倒」）：生成り茶・キャラメル・蜂蜜・肉桂・ラテ・栗。床はさらに暗い木にして、球を浮かせる
 def col(l): return PAL[l % len(PAL)]   # 輪ごとに順に（木の色と離して、輪の形を見やすく）
 # ---- 背景（暗い木の部屋）と床（タイルは止まっているので、最初に1回だけ描く） ----
 DARK = (np.array([.30, .20, .13], np.float32), np.array([.22, .14, .09], np.float32))
@@ -48,7 +48,7 @@ def make_bg():
     b[:panel.shape[0]] = panel[..., :3] * panel[..., 3:4]; b[panel.shape[0]:] = panel[-1:, :, :3] * .6
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     b *= (1 - .55 * np.clip(np.hypot((xx - W / 2) / W, (yy - 1250) / H) * 1.6 - .2, 0, 1) ** 1.5)[..., None]; b *= .55
-    TILE = (np.array([.50, .38, .27], np.float32), np.array([.38, .28, .19], np.float32)); gap = .10   # タイルは落ち着いた暗めの木（ボールが浮くように）
+    TILE = (np.array([.33, .25, .18], np.float32), np.array([.25, .18, .13], np.float32)); gap = .10   # タイルは落ち着いた暗めの木（ボールが浮くように）
     for k, (x, z, r) in sorted(enumerate(CELLS), key=lambda e: -e[1][1]):   # 奥から
         q = [proj(x + sx * (.5 - gap), 0, z + sz * (.5 - gap))[:2] for sx, sz in ((-1, 1), (1, 1), (1, -1), (-1, -1))]
         tex = T.wood_stack(160, 160, 1, seed=200 + k, gap=0, tones=TILE)
@@ -74,7 +74,7 @@ def make_frame(fi):
     st = []
     for k, (x, z, r) in enumerate(CELLS):
         l = LV[k]; y = yh(l, t)
-        e_ = ((t - INTRO) % PER[l]) if t >= INTRO else 9.0
+        e_ = (min((t - INTRO) % PER[l], t - INTRO) if t < INTRO + CYC + .5 else t - INTRO - CYC) if t >= INTRO else 9.0
         st.append((z, x, y, l, e_))
     # 影（床の上、高いほど小さく薄く）と、着地したタイルのやわらかい光
     sh = np.zeros((H, W), np.float32)
@@ -99,26 +99,24 @@ def make_frame(fi):
         cap = None; tc = t - INTRO
         if 8.85 <= tc < 10.6: cap = T.tr("9秒で、全部そろった", "9 seconds: all together")
         if cap:
-            a0 = 8.85; a = int(255 * min(1, (t - a0) / .25, (10.6 - t) / .3))
+            a0 = 8.85; a = int(255 * max(0, min(1, (tc - a0) / .25, (10.6 - tc) / .3)))
             T.fit_text(d, (W / 2, 1650), cap, 54, 980, (255, 226, 150, a))
         T.fit_text(d, (W / 2, 1790), T.tr("9秒の間に、真ん中 4回、5回 … 角は 17回。ちょうど整数回はねる", "In 9 s: center 4 bounces, then 5 … corners 17"), 32, 980, (190, 178, 160, 255), bold=False)
     out = T.to_frame(buf, draw, grain=fi); g = 1.0   # ループするので、出だしと終わりのフェードはしない
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
 def audio(path):
-    """ループ用：同じ18秒を2周ぶん鳴らして、2周めだけを切り出す（1周めの響きが2周めの頭に残るので、つなぎ目で音が切れない）"""
-    L2 = 2 * DUR + 2.0; a = T.Audio(L2, mat="wood", max_same=6, window=.012)
+    """ループ用：同じ1本ぶんを3回鳴らして、2回めだけを切り出す（前の回の響きが頭に残るので、つなぎ目で音が切れない）"""
+    L3 = 3 * DUR; a = T.Audio(L3, mat="wood", max_same=6, window=.012)
     for rep_ in (0, 1, 2):
-        for (t, l) in EV:
-            tt = t + rep_ * DUR
-            if tt < L2 - .3: m = tones(chord_at(t))[l]; a.note(tt, m, vel=.62 + .25 * (1 - l / NL), pan=.5, mat=MATS3[l % 3])
-    under = K.pad([(r, r + 12, f5 + 12) for (r, t3, f5) in K.CANON], CHL, L2 + .5, .035)[: int(T.SR * L2)]
+        for (t, l) in EV: m = tones(chord_at(t))[l]; a.note(t + rep_ * DUR, m, vel=.62 + .25 * (1 - l / NL), pan=.5, mat=MATS3[l % 3])
+    under = K.pad([(r, r + 12, f5 + 12) for (r, t3, f5) in K.CANON], CHL, L3 + .5, .035)[: int(T.SR * L3)]
     tmp = path + ".full.wav"; a.write(tmp, room=(.14, 1.1), under=under)
     import soundfile as sf
-    x, sr = sf.read(tmp); n0, n1 = int(round(DUR * sr)), int(round(2 * DUR * sr)); sf.write(path, x[n0:n1], sr); return path
+    x, sr = sf.read(tmp); n = int(round(NF / FPS * sr)); sf.write(path, x[n:2 * n], sr); return path
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_ripplefloor", exist_ok=True)
     print("長さ", round(DUR, 2), "着地", len(EV), "輪ごとの数", [LV.count(l) for l in range(NL)])
-    if cmd == "stills": print(T.stills(NF, make_frame, "build_ripplefloor/s", at=(0, 2.2 / DUR, 5.3 / DUR, 9.0 / DUR, 13.7 / DUR, .995))); sys.exit()
+    if cmd == "stills": print(T.stills(NF, make_frame, "build_ripplefloor/s", at=(0, .7 / DUR, (INTRO + 5.3) / DUR, (INTRO + 9.0) / DUR, (INTRO + CYC + .7) / DUR, .995))); sys.exit()
     out = f"output/ripplefloor1_{T.LANG}.mp4"; audio("build_ripplefloor/a.wav"); T.encode(NF, make_frame, "build_ripplefloor/a.wav", out); print(out)
