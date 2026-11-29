@@ -5,7 +5,7 @@
  "melody": "canon",
  "style": "big",
  "mark": "妄想科学",
- "bloom": 1.15,
+ "bloom": 0.45,
  "title": [
   "{お椀}をどんどん深くしても",
   "[全部]、同じ点を通る？"
@@ -13,5 +13,10 @@
  "count_label": "ボール：",
  "ring": 0.55,
  "lufs": -17,
- "mel_step": 0.24
+ "mel_step": 0.24,
+ "v": 0.8,
+ "glow": 0.45,
+ "flash": 0.55,
+ "sat": 0.6,
+ "val": 0.86
 }

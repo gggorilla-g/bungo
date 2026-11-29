@@ -788,11 +788,18 @@ def deepen3(sp):
     sim = Sim(sp, (-X - .08, -.06, X + .08, Y + .04), area=(.03, .235, .97, .885)); sim.title()
     base = sim.bg.copy()
     def mirror(f): return [(x, x * x / (4 * f)) for x in np.linspace(-X, X, 241)]
+    import colorsys
+    from ballsim import WALL_GLOW
+    GS = sp.get("glow", 1.0); GL = tuple(int(c * GS) for c in WALL_GLOW); FLS = sp.get("flash", 1.0)   # 発光の強さ（持ち主 11/29「発光もっと抑えていい」）
+    SAT, VAL = sp.get("sat", 1.0), sp.get("val", 1.0)
+    def col_(h):   # 色の鮮やかさを抑える（持ち主 11/29「もう少しマットに」）
+        if SAT >= 1 and VAL >= 1: return hsv(h)
+        r_, g_, b_ = colorsys.hsv_to_rgb(h % 1, .78 * SAT, .98 * VAL); return (int(r_ * 255), int(g_ * 255), int(b_ * 255))
     BG = {}
     def bg_for(f):
         key = round(math.log(f), 2)
         if key not in BG:
-            sim.bg = base.copy(); sim.neon(mirror(f)); sim.neon([(-X, Y), (X, Y)], width=4); sim.ring((0, f), 11); BG[key] = sim.bg
+            sim.bg = base.copy(); sim.neon(mirror(f), glow=GL); sim.neon([(-X, Y), (X, Y)], width=4, glow=GL); sim.ring((0, f), 11); BG[key] = sim.bg
         return BG[key]
     rounds = []; tfree = None; GAP, MO = sp.get("gap", .75), .6
     for r, (f, m) in enumerate(zip(fs, ms)):
@@ -805,14 +812,14 @@ def deepen3(sp):
                 xa = side * x1; xb = -4 * f * f / xa; yb = xb * xb / (4 * f)
                 pts = [(xa, Y), (xa, y1), (0, f), (xb, yb), (xb, Y)]; cum = [0.0]
                 for j in range(1, 5): cum.append(cum[-1] + math.dist(pts[j - 1], pts[j]))
-                balls.append(dict(pts=pts, cum=cum, col=hsv((.62 - .55 * (i + .5) / (m // 2) * side + .04 * r) % 1), done=0))
-            hits += [t0 + (Y - y1) / v, t0 + cum[3] / v]
+                balls.append(dict(pts=pts, cum=cum, col=col_((.62 - .55 * (i + .5) / (m // 2) * side + .04 * r) % 1), done=0))
+            hits += [t0 + (Y - y1) / v, t0 + cum[3] / v, t0 + cum[4] / v]   # 行きの鏡・帰りの鏡・上の壁
         hits.sort(); last = -9
         for th in hits:
             if th - last < .06: continue
             sim.note(th, 72, .55, .5, 5); last = th
         tf = t0 + (Y + f) / v; sim.chord(tf, [60, 67, 72], gain=.4, dec=1.6)
-        tfree = tf + (depth + f) / v + .05   # 帰りの鏡に当たり終わる時刻
+        tfree = t0 + max(b["cum"][3] for b in balls) / v + .05   # 帰りの鏡に当たり終わる時刻（実際のいちばん遅い当たり）
         rounds.append(dict(t0=t0, tf=tf, f=f, f0=fs[r - 1] if r else f, ms0=ms0, balls=balls, tend=t0 + max(b["cum"][-1] for b in balls) / v))
     tlast = rounds[-1]["tend"]; total = tlast + tail; sim.chord(tlast - .05, [60, 64, 67, 72], gain=.5, dec=6)
     sim.notes = [nt for nt in sim.notes if nt[0] < total - .02]
@@ -826,7 +833,7 @@ def deepen3(sp):
         if u < 1: sim.acc = _I.eval(sim.acc, lambda x: int(x * .93))   # 形が変わる間に、前の軌跡を薄くしていく
         live, dots, fl, segs = [], [], [], []; nshow = len(rounds[0]["balls"])
         for q, R in enumerate(rounds):
-            if t < R["t0"] or t > R["tend"] + .1: continue
+            if t < R["t0"] or t > R["tend"] + .3: continue
             nshow = len(R["balls"]); s = (t - R["t0"]) * v; n = len(R["balls"]); lw = max(1.2, 2.4 * min(1, 6 / math.sqrt(n))); br = .30 * min(1, 4 / math.sqrt(n))
             for bl in R["balls"]:
                 cum, pts = bl["cum"], bl["pts"]; sc = min(max(0, s), cum[-1])
@@ -835,9 +842,12 @@ def deepen3(sp):
                 if k >= 4: continue
                 pnt = lerp(pts[k], pts[k + 1], (sc - cum[k]) / (cum[k + 1] - cum[k])); live.append((pts[k], pnt, dim(bl["col"], .85), lw)); dots.append((pnt, bl["col"], 6 if n <= 24 else 4.5))
                 e = (sc - cum[k]) / v
-                if k in (1, 3) and e < .25: fl.append((pts[k], 7 + e * 50, dim(bl["col"], 1 - e / .3), 2))
+                if k in (1, 3) and e < .25: fl.append((pts[k], 7 + e * 50, dim(bl["col"], FLS * (1 - e / .3)), 2))
+            for bl in R["balls"]:   # 上の壁に着いたところ
+                e = s / v - bl["cum"][-1] / v
+                if 0 <= e < .25: fl.append((bl["pts"][-1], 7 + e * 50, dim(bl["col"], FLS * (1 - e / .3)), 2))
             e = t - R["tf"]
-            if 0 <= e < .55: fl.append(((0, R["f"]), 14 + 90 * e, dim((255, 236, 170), 1 - e / .68), 4))
+            if 0 <= e < .55: fl.append(((0, R["f"]), 14 + 90 * e, dim((255, 236, 170), FLS * (1 - e / .68)), 4))
         sim.commit(segs, width=1.7)
         sim.frame(t, live, dots, (sp.get("count_label", "ボール："), f"{nshow:,}"), fl)
     sim.finish(total)
