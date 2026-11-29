@@ -88,10 +88,10 @@ def make_frame(fi):
     # 床が光る（持ち主 11/29「床が発光するなどの工夫」）：玉が近いほどタイルがほのかに明るく、着地の瞬間に少し強く光ってすぐ消える → 床そのものに波の模様が出る
     lm = np.zeros((H, W), np.float32)
     for k, (z, x, y, l, e_) in enumerate(st):
-        v = .40 * math.exp(-y / 1.0) + (.9 * math.exp(-e_ / .14) if e_ < .5 else 0)
+        v = .25 * math.exp(-y / 1.0) + (.45 * math.exp(-e_ / .12) if e_ < .5 else 0)
         if v > .02: cv2.fillConvexPoly(lm, TQ[k], float(v), cv2.LINE_AA)
-    lm = lm + cv2.GaussianBlur(lm, (0, 0), 16) * 1.1
-    buf[:] = 1 - (1 - buf) * (1 - np.clip(lm, 0, 1)[..., None] * GLOWC * .8)
+    lm = lm + cv2.GaussianBlur(lm, (0, 0), 12) * .45
+    buf[:] = 1 - (1 - buf) * (1 - np.clip(lm, 0, 1)[..., None] * GLOWC * .5)
     # ボール（奥から手前へ）
     for z, x, y, l, e_ in sorted(st, key=lambda s_: -s_[0]):
         sx, sy, zc = proj(x, y + RB, z); r = FOC * RB / zc
