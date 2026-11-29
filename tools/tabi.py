@@ -134,7 +134,7 @@ def render(spec, stills=False):
     camc = [None]
     def make_frame(fi):
         t = fi / FPS; km = km_at(t); (wx, wy), si = pos_km(km)
-        over = (1 - T.sstep(T_GO - 1.2, T_GO + .3, t)) + T.sstep(T_GOAL + .3, T_GOAL + 2.0, t)          # 最初と最後は全体を見せる
+        over = (1 - T.sstep(T_GO - .2, T_GO + .9, t)) + T.sstep(T_GOAL + .3, T_GOAL + 2.0, t)          # 最初と最後は全体を見せる
         allc = PTS.mean(0); sc = 1.0 * (1 - min(1, over)) + .24 * min(1, over)
         cx, cy = (wx, wy + 120) if over < 1 else (allc[0], allc[1])
         cx = cx * (1 - min(1, over)) + allc[0] * min(1, over); cy = cy * (1 - min(1, over)) + allc[1] * min(1, over)
@@ -165,27 +165,29 @@ def render(spec, stills=False):
         if t >= T_GO:                                                                          # 夜：宿場にとまる（ふっと暗くなる）
             for nk in NIGHTS:
                 tn = float(np.interp(nk, kk, kt))
-                if tn - .05 < t < tn + .45: d.rectangle([0, 0, W, H], fill=(5, 8, 30, int(120 * math.sin(math.pi * (t - tn + .05) / .5))))
+                pass   # 夜で画面を暗くしない（持ち主 11/29「途中ブラックアウトするのもみにくい」）。日数が上の帯で1つ増えるだけ
         d.rectangle([0, 0, W, 330], fill=(16, 20, 30, 220))
         T.fit_text(d, (W / 2, 105), S["title"], 56, 840, (255, 255, 255, 255))
         cells = [(f"{day}日目", f"{int(hh):02d}:{int(hh % 1 * 60):02d}"), (f"{km:.0f} km", T.tr("歩いた道のり", "walked")), (f"{min(53, max(0, si - 0 if km < TOTAL_KM else 53))} / 53", T.tr("宿場", "post towns"))]
         for j, (big, small) in enumerate(cells):
-            x = 220 + j * 320; d.text((x, 215), big, font=T.fnt(54), fill=(255, 226, 120, 255), anchor="mm"); d.text((x, 280), small, font=T.fnt(30, False), fill=(210, 214, 226, 255), anchor="mm")
+            x = 220 + j * 320; nl = j == 0 and any(0 <= t - float(np.interp(nk, kk, kt)) < .6 for nk in NIGHTS)   # 日が変わった瞬間だけ、日数を明るく
+            d.text((x, 215), big, font=T.fnt(62 if nl else 54), fill=(255, 255, 255, 255) if nl else (255, 226, 120, 255), anchor="mm"); d.text((x, 280), small, font=T.fnt(30, False), fill=(210, 214, 226, 255), anchor="mm")
         t0, k = cur_line(t)
         if k == "rule":                                                                       # 決まり
-            a = min(1, (t - t0) / .3); d.rounded_rectangle([170, 520, 910, 900], 30, fill=(16, 20, 30, int(225 * a)))
-            for j, r in enumerate(S["rules"]): d.text((210, 590 + j * 110), "・" + r, font=T.fnt(52), fill=(255, 255, 255, int(255 * a)), anchor="lm")
+            a = min(1, (t - t0) / .3); d.rounded_rectangle([150, 1000, 930, 1330], 30, fill=(16, 20, 30, int(225 * a)))   # 経路（画面のまん中より上）にかけない
+            for j, r in enumerate(S["rules"]): d.text((190, 1065 + j * 100), "・" + r, font=T.fnt(52), fill=(255, 255, 255, int(255 * a)), anchor="lm")
         if t >= T_GOAL + .3:                                                                  # 着いた
-            a = T.sstep(T_GOAL + .3, T_GOAL + .9, t); d.rounded_rectangle([170, 470, 910, 820], 34, fill=(16, 20, 30, int(225 * a)))
-            d.text((W / 2, 580), f"{ARRIVE_DAY}日目", font=T.fnt(130), fill=(255, 226, 120, int(255 * a)), anchor="mm"); d.text((W / 2, 730), T.tr("492km・宿場53", "492 km, 53 post towns"), font=T.fnt(48), fill=(255, 255, 255, int(255 * a)), anchor="mm")
-        if k:                                                                                 # テロップ（話している間はずっと）
+            a = T.sstep(T_GOAL + .3, T_GOAL + .9, t); d.rounded_rectangle([250, 370, 830, 640], 34, fill=(16, 20, 30, int(225 * a)))   # 経路より上の、空いた所に
+            d.text((W / 2, 465), f"{ARRIVE_DAY}日目", font=T.fnt(130), fill=(255, 226, 120, int(255 * a)), anchor="mm"); d.text((W / 2, 590), T.tr("492km・宿場53", "492 km, 53 post towns"), font=T.fnt(48), fill=(255, 255, 255, int(255 * a)), anchor="mm")
+        if k and k != "rule":                                                                 # テロップ（話している間はずっと）。決まりの札を出している間は、同じ内容をだぶらせない（持ち主 11/29）
             s = L[k]["say"]; ls = []; cur = ""
             import budoux; parts = budoux.load_default_japanese_parser().parse(s)
             for p_ in parts:
                 if T.fnt(58).getlength(cur + p_) > 820 and cur: ls.append(cur); cur = p_
                 else: cur += p_
             ls.append(cur)
-            for j, ln in enumerate(ls): T.fit_text(d, (W / 2, 1170 + (j - (len(ls) - 1) / 2) * 76), ln, 58, 840, (255, 255, 255, 255)) if False else d.text((W / 2, 1170 + (j - (len(ls) - 1) / 2) * 76), ln, font=T.fnt(58), fill=(255, 255, 255, 255), anchor="mm", stroke_width=7, stroke_fill=(20, 20, 20, 255))
+            tY = 1170
+            for j, ln in enumerate(ls): T.fit_text(d, (W / 2, tY + (j - (len(ls) - 1) / 2) * 76), ln, 58, 840, (255, 255, 255, 255)) if False else d.text((W / 2, tY + (j - (len(ls) - 1) / 2) * 76), ln, font=T.fnt(58), fill=(255, 255, 255, 255), anchor="mm", stroke_width=7, stroke_fill=(20, 20, 20, 255))
         face = L[k]["face"] if k else "通常"; mo = 0
         if k: e = env[k]; q = int((t - t0) * FPS); mo = 1 if q < len(e) and e[q] > .03 else 0
         z = zunda(face, 560, mo); im.alpha_composite(z, (110, H - z.height + 30))
