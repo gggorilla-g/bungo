@@ -12,7 +12,7 @@ import trendkit as T
 import kalimba as K
 
 W, H, FPS = T.W, T.H, T.FPS
-NG, NL, CYC, INTRO, OUTRO = 30, 14, 18.0, .9, 2.8; NB0 = 8   # 14×14、輪は10段階。真ん中 8回 … 角 17回（持ち主 11/29「もっと密度。密度があればウェーブが絵に見える」）
+NG, NL, CYC, INTRO, OUTRO = 30, 14, 18.0, 0.0, 0.0; NB0 = 4; SUBC = 9.0   # 30×30、輪14段階。9秒の間に 真ん中 4回 … 角 17回 → 9秒ごとに全部そろう＝曲1周（18秒）で2回（持ち主 11/29「一回の音楽で二回揃いたい」「ループできるように」）
 DUR = INTRO + CYC + OUTRO; NF = int(DUR * FPS)
 MATS3 = ("wood", "bamboo", "hollow"); CHL = CYC / 8
 # ---- マス目と輪 ----
@@ -22,7 +22,7 @@ for gi in range(NG):
         x, z = gi - (NG - 1) / 2, gj - (NG - 1) / 2; CELLS.append((x, z, math.hypot(x, z)))
 RMIN, RMAX = min(c[2] for c in CELLS), max(c[2] for c in CELLS)
 LV = [min(NL - 1, int((c[2] - RMIN) / (RMAX - RMIN + 1e-9) * NL)) for c in CELLS]   # 真ん中からの距離で 0 … NL−1（同じ幅の輪）
-PER = [CYC / (NB0 + l) for l in range(NL)]; HMAX = 9.5; G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
+PER = [SUBC / (NB0 + l) for l in range(NL)]; HMAX = 7.0; G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
 def chord_at(t): return int(math.floor((t - INTRO + 1e-6) / CHL)) % 8 if t >= INTRO - 1e-6 else 0
 def tones(ci): tn = K.canon_tones(ci, 48, 112); return (tn * 2)[:NL]
 def yh(l, t):
@@ -30,7 +30,7 @@ def yh(l, t):
     if t < INTRO:
         tau = INTRO - t; return max(0.0, .5 * G * tau * (PER[l] - tau)) if tau < PER[l] / 2 else HT[l]
     ph = (t - INTRO) % PER[l]; return .5 * G * ph * (PER[l] - ph)
-EV = sorted((INTRO + k * PER[l], l) for l in range(NL) for k in range(int((DUR - .3 - INTRO) / PER[l]) + 1))
+EV = sorted((k * PER[l], l) for l in range(NL) for k in range(int(round(CYC / PER[l]))))   # 0 秒から 18 秒の手前まで（18 秒＝次の周の 0 秒）
 TE = np.array([e[0] for e in EV])
 # ---- カメラ（斜め上から） ----
 CAMH, CAMD, FOC, CY0 = 37.5, 35.5, 1330.0, 1000.0
@@ -39,7 +39,7 @@ def proj(x, y, z):
     py, pz = y - CAMH, z + CAMD
     yc = py * math.cos(TH) + pz * math.sin(TH); zc = -py * math.sin(TH) + pz * math.cos(TH)
     return W / 2 + FOC * x / zc, CY0 - FOC * yc / zc, zc
-PAL = [(242, 200, 110), (240, 150, 120), (226, 120, 150), (170, 130, 214), (120, 170, 226), (150, 206, 150)]   # podfill1 のパステル6色
+PAL = [(190, 162, 108), (178, 122, 100), (164, 112, 122), (126, 112, 150), (100, 126, 152), (122, 146, 114)]   # 渋い6色（持ち主 11/29「球の色をもっと渋く」）：からし・弁柄・小豆・藤鼠・藍鼠・青磁鼠
 def col(l): return PAL[l % len(PAL)]   # 輪ごとに順に（木の色と離して、輪の形を見やすく）
 # ---- 背景（暗い木の部屋）と床（タイルは止まっているので、最初に1回だけ描く） ----
 DARK = (np.array([.30, .20, .13], np.float32), np.array([.22, .14, .09], np.float32))
@@ -83,7 +83,7 @@ def make_frame(fi):
         cv2.ellipse(sh, (int(sx), int(sy)), (max(1, int(s)), max(1, int(s * .42))), 0, 0, 360, al, -1, cv2.LINE_AA)
     buf *= (1 - cv2.GaussianBlur(sh, (0, 0), 3))[..., None]
     for z, x, y, l, e_ in st:
-        if e_ < .5: sx, sy, zc = proj(x, 0, z); T.add_glow(buf, GL, sx, sy, col(l), .12 * math.exp(-e_ / .12))
+        if e_ < .5: sx, sy, zc = proj(x, 0, z); T.add_glow(buf, GL, sx, sy, col(l), .05 * math.exp(-e_ / .10))
     # ボール（奥から手前へ）
     for z, x, y, l, e_ in sorted(st, key=lambda s_: -s_[0]):
         sx, sy, zc = proj(x, y + RB, z); r = FOC * RB / zc
@@ -95,28 +95,30 @@ def make_frame(fi):
     def draw(d):
         INK = (246, 238, 226, 255)
         T.fit_text(d, (W / 2, 168), T.tr("900個のボールを、カノン進行で", "900 balls, Pachelbel's Canon chords"), 64, 980, (255, 214, 128, 255))
-        T.fit_text(d, (W / 2, 250), T.tr("18秒後、全部そろう？", "Do they ALL line up at 18 s?"), 64, 980, INK)
-        d.text((W / 2, 340), T.tr(f"鳴った音 {nland}", f"Notes played {nland}"), font=T.fnt(44), fill=(232, 224, 210, 255), anchor="mm")
+        T.fit_text(d, (W / 2, 250), T.tr("9秒ごとに、全部そろう？", "Do they ALL line up every 9 s?"), 64, 980, INK)
         cap = None; tc = t - INTRO
-        if 8.7 <= tc < 10.4: cap = T.tr("半分の輪が、そろった", "Half the rings line up")
-        if tc >= CYC - .15: cap = T.tr("18秒後、全部そろった", "18 seconds later, all together again")
+        if 8.85 <= tc < 10.6: cap = T.tr("9秒で、全部そろった", "9 seconds: all together")
         if cap:
-            a0 = (INTRO + 8.7) if tc < 12 else (INTRO + CYC - .15); a = int(255 * min(1, (t - a0) / .25))
+            a0 = 8.85; a = int(255 * min(1, (t - a0) / .25, (10.6 - t) / .3))
             T.fit_text(d, (W / 2, 1650), cap, 54, 980, (255, 226, 150, a))
-        T.fit_text(d, (W / 2, 1790), T.tr("真ん中から 8回、9回 … 角は 21回。18秒でちょうど整数回はねる", "Center 8 bounces, then 9 … corners 21, in exactly 18 s"), 32, 980, (190, 178, 160, 255), bold=False)
-    out = T.to_frame(buf, draw, grain=fi); g = min(T.sstep(0, .3, t), 1 - T.sstep(DUR - .5, DUR, t))
+        T.fit_text(d, (W / 2, 1790), T.tr("9秒の間に、真ん中 4回、5回 … 角は 17回。ちょうど整数回はねる", "In 9 s: center 4 bounces, then 5 … corners 17"), 32, 980, (190, 178, 160, 255), bold=False)
+    out = T.to_frame(buf, draw, grain=fi); g = 1.0   # ループするので、出だしと終わりのフェードはしない
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
 def audio(path):
-    a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
-    for (t, l) in EV:
-        m = tones(chord_at(t))[l]; a.note(t, m, vel=.62 + .25 * (1 - l / NL), pan=.5, mat=MATS3[l % 3])
-    under = K.pad([(r, r + 12, f5 + 12) for (r, t3, f5) in K.CANON], CHL, DUR + .5, .035)
-    under = np.concatenate([np.zeros(int(T.SR * INTRO), np.float32), under])[: int(T.SR * DUR)]
-    return a.write(path, room=(.14, 1.1), under=under)
+    """ループ用：同じ18秒を2周ぶん鳴らして、2周めだけを切り出す（1周めの響きが2周めの頭に残るので、つなぎ目で音が切れない）"""
+    L2 = 2 * DUR + 2.0; a = T.Audio(L2, mat="wood", max_same=6, window=.012)
+    for rep_ in (0, 1, 2):
+        for (t, l) in EV:
+            tt = t + rep_ * DUR
+            if tt < L2 - .3: m = tones(chord_at(t))[l]; a.note(tt, m, vel=.62 + .25 * (1 - l / NL), pan=.5, mat=MATS3[l % 3])
+    under = K.pad([(r, r + 12, f5 + 12) for (r, t3, f5) in K.CANON], CHL, L2 + .5, .035)[: int(T.SR * L2)]
+    tmp = path + ".full.wav"; a.write(tmp, room=(.14, 1.1), under=under)
+    import soundfile as sf
+    x, sr = sf.read(tmp); n0, n1 = int(round(DUR * sr)), int(round(2 * DUR * sr)); sf.write(path, x[n0:n1], sr); return path
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_ripplefloor", exist_ok=True)
     print("長さ", round(DUR, 2), "着地", len(EV), "輪ごとの数", [LV.count(l) for l in range(NL)])
-    if cmd == "stills": print(T.stills(NF, make_frame, "build_ripplefloor/s", at=(.03, (INTRO + 2.2) / DUR, (INTRO + 5.3) / DUR, (INTRO + 9.0) / DUR, (INTRO + 13.7) / DUR, (INTRO + CYC + .1) / DUR))); sys.exit()
+    if cmd == "stills": print(T.stills(NF, make_frame, "build_ripplefloor/s", at=(0, 2.2 / DUR, 5.3 / DUR, 9.0 / DUR, 13.7 / DUR, .995))); sys.exit()
     out = f"output/ripplefloor1_{T.LANG}.mp4"; audio("build_ripplefloor/a.wav"); T.encode(NF, make_frame, "build_ripplefloor/a.wav", out); print(out)
