@@ -180,7 +180,11 @@ class Sim:
                 import kalimba as KB
                 from scipy.signal import resample_poly
                 nk[0] += 1; k2 = (int(round(m)), MAT, nk[0] % 7)
-                if k2 not in cache: cache[k2] = resample_poly(KB.knock(int(round(m)), .85, MAT, nk[0] % 7), SR, KB.SR) * 1.1
+                if k2 not in cache:
+                    kn = resample_poly(KB.knock(int(round(m)), .85, MAT, nk[0] % 7), SR, KB.SR) * 1.1
+                    sa = self.sp.get("soft_attack")   # 出だし数ミリ秒をなめらかに：「カチッ」という尖りを丸めて、音量を上げても割れにくくする
+                    if sa: q_ = int(SR * sa / 1000); kn[:q_] *= .5 - .5 * np.cos(np.linspace(0, np.pi, q_))
+                    cache[k2] = kn
                 return cache[k2]
             if key not in cache:
                 f = mtof(m); tt = np.arange(int(SR * min(2.0, 7 / dec))) / SR

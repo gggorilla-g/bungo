@@ -1,15 +1,23 @@
 {
  "id": "relay1_ja",
- "kind": "relay",
+ "kind": "relay3",
  "mat": "hollow",
  "style": "big",
  "mark": "妄想科学",
  "bloom": 1.15,
- "lufs": -13.5,
  "title": [
   "{楕円の鏡}の塔の底から、全方向に打つ",
   "[全部]、てっぺんまで届く？"
  ],
  "count_label": "ボール：",
- "melody": "canon"
+ "melody": "canon",
+ "K": 2,
+ "waves": [
+  16,
+  48,
+  128
+ ],
+ "ytop": 6.4,
+ "lufs": -17,
+ "soft_attack": 2.5
 }
