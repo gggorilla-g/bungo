@@ -1,0 +1,19 @@
+【タイトル】
+900 Balls Play Pachelbel's Canon. The Floor Ripples, Then ALL Land Together at 24 s #shorts #satisfying
+
+【説明】
+900 balls in a 30 x 30 grid drop onto a wooden floor at the same moment.
+Each ball bounces a slightly different number of times, set by its distance from the center. In 24 seconds the center ball bounces 8 times, and each step outward adds one more, up to 34 at the corners.
+Every count is a whole number, so after exactly 24 seconds they all land together. In between, the whole floor ripples like a wave.
+
+How it works:
+- Neighbors differ by one bounce, so they drift apart little by little and form waves.
+- All counts are whole numbers, so everything lines up again at 24 s, just like a pendulum wave.
+- More bounces means a faster, lower bounce, so the outer balls hop quicker.
+
+Sound: every landing plays a note from the Canon chords. Wood, bamboo and hollow wood sounds are synthesized in code.
+Music: Pachelbel's Canon (public domain), chords
+Simulation, sound and animation: original (made with Python). It loops seamlessly.
+
+【タグ】
+pachelbel canon, canon in d, satisfying, relaxing, pendulum wave, loop, simulation, shorts
