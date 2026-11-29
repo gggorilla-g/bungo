@@ -1,0 +1,20 @@
+【タイトル】
+Jingle Bells, Played by Falling Balls. All Together Again After 29 s #Shorts #christmas #music
+
+【説明】
+Ten balls bounce on wooden pads. The balls are made of five materials (gold bell, glass ornament, wooden bead, bamboo ball, stone ball) and each sounds like what it looks like.
+The pitch of the pads follows the melody and chords of Jingle Bells, so whichever ball lands plays the melody note of that moment.
+
+How it works:
+- In 29 seconds the leftmost ball bounces 20 times, the next 21 times, and the rightmost 29 times
+- So they slowly drift apart into waves; halfway through, every other ball lines up
+- At 29 seconds every ball has bounced a whole number of times, so all of them land together, right as the song ends
+- Bounce height is proportional to the square of the bounce period (same gravity). The wooden pillars show that height
+
+Previous one (Pachelbel's Canon chords): https://youtu.be/TV3wGnspa-0
+
+Music: Jingle Bells (J. Pierpont, 1857, public domain), arranged
+Simulation, sound and animation: original (made in Python)
+
+【タグ】
+christmas, jingle bells, music, physics, satisfying, simulation, bells, make it work 3d
