@@ -402,13 +402,14 @@ def mirascope(sp):
     """立体ミラージュ（ミラスコープ）。お椀の鏡を2枚、口を合わせて重ねる。下の鏡の焦点は上の鏡のてっぺん（穴）、上の鏡の焦点は下の鏡の底。
     底から上向きに全方向へ打つと、上の鏡でまっすぐ下向きになり、下の鏡で穴に集まって、外へ飛び出す。道の長さはどの向きも 3f で同じなので、全部同時に穴を通る。
     1回ごとにボールを2倍。最後はふちぎりぎりの角度まで打つ"""
-    f, v = 1.0, sp.get("v", 1.45); hole = sp.get("hole", .26); rim = math.sqrt(2) * f; LX = sp.get("exit", 1.15)
-    ms = sp.get("rounds", [1, 2, 4, 8, 16, 32, 64]) + [sp.get("last", 256)]; intro, tail = .5, 2.4
+    f, v = 1.0, sp.get("v", 1.45); hole = sp.get("hole", .26); rim = math.sqrt(2) * f; LX = sp.get("exit", 2.7)
+    ms = sp.get("rounds", [1, 2, 4, 8, 16, 32, 64, 128]) + [sp.get("last", 1024)]; intro, tail = .5, 2.0
     T = 3 * f / v; TX = LX / v
-    sim = Sim(sp, (-1.55, -.12, 1.55, f + LX + .05), area=(.05, .30, .95, .86))
+    sim = Sim(sp, (-1.44, -.08, 1.44, sp.get("ytop", 3.0)), area=(.015, .25, .985, .875))
     xs = np.linspace(-rim, rim, 241); sim.neon([(x, x * x / (4 * f)) for x in xs])
     for sg in (-1, 1): sim.neon([(sg * x, f - x * x / (4 * f)) for x in np.linspace(hole, rim, 121)])
     sim.ring((0, 0), 9, color=(255, 210, 90), width=4); sim.title()
+    ylim = sim.my - ((sim.label_y + 95) * S - sim.cy) / sim.k
     rounds = []
     for r, m in enumerate(ms):
         t0 = intro + r * T; balls = []; wide = .985 if r == len(ms) - 1 else .90   # 最後だけ、ふちぎりぎりまで
@@ -418,9 +419,9 @@ def mirascope(sp):
             else: side = 1 if i % 2 == 0 else -1; u = (i // 2 + .5) / ((m + 1) // 2)
             a = lo + (hi - lo) * u; c, s_ = math.cos(a), math.sin(a)   # 縦から a だけ傾けて打つ。上の鏡 y=f−x²/4f に当たる点（焦点(0,0)からの距離 ρ=2f/(1+cos a)）
             rho = 2 * f / (1 + c); x1 = side * rho * s_; y1 = rho * c; y2 = x1 * x1 / (4 * f)
-            d = (-x1, f - y2); dn = math.hypot(*d); pe = (d[0] / dn * LX, f + d[1] / dn * LX)
+            d = (-x1, f - y2); dn = math.hypot(*d); lx = min(LX, (ylim - f) / (d[1] / dn)); pe = (d[0] / dn * lx, f + d[1] / dn * lx)   # 外へ出た線は、数の字の下で止める（字に重ねない）
             L1 = rho; L2 = y1 - y2; L3 = y2 + f
-            balls.append(dict(pts=[(0, 0), (x1, y1), (x1, y2), (0, f), pe], cum=[0, L1, L1 + L2, 3 * f, 3 * f + LX], col=hsv(((u * .45) + (0 if side > 0 else .5) + .06 * r) % 1), done=0))
+            balls.append(dict(pts=[(0, 0), (x1, y1), (x1, y2), (0, f), pe], cum=[0, L1, L1 + L2, 3 * f, 3 * f + lx], col=hsv(((u * .45) + (0 if side > 0 else .5) + .06 * r) % 1), done=0))
         n = len(balls); g = .9 / math.sqrt(n); dec = 4 + 3 * math.sqrt(n / 5); stp = max(1, n // 48)
         for bi_, b in enumerate(balls):
             if bi_ % stp: continue
@@ -441,12 +442,12 @@ def mirascope(sp):
                 if rr_ == r and sc >= 3 * f: arrived += 1
                 if k >= 4 or s <= 0: continue
                 pnt = lerp(pts[k], pts[k + 1], (sc - cum[k]) / (cum[k + 1] - cum[k])); live.append((pts[k], pnt, dim(b["col"], .75 * min(1, 8 / math.sqrt(n))), lw))
-                dots.append((pnt, b["col"], 5 if n <= 32 else 4 if n <= 128 else 2.8))
+                dots.append((pnt, b["col"], 6 if n <= 32 else 4 if n <= 128 else 2.2))
                 e = (sc - cum[k]) / v
                 if k in (1, 2) and e < .2 and n <= 64: fl.append((pts[k], 8 + e * 70, dim(b["col"], 1 - e / .2), 2))
         sim.commit(segs, width=1.6)
         t0 = rounds[r][0]; e = t - (t0 + T)
-        if 0 <= e < .5: fl.append(((0, f), 12 + 90 * e, dim((255, 240, 190), 1 - e / .5), 4))   # 全部そろって穴を通った瞬間
+        if 0 <= e < .3: fl.append(((0, f), 12 + 120 * e, dim((255, 240, 190), 1 - e / .45), 4))   # 暗くなりきる前に消す（暗い輪が線の上に乗らないように）   # 全部そろって穴を通った瞬間
         sim.frame(t, live, dots, (sp.get("count_label", "ボール："), f"{nb:,}"), fl)
     sim.finish(total)
 
