@@ -298,12 +298,18 @@ class Sim:
                                                  ([72, 72, 79, 79], C_), ([81, 81, 79], F_), ([77, 77, 76, 76], C_), ([74, 74, 72], C_)) for m in ms],
             }
             seq = MELS[self.sp.get("melody") if self.sp.get("melody") in MELS else "canon"]
-            ev = sorted(e for e in self.mel if e[0] < total - .02); k = -1; last = -9; prev = None
+            ev = sorted(e for e in self.mel if e[0] < total - .02); k = -1; last = -9; prev = None; arp = -1
             for t, gain, pan, dec, tag in ev:
                 if tag == "ch":
                     r, q = seq[max(k, 0) % len(seq)][1]
                     for x in q: self.notes.append((t, 60 + (r + x) % 12, gain * .8, .5, dec, "bell"))
                     continue
+                stp = self.sp.get("mel_step")   # 旋律が進む最短の間（速く当たる型で、カノンが聞き取れる速さに保つ）
+                if stp and k >= 0 and .045 < t - last <= stp:   # 間が短い当たりは、今の和音の音を小さく順に鳴らす（分散和音）
+                    m0, (r, q) = seq[k % len(seq)]; ar = sorted({60 + (r + x) % 12 for x in q} | {72 + (r + x) % 12 for x in q})
+                    arp = (arp + 1) % len(ar)
+                    self.notes.append((t, ar[arp], gain * .42, pan, dec * .8, "mar")); continue
+                if stp and k >= 0 and t - last <= .045: continue
                 if t - last > .045: k += 1; last = t; new = True   # ほぼ同時の当たりは1歩にまとめる
                 else: new = False
                 m, (r, q) = seq[k % len(seq)]; pc = [(r + x) % 12 for x in q]

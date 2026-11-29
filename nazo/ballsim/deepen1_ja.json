@@ -1,7 +1,7 @@
 {
  "id": "deepen1_ja",
  "kind": "deepen3",
- "mat": "hollow",
+ "mat": "wood",
  "melody": "canon",
  "style": "big",
  "mark": "妄想科学",
@@ -12,5 +12,6 @@
  ],
  "count_label": "ボール：",
  "ring": 0.55,
- "lufs": -17
+ "lufs": -17,
+ "mel_step": 0.24
 }
