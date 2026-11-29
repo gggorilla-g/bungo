@@ -12,7 +12,7 @@ import trendkit as T
 import kalimba as K
 
 W, H, FPS = T.W, T.H, T.FPS
-NG, NL, CYC, INTRO, OUTRO = 30, 14, 18.0, 1.25, 1.25; NB0 = 8; SUBC = 18.0   # 30×30、輪14段階。9秒の間に 真ん中 4回 … 角 17回 → 18秒で全部そろう（持ち主 11/29「二回揃うのなしで」→ 1回に戻す。ループは残す）
+NG, CYC, INTRO, OUTRO = 30, 18.0, 1.25, 1.25; NB0 = 8; SUBC = 18.0; STEP = .5   # 30×30。真ん中からの距離 0.5 マスごとに、18秒ではねる回数を1回ずつ増やす（持ち主 11/29「二列ずつ固定されてる。全体がウェーブするように」）
 DUR = INTRO + CYC + OUTRO; NF = int(round(DUR * FPS))   # はじめ：高い所から全部いっしょに落ちる（INTRO 秒）。おわり：全部いっしょに同じ高さまで跳び上がる → 頭につながる（ループ）
 MATS3 = ("wood", "bamboo", "hollow"); CHL = DUR / 8   # 和音は動画1本でちょうど1周（ループでつながる）
 # ---- マス目と輪 ----
@@ -21,15 +21,16 @@ for gi in range(NG):
     for gj in range(NG):
         x, z = gi - (NG - 1) / 2, gj - (NG - 1) / 2; CELLS.append((x, z, math.hypot(x, z)))
 RMIN, RMAX = min(c[2] for c in CELLS), max(c[2] for c in CELLS)
-LV = [min(NL - 1, int((c[2] - RMIN) / (RMAX - RMIN + 1e-9) * NL)) for c in CELLS]   # 真ん中からの距離で 0 … NL−1（同じ幅の輪）
-PER = [SUBC / (NB0 + l) for l in range(NL)]; HMAX = 7.0; G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
+LV = [int(round((c[2] - RMIN) / STEP)) for c in CELLS]; NL = max(LV) + 1   # 0（真ん中）… 約40
+PER = [SUBC / (NB0 + l) for l in range(NL)]; HMAX = 7.0; G = 8 * HMAX / PER[0] ** 2
+HT = [HMAX * (p / PER[0]) ** .75 for p in PER]; GRV = [8 * h / p ** 2 for h, p in zip(HT, PER)]   # 高さの差はゆるめる（外が速すぎて止まって見えないように）
 def chord_at(t): return int(math.floor((t % DUR + 1e-6) / CHL)) % 8
-def tones(ci): tn = K.canon_tones(ci, 48, 112); return (tn * 2)[:NL]
+def tones(ci): tn = K.canon_tones(ci, 48, 112); return (tn * 4)[:NL]
 def yh(l, t):
     """床からの高さ。t=INTRO で全員が着地。その前は上から落ちてくる"""
     if t < INTRO: tau = INTRO - t; return .5 * G * tau * tau                    # 落ちてくる（全部同じ高さから）
     if t >= INTRO + CYC: tau = t - INTRO - CYC; return .5 * G * tau * (2 * OUTRO - tau)   # 跳び上がる（てっぺんで終わる＝はじめと同じ高さ）
-    ph = (t - INTRO) % PER[l]; return .5 * G * ph * (PER[l] - ph)
+    ph = (t - INTRO) % PER[l]; return .5 * GRV[l] * ph * (PER[l] - ph)
 EV = sorted((INTRO + k * PER[l], l) for l in range(NL) for k in range(int(round(CYC / PER[l])) + 1))   # 0 秒から 18 秒の手前まで（18 秒＝次の周の 0 秒）
 TE = np.array([e[0] for e in EV])
 # ---- カメラ（斜め上から） ----
@@ -100,7 +101,7 @@ def make_frame(fi):
         if cap:
             a0 = 8.85; a = int(255 * max(0, min(1, (tc - a0) / .25, (10.6 - tc) / .3)))
             T.fit_text(d, (W / 2, 1650), cap, 54, 980, (255, 226, 150, a))
-        T.fit_text(d, (W / 2, 1790), T.tr("18秒の間に、真ん中 8回、9回 … 角は 21回。ちょうど整数回はねる", "In 18 s: center 8 bounces, then 9 … corners 21"), 32, 980, (190, 178, 160, 255), bold=False)
+        T.fit_text(d, (W / 2, 1790), T.tr("18秒の間に、真ん中 8回、9回 … 角は 48回。ちょうど整数回はねる", "In 18 s: center 8 bounces, then 9 … corners 48"), 32, 980, (190, 178, 160, 255), bold=False)
     out = T.to_frame(buf, draw, grain=fi); g = 1.0   # ループするので、出だしと終わりのフェードはしない
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
@@ -108,7 +109,9 @@ def audio(path):
     """ループ用：同じ1本ぶんを3回鳴らして、2回めだけを切り出す（前の回の響きが頭に残るので、つなぎ目で音が切れない）"""
     L3 = 3 * DUR; a = T.Audio(L3, mat="wood", max_same=6, window=.012)
     for rep_ in (0, 1, 2):
-        for (t, l) in EV: m = tones(chord_at(t))[l]; a.note(t + rep_ * DUR, m, vel=.62 + .25 * (1 - l / NL), pan=.5, mat=MATS3[l % 3])
+        for (t, l) in EV:   # 音は3段ごとに1つ（全部鳴らすと多すぎる）。最初と最後の全部そろう着地は全部の声で
+            if l % 3 and abs(t - INTRO) > .01 and abs(t - INTRO - CYC) > .01: continue
+            vq = l // 3; m = tones(chord_at(t))[vq % NL]; a.note(t + rep_ * DUR, m, vel=.62 + .25 * (1 - l / NL), pan=.5, mat=MATS3[vq % 3])
     under = K.pad([(r, r + 12, f5 + 12) for (r, t3, f5) in K.CANON], CHL, L3 + .5, .035)[: int(T.SR * L3)]
     tmp = path + ".full.wav"; a.write(tmp, room=(.14, 1.1), under=under)
     import soundfile as sf
