@@ -4,8 +4,8 @@
 #     29秒の間に左から 20, 21, …, 29 回はねる → 少しずつずれて波になり、半分で1つおきにそろい、最後に全部そろう
 #   厚みを足したところ：
 #     ・和音：ジングルベル（サビ16小節）の和音。1小節ごとに進む。板の音は「今の和音の音」を低い方から順に
-#     ・旋律：上の金の玉が、5つの鐘（ド レ ミ ファ ソ）の上を、ジングルベルの旋律どおりにとびうつる。1音の長さ＝1回のとび。
-#       同じ重力なので、長い音ほど高くとぶ（高さは長さの2乗に比例）。鐘に着いた瞬間に鐘の音
+#     ・旋律：板そのものをベルに。左3枚＝今の和音の土台、残り7枚＝今の旋律の音（オクターブちがい）。どのボールが着地しても旋律の音が鳴る
+#       旋律の音が変わってから最初の着地だけ強く鳴らすので、「ジン・グル・ベー・ル」のリズムが浮かぶ（持ち主 11/29「板がジングルベル的な音階、ベル音」）
 #     ・絵：雪、赤・緑・金のボール
 #   曲：ジングルベル（J. ピアポント、1857年。パブリックドメイン）
 #   python3 tools/jinglewood.py stills ／ all（LANG_OUT=en で英語）→ output/jinglewood1_<ja|en>.mp4
@@ -35,10 +35,17 @@ BELLS = ["C", "D", "E", "F", "G"]; BMIDI = {"C": 72, "D": 74, "E": 76, "F": 77, 
 BX = {n: 200 + k * 170 for k, n in enumerate(BELLS)}; BY = 560; MHMAX = 170.0; MG = 8 * MHMAX / (4 * BT) ** 2   # 全音符のとびが 170px
 MT = []; _a = 0.0
 for n, dbeat in MEL: MT.append((INTRO + _a * BT, n, dbeat * BT)); _a += dbeat
+SOL = ["ド", "ド#", "レ", "レ#", "ミ", "ファ", "ファ#", "ソ", "ソ#", "ラ", "ラ#", "シ"]
 NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 def chord_at(t): return min(15, int(math.floor((t - INTRO + 1e-6) / CHL))) if t >= INTRO - 1e-6 else 0
-def tones(ci):
-    pcs = {m % 12 for m in CH[PROG[ci]]}; return [m for m in range(48, 110) if m % 12 in pcs][:NB]   # 低い方から10音
+def mel_at(t):
+    k = max(0, int(np.searchsorted([m[0] for m in MT], t + 1e-6, "right")) - 1); return k, BMIDI[MT[k][1]]
+def tones_t(t):
+    """板の高さ（持ち主 11/29「板がジングルベル的な音階、ベル音」）：左3枚＝今の和音の土台、残り7枚＝今の旋律の音をオクターブちがいで"""
+    ci = chord_at(t); r = CH[PROG[ci]]; k, m = mel_at(max(t, INTRO))
+    base = [r[0] - 12 if r[0] >= 48 else r[0], r[2] if len(r) > 2 else r[1], r[0] + 12]
+    return base + [m - 24, m - 12, m - 12, m, m, m + 12, m + 12]
+def tones(ci): return tones_t(INTRO + ci * CHL)
 def col(i): return [(226, 72, 72), (70, 170, 96), (238, 196, 90)][i % 3]   # 赤・緑・金
 def ypos(i, t):
     """板の上からの高さ。t=INTRO で全員が着地。その前は、上から落ちてくる"""
@@ -79,7 +86,7 @@ def squash(sp, k):
     return cv2.resize(sp, (nw, nh), interpolation=cv2.INTER_LINEAR)
 
 def make_frame(fi):
-    t = fi / FPS; buf = BG.copy(); ci = chord_at(t); tn = tones(ci)
+    t = fi / FPS; buf = BG.copy(); ci = chord_at(t); tn = tones_t(t)
     for i in range(NB):                                                # 柱（はねる高さ）
         x = XL + (i + .5) * DX; pl = PILLAR[i]; T.paste(buf, pl, int(x - pl.shape[1] / 2), int(PADY - pl.shape[0]), .26)
     nland = int(np.searchsorted(TE, t, "right")); ST = []
@@ -99,18 +106,6 @@ def make_frame(fi):
         sp = SPR[i] if k > .995 else squash(SPR[i], k); yc = PADY + dip - y - sp.shape[0] / 2 + 4
         T.add_glow(buf, GLS, x, PADY + dip - y - RB, col(i), .10)
         T.blit(buf, sp, x, yc)
-    for n in BELLS:                                                    # 鐘（金）。鳴ったばかりの鐘は光ってゆれる
-        lt = max([tm for tm, nn, du in MT if nn == n and tm <= t] + [-9]); e_ = t - lt; sw = 5 * math.exp(-e_ / .35) * math.sin(e_ * 18) if e_ < 1.5 else 0
-        T.add_glow(buf, GL, BX[n], BY, (255, 210, 120), .5 * math.exp(-e_ / .3) if e_ < 1.5 else 0)
-        bx = BX[n] + sw; cv2.ellipse(buf, (int(bx), BY - 6), (34, 30), 0, 180, 360, (.86, .68, .26), -1, cv2.LINE_AA)
-        pts_ = np.array([[bx - 34, BY - 6], [bx - 44, BY + 26], [bx + 44, BY + 26], [bx + 34, BY - 6]], np.int32); cv2.fillPoly(buf, [pts_], (.86, .68, .26), cv2.LINE_AA)
-        cv2.circle(buf, (int(bx), BY + 30), 9, (.62, .45, .16), -1, cv2.LINE_AA); cv2.ellipse(buf, (int(bx - 12), BY - 12), (8, 16), 20, 0, 360, (1, .9, .6), -1, cv2.LINE_AA)
-    k_ = max(0, int(np.searchsorted([m[0] for m in MT], t, "right")) - 1)   # 旋律の玉：いまの音の鐘から、次の音の鐘へとぶ
-    if t < INTRO: mx, my = BX["E"], BY - 52 - MHMAX * (1 - t / INTRO)
-    else:
-        t0, n0, du = MT[k_]; n1 = MT[k_ + 1][1] if k_ + 1 < len(MT) else n0; u = min(1.0, (t - t0) / du)
-        mx = BX[n0] + (BX[n1] - BX[n0]) * u; my = BY - 52 - .5 * MG * (t - t0) * (du - (t - t0)) if t - t0 < du else BY - 52
-    T.add_glow(buf, GLS, mx, my, (255, 220, 140), .4); cv2.circle(buf, (int(mx), int(my)), 20, (1.0, .84, .4), -1, cv2.LINE_AA); cv2.circle(buf, (int(mx - 6), int(my - 6)), 6, (1, 1, .9), -1, cv2.LINE_AA)
     sx = (SNOW[:, 0] + 30 * np.sin(t * .6 + SNOW[:, 2])) % W; sy = (SNOW[:, 1] + t * SNOW[:, 3]) % H   # 雪
     for x_, y_, r_ in zip(sx, sy, SNOW[:, 4]): cv2.circle(buf, (int(x_), int(y_)), int(r_), (.92, .94, 1.0), -1, cv2.LINE_AA)
     def draw(d):
@@ -119,9 +114,11 @@ def make_frame(fi):
         T.fit_text(d, (W / 2, 252), T.tr("落ちるボールで鳴らすと？", "played by falling balls?"), 66, 840, INK)
         
         for i in range(NB):
-            x = XL + (i + .5) * DX; d.text((x, PADY + 80), NOTE[tn[i] % 12], font=f_note, fill=(236, 226, 210, 255), anchor="mm")
+            x = XL + (i + .5) * DX; d.text((x, PADY + 80), T.tr(SOL[tn[i] % 12], NOTE[tn[i] % 12]), font=f_note, fill=(236, 226, 210, 255), anchor="mm")
         if t >= INTRO: d.text((W / 2, PADY + 156), T.tr(f"いまの和音  {PROG[ci]}", f"Now: {PROG[ci]}"), font=T.fnt(38, False), fill=(214, 200, 180, 255), anchor="mm")
-        for n in BELLS: d.text((BX[n], BY + 66), T.tr({"C": "ド", "D": "レ", "E": "ミ", "F": "ファ", "G": "ソ"}[n], n), font=T.fnt(30), fill=(236, 214, 150, 255), anchor="mm")
+        k_, m_ = mel_at(max(t, INTRO)); lyr = T.tr(["ジン", "グル", "ベル", "ジン", "グル", "ベル", "すず", "が", "なる", "", ""][k_ % 11] if False else "", "")
+        d.text((W / 2, 430), T.tr("いまの旋律の音", "Melody note now"), font=T.fnt(34, False), fill=(214, 200, 180, 255), anchor="mm")
+        d.text((W / 2, 510), T.tr(SOL[m_ % 12], NOTE[m_ % 12]), font=T.fnt(96), fill=(255, 220, 140, 255), anchor="mm")
         cap = None; tc = t - INTRO
         if CYC / 2 - .3 <= tc < CYC / 2 + 1.4: cap = T.tr("1つおきに、そろった", "Every other ball lines up")
         if tc >= CYC - .15: cap = T.tr(f"{CYC:.0f}秒後、全部そろった", f"{CYC:.0f} seconds later, all together again")
@@ -133,15 +130,19 @@ def make_frame(fi):
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
 def audio(path):
-    a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
-    for (t, i) in EV:
-        m = tones(chord_at(t))[i]; a.note(t, m, vel=.62 + .25 * (1 - i / NB), pan=.15 + .7 * i / (NB - 1), mat=MATS3[i % 3])
-    under = K.pad([tuple(m + 12 for m in CH[c][:3]) for c in PROG], CHL, DUR + .5, .030)
-    under = np.concatenate([np.zeros(int(T.SR * INTRO), np.float32), under])[: int(T.SR * DUR)]
-    for tm, n, du in MT:                                                # 旋律：鐘の音（玉が鐘に着いた瞬間＝その音の頭）
-        x = K.bell(BMIDI[n], .9) * .55; a_ = int(tm * T.SR); k = min(len(x), len(under) - a_); under[a_:a_ + k] += x[:k]
-    x = K.bell(BMIDI["C"] - 12, .9) * .5; a_ = int((INTRO + CYC) * T.SR); k = min(len(x), len(under) - a_); under[a_:a_ + k] += x[:k]   # 最後の着地に、低いドの鐘
-    return a.write(path, room=(.14, 1.1), under=under)
+    N_ = int(T.SR * DUR); st = np.zeros((N_, 2), np.float32); last_k = -1
+    for (t, i) in EV:                                                   # 板＝ベル。旋律の音が変わってから最初の着地だけ強く（リズムが浮かぶ）
+        tn = tones_t(t); m = tn[i]; k, _ = mel_at(max(t, INTRO)); acc = (k != last_k and i >= 3 and t >= INTRO - .01)
+        if acc: last_k = k
+        vel = (1.0 if acc else .30) if i >= 3 else .42; x = K.bell(m, min(1, vel)) * vel; pan = .15 + .7 * i / (NB - 1)
+        a_ = int(t * T.SR); kk = min(len(x), N_ - a_); st[a_:a_ + kk, 0] += x[:kk] * math.cos(pan * math.pi / 2); st[a_:a_ + kk, 1] += x[:kk] * math.sin(pan * math.pi / 2)
+        w = K.knock(m - 12 if m > 60 else m, .3, "wood", i % 7) * .10; kk = min(len(w), N_ - a_); st[a_:a_ + kk] += w[:kk, None]   # 板に当たった小さな木の音
+    under = K.pad([tuple(m + 12 for m in CH[c][:3]) for c in PROG], CHL, DUR + .5, .022)
+    under = np.concatenate([np.zeros(int(T.SR * INTRO), np.float32), under])[:N_]; st += under[:, None]
+    st = K.room(st, .16, 1.4); tt = np.arange(N_) / T.SR; st *= (np.minimum(1, tt / .05) * np.minimum(1, (DUR - tt) / .5))[:, None]
+    act = np.abs(st).max(1) > 1e-4; rms = float(np.sqrt((st[act] ** 2).mean())); st = np.tanh(st / rms * .15 * 1.2) / 1.2
+    import wave
+    with wave.open(path, "wb") as w_: w_.setnchannels(2); w_.setsampwidth(2); w_.setframerate(T.SR); w_.writeframes((st * 32767).astype(np.int16).tobytes())
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_jinglewood", exist_ok=True)
