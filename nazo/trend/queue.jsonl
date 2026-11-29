@@ -1,2 +1,0 @@
-{"id": "fibbeat1_ja", "kit": "nazo/manual/fibbeat/fibbeat1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/fibbeat.py all", "shown": "2026-11-29", "after": "2026-11-29T11:40:00Z"}
-{"id": "fibbeat1_en", "kit": "nazo/manual/fibbeat/fibbeat1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/fibbeat.py all", "shown": "2026-11-29", "after": "2026-11-29T11:40:00Z"}
