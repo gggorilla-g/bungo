@@ -12,7 +12,7 @@ import trendkit as T
 import kalimba as K
 
 W, H, FPS = T.W, T.H, T.FPS
-NG, NL, CYC, INTRO, OUTRO = 30, 14, 18.0, 1.25, 1.25; NB0 = 4; SUBC = 9.0   # 30×30、輪14段階。9秒の間に 真ん中 4回 … 角 17回 → 9秒ごとに全部そろう＝曲1周（18秒）で2回（持ち主 11/29「一回の音楽で二回揃いたい」「ループできるように」）
+NG, NL, CYC, INTRO, OUTRO = 30, 14, 18.0, 1.25, 1.25; NB0 = 8; SUBC = 18.0   # 30×30、輪14段階。9秒の間に 真ん中 4回 … 角 17回 → 18秒で全部そろう（持ち主 11/29「二回揃うのなしで」→ 1回に戻す。ループは残す）
 DUR = INTRO + CYC + OUTRO; NF = int(round(DUR * FPS))   # はじめ：高い所から全部いっしょに落ちる（INTRO 秒）。おわり：全部いっしょに同じ高さまで跳び上がる → 頭につながる（ループ）
 MATS3 = ("wood", "bamboo", "hollow"); CHL = DUR / 8   # 和音は動画1本でちょうど1周（ループでつながる）
 # ---- マス目と輪 ----
@@ -95,13 +95,12 @@ def make_frame(fi):
     def draw(d):
         INK = (246, 238, 226, 255)
         T.fit_text(d, (W / 2, 168), T.tr("900個のボールを、カノン進行で", "900 balls, Pachelbel's Canon chords"), 64, 980, (255, 214, 128, 255))
-        T.fit_text(d, (W / 2, 250), T.tr("9秒ごとに、全部そろう？", "Do they ALL line up every 9 s?"), 64, 980, INK)
+        T.fit_text(d, (W / 2, 250), T.tr("18秒後、全部そろう？", "Do they ALL line up at 18 s?"), 64, 980, INK)
         cap = None; tc = t - INTRO
-        if 8.85 <= tc < 10.6: cap = T.tr("9秒で、全部そろった", "9 seconds: all together")
         if cap:
             a0 = 8.85; a = int(255 * max(0, min(1, (tc - a0) / .25, (10.6 - tc) / .3)))
             T.fit_text(d, (W / 2, 1650), cap, 54, 980, (255, 226, 150, a))
-        T.fit_text(d, (W / 2, 1790), T.tr("9秒の間に、真ん中 4回、5回 … 角は 17回。ちょうど整数回はねる", "In 9 s: center 4 bounces, then 5 … corners 17"), 32, 980, (190, 178, 160, 255), bold=False)
+        T.fit_text(d, (W / 2, 1790), T.tr("18秒の間に、真ん中 8回、9回 … 角は 21回。ちょうど整数回はねる", "In 18 s: center 8 bounces, then 9 … corners 21"), 32, 980, (190, 178, 160, 255), bold=False)
     out = T.to_frame(buf, draw, grain=fi); g = 1.0   # ループするので、出だしと終わりのフェードはしない
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
