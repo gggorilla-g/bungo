@@ -187,7 +187,7 @@ class Sim:
                     rg = self.sp.get("ring")   # 打音に、音の高さがはっきり聞こえる澄んだ響き（基音＋2倍音、ゆっくり消える）を足す。旋律が聞こえ、音量も尖らずに出る
                     if rg:
                         L_ = int(SR * 1.6); tt_ = np.arange(L_) / SR; fq = mtof(int(round(m)))
-                        ring = (np.sin(2 * np.pi * fq * tt_) * np.exp(-tt_ * 6.0) + .35 * np.sin(2 * np.pi * 2 * fq * tt_) * np.exp(-tt_ * 9)) * np.minimum(1, tt_ / .003)
+                        ring = (np.sin(2 * np.pi * fq * tt_) * np.exp(-tt_ * 9.0) + .35 * np.sin(2 * np.pi * 2 * fq * tt_) * np.exp(-tt_ * 14)) * np.minimum(1, tt_ / .003)
                         kn = np.pad(kn, (0, max(0, L_ - len(kn)))); kn[:L_] += ring * np.abs(kn).max() * rg
                     cache[k2] = kn
                 return cache[k2]
