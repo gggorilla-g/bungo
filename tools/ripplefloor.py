@@ -12,7 +12,7 @@ import trendkit as T
 import kalimba as K
 
 W, H, FPS = T.W, T.H, T.FPS
-NG, NL, CYC, INTRO, OUTRO = 20, 12, 18.0, .9, 2.8; NB0 = 8   # 14×14、輪は10段階。真ん中 8回 … 角 17回（持ち主 11/29「もっと密度。密度があればウェーブが絵に見える」）
+NG, NL, CYC, INTRO, OUTRO = 30, 14, 18.0, .9, 2.8; NB0 = 8   # 14×14、輪は10段階。真ん中 8回 … 角 17回（持ち主 11/29「もっと密度。密度があればウェーブが絵に見える」）
 DUR = INTRO + CYC + OUTRO; NF = int(DUR * FPS)
 MATS3 = ("wood", "bamboo", "hollow"); CHL = CYC / 8
 # ---- マス目と輪 ----
@@ -22,7 +22,7 @@ for gi in range(NG):
         x, z = gi - (NG - 1) / 2, gj - (NG - 1) / 2; CELLS.append((x, z, math.hypot(x, z)))
 RMIN, RMAX = min(c[2] for c in CELLS), max(c[2] for c in CELLS)
 LV = [min(NL - 1, int((c[2] - RMIN) / (RMAX - RMIN + 1e-9) * NL)) for c in CELLS]   # 真ん中からの距離で 0 … NL−1（同じ幅の輪）
-PER = [CYC / (NB0 + l) for l in range(NL)]; HMAX = 12.5; G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
+PER = [CYC / (NB0 + l) for l in range(NL)]; HMAX = 9.5; G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
 def chord_at(t): return int(math.floor((t - INTRO + 1e-6) / CHL)) % 8 if t >= INTRO - 1e-6 else 0
 def tones(ci): tn = K.canon_tones(ci, 48, 112); return (tn * 2)[:NL]
 def yh(l, t):
@@ -33,7 +33,7 @@ def yh(l, t):
 EV = sorted((INTRO + k * PER[l], l) for l in range(NL) for k in range(int((DUR - .3 - INTRO) / PER[l]) + 1))
 TE = np.array([e[0] for e in EV])
 # ---- カメラ（斜め上から） ----
-CAMH, CAMD, FOC, CY0 = 25.0, 23.7, 1330.0, 980.0
+CAMH, CAMD, FOC, CY0 = 37.5, 35.5, 1330.0, 1000.0
 TH = math.atan2(CAMH, CAMD) * .92
 def proj(x, y, z):
     py, pz = y - CAMH, z + CAMD
@@ -94,7 +94,7 @@ def make_frame(fi):
     nland = int(np.searchsorted(TE, t, "right"))
     def draw(d):
         INK = (246, 238, 226, 255)
-        T.fit_text(d, (W / 2, 168), T.tr("400個のボールを、カノン進行で", "400 balls, Pachelbel's Canon chords"), 64, 980, (255, 214, 128, 255))
+        T.fit_text(d, (W / 2, 168), T.tr("900個のボールを、カノン進行で", "900 balls, Pachelbel's Canon chords"), 64, 980, (255, 214, 128, 255))
         T.fit_text(d, (W / 2, 250), T.tr("18秒後、全部そろう？", "Do they ALL line up at 18 s?"), 64, 980, INK)
         d.text((W / 2, 340), T.tr(f"鳴った音 {nland}", f"Notes played {nland}"), font=T.fnt(44), fill=(232, 224, 210, 255), anchor="mm")
         cap = None; tc = t - INTRO
@@ -103,7 +103,7 @@ def make_frame(fi):
         if cap:
             a0 = (INTRO + 8.7) if tc < 12 else (INTRO + CYC - .15); a = int(255 * min(1, (t - a0) / .25))
             T.fit_text(d, (W / 2, 1650), cap, 54, 980, (255, 226, 150, a))
-        T.fit_text(d, (W / 2, 1790), T.tr("真ん中から 8回、9回 … 角は 19回。18秒でちょうど整数回はねる", "Center 8 bounces, then 9 … corners 19, in exactly 18 s"), 32, 980, (190, 178, 160, 255), bold=False)
+        T.fit_text(d, (W / 2, 1790), T.tr("真ん中から 8回、9回 … 角は 21回。18秒でちょうど整数回はねる", "Center 8 bounces, then 9 … corners 21, in exactly 18 s"), 32, 980, (190, 178, 160, 255), bold=False)
     out = T.to_frame(buf, draw, grain=fi); g = min(T.sstep(0, .3, t), 1 - T.sstep(DUR - .5, DUR, t))
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
