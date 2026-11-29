@@ -89,7 +89,13 @@ def make_frame(fi):
         sx, sy, zc = proj(x, 0, z); s = FOC * RB / zc * (1.05 - .25 * min(1, y / HMAX)); al = .55 * (1 - .6 * min(1, y / HMAX))
         cv2.ellipse(sh, (int(sx), int(sy)), (max(1, int(s)), max(1, int(s * .42))), 0, 0, 360, al, -1, cv2.LINE_AA)
     buf *= (1 - cv2.GaussianBlur(sh, (0, 0), 3))[..., None]
-    # 床は光らせない（持ち主 11/30「床光らせないで、接地した玉だけ光らせる」）
+    # 床も光る（持ち主 11/30「床も光らせましょ」）：玉が近いほどタイルがほのかに明るく、着地の瞬間に少し強く光ってすぐ消える（強さは 11/30「強すぎ」を受けて弱めた値）
+    lm = np.zeros((H, W), np.float32)
+    for k, (z, x, y, l, e_, _g) in enumerate(st):
+        v = .25 * math.exp(-y / 1.0) + (.45 * math.exp(-e_ / .12) if e_ < .5 else 0)
+        if v > .02: cv2.fillConvexPoly(lm, TQ[k], float(v), cv2.LINE_AA)
+    lm = lm + cv2.GaussianBlur(lm, (0, 0), 12) * .45
+    buf[:] = 1 - (1 - buf) * (1 - np.clip(lm, 0, 1)[..., None] * GLOWC * .5)
     # ボール（奥から手前へ）
     for z, x, y, l, e_, gb_ in sorted(st, key=lambda s_: -s_[0]):
         sx, sy, zc = proj(x, y + RB, z); r = FOC * RB / zc
