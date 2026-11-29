@@ -8,6 +8,7 @@
 #       旋律の音が変わってから最初の着地だけ強く鳴らすので、「ジン・グル・ベー・ル」のリズムが浮かぶ（持ち主 11/29「板がジングルベル的な音階、ベル音」）
 #     ・絵：雪、赤・緑・金のボール
 #   曲：ジングルベル（J. ピアポント、1857年。パブリックドメイン）
+#     ・玉は5つの材質（金の鈴・ガラスのオーナメント・木の玉・竹の玉・石の玉）。見た目どおりの音で鳴る（持ち主 11/29）
 #   python3 tools/jinglewood.py stills ／ all（LANG_OUT=en で英語）→ output/jinglewood1_<ja|en>.mp4
 import math, os, sys
 import numpy as np, cv2
@@ -89,7 +90,38 @@ def bell_sprite(c):
     r = np.zeros((h * S, w * S), np.uint8); cv2.circle(r, (int(cx * S), int((cy - RB - 4) * S)), int(6 * S), 255, int(2.6 * S), cv2.LINE_AA)   # 吊り輪
     ra = cv2.resize(r, (w, h), interpolation=cv2.INTER_AREA).astype(np.float32) / 255 * (sp[..., 3] < .5)
     sp[..., :3] = sp[..., :3] * (1 - ra[..., None]) + np.array([.78, .66, .38], np.float32) * ra[..., None]; sp[..., 3] = np.maximum(sp[..., 3], ra); return sp
-SPR = [bell_sprite(col(i)) for i in range(NB)]; GL = T.glow(46); GLS = T.glow(22)
+KIND = ["bell", "glass", "wood", "bamboo", "stone"]                    # 玉ごとに材質をかえ、音も材質の音に（持ち主 11/29「球ごとにテクスチャを変える」）
+KNAME = {"bell": ("金の鈴", "gold bell"), "glass": ("ガラスの玉", "glass ornament"), "wood": ("木の玉", "wooden bead"), "bamboo": ("竹の玉", "bamboo ball"), "stone": ("石の玉", "stone ball")}
+def kind(i): return KIND[i % 5]
+def tex_sprite(k):
+    S = 4; Rr = RB * S; s_ = int(2 * Rr + 8 * S); yy, xx = np.mgrid[0:s_, 0:s_].astype(np.float32); c0 = (s_ - 1) / 2
+    X = (xx - c0) / Rr; Y = (yy - c0) / Rr; d2 = X * X + Y * Y; nz = np.sqrt(np.clip(1 - d2, 0, 1)); a = np.clip((1 - np.sqrt(d2)) * Rr + .5, 0, 1)
+    lam = np.clip(-.45 * X - .55 * Y + .70 * nz, 0, 1)                 # 光（左上から）
+    if k == "wood":                                                     # 木目：ゆがんだ縞
+        u = np.sin((Y * 7 + .8 * np.sin(X * 3.1) + .3 * np.sin(Y * 11)) * 3.2) * .5 + .5; base = np.array([.62, .40, .22]) * (.78 + .22 * u[..., None])
+        spec = .25; sh = 18
+    elif k == "bamboo":                                                 # 竹：緑に節の線
+        base = np.array([.36, .62, .30]) * (.9 + .1 * np.sin(X * 20)[..., None]); node = np.exp(-((Y - .15) / .05) ** 2) + np.exp(-((Y + .55) / .05) ** 2); base = base * (1 - .45 * node[..., None]) + np.array([.80, .84, .55]) * (.25 * node[..., None])
+        spec = .45; sh = 40
+    elif k == "stone":                                                  # 石：つやのない灰色に、細かいまだら
+        rng = np.random.default_rng(4); nzs = cv2.GaussianBlur(rng.normal(0, 1, X.shape).astype(np.float32), (0, 0), 3) * .06; base = np.array([.58, .58, .56]) * (1 + nzs[..., None] * 2)
+        spec = .06; sh = 8
+    else:
+        base = None
+    if base is None: return None
+    hv = np.array([-.3, -.4, .87]); hv /= np.linalg.norm(hv); nh = np.clip(X * hv[0] + Y * hv[1] + nz * hv[2], 0, 1)
+    rgb = base * (.38 + .62 * lam[..., None]) + spec * nh[..., None] ** sh; rgb = np.clip(rgb, 0, 1) * a[..., None]; kk = s_ // S
+    rgb = cv2.resize(rgb.astype(np.float32), (kk, kk), interpolation=cv2.INTER_AREA); a = cv2.resize(a, (kk, kk), interpolation=cv2.INTER_AREA)
+    sp = np.dstack([rgb / np.maximum(a, 1e-4)[..., None], a]).astype(np.float32)
+    P = 10; out = np.zeros((kk + P, kk, 4), np.float32); out[P:] = sp; return out
+def ornament_sprite():                                                  # ガラスのオーナメント：赤いつやの玉に、金のふたと吊り輪
+    b = T.sprite((214, 46, 58), RB); h0, w0 = b.shape[:2]; P = 10; sp = np.zeros((h0 + P, w0, 4), np.float32); sp[P:] = b; cx = w0 / 2; top = P + (h0 / 2 - RB)
+    cv2.rectangle(sp, (int(cx - 6), int(top - 3)), (int(cx + 6), int(top + 4)), (.84, .70, .36, 1.0), -1)
+    cv2.circle(sp, (int(cx), int(top - 6)), 4, (.84, .70, .36, 1.0), 2, cv2.LINE_AA); return sp
+SPR = []
+for i in range(NB):
+    k = kind(i); SPR.append(bell_sprite((236, 196, 92)) if k == "bell" else ornament_sprite() if k == "glass" else tex_sprite(k))
+GL = T.glow(46); GLS = T.glow(22)
 f_note = T.fnt(40); f_cnt = T.fnt(64); LCOL = np.array([1.0, .93, .80], np.float32)          # 線の色（生成りの糸）
 def squash(sp, k):
     """ボールを縦に k 倍（面積はそのまま）。下はしをそろえる"""
@@ -142,9 +174,8 @@ def audio(path):
     for (t, i) in EV:                                                   # 板＝ベル。旋律の音が変わってから最初の着地だけ強く（リズムが浮かぶ）
         tn = tones_t(t); m = tn[i]; k, _ = mel_at(max(t, INTRO)); acc = (k != last_k and i >= 3 and t >= INTRO - .01)
         if acc: last_k = k
-        vel = (1.0 if acc else .30) if i >= 3 else .42; x = K.bell(m, min(1, vel)) * vel; pan = .15 + .7 * i / (NB - 1)
+        vel = (1.0 if acc else .30) if i >= 3 else .42; kd = kind(i); x = (K.bell(m, min(1, vel)) if kd == "bell" else K.knock(m, min(1, vel), kd, i % 7) * 1.2) * vel; pan = .15 + .7 * i / (NB - 1)
         a_ = int(t * T.SR); kk = min(len(x), N_ - a_); st[a_:a_ + kk, 0] += x[:kk] * math.cos(pan * math.pi / 2); st[a_:a_ + kk, 1] += x[:kk] * math.sin(pan * math.pi / 2)
-        w = K.knock(m - 12 if m > 60 else m, .3, "wood", i % 7) * .10; kk = min(len(w), N_ - a_); st[a_:a_ + kk] += w[:kk, None]   # 板に当たった小さな木の音
     under = K.pad([tuple(m + 12 for m in CH[c][:3]) for c in PROG], CHL, DUR + .5, .022)
     under = np.concatenate([np.zeros(int(T.SR * INTRO), np.float32), under])[:N_]; st += under[:, None]
     st = K.room(st, .16, 1.4); tt = np.arange(N_) / T.SR; st *= (np.minimum(1, tt / .05) * np.minimum(1, (DUR - tt) / .5))[:, None]
