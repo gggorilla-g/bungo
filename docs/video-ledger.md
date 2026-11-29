@@ -868,3 +868,7 @@
 - 同じ人（きのこの山さん）が何本にもコメントしている（常連）。「何色？」などの答えを書くコメントはほとんどない
 - Studio のコメント数にはチャンネルからの返信も入る
 - 2026-11-29 長尺 yoru1（今夜の観測 第1夜・睡眠用・8分05秒・ささやき声）持ち主「いいよこれで。完全睡眠用っすね」→ 承認。キット nazo/manual/yoru/yoru1_upload.txt。サムネは Codex（jump_shisaku/thumb_yoru1）で3案作成中。上げるのは 11/29 昼（妄想の上限明けの4本のあと）、公開 11/29 22:00 JST
+- 2026-11-29 妄想 formulabeat1_ja asuk4Yci6Cg（trend の流れ。11/29 21:00 JST に公開予約、見本は 2026-11-28 に送付）
+- 2026-11-29 妄想 dropvote1_ja uKYWcskWjPs（trend の流れ。11/29 21:00 JST に公開予約、見本は 2026-11-28 に送付）
+- 2026-11-29 妄想 podfill1_ja ZYD2pgVHi0k（trend の流れ。11/29 21:00 JST に公開予約、見本は 2026-11-28 に送付）
+- 2026-11-29 朝：release で formulabeat1_ja asuk4Yci6Cg（Studio では予約でなく公開になっていた。原因未確認）・dropvote1_ja uKYWcskWjPs・podfill1_ja ZYD2pgVHi0k（21:00 予約）。持ち主「ビート系の♾️パートは数式も見せた方がいい」→ dropvote1_ja の予約を非公開に。formulabeat1_ja は公開中のため持ち主に確認中
