@@ -37,6 +37,11 @@ def tex_img(s, col):
     fig.text(.5, .5, s, ha="center", va="center", fontsize=34, color=np.array(col) / 255); buf = io.BytesIO(); fig.savefig(buf, format="png", transparent=True, dpi=100); plt.close(fig)
     im = Image.open(buf).convert("RGBA"); bb = im.getbbox(); return im.crop(bb) if bb else im
 TEXI = [tex_img(TEX[i], COL[i]) for i in range(ND)]; TEXBI = tex_img(r"$\Delta x = 1 \ \to\ \frac{1}{2} \ \to\ \frac{1}{4}$", (255, 236, 210))
+def tex_small(im, h, maxw):
+    """数式の画像の余白を切って、高さ h（幅は maxw まで）に縮める（#∞ の各層の横に小さく出す。持ち主 11/29「♾️パートは数式も見せた方がいい」）"""
+    b = im.getbbox(); im = im.crop(b) if b else im; s = min(h / im.height, maxw / im.width); im = im.resize((max(1, int(im.width * s)), max(1, int(im.height * s))), Image.LANCZOS)
+    bg = Image.new("RGBA", (im.width + 20, im.height + 12), (0, 0, 0, 0)); bg.alpha_composite(im, (10, 6)); return bg
+TEXS = [tex_small(TEXI[j], 46, 760) for j in range(ND)]
 GX0, GX1, GY = 120, 960, 900; TALL_X = (TALL - INTRO) / BT   # 横 120〜960px（スマホで左右が切れても見える範囲。持ち主 11/28「英語版見切れないように」）
 def make_bg():
     yy = np.mgrid[0:H, 0:W][0].astype(np.float32); return ((np.array([10, 8, 20], np.float32) * (1 - yy / H)[..., None] + np.array([3, 3, 8], np.float32) * (yy / H)[..., None]) / 255).astype(np.float32)
@@ -77,6 +82,8 @@ def make_frame(fi):
             if len(pts) > 1: d.line(pts, fill=c + (70,), width=11, joint="curve"); d.line(pts, fill=c + (255,), width=4, joint="curve")
             T.add_glow(buf, GS, pts[-1][0], pts[-1][1], c, .5 + .3 * pulse); d.ellipse([pts[-1][0] - 8, pts[-1][1] - 8, pts[-1][0] + 8, pts[-1][1] + 8], fill=(255, 255, 255, 255))
             d.text((GX0, yc - 96), f"#{j + 1}  " + [T.tr("左", "L"), T.tr("右", "R"), T.tr("左", "L"), T.tr("まん中", "C"), T.tr("右", "R")][j], font=T.fnt(30), fill=c + (230,), anchor="lm")   # どちらの耳から聞こえるか
+            yf = 1540 + j * 62; d.text((GX0, yf), f"#{j + 1}", font=T.fnt(34), fill=c + (235,), anchor="lm")   # 下に、5つの数式の一覧（グラフと重ねない）
+            ov.alpha_composite(TEXS[j], (GX0 + 76, int(yf - TEXS[j].height / 2)))
         buf = buf + np.float32(.08 * pulse)
         if t >= TEND: buf = buf + np.float32(.06 * math.exp(-(t - TEND) * 2.5))
         return finish(buf, ov, fi, t)

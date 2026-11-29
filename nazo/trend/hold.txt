@@ -10,3 +10,5 @@ windowrain1_ja 持ち主 11/28「雨も直進しない…」で作り直し中�
 windowrain1_en 同上
 stitch1_ja 持ち主11/28「線は保留…微妙でした」
 stitch1_en 同上
+dropvote1_ja 持ち主11/29「ビート系の♾️パートは数式も見せた方がいい」→ 予約(uKYWcskWjPs)を非公開に。数式つきで作り直し中
+formulabeat1_ja 同上（すでに公開 asuk4Yci6Cg。扱いは持ち主に確認中）

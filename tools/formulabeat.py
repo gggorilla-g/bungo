@@ -56,6 +56,11 @@ def tex_img(s, col):
     im = Image.open(buf).convert("RGBA"); bb = im.getbbox(); return im.crop(bb) if bb else im
 TEXI = [tex_img(TEX[i], COL[i]) for i in range(NS)]; TEXB = tex_img(r"$x_k=8-\frac{16}{k+2}\ \longrightarrow\ 8$", COL[7])
 
+def tex_small(im, h, maxw):
+    """数式の画像の余白を切って、高さ h（幅は maxw まで）に縮める（#∞ の各層の横に小さく出す。持ち主 11/29「♾️パートは数式も見せた方がいい」）"""
+    b = im.getbbox(); im = im.crop(b) if b else im; s = min(h / im.height, maxw / im.width); im = im.resize((max(1, int(im.width * s)), max(1, int(im.height * s))), Image.LANCZOS)
+    bg = Image.new("RGBA", (im.width + 20, im.height + 12), (0, 0, 0, 0)); bg.alpha_composite(im, (10, 6)); return bg
+TEXS = [tex_small(TEXI[j], 40, 760) for j in range(NS)]
 GX0, GX1 = 120, 960   # 横 120〜960px（スマホで左右が切れても見える範囲。持ち主 11/28「英語版見切れないように」）
 def make_bg():
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); return ((np.array([10, 10, 20], np.float32) * (1 - yy / H)[..., None] + np.array([4, 4, 10], np.float32) * (yy / H)[..., None]) / 255).astype(np.float32)
@@ -99,6 +104,10 @@ def make_frame(fi):
             yc = 470 + j * 150; d.line([(GX0, yc), (GX1, yc)], fill=(70, 74, 100, 110), width=1)
             ga = ((8 if mute else 52) + (14 + 8 * pulse) * dp) * (math.exp(-(t - TEND) * 1.4) if fin else 1.0); plot(d, buf, j, x0, x, yc, ga, 3 + 2 * dp)
             d.text((GX0, yc - 58), f"#{j + 1} " + T.tr(NAME[j][0], NAME[j][1]), font=T.fnt(24, False), fill=COL[j] + ((90 if mute else 230),), anchor="lm")
+            if TB <= t < TDROP: continue                                        # ビルドアップの間は、下の手拍子の棒を見せる（数式の一覧は隠す）
+            fm = TEXS[j]; yf = 1500 + j * 52                                   # 下に、7つの数式の一覧（持ち主 11/29「♾️パートは数式も見せた方がいい」。グラフと重ねない）
+            d.text((GX0, yf), f"#{j + 1}", font=T.fnt(30), fill=COL[j] + ((90 if mute else 235),), anchor="lm")
+            ov.alpha_composite(fm if not mute else Image.fromarray((np.asarray(fm) * np.array([1, 1, 1, .35])).astype(np.uint8)), (GX0 + 70, int(yf - fm.height / 2)))
         if TB <= t < TDROP:                                              # 2回目のビルドアップ：手拍子が8分 → 16分につまっていく（下の棒）
             xb = x - (TB - INTRO) / BT; c = COL[7]; yb0 = 1640; d.line([(GX0, yb0), (GX1, yb0)], fill=(80, 84, 110, 150), width=2)
             for k, v in enumerate(R2):
