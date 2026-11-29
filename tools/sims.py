@@ -705,6 +705,79 @@ def deepen(sp):
     sim.finish(total)
 
 
+def deepen2(sp):
+    """お椀をどんどん深くする放物線・連続版（持ち主 11/29「早い」「お椀と焦点を連続的に」）。
+    止まらない：前の玉が焦点に集まった瞬間に次の玉が上から落ち始め、空中を落ちている間にお椀と焦点がなめらかに次の形へ下がる。
+    鏡に当たる時刻は高さでズレる（深いほど長く連なる）が、焦点にはどの玉も同時に着く（道の長さ Y+f）"""
+    X, Y, v = sp.get("X", .8), sp.get("Y", 2.55), sp.get("v", 1.0)
+    fs = sp.get("fs", [.9, .5, .3, .2, .14, .1, .075]); ms = sp.get("ms", [12, 16, 24, 32, 40, 52, 64]); intro, tail = .4, 2.6
+    sim = Sim(sp, (-X - .08, -.06, X + .08, Y + .04), area=(.03, .235, .97, .885)); sim.title()
+    base = sim.bg.copy()
+    def mirror(f): return [(x, x * x / (4 * f)) for x in np.linspace(-X, X, 241)]
+    BG = {}
+    def bg_for(f):
+        key = round(math.log(f), 2)
+        if key not in BG:
+            sim.bg = base.copy(); sim.neon(mirror(f)); sim.neon([(-X, Y), (X, Y)], width=4); sim.ring((0, f), 11); BG[key] = sim.bg
+        return BG[key]
+    rounds = []; tprev = None; GAP = sp.get("gap", .8)
+    for r, (f, m) in enumerate(zip(fs, ms)):
+        depth = X * X / (4 * f); air = (Y - depth) / v
+        th0 = .8 if r == 0 else tprev + GAP   # 最初に鏡に当たる時刻：前の玉が焦点に集まってから GAP 秒後（無音を作らない）
+        t0 = th0 - air; ms0 = (tprev - .1) if r else -1; mo = .6 if r else 0   # 形は前の玉が集まる直前から .6 秒で変える（次の玉が当たる前に終わる）
+        balls = []; hits = []
+        for i in range(m // 2):
+            y1 = depth * (.04 + .96 * (i + .5) / (m // 2)); x1 = math.sqrt(4 * f * y1)
+            for side in (1, -1):
+                pts = [(side * x1, Y), (side * x1, y1), (0, f)]; cum = [0, Y - y1, Y - y1 + math.hypot(x1, f - y1)]
+                balls.append(dict(pts=pts, cum=cum, col=hsv((.62 - .55 * (i + .5) / (m // 2) * side + .04 * r) % 1), done=0))
+            hits.append(t0 + (Y - y1) / v)
+        hits.sort(); last = -9
+        for th in hits:
+            if th - last < .06: continue
+            sim.note(th, 72, .55, .5, 5); last = th
+        tf = t0 + (Y + f) / v; sim.chord(tf, [60, 67, 72], gain=.4, dec=4)
+        rounds.append(dict(t0=t0, tf=tf, f=f, f0=fs[r - 1] if r else f, mo=mo, ms0=ms0, balls=balls)); tprev = tf
+    total = tprev + tail; sim.chord(tprev - .02, [60, 64, 67, 72], gain=.5, dec=6)
+    sim.notes = [nt for nt in sim.notes if nt[0] < total - .02]
+    from PIL import Image as _I
+    for fi in range(int(total * FPS)):
+        t = fi / FPS; r = 0
+        for q, R in enumerate(rounds):
+            if t >= R["t0"]: r = q
+        R = rounds[r]; prev = rounds[r - 1] if r else None
+        rm = 0   # 鏡の形：いちばん新しく形を変え始めた回
+        for q, Rq in enumerate(rounds):
+            if q and t >= Rq["ms0"]: rm = q
+        Rm = rounds[rm]; u = 1 if Rm["mo"] == 0 else min(1, max(0, (t - Rm["ms0"]) / Rm["mo"])); u = .5 - .5 * math.cos(math.pi * u)
+        fcur = math.exp((1 - u) * math.log(Rm["f0"]) + u * math.log(Rm["f"])); sim.bg = bg_for(fcur)
+        if u < 1: sim.acc = _I.eval(sim.acc, lambda x: int(x * .93))   # 形が変わる間に、前の軌跡を薄くしていく
+        live, dots, fl, segs = [], [], [], []
+        if prev is not None:   # 前の回の玉：まだ焦点に向かっている途中なら描く
+            sp_ = (t - prev["t0"]) * v
+            for bl in prev["balls"]:
+                if 0 <= sp_ < bl["cum"][-1]:
+                    k = 0 if sp_ < bl["cum"][1] else 1; pnt = lerp(bl["pts"][k], bl["pts"][k + 1], (sp_ - bl["cum"][k]) / (bl["cum"][k + 1] - bl["cum"][k]))
+                    dots.append((pnt, bl["col"], 4.5)); live.append((bl["pts"][k], pnt, dim(bl["col"], .85), 1.4))
+                    if k == 1: live.append((bl["pts"][0], bl["pts"][1], dim(bl["col"], .3), 1.0))
+        if prev is not None and 0 <= t - prev["tf"] < .8:   # 前の回の玉：焦点（前の位置）で光って消える
+            e = t - prev["tf"]; fl.append(((0, prev["f"]), 14 + 90 * e, dim((255, 236, 170), max(0, 1 - e / .8)), 4))
+        s = (t - R["t0"]) * v; n = len(R["balls"]); lw = max(1.2, 2.4 * min(1, 6 / math.sqrt(n))); br = .36 * min(1, 4 / math.sqrt(n))
+        for bl in R["balls"]:
+            cum, pts = bl["cum"], bl["pts"]; sc = min(max(0, s), cum[-1])
+            while bl["done"] < 2 and cum[bl["done"] + 1] <= sc: segs.append((pts[bl["done"]], pts[bl["done"] + 1], dim(bl["col"], br))); bl["done"] += 1
+            k = bl["done"]
+            if k >= 2: continue
+            pnt = lerp(pts[k], pts[k + 1], (sc - cum[k]) / (cum[k + 1] - cum[k])); live.append((pts[k], pnt, dim(bl["col"], .85), lw)); dots.append((pnt, bl["col"], 6 if n <= 24 else 4.5))
+            e = (sc - cum[k]) / v
+            if k == 1 and e < .25: fl.append((pts[k], 7 + e * 50, dim(bl["col"], 1 - e / .3), 2))
+        if r == len(rounds) - 1 and t >= R["tf"]:
+            e = t - R["tf"]; fl.append(((0, R["f"]), 14 + 110 * min(e, .6), dim((255, 236, 170), max(0, 1 - e / .8)), 4)); dots.append(((0, R["f"]), (255, 240, 200), 7 + 6 * math.exp(-e * 2)))
+        sim.commit(segs, width=1.7)
+        sim.frame(t, live, dots, (sp.get("count_label", "ボール："), f"{n:,}"), fl)
+    sim.finish(total)
+
+
 def koch(sp):
     """三角形のふちをボールが1周するたびに、通った辺の真ん中1/3を外へ折り曲げて、ふちを4/3倍にする（コッホ曲線）。
     6段まで。ふちの長さは 3, 4, 5.33, 7.11 … と増え続けるが、面積は最初の三角形の1.6倍を超えない"""
@@ -4268,7 +4341,7 @@ def merge2(sp):
     sim.finish(total)
 
 
-KINDS = {"merge2": merge2, "pendcone": pendcone, "radwave": radwave, "ringsong": ringsong, "whisper": whisper, "picollide": picollide, "metronomes": metronomes, "spiro2": spiro2, "slinky3d": slinky3d, "fifths": fifths, "slinky": slinky, "chordballs": chordballs, "canonstairs": canonstairs, "koch2": koch2, "polywheel": polywheel, "circlefill": circlefill, "dots45": dots45, "spiralglass": spiralglass, "dominoes2": dominoes2, "hearts2": hearts2, "cupcaustic": cupcaustic, "dominoes": dominoes, "merge": merge, "hearts": hearts, "bricks": bricks, "pendwave3d": pendwave3d, "spiro": spiro, "lens": lens, "mirascope": mirascope, "relay": relay, "relay2": relay2, "relay3": relay3, "deepen": deepen, "koch": koch, "pendwave": pendwave, "orbits": orbits, "phyllo": phyllo, "zoomsalt": zoomsalt, "layers": layers, "pixels": pixels, "sortviz": sortviz, "polyfocus": polyfocus, "heliostat": heliostat, "dragon": dragon, "rhythm": rhythm, "lissatable": lissatable, "plotter": plotter, "threebody": threebody, "pendswing": pendswing, "golden": golden, "piphase": piphase, "maurer": maurer, "harmono": harmono, "spiropens": spiropens, "star": star, "throw": throw, "tusi": tusi, "chain": chain, "basket": basket, "koch": koch, "cycloid": cycloid, "pendulums": pendulums, "lissajous": lissajous, "corner": corner, "sunflower": sunflower, "ulam": ulam, "parabola": parabola, "rings": rings, "venus": venus, "cardioid": cardioid, "mirrors2": mirrors2, "picount": picount}
+KINDS = {"merge2": merge2, "pendcone": pendcone, "radwave": radwave, "ringsong": ringsong, "whisper": whisper, "picollide": picollide, "metronomes": metronomes, "spiro2": spiro2, "slinky3d": slinky3d, "fifths": fifths, "slinky": slinky, "chordballs": chordballs, "canonstairs": canonstairs, "koch2": koch2, "polywheel": polywheel, "circlefill": circlefill, "dots45": dots45, "spiralglass": spiralglass, "dominoes2": dominoes2, "hearts2": hearts2, "cupcaustic": cupcaustic, "dominoes": dominoes, "merge": merge, "hearts": hearts, "bricks": bricks, "pendwave3d": pendwave3d, "spiro": spiro, "lens": lens, "mirascope": mirascope, "relay": relay, "relay2": relay2, "relay3": relay3, "deepen": deepen, "deepen2": deepen2, "koch": koch, "pendwave": pendwave, "orbits": orbits, "phyllo": phyllo, "zoomsalt": zoomsalt, "layers": layers, "pixels": pixels, "sortviz": sortviz, "polyfocus": polyfocus, "heliostat": heliostat, "dragon": dragon, "rhythm": rhythm, "lissatable": lissatable, "plotter": plotter, "threebody": threebody, "pendswing": pendswing, "golden": golden, "piphase": piphase, "maurer": maurer, "harmono": harmono, "spiropens": spiropens, "star": star, "throw": throw, "tusi": tusi, "chain": chain, "basket": basket, "koch": koch, "cycloid": cycloid, "pendulums": pendulums, "lissajous": lissajous, "corner": corner, "sunflower": sunflower, "ulam": ulam, "parabola": parabola, "rings": rings, "venus": venus, "cardioid": cardioid, "mirrors2": mirrors2, "picount": picount}
 
 if __name__ == "__main__":
     sp = json.load(open(sys.argv[1], encoding="utf-8")); KINDS[sp["kind"]](sp); kit(sp)
