@@ -1,0 +1,19 @@
+【タイトル】
+Deeper and Deeper Bowl. Do ALL Balls Still Cross One Point? (Pachelbel's Canon) #shorts #physics #satisfying
+
+【説明】
+Balls drop straight down into a parabola-shaped bowl at the same moment. After one bounce, every ball passes through the same point: the focus.
+Each round the bowl gets deeper. The deeper the bowl, the more the wall hits spread out in time, so the notes run longer. Still, every ball reaches the focus at exactly the same moment.
+
+How it works:
+- A parabola sends every line that comes in parallel to its axis through the focus. Satellite dishes use the same trick.
+- From the top line to the focus, every ball travels the same distance, so they all arrive together.
+- After the focus, each ball bounces off the other side and goes straight back up. On the way back, the low hits come first.
+- There is no gravity here. The balls move like light reflecting off a mirror.
+
+Sound: a hard ball striking a bamboo bar, synthesized in code. A note plays only when a ball hits the mirror or the top line.
+Music: Pachelbel's Canon (public domain), melody and chords
+Simulation, sound and animation: original (made with Python)
+
+【タグ】
+parabola, focus, canon, physics, math, satisfying, relaxing, simulation, shorts
