@@ -78,7 +78,18 @@ def make_bg():
 BG = make_bg(); _r = np.random.default_rng(5); SNOW = np.stack([_r.uniform(0, W, 140), _r.uniform(0, H, 140), _r.uniform(0, 6.3, 140), _r.uniform(30, 90, 140), _r.choice([1, 2, 2, 3], 140)], 1)
 PILLAR = [board(int(DX) - 30, int(HT[i]), 40 + i, (np.array([.80, .62, .42], np.float32), np.array([.64, .45, .28], np.float32)), vertical=True) for i in range(NB)]
 PAD = [board(int(DX) - 14, 34, 60 + i) for i in range(NB)]
-SPR = [T.sprite(col(i), RB) for i in range(NB)]; GL = T.glow(46); GLS = T.glow(22)
+def bell_sprite(c):
+    """鈴（ジングルベルの鈴）に見える玉：つやのある玉に、下の切れ目と両はしの丸い穴、上に小さな吊り輪（持ち主 11/29「ボール自体のテクスチャを変えて、なる音質を変える」）"""
+    b = T.sprite(c, RB); h0, w0 = b.shape[:2]; P = 10; sp = np.zeros((h0 + P, w0, 4), np.float32); sp[P:] = b; h, w = sp.shape[:2]; cx, cy = w / 2, P + h0 / 2; S = 4
+    m = np.zeros((h * S, w * S), np.uint8); y = int((cy + RB * .46) * S)
+    cv2.line(m, (int((cx - RB * .56) * S), y), (int((cx + RB * .56) * S), y), 255, int(RB * .13 * S), cv2.LINE_AA)
+    for sx in (-1, 1): cv2.circle(m, (int((cx + sx * RB * .58) * S), y), int(RB * .17 * S), 255, -1, cv2.LINE_AA)
+    k = cv2.resize(m, (w, h), interpolation=cv2.INTER_AREA).astype(np.float32) / 255 * (sp[..., 3] > .5)
+    sp[..., :3] = sp[..., :3] * (1 - .85 * k[..., None])
+    r = np.zeros((h * S, w * S), np.uint8); cv2.circle(r, (int(cx * S), int((cy - RB - 4) * S)), int(6 * S), 255, int(2.6 * S), cv2.LINE_AA)   # 吊り輪
+    ra = cv2.resize(r, (w, h), interpolation=cv2.INTER_AREA).astype(np.float32) / 255 * (sp[..., 3] < .5)
+    sp[..., :3] = sp[..., :3] * (1 - ra[..., None]) + np.array([.78, .66, .38], np.float32) * ra[..., None]; sp[..., 3] = np.maximum(sp[..., 3], ra); return sp
+SPR = [bell_sprite(col(i)) for i in range(NB)]; GL = T.glow(46); GLS = T.glow(22)
 f_note = T.fnt(40); f_cnt = T.fnt(64); LCOL = np.array([1.0, .93, .80], np.float32)          # 線の色（生成りの糸）
 def squash(sp, k):
     """ボールを縦に k 倍（面積はそのまま）。下はしをそろえる"""
@@ -114,11 +125,8 @@ def make_frame(fi):
         T.fit_text(d, (W / 2, 252), T.tr("落ちるボールで鳴らすと？", "played by falling balls?"), 66, 840, INK)
         
         for i in range(NB):
-            x = XL + (i + .5) * DX; d.text((x, PADY + 80), T.tr(SOL[tn[i] % 12], NOTE[tn[i] % 12]), font=f_note, fill=(236, 226, 210, 255), anchor="mm")
-        if t >= INTRO: d.text((W / 2, PADY + 156), T.tr(f"いまの和音  {PROG[ci]}", f"Now: {PROG[ci]}"), font=T.fnt(38, False), fill=(214, 200, 180, 255), anchor="mm")
-        k_, m_ = mel_at(max(t, INTRO)); lyr = T.tr(["ジン", "グル", "ベル", "ジン", "グル", "ベル", "すず", "が", "なる", "", ""][k_ % 11] if False else "", "")
-        d.text((W / 2, 430), T.tr("いまの旋律の音", "Melody note now"), font=T.fnt(34, False), fill=(214, 200, 180, 255), anchor="mm")
-        d.text((W / 2, 510), T.tr(SOL[m_ % 12], NOTE[m_ % 12]), font=T.fnt(96), fill=(255, 220, 140, 255), anchor="mm")
+            pass   # 板の下の音名は出さない（持ち主 11/29「板の下の音階はなくして」）
+
         cap = None; tc = t - INTRO
         if CYC / 2 - .3 <= tc < CYC / 2 + 1.4: cap = T.tr("1つおきに、そろった", "Every other ball lines up")
         if tc >= CYC - .15: cap = T.tr(f"{CYC:.0f}秒後、全部そろった", f"{CYC:.0f} seconds later, all together again")
