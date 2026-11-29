@@ -100,7 +100,7 @@ def make_frame(i):
         if Rq is R[-1] and e >= 0: T.add_glow(buf, T.glow(30), *px((0, Rq["f"])), Rq["col"], .45)
     nshow = len(R[0]["balls"])
     for Rq in R:
-        if Rq["t0"] <= t <= Rq["tend"] + .25:
+        if Rq["t0"] <= t <= (Rq["tend"] + .25 if Rq is not R[-1] else DUR):   # 最後の回は、焦点に集まったまま最後まで見せる
             nshow = len(Rq["balls"])
             for b in Rq["balls"]: x_, y_ = pos(b, (t - Rq["t0"]) * V); T.blit(buf, SPR[Rq["col"]], x_, y_)
     def draw(d):
