@@ -1,0 +1,16 @@
+{
+ "id": "deepen1_ja",
+ "kind": "deepen",
+ "mat": "hollow",
+ "melody": "canon",
+ "style": "big",
+ "mark": "妄想科学",
+ "bloom": 1.15,
+ "title": [
+  "{お椀}をどんどん深くしても",
+  "[全部]、同じ点を通る？"
+ ],
+ "count_label": "ボール：",
+ "ring": 0.55,
+ "lufs": -17
+}

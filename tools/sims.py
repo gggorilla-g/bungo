@@ -641,6 +641,70 @@ def relay3(sp):
     sim.finish(total)
 
 
+def deepen(sp):
+    """お椀をどんどん深くする放物線（持ち主 11/29「斜面でズレるのがみそ」「同時に当たる個数が少ないとつまらない」）。
+    上の線から同時にまっすぐ落とすと、鏡に当たる時刻は高さでズレる（深いお椀ほど大きくズレて、音が長く連なる）。
+    それでも焦点には、どのボールも同時に着く（上の線→鏡→焦点の道の長さは Y+f で同じ）。焦点を過ぎて反対側の鏡で跳ね返ると、まっすぐ上に戻る（当たる順番は逆）。
+    回ごとに焦点距離 f を小さく（お椀を深く）、ボールを多く"""
+    X, Y, v = sp.get("X", .8), sp.get("Y", 2.15), sp.get("v", 1.5); fs = sp.get("fs", [1.0, .4, .2, .12, .08]); ms = sp.get("ms", [16, 24, 32, 48, 64])
+    MORPH = sp.get("morph", .7); intro, tail = .5, 2.4
+    sim = Sim(sp, (-X - .08, -.06, X + .08, Y + .04), area=(.03, .235, .97, .885)); sim.title()
+    base = sim.bg.copy(); bgs = []
+    def mirror(f): return [(x, x * x / (4 * f)) for x in np.linspace(-X, X, 241)]
+    for f in fs:
+        sim.bg = base.copy(); sim.neon(mirror(f)); sim.neon([(-X, Y), (X, Y)], width=4); sim.ring((0, f), 11); bgs.append(sim.bg)
+    rounds = []; t0 = intro
+    for r, (f, m) in enumerate(zip(fs, ms)):
+        depth = X * X / (4 * f); y_lo = depth * .04; T = (Y + f) / v + sp.get("hold", .6); balls = []; hits = []
+        for i in range(m // 2):
+            y1 = y_lo + (depth - y_lo) * (i + .5) / (m // 2); x1 = math.sqrt(4 * f * y1)   # 当たる高さを等間隔に（＝当たる時刻が等間隔）
+            for side in (1, -1):
+                xa = side * x1
+                pts = [(xa, Y), (xa, y1), (0, f)]   # 焦点で集まって止まる（全部同時）
+                cum = [0.0]
+                for j in range(1, 3): cum.append(cum[-1] + math.dist(pts[j - 1], pts[j]))
+                balls.append(dict(pts=pts, cum=cum, col=hsv((.62 - .55 * (i + .5) / (m // 2) * (1 if side > 0 else -1)) % 1), done=0))
+            hits.append(t0 + (Y - y1) / v)
+        hits.sort(); last = -9
+        for th in hits:
+            if th - last < .05: continue
+            sim.note(th, 72, .55, .5, 5); last = th
+        sim.chord(t0 + (Y + f) / v, [60, 67, 72], gain=.4, dec=4)   # 焦点：全部そろう
+        rounds.append(dict(t0=t0, T=T, f=f, balls=balls)); t0 += T + (MORPH if r < len(fs) - 1 else 0)
+    total = t0 + tail; sim.chord(t0 - .02, [60, 64, 67, 72], gain=.5, dec=6)
+    sim.notes = [nt for nt in sim.notes if nt[0] < total - .02]
+    from PIL import Image as _I
+    cur = -1
+    for fi in range(int(total * FPS)):
+        t = fi / FPS; r = 0
+        for q, R in enumerate(rounds):
+            if t >= R["t0"]: r = q
+        R = rounds[r]; s = (t - R["t0"]) * v; live, dots, fl, segs = [], [], [], []; morph = None
+        if t > R["t0"] + R["T"] and r < len(rounds) - 1: morph = min(1, (t - R["t0"] - R["T"]) / MORPH)
+        if morph is None and cur != r:   # 新しい回：鏡を描きかえ、前の軌跡を消す
+            sim.bg = bgs[r]; sim.acc = _I.new("RGB", sim.acc.size); cur = r
+        if morph is not None:
+            u = .5 - .5 * math.cos(math.pi * morph); fm = 1 / ((1 - u) / R["f"] + u / rounds[r + 1]["f"])
+            sim.bg = base; cur = -1; sim.acc = _I.eval(sim.acc, lambda x: int(x * .88))
+            pm = mirror(fm); live += [(pm[j], pm[j + 1], (150, 235, 255), 7) for j in range(len(pm) - 1)]; live += [((-X, Y), (X, Y), (150, 235, 255), 4)]
+            sim.frame(t, live, [], (sp.get("count_label", "ボール："), f"{len(rounds[r + 1]['balls']):,}")); continue
+        n = len(R["balls"]); lw = max(1.2, 2.4 * min(1, 6 / math.sqrt(n))); br = .36 * min(1, 4 / math.sqrt(n))
+        for bl in R["balls"]:
+            cum, pts = bl["cum"], bl["pts"]; sc = min(max(0, s), cum[-1])
+            while bl["done"] < 2 and cum[bl["done"] + 1] <= sc: segs.append((pts[bl["done"]], pts[bl["done"] + 1], dim(bl["col"], br))); bl["done"] += 1
+            k = bl["done"]
+            if k >= 2: continue
+            pnt = lerp(pts[k], pts[k + 1], (sc - cum[k]) / (cum[k + 1] - cum[k])); live.append((pts[k], pnt, dim(bl["col"], .85), lw)); dots.append((pnt, bl["col"], 6 if n <= 24 else 4.5))
+            e = (sc - cum[k]) / v
+            if k == 1 and e < .22: fl.append((pts[k], 7 + e * 55, dim(bl["col"], 1 - e / .26), 2))
+        e = t - (R["t0"] + (Y + R["f"]) / v)
+        if 0 <= e < .5: fl.append(((0, R["f"]), 14 + 90 * e, dim((255, 236, 170), 1 - e / .62), 4))
+        if e >= 0: dots.append(((0, R["f"]), (255, 240, 200), 7 + 5 * math.exp(-e * 3)))   # 集まった玉
+        sim.commit(segs, width=1.7)
+        sim.frame(t, live, dots, (sp.get("count_label", "ボール："), f"{n:,}"), fl)
+    sim.finish(total)
+
+
 def koch(sp):
     """三角形のふちをボールが1周するたびに、通った辺の真ん中1/3を外へ折り曲げて、ふちを4/3倍にする（コッホ曲線）。
     6段まで。ふちの長さは 3, 4, 5.33, 7.11 … と増え続けるが、面積は最初の三角形の1.6倍を超えない"""
@@ -4204,7 +4268,7 @@ def merge2(sp):
     sim.finish(total)
 
 
-KINDS = {"merge2": merge2, "pendcone": pendcone, "radwave": radwave, "ringsong": ringsong, "whisper": whisper, "picollide": picollide, "metronomes": metronomes, "spiro2": spiro2, "slinky3d": slinky3d, "fifths": fifths, "slinky": slinky, "chordballs": chordballs, "canonstairs": canonstairs, "koch2": koch2, "polywheel": polywheel, "circlefill": circlefill, "dots45": dots45, "spiralglass": spiralglass, "dominoes2": dominoes2, "hearts2": hearts2, "cupcaustic": cupcaustic, "dominoes": dominoes, "merge": merge, "hearts": hearts, "bricks": bricks, "pendwave3d": pendwave3d, "spiro": spiro, "lens": lens, "mirascope": mirascope, "relay": relay, "relay2": relay2, "relay3": relay3, "koch": koch, "pendwave": pendwave, "orbits": orbits, "phyllo": phyllo, "zoomsalt": zoomsalt, "layers": layers, "pixels": pixels, "sortviz": sortviz, "polyfocus": polyfocus, "heliostat": heliostat, "dragon": dragon, "rhythm": rhythm, "lissatable": lissatable, "plotter": plotter, "threebody": threebody, "pendswing": pendswing, "golden": golden, "piphase": piphase, "maurer": maurer, "harmono": harmono, "spiropens": spiropens, "star": star, "throw": throw, "tusi": tusi, "chain": chain, "basket": basket, "koch": koch, "cycloid": cycloid, "pendulums": pendulums, "lissajous": lissajous, "corner": corner, "sunflower": sunflower, "ulam": ulam, "parabola": parabola, "rings": rings, "venus": venus, "cardioid": cardioid, "mirrors2": mirrors2, "picount": picount}
+KINDS = {"merge2": merge2, "pendcone": pendcone, "radwave": radwave, "ringsong": ringsong, "whisper": whisper, "picollide": picollide, "metronomes": metronomes, "spiro2": spiro2, "slinky3d": slinky3d, "fifths": fifths, "slinky": slinky, "chordballs": chordballs, "canonstairs": canonstairs, "koch2": koch2, "polywheel": polywheel, "circlefill": circlefill, "dots45": dots45, "spiralglass": spiralglass, "dominoes2": dominoes2, "hearts2": hearts2, "cupcaustic": cupcaustic, "dominoes": dominoes, "merge": merge, "hearts": hearts, "bricks": bricks, "pendwave3d": pendwave3d, "spiro": spiro, "lens": lens, "mirascope": mirascope, "relay": relay, "relay2": relay2, "relay3": relay3, "deepen": deepen, "koch": koch, "pendwave": pendwave, "orbits": orbits, "phyllo": phyllo, "zoomsalt": zoomsalt, "layers": layers, "pixels": pixels, "sortviz": sortviz, "polyfocus": polyfocus, "heliostat": heliostat, "dragon": dragon, "rhythm": rhythm, "lissatable": lissatable, "plotter": plotter, "threebody": threebody, "pendswing": pendswing, "golden": golden, "piphase": piphase, "maurer": maurer, "harmono": harmono, "spiropens": spiropens, "star": star, "throw": throw, "tusi": tusi, "chain": chain, "basket": basket, "koch": koch, "cycloid": cycloid, "pendulums": pendulums, "lissajous": lissajous, "corner": corner, "sunflower": sunflower, "ulam": ulam, "parabola": parabola, "rings": rings, "venus": venus, "cardioid": cardioid, "mirrors2": mirrors2, "picount": picount}
 
 if __name__ == "__main__":
     sp = json.load(open(sys.argv[1], encoding="utf-8")); KINDS[sp["kind"]](sp); kit(sp)
