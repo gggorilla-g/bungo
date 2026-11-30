@@ -18,7 +18,7 @@ import trendkit as T
 import kalimba as K
 
 W, H, FPS, SR = T.W, T.H, T.FPS, T.SR
-INTRO = .8; T1 = 25.0; TMV, TCU = 1.6, 5.4; TM = TMV + TCU; T2 = 15.0; DUR = INTRO + T1 + TM + T2 + 1.6;   # 持ち主 12/1「それぞれ50秒くらいあっていいのでは」 NF = int(DUR * FPS)
+INTRO = .8; T1 = 25.0; TMV, TCU = 1.6, 5.4; TM = TMV + TCU; T2 = 15.0; DUR = INTRO + T1 + TM + T2 + 1.6; NF = int(DUR * FPS)   # 持ち主 12/1「それぞれ50秒くらいあっていいのでは」
 NMAX = 150; RMAX = 42000
 def sieve(n):
     s = np.ones(n + 1, bool); s[:2] = False

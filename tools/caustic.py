@@ -7,6 +7,7 @@
 #     4) 光源を丸い鏡の縁に置くと、重なりはハート形＝カージオイド
 #     5) 鏡を放物線にすると、どの光も同じ道のりで焦点に着く → 全部が同時に1点に集まる
 #     6) 逆に、焦点から光を出すと、反射した光は全部まっすぐ平行になる（懐中電灯の鏡と同じ）
+#     7) なだらかな谷の形（はしは平ら、まん中がくぼむ）の鏡に 500 本 → とがった模様が重なる（持ち主 12/1、engineerknow の画面を見せて「たす」）
 #   持ち主 12/1「それぞれ50秒くらいあっていいのでは、なんかもっと見たいタイミングで終わる」→ 幕を 4 → 7 に、光をゆっくり
 #   音：鏡に当たる順に、和音の音（中央が低く、はしほど高い）。幕ごとに D → Bm → G → A、焦点に集まる瞬間に D の和音
 #   python3 tools/caustic.py stills ／ all（LANG_OUT=en で英語）→ output/caustic1_<ja|en>.mp4
@@ -21,19 +22,22 @@ CX, R = W / 2, 400.0; YC = 980.0                     # 丸い鏡の中心と半�
 YTOP = 420.0; V = 600.0                              # 光が出る高さ、進む速さ（px／秒）
 PB = YC + R; PF = R * R / (4 * (PB - YC))          # 放物線：いちばん下の高さと焦点距離
 _ST = [("circle", 12, "down", 7.0, 0), ("circle", 120, "down", 7.0, 2), ("circle", 1200, "down", 9.0, 4), ("full", 1200, "rim", 9.0, 5),
-       ("parab", 1200, "down", 9.0, 7), ("parab", 1200, "focus", 8.6, 0)]   # (鏡の形, 本数, 光の出かた, 長さ, 和音の番号)
+       ("parab", 1200, "down", 9.0, 7), ("parab", 1200, "focus", 8.6, 0), ("valley", 500, "down", 9.0, 3)]   # (鏡の形, 本数, 光の出かた, 長さ, 和音の番号)
 STAGES = []; _t = .6
 for k_, n_, src_, ln_, ci_ in _ST: STAGES.append((k_, n_, _t, ln_, ci_, src_)); _t += ln_
 DUR = STAGES[-1][2] + STAGES[-1][3] + 1.4; NF = int(DUR * FPS)
 
 A_P = (PB - YC) / (R * R)   # 放物線の鏡：いちばん下が PB、はし（u=±R）で丸い鏡と同じ高さ YC。y = PB − A_P·u²（焦点距離 PF = 1/(4·A_P)）
+VD = 520.0   # 谷の深さ：はし（u=±R）が YC+R−VD、まん中が YC+R
 def mirror_y(kind, x):
     u = x - CX
     if kind in ("circle", "full"): return YC + np.sqrt(np.maximum(R * R - u * u, 0))
+    if kind == "valley": return YC + R - VD * (1 - np.cos(np.pi * np.clip(u / R, -1, 1))) / 2
     return PB - A_P * u * u
 def slope(kind, x):
     u = x - CX
     if kind == "circle": return -u / np.sqrt(np.maximum(R * R - u * u, 1e-6))
+    if kind == "valley": return -VD * np.pi / (2 * R) * np.sin(np.pi * np.clip(u / R, -1, 1))
     return -2 * A_P * u
 def is_hit(kind, x, y):
     if kind == "full": return (x - CX) ** 2 + (y - YC) ** 2 >= R * R
@@ -87,7 +91,7 @@ def build(kind, n, src):
     pal = np.array([ray_color(i / max(1, n - 1)) for i in range(n)], np.float32)   # 光ごとの色（点ごとには持たない：メモリ節約）
     return np.concatenate(X), np.concatenate(Y), np.concatenate(S), np.concatenate(C), HIT, pal
 DATA = [build(k, n, src) for k, n, t0, ln, ci, src in STAGES]
-WGT = {12: .9, 120: .42, 1200: .1}
+WGT = {12: .9, 120: .42, 500: .2, 1200: .1}
 
 BG = np.zeros((H, W, 3), np.float32) + np.array([.04, .038, .05], np.float32)
 def mirror_layer(kind):
@@ -95,7 +99,7 @@ def mirror_layer(kind):
     if kind == "full": cv2.circle(lay, (int(CX * 16), int(YC * 16)), int(R * 16), (.86, .84, .80), 5, cv2.LINE_AA, 4); return lay
     xs = np.linspace(CX - R + 1, CX + R - 1, 400)
     pts = np.stack([xs, mirror_y(kind, xs)], 1); cv2.polylines(lay, [(pts * 16).round().astype(np.int32)], False, (.86, .84, .80), 5, cv2.LINE_AA, 4); return lay
-MIR = {k: mirror_layer(k) for k in ("circle", "parab", "full")}
+MIR = {k: mirror_layer(k) for k in ("circle", "parab", "full", "valley")}
 
 def stage_at(t):
     for i, (k, n, t0, ln, _, _s) in enumerate(STAGES):
@@ -125,7 +129,8 @@ def make_frame(fi):
         elif i == 2: cap = T.tr("重なった光が、曲線になる（ネフロイド）", "The overlaps draw a curve: a nephroid") if tc > 1.6 else T.tr("さらに10倍", "Ten times more again")
         elif i == 3: cap = T.tr("光を、鏡の縁から出すと", "Shine from the edge of the mirror") if tc < 2.6 else T.tr("ハート形が浮かぶ（カージオイド）", "A heart appears: a cardioid")
         elif i == 4: cap = T.tr("鏡を放物線にすると、全部が1点に集まる", "Make it a parabola: every ray meets at one point") if tc > 1.0 else T.tr("鏡の形を変えると？", "Change the mirror's shape?")
-        else: cap = T.tr("逆に、その1点から光を出すと", "Now shine from that point instead") if tc < 2.4 else T.tr("全部が、まっすぐ平行に", "Every ray comes out parallel")
+        elif i == 5: cap = T.tr("逆に、その1点から光を出すと", "Now shine from that point instead") if tc < 2.4 else T.tr("全部が、まっすぐ平行に", "Every ray comes out parallel")
+        else: cap = T.tr("最後は、なだらかな谷の形", "Last: a gentle valley") if tc < 2.6 else T.tr("くぼみとふくらみで、光が何度も折れ重なる", "Hollows and bumps fold the light again and again")
         if cap: T.fit_text(d, (W / 2, 1560), cap, 54, 900, (246, 244, 238, int(255 * fade)))
         if i == 2 and tc > 3.4: T.fit_text(d, (W / 2, 1640), T.tr("コーヒーカップの底に見える光の形と同じ", "The same shape you see in a coffee cup"), 40, 900, (200, 196, 190, int(255 * fade)), bold=False)
         if i == 5 and tc > 3.6: T.fit_text(d, (W / 2, 1640), T.tr("懐中電灯の鏡と同じ形", "The same shape as a flashlight reflector"), 40, 900, (200, 196, 190, int(255 * fade)), bold=False)

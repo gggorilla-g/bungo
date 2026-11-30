@@ -132,7 +132,7 @@ def make_frame(fi):
 
 def click():
     n = int(SR * .05); tt = np.arange(n) / SR; rng = np.random.default_rng(1)
-    x = (np.sin(2 * np.pi * 2400 * tt) * .5 + np.sin(2 * np.pi * 3700 * tt) * .3) * np.exp(-tt / .006) + rng.normal(0, .3, n) * np.exp(-tt / .0015)
+    x = (np.sin(2 * np.pi * 1500 * tt) * .5 + np.sin(2 * np.pi * 2350 * tt) * .25) * np.exp(-tt / .006) + np.convolve(rng.normal(0, .3, n), np.ones(6) / 6, 'same') * np.exp(-tt / .0015)   # 高い音を控えめに
     return (x * np.minimum(1, tt / .0004)).astype(np.float32)
 def audio(path):
     N_ = int(SR * DUR); st = np.zeros((N_, 2), np.float32); ck = click(); tl = np.array([e[0] for e in EV])
