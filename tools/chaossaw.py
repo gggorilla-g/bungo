@@ -6,7 +6,8 @@
 #       削れ方は、のこが材料の上を動いた道のりで決める（速く通るほどよく削れる）。石は木の2倍削れにくい
 #     ・問いの読み：殻のぶん右が遅れる → でも中の木は左より少ない。振り子がどちらへ多く行くかは、でたらめ
 #     ・下のグラフに、2つの削れた割合の移り変わり。最後に削りきる瞬間だけ、ゆっくりにする（持ち主 11/28「最後だけテンポを変える」）
-#     ・音：のこが材料をひとかじりする（一定の量が削れる）たびに1つ。深く削るほど高い音。材質は空洞のある木（hollow）。石の殻をかじる音は1オクターブ上
+#     ・音：のこが材料をひとかじりする（一定の量が削れる）たびに1つ。深く削るほど高い音（1オクターブ半の中）。材質は空洞のある木（hollow）
+#       和音はカノン進行を 3.2 秒ずつ。和音が変わって最初のひとかじりは、その和音の根音（持ち主 11/30「音をやんわりカノン進行にして」）
 #       左の玉は左から、右の玉は右から聞こえる。和音はカノン進行
 #   使い方：python3 tools/chaossaw.py search [数] ／ stills ／ all（LANG_OUT=en で英語、SEED=<数>、MAT=wood|bamboo|hollow で木の音の材質）→ output/chaossaw1_<ja|en>.mp4
 import math, os, sys
@@ -247,13 +248,21 @@ def make_frame(r, i):
     g = min(T.sstep(0, .25, tv), 1 - T.sstep(se.vend - .5, se.vend, tv))
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
+CHL = 3.2                                                   # 和音1つの長さ（秒）
 def audio(r, path):
-    se = timeline(r); dur = se.vend; a = T.Audio(dur, lo=67, hi=91, mat=MAT, max_same=3, chord_len=2.4)
+    """持ち主 11/30「音をやんわりカノン進行にして」→ 音の高さを1オクターブ半にしぼり（和音の音が近くでまとまる）、和音はゆっくり進める。
+       和音が変わって最初のひとかじりだけ、その和音の根音を低めに鳴らす（進行がそっと聞こえる。鳴るのは当たった瞬間だけ・飾りの音は足さない）"""
+    se = timeline(r); dur = se.vend; a = T.Audio(dur, lo=66, hi=83, mat=MAT, max_same=3, chord_len=CHL); last = -1
     for (t, k, depth, stone, sp) in r["ev"]:
         tv = se.v(t)
         if tv >= dur - .3: continue
-        tones = K.canon_tones(a.chord_index(tv), a.lo, a.hi); m = tones[int(min(.999, max(0, depth)) * len(tones))]
-        a.note(tv, m + (12 if stone and m + 12 <= a.hi + 5 else 0), vel=min(1.0, .45 + sp / 2600), pan=(.28, .72)[k])   # 石の殻をかじる音は、同じ和音の1オクターブ上（かたい物ほど高く鳴る）
+        ci = a.chord_index(tv); vel = min(.8, .38 + sp / 3600)
+        if ci != last:                                                         # 和音の変わり目：根音
+            last = ci; rt = K.CANON[ci][0]
+            while rt < a.lo - 9: rt += 12
+            a.note(tv, rt, vel=vel * .9, pan=(.32, .68)[k]); continue
+        tones = K.canon_tones(ci, a.lo, a.hi); m = tones[int(min(.999, max(0, depth)) * len(tones))]
+        a.note(tv, m, vel=vel, pan=(.32, .68)[k])                               # 深く削るほど高い音（同じ和音の中で）
     return a.write(path)
 
 if __name__ == "__main__":

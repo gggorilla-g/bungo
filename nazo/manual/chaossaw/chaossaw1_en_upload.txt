@@ -12,7 +12,7 @@ The graph at the bottom shows how much of each ball is gone. Only the moment of 
 This run: the stone-shell ball was cut away at 27.8 s, the solid-wood ball at 29.2 s.
 We tried hundreds of release angles and picked one that stays close to the end. With the same rules, the solid-wood ball usually finishes first (25 of 40 starting angles, vs 12 for the stone shell).
 
-Sound: one note for every bite the saw takes. Deeper cuts sound higher, and the stone shell sounds an octave up. The chords follow the Canon progression.
+Sound: one note for every bite the saw takes. Deeper cuts sound higher. The chords follow the Canon progression, and the first bite after each chord change plays that chord's root.
 Visuals, sound and motion: original (computed with Python)
 
 Which one did you pick?
