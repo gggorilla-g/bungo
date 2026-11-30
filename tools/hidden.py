@@ -1,4 +1,5 @@
-# hidden.py — はねる玉の床に、絵がかくれている。全部見つけられる？（縦のショート）
+# hidden.py — 256個の振り子に、絵がかくれている。全部見つけられる？（縦のショート）
+#   持ち主 11/30（2回め）：「1個1個は振り子みたいな感じなのでは」「音はもっと工夫したい…人間が心地よいと思う音を追求して」→ 玉を振り子に、音を作り直し
 #   持ち主 11/30：thel.ab67 のリール（振り子がたくさん並び、ある瞬間だけ一部がそろって光り、絵が浮かぶ。「CAN YOU SPOT EVERY PICTURE?」）の録画
 #   まねたのは仕組みだけ（1周の間にゆれる回数が整数 → 1/q 周の瞬間には「回数が q の倍数」の玉だけがそろう）。絵・色・音・見せ方は自前（うねる床の玉）
 #   決まり：16×16 の玉。1周（T 秒）の間にはねる回数 n を玉ごとに決める
@@ -40,39 +41,51 @@ for i in range(NG):
         else: pr = int(np.prod(qs)); N[i, j] = pr * (2 if pr < 10 and 2 in qs else 4 if pr < 10 else 1) if pr < 10 else pr   # 2つ以上の絵の玉は、かけ算（6→12、10→20、15→15、30→30）
 for q, _, _, bm in PICS:   # たしかめ：T/q の瞬間にそろう玉 ＝ その絵の玉（ほかの絵の玉と重なる分は、かけ算でそろう）
     pass
-PER = TP / N; HB = 70.0 * (PER / PER.max()) ** .45 * 2.2   # はねる高さ（px）。速い玉ほど低い（ゆるめ）
-GX, GY, SP = W / 2 - (NG - 1) * 29, 560, 58
+PER = TP / N
+GX, GY, SP = W / 2 - (NG - 1) * 29, 600, 58
+LS, AMP = 34.0, math.radians(34)      # 糸の長さ（px）と、ふれる角度（どの振り子も同じ）。t=0 で全部を右に引いて、同時に離す
 
-def height(i, j, t):
-    if t < INTRO: tau = (INTRO - t) / INTRO; return 260 * tau * tau
-    if t >= INTRO + TP: tau = (t - INTRO - TP) / OUTRO; return 260 * (2 * tau - tau * tau) if tau < 1 else 260
-    p = PER[i, j]; ph = ((t - INTRO) % p) / p; return 4 * HB[i, j] * ph * (1 - ph)
-def since_land(i, j, t):
-    if t < INTRO: return 9.0
-    if t >= INTRO + TP: return t - INTRO - TP
-    ph = (t - INTRO) % PER[i, j]; return 0.0 if PER[i, j] - ph < 1e-6 else ph   # ちょうど着地の瞬間は 0（割り算の誤差で1周ぶんにならないように）
-# 床に着いている割合（グラフ用）
+def phase(i, j, t):   # 0..1（0＝右のはし＝離した位置）
+    if t < INTRO or t >= INTRO + TP: return 0.0
+    ph = ((t - INTRO) % PER[i, j]) / PER[i, j]; return 0.0 if 1 - ph < 1e-7 else ph
+def angle(i, j, t):
+    if t < INTRO: return AMP * T.sstep(0, INTRO * .7, t)            # はじめ：右に引いていく
+    if t >= INTRO + TP: return AMP
+    return AMP * math.cos(2 * math.pi * phase(i, j, t))
+def since_back(i, j, t):   # 右のはしから何秒はなれているか（前後どちらも）
+    if t < INTRO: return 9.0 if t < INTRO * .7 else 0.0
+    if t >= INTRO + TP: return 0.0
+    ph = phase(i, j, t); return min(ph, 1 - ph) * PER[i, j]   # 戻る直前も、戻った直後も（前後対称に光る）
+# そろっている割合（グラフ用）：右のはしの近く（±0.05 秒）にいる振り子の割合
 GT = np.linspace(INTRO, INTRO + TP, 900)
-GV = np.array([np.mean([(min((tt - INTRO) % PER[i, j], PER[i, j] - (tt - INTRO) % PER[i, j]) < .05) for i in range(NG) for j in range(NG)]) for tt in GT])
+def share(tt):
+    d = (tt - INTRO) % PER; d = np.minimum(d, PER - d); return float(np.mean(d < .05))
+GV = np.array([share(tt) for tt in GT])
 
 BG = np.zeros((H, W, 3), np.float32); yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-BG += np.array([.035, .03, .05], np.float32) + (np.exp(-((xx - W / 2) ** 2 + (yy - 980) ** 2) / (2 * 600 ** 2)) * .06)[..., None] * np.array([.8, .6, .9], np.float32)
-for i in range(NG):
-    for j in range(NG):
-        x, y = GX + j * SP, GY + i * SP; cv2.rectangle(BG, (int(x - 22), int(y + 8)), (int(x + 22), int(y + 16)), (.16, .13, .12), -1)
+BG += np.array([.035, .03, .05], np.float32) + (np.exp(-((xx - W / 2) ** 2 + (yy - 1000) ** 2) / (2 * 600 ** 2)) * .06)[..., None] * np.array([.8, .6, .9], np.float32)
+for i in range(NG):   # 振り子をつるす横木（行ごと）
+    y = GY + i * SP - LS; cv2.line(BG, (int(GX - 30), int(y)), (int(GX + (NG - 1) * SP + 30), int(y)), (.13, .11, .10), 3, cv2.LINE_AA)
 DIM, LIT = (150, 120, 105), (255, 214, 140)
-SPR_D = T.sprite(DIM, 15); SPR_L = [T.sprite(tuple(int(a + (b - a) * k / 5) for a, b in zip(DIM, LIT)), 15) for k in range(6)]
+SPR_D = T.sprite(DIM, 14); SPR_L = [T.sprite(tuple(int(a + (b - a) * k / 5) for a, b in zip(DIM, LIT)), 14) for k in range(6)]
 GL = T.glow(26)
 
 def make_frame(fi):
-    t = fi / FPS; buf = BG.copy()
+    t = fi / FPS; buf = BG.copy(); hold = 1 - T.sstep(INTRO + TP + OUTRO * .55, INTRO + TP + OUTRO, t) if t >= INTRO + TP else 1.0   # 全部そろったら、しばらく光ったまま
+    lay = np.zeros_like(buf)
     for i in range(NG):
         for j in range(NG):
-            x, y0 = GX + j * SP, GY + i * SP; h = height(i, j, t); e = since_land(i, j, t)
-            lv = max(0.0, 1 - e / .22) if e < .22 else 0.0
-            sh = max(.15, 1 - h / 250); cv2.ellipse(buf, (int(x), int(y0 + 12)), (int(14 * sh + 4), int(4 * sh + 1)), 0, 0, 360, (.02, .02, .02), -1, cv2.LINE_AA)
-            if lv > .05: T.add_glow(buf, GL, x, y0, LIT, .5 * lv)
-            T.blit(buf, SPR_L[int(round(lv * 5))] if lv > 0 else SPR_D, x, y0 - h - 2)
+            px, py = GX + j * SP, GY + i * SP - LS; th = angle(i, j, t); e = since_back(i, j, t)
+            bx, by = px + LS * 1.6 * math.sin(th), py + LS * math.cos(th)
+            lv = (max(0.0, 1 - e / .16) if e < .16 else 0.0) * hold
+            cv2.line(lay, (int(px * 16), int(py * 16)), (int(bx * 16), int(by * 16)), (.30, .27, .25), 2, cv2.LINE_AA, 4)
+            if lv > .05: T.add_glow(buf, GL, bx, by, LIT, .45 * lv)
+    buf = np.maximum(buf, lay)
+    for i in range(NG):
+        for j in range(NG):
+            px, py = GX + j * SP, GY + i * SP - LS; th = angle(i, j, t); e = since_back(i, j, t)
+            lv = (max(0.0, 1 - e / .16) if e < .16 else 0.0) * hold
+            T.blit(buf, SPR_L[int(round(lv * 5))] if lv > 0 else SPR_D, px + LS * 1.6 * math.sin(th), py + LS * math.cos(th))
     # グラフ（床に着いている割合）
     gx0, gx1, gy0, gy1 = 150, 930, 1690, 1560
     k = int(np.searchsorted(GT, t)); pts = np.stack([gx0 + (GT[:k] - INTRO) / TP * (gx1 - gx0), gy0 - GV[:k] * (gy0 - gy1)], 1)
@@ -82,29 +95,60 @@ def make_frame(fi):
     for q, ja, en, bm in PICS:
         if abs(tc - TP / q) < 1.0: cap = (ja, en)
     def draw(d):
-        T.fit_text(d, (W / 2, 160), T.tr("はねる玉の床に、絵がかくれている", "Pictures are hidden in the bouncing floor"), 56, 960, (240, 236, 246, 255))
+        T.fit_text(d, (W / 2, 160), T.tr("256個の振り子に、絵がかくれている", "Pictures hidden in 256 pendulums"), 56, 960, (240, 236, 246, 255))
         T.fit_text(d, (W / 2, 240), T.tr("全部見つけられる？", "Can you spot every picture?"), 66, 960, (255, 214, 140, 255))
         if cap and tc > 0: d.text((W / 2, 1490), T.tr(f"{cap[0]}が見えた？", f"See the {cap[1].lower()}?"), font=T.fnt(48), fill=(255, 226, 170, 255), anchor="mm")
         if tc >= TP - .05: d.text((W / 2, 1490), T.tr("そして全部そろう", "And then, all together"), font=T.fnt(48), fill=(255, 226, 170, 255), anchor="mm")
-        d.text((150, 1725), T.tr("床に着いている玉の割合", "Share of balls on the floor"), font=T.fnt(28, False), fill=(170, 166, 180, 255), anchor="lm")
-        d.text((W / 2, 1800), T.tr("1周の間に、5の倍数・3の倍数・2の倍数の回数はねる玉で絵を描いた", "Each picture's balls bounce a multiple of 5, 3 or 2 times per loop"), font=T.fnt(26, False), fill=(150, 146, 160, 255), anchor="mm")
+        d.text((150, 1725), T.tr("右のはしにそろっている振り子の割合", "Share of pendulums lined up"), font=T.fnt(28, False), fill=(170, 166, 180, 255), anchor="lm")
+        d.text((W / 2, 1800), T.tr("1周の間に、5の倍数・3の倍数・2の倍数の回数ゆれる振り子で絵を描いた", "Each picture's pendulums swing a multiple of 5, 3 or 2 times per loop"), font=T.fnt(26, False), fill=(150, 146, 160, 255), anchor="mm")
     out = T.to_frame(np.clip(buf, 0, 1), draw, grain=fi); g = min(T.sstep(0, .3, t), 1 - T.sstep(DUR - .5, DUR, t))
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
+CHL = TP / 8   # 和音1つの長さ。8つで1周（カノン進行 D A Bm F#m G D G A）。T/2 はちょうど5つめ（G）の頭
 def audio(path):
-    a = T.Audio(DUR, lo=60, hi=90, mat="wood", max_same=3, window=.03)
-    ev = sorted((INTRO + k * PER[i, j], i, j) for i in range(NG) for j in range(NG) for k in range(int(round(N[i, j]))))
-    tl = np.array([e[0] for e in ev]); last = -9
-    for t, i, j in ev:   # 同じ瞬間に着地した玉が多いほど強く。少ないときは間引いて小さく
-        if t - last < .07: continue
-        cnt = int(np.sum(np.abs(tl - t) < .02)); last = t
-        a.hit(t, j / (NG - 1), vel=min(.95, .22 + .02 * cnt))
-    ci = 0
-    for q, *_ in PICS:   # 絵が出る瞬間：和音
-        for m in K.canon_tones(ci % 8, 55, 80)[:4]: a.note(INTRO + TP / q, m, vel=.75, mat="bamboo")
-        ci += 2
-    for k_, m in enumerate((62, 66, 69, 74, 78)): a.note(INTRO + TP + .02 * k_, m, vel=.85, mat="bamboo")
-    return a.write(path)
+    """心地よさのために決めたこと：
+       ・鳴らす音は、そのとき鳴っている和音の音だけ（ぶつからない＝協和）
+       ・振り子がたくさんそろう瞬間ほど、高く大きく。絵が出る瞬間は、和音を下から上へ流して鳴らす（つまびき）
+       ・1秒に 3〜5 音まで。となりの音へ少しずつ動く（とびすぎない旋律）
+       ・澄んだオルゴールの音（基音が主役、立ち上がり 6ms）＋下に温かい持続音＋少し広い残響"""
+    from scipy.signal import find_peaks
+    N_ = int(SR * DUR); st = np.zeros((N_, 2), np.float32)
+    def put(x, t, vel, pan):
+        i = int(t * SR); k = min(len(x), N_ - i)
+        if k > 0: st[i:i + k, 0] += x[:k] * vel * math.cos(pan * math.pi / 2); st[i:i + k, 1] += x[:k] * vel * math.sin(pan * math.pi / 2)
+    # そろい具合の山をさがす
+    ts = np.arange(INTRO + .02, INTRO + TP - .02, 1 / 200); A = np.array([share(tt) for tt in ts])
+    pk, pr = find_peaks(A, distance=int(.2 * 200), prominence=.03)
+    base = np.median(A); evs = [(ts[k], A[k]) for k in pk if A[k] > base * 2.2]
+    big = {INTRO + TP / q for q, *_ in PICS}
+    evs = [(t, a_) for t, a_ in evs if min(abs(t - b_) for b_ in big) > .3]
+    last_i = None
+    for t, a_ in evs:
+        c = int((t - INTRO) // CHL) % 8; tones = K.canon_tones(c, 69, 93)
+        want = int(np.clip((a_ - base) / (.25 - base), 0, 1) * (len(tones) - 1))
+        if last_i is not None: want = int(np.clip(want, last_i - 2, last_i + 2))
+        want = min(want, len(tones) - 1); last_i = want
+        put(K.bell(tones[want], .8), t, .28 + 1.4 * min(.4, a_), .25 + .5 * (want / max(1, len(tones) - 1)))
+    for q, *_ in PICS:   # 絵が出る瞬間：和音を下から上へ（つまびき）＋低い根音
+        t = INTRO + TP / q; c = int((t - INTRO + 1e-6) // CHL) % 8; tones = K.canon_tones(c, 62, 86)
+        for k, m in enumerate(tones): put(K.bell(m, .9), t + .045 * k, .55, .2 + .6 * k / max(1, len(tones) - 1))
+        put(K.note(K.CANON[c][0] + 12, .8), t, .9, .5)
+    t = INTRO + TP; tones = K.canon_tones(0, 62, 93)   # 全部そろう：D の和音を長く
+    for k, m in enumerate(tones): put(K.bell(m, 1.0), t + .06 * k, .6, .15 + .7 * k / max(1, len(tones) - 1))
+    put(K.note(50, 1.0), t, 1.0, .5); put(K.note(38 + 12, 1.0), t, .8, .5)
+    # 温かい持続音（カノン進行。そろい終わりは D のまま）
+    chords = [tuple(m + 12 for m in K.CANON[i]) for i in range(8)]
+    pd = K.pad(chords, CHL, TP + 1, gain=.05); i0 = int(INTRO * SR); k = min(len(pd), N_ - i0)
+    env = np.minimum(1, np.arange(k) / (SR * 1.0)); st[i0:i0 + k, 0] += pd[:k] * env; st[i0:i0 + k, 1] += pd[:k] * env
+    tail = K.pad([tuple(m + 12 for m in K.CANON[0])], OUTRO + 1, OUTRO + 1, gain=.05); i1 = int((INTRO + TP - .5) * SR); k = min(len(tail), N_ - i1)
+    st[i1:i1 + k] += tail[:k, None] * .8
+    st = K.room(st, send=.2, rt=1.6)
+    tt = np.arange(N_) / SR; st *= np.minimum(1, (DUR - tt) / .8).clip(0, 1)[:, None]
+    st = st / (np.sqrt((st ** 2).mean()) + 1e-9) * .15; st = np.tanh(st * 1.1) / 1.1
+    import wave
+    with wave.open(path, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((st * 32767).astype(np.int16).tobytes())
+    print("音の数", len(evs), "（1秒あたり", round(len(evs) / TP, 1), "）")
+    return path
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_hidden", exist_ok=True)
