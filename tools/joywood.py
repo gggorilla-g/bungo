@@ -1,6 +1,6 @@
 # joywood.py — 歓喜の歌を、落ちるボールで鳴らすと？ 最後に全部がまた同時に着地する（縦のショート）。jinglewood の曲と絵を差しかえたもの
 #   持ち主 11/30：「視聴者が好きなものをもっとよくして増やしていきましょう」「知名度があるやつでいい」→ 登録率がいちばん高い「落ちるボール×曲」を増やす
-#   決まりは chordwood／jinglewood と同じ：10個のボールがそれぞれの板ではね、1周の間に左から 20, 21, …, 29 回はねる → 波になり、半分で1つおきに、最後に全部そろう
+#   決まりは chordwood／jinglewood と同じ：10個のボールがそれぞれの板ではね、1周の間に左から 12, 13, …, 21 回はねる（前半8小節版） → 波になり、半分で1つおきに、最後に全部そろう
 #   和音：歓喜の歌（16小節）の和音。1小節ごとに進む。板＝左3枚は今の和音の土台、残り7枚は今の旋律の音（オクターブちがい）。旋律の音が変わってから最初の着地だけ強く鳴る
 #   絵：暗い木の部屋、雪なし。玉は 木・竹・石 の3つの材質（見た目どおりの音）
 #   曲：ベートーヴェン「交響曲第9番」第4楽章より「歓喜の歌」の旋律（1824年。パブリックドメイン）。旋律と和音の音だけを、こちらで合成
@@ -13,9 +13,9 @@ import trendkit as T
 import kalimba as K
 
 W, H, FPS = T.W, T.H, T.FPS
-BPM = 116.0; BT = 60 / BPM; NB, INTRO, OUTRO = 10, .9, 3.0; CYC = 64 * BT          # サビ16小節＝64拍
+BPM = 107.0; BT = 60 / BPM; NB, INTRO, OUTRO = 10, .9, 3.0; NBAR = 8; CYC = 4 * NBAR * BT   # 前半8小節＝32拍（約18秒）。持ち主 11/30：37秒版はジングルベル（34秒・平均視聴53%）と同じく長すぎ → カノンの板（22秒・113.8%）の長さに
 DUR = INTRO + CYC + OUTRO; NF = int(DUR * FPS)
-PER = [CYC / (20 + i) for i in range(NB)]; HMAX = 640.0; G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
+PER = [CYC / (12 + i) for i in range(NB)]; HMAX = 640.0; G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
 XL, XR, PADY = 110, 970, 1330; DX = (XR - XL) / NB; RB = 25; MATS3 = ("wood", "bamboo", "hollow")
 CHL = 4 * BT                                                           # 和音1つの長さ＝1小節
 #   ハ長調。和音（MIDI）：C F G7 D7
@@ -26,14 +26,19 @@ MEL = [("E", 1), ("E", 1), ("F", 1), ("G", 1), ("G", 1), ("F", 1), ("E", 1), ("D
        ("E", 1), ("E", 1), ("F", 1), ("G", 1), ("G", 1), ("F", 1), ("E", 1), ("D", 1), ("C", 1), ("C", 1), ("D", 1), ("E", 1), ("D", 1.5), ("C", .5), ("C", 2),
        ("D", 1), ("D", 1), ("E", 1), ("C", 1), ("D", 1), ("E", .5), ("F", .5), ("E", 1), ("C", 1), ("D", 1), ("E", .5), ("F", .5), ("E", 1), ("D", 1), ("C", 1), ("D", 1), ("g", 2),
        ("E", 1), ("E", 1), ("F", 1), ("G", 1), ("G", 1), ("F", 1), ("E", 1), ("D", 1), ("C", 1), ("C", 1), ("D", 1), ("E", 1), ("D", 1.5), ("C", .5), ("C", 2)]
-assert abs(sum(d for _, d in MEL) - 64) < 1e-9
+_c = 0; _m = []
+for _n, _d in MEL:
+    if _c >= 4 * NBAR - 1e-9: break
+    _m.append((_n, _d)); _c += _d
+MEL = _m; PROG = PROG[:NBAR]   # 前半だけ使う
+assert abs(sum(d for _, d in MEL) - 4 * NBAR) < 1e-9
 BELLS = ["g", "C", "D", "E", "F", "G"]; BMIDI = {"g": 67, "C": 72, "D": 74, "E": 76, "F": 77, "G": 79}
 BX = {n: 160 + k * 152 for k, n in enumerate(BELLS)}; BY = 560; MHMAX = 170.0; MG = 8 * MHMAX / (4 * BT) ** 2   # 全音符のとびが 170px
 MT = []; _a = 0.0
 for n, dbeat in MEL: MT.append((INTRO + _a * BT, n, dbeat * BT)); _a += dbeat
 SOL = ["ド", "ド#", "レ", "レ#", "ミ", "ファ", "ファ#", "ソ", "ソ#", "ラ", "ラ#", "シ"]
 NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
-def chord_at(t): return min(15, int(math.floor((t - INTRO + 1e-6) / CHL))) if t >= INTRO - 1e-6 else 0
+def chord_at(t): return min(NBAR - 1, int(math.floor((t - INTRO + 1e-6) / CHL))) if t >= INTRO - 1e-6 else 0
 def mel_at(t):
     k = max(0, int(np.searchsorted([m[0] for m in MT], t + 1e-6, "right")) - 1); return k, BMIDI[MT[k][1]]
 def tones_t(t):
@@ -160,7 +165,7 @@ def make_frame(fi):
         if cap:
             a0 = (INTRO + CYC / 2 - .3) if tc < CYC * .7 else (INTRO + CYC - .15); a = int(255 * min(1, (t - a0) / .25))
             T.fit_text(d, (W / 2, 1640), cap, 54, 840, (255, 226, 150, a))
-        T.fit_text(d, (W / 2, 1790), T.tr(f"左から 20回、21回 … 29回。{CYC:.0f}秒でちょうど整数回はねる", f"From left: 20, 21 … 29 bounces in exactly {CYC:.0f} s"), 32, 840, (190, 178, 160, 255), bold=False)
+        T.fit_text(d, (W / 2, 1790), T.tr(f"左から 12回、13回 … 21回。{CYC:.0f}秒でちょうど整数回はねる", f"From left: 12, 13 … 21 bounces in exactly {CYC:.0f} s"), 32, 840, (190, 178, 160, 255), bold=False)
     out = T.to_frame(buf, draw, grain=fi); g = min(T.sstep(0, .3, t), 1 - T.sstep(DUR - .5, DUR, t))
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
