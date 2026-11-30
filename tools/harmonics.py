@@ -92,7 +92,7 @@ def audio(path):
         solo = np.exp(-np.clip(tt - ts, 0, None) / 1.6)                               # 鳴らした直後は大きく、だんだん下がって…
         keep = .22                                                                    # …うしろで小さく鳴り続ける（重なっていく）
         lvl = (keep + (1 - keep) * solo) * env
-        fin = T.sstep(TFIN, TFIN + 1.2, tt) * (1.0 / n ** .7 - keep) * (tt >= TFIN)  # 最後：9つを、のこぎり波に近い強さで同時に
+        uu = np.clip((tt - TFIN) / 1.2, 0, 1); fin = uu * uu * (3 - 2 * uu) * (1.0 / n ** .7 - keep)  # 最後：9つを、のこぎり波に近い強さで同時に
         amp = (lvl + fin) * (1 / (1 + .15 * (n - 1)))
         x += amp * np.sin(2 * np.pi * f * tt + n * .7)
     x *= np.minimum(1, (DUR - tt) / 2.5).clip(0, 1) * np.minimum(1, tt / .3)
