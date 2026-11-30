@@ -1,0 +1,17 @@
+【タイトル】
+9 Shapes Inside One Note. Each Overtone Adds One More Point #shorts #music #math
+
+【説明】
+We play a low C (about 65 Hz) at 2x, 3x, 4x ... up to 9x its pitch, one at a time.
+At n times the pitch, a shape with n points is drawn: a circle, a line, a triangle, a square, then stars from 5 to 9 points.
+Play all nine together, and they melt into what sounds like a single low C.
+
+How it works:
+- Every instrument note contains these overtones, at 2x, 3x, 4x ... the base pitch.
+- The mix of overtones is what makes a piano sound different from a violin.
+- Here each overtone is pulled out and played on its own. Headphones recommended.
+
+Sound and animation: original (synthesized with Python)
+
+【タグ】
+overtones, harmonic series, music, math, star polygon, timbre, relaxing, shorts

@@ -1,0 +1,18 @@
+【タイトル】
+Inside an Elliptical Mirror, Every Ball From One Focus Hits the Other. Even 64 of Them #shorts #math #satisfying
+
+【説明】
+Inside an elliptical mirror, balls fly out in every direction from the top point, one of the two foci.
+After one bounce, every ball passes through the bottom point, the other focus, at the same moment. After the next bounce they all return to the top point together.
+Each lap doubles the number of balls: 2, 4, 8 ... 64.
+
+How it works:
+- An ellipse has two foci. Any line from one focus reflects off the wall straight through the other.
+- The distance from one focus to the wall and on to the other focus is the same in every direction, so they all arrive together.
+- There is no gravity here. The balls move like light reflecting off a mirror.
+
+Sound: a kalimba note on every wall hit, and a chord from Pachelbel's Canon each time all the balls cross a focus (synthesized in code).
+Simulation, sound and animation: original (made with Python)
+
+【タグ】
+ellipse, focus, math, physics, reflection, kalimba, satisfying, shorts
