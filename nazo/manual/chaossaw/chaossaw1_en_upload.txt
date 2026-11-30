@@ -1,0 +1,21 @@
+【タイトル】
+A saw on a chaotic pendulum: solid wood vs a stone shell. Which one gets cut away first? #Shorts #physics #simulation
+
+【説明】
+A circular saw hangs from the end of a double pendulum (two arms joined together). It was lifted and let go once; after that, only gravity moves it. The double pendulum is a classic example of chaos: a tiny change at the start changes everything.
+
+Left: a ball of solid wood
+Right: wood wrapped in a stone shell (the outer 14%). The wood inside covers about 74% of the left ball's area
+Rule: material is removed by how far the saw travels over it (faster passes cut more). Stone is set to be twice as hard to cut as wood
+The graph at the bottom shows how much of each ball is gone. Only the moment of the first finish is shown in slow motion
+
+This run: the stone-shell ball was cut away at 27.8 s, the solid-wood ball at 29.2 s.
+We tried hundreds of release angles and picked one that stays close to the end. With the same rules, the solid-wood ball usually finishes first (25 of 40 starting angles, vs 12 for the stone shell).
+
+Sound: one note for every bite the saw takes. Deeper cuts sound higher, and the stone shell sounds an octave up. The chords follow the Canon progression.
+Visuals, sound and motion: original (computed with Python)
+
+Which one did you pick?
+
+【タグ】
+physics simulation, double pendulum, chaos, saw, pendulum, wood, stone, satisfying, oddly satisfying, relaxing
