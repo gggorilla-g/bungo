@@ -52,7 +52,8 @@ python3 -c "import pymunk" 2>/dev/null || pip install -q pymunk --break-system-p
 - ショート：検索語ごとに `https://www.youtube.com/results?search_query=<語>&sp=EgQIAxgB`（今週・4分未満）を開き、`tools/trend/search.js` の中身を javascript_tool に渡す。再生数の多い順に8本が返る。
   （11/28 観測：search.js の「公開からの時間」が全部 999h になった。公開日は META で取る）
 - 長尺：`https://www.youtube.com/results?search_query=<語>&sp=EgQIBBgD`（今月・4〜20分）と `sp=EgQIBBgC`（今月・20分以上）を開き、`tools/trend/search_long.js` を渡す。
-  search_long.js は 11/28 に書いたもので、まだ実際の検索結果で試していない。何も返らないときは、その回は read_page で動画の並びを読み、直し方をメモに書く。
+  search_long.js は 11/30 に直して動作を確認した（検索結果の枠が yt-lockup-view-model に変わっていた）。何も返らないときは、その回は read_page で動画の並びを読み、直し方をメモに書く。
+  （11/30 観測：`satisfying simulation` の20分以上は、ゲーム実況が上位をしめ、シミュレーションは最高 2.4万回。入れかえ候補）
   長尺のコマ（CAP）は、ストーリーボードの最初の3枚（はじめの数分）しか見えない。しくみは題名・説明・最初の数分で書き、途中の変化は「未確認」とする。
 - 検索語（伸びた語が見つかったら入れかえる）
   ショート：`physics simulation satisfying` ／ `ball simulation` ／ `satisfying simulation which color wins`
@@ -158,7 +159,7 @@ python3 tools/<名前>.py stills                    # 出だし・真ん中・�
 | ファイル | 中身 |
 |---|---|
 | `tools/trend/search.js` | 検索結果からショートを再生数の多い順に読む |
-| `tools/trend/search_long.js` | 検索結果から長尺を再生数の多い順に読む（11/28 から。まだ試していない） |
+| `tools/trend/search_long.js` | 検索結果から長尺を再生数の多い順に読む（11/30 に直して動作を確認） |
 | `tools/trend/capture.js` | 数字と1秒ごとのコマを読む（再生もダウンロードもしない） |
 | `tools/trendkit.py` | 絵（背景・玉・文字）、音（カロッ＋カノン進行）、書き出し、乱数さがし |
 | `tools/kalimba.py` | 音色：`karo`（乾いたカロッ）、`bell`（澄んだ音）、`pad`（持続音）、`canon_tones` |
