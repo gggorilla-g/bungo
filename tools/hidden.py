@@ -118,8 +118,8 @@ def audio(path):
         if k > 0: st[i:i + k, 0] += x[:k] * vel * math.cos(pan * math.pi / 2); st[i:i + k, 1] += x[:k] * vel * math.sin(pan * math.pi / 2)
     # そろい具合の山をさがす
     ts = np.arange(INTRO + .02, INTRO + TP - .02, 1 / 200); A = np.array([share(tt) for tt in ts])
-    pk, pr = find_peaks(A, distance=int(.2 * 200), prominence=.03)
-    base = np.median(A); evs = [(ts[k], A[k]) for k in pk if A[k] > base * 2.2]
+    pk, pr = find_peaks(A, distance=int(.2 * 200), prominence=.02)
+    base = np.median(A); evs = [(ts[k], A[k]) for k in pk if A[k] > base * 1.7]
     big = {INTRO + TP / q for q, *_ in PICS}
     evs = [(t, a_) for t, a_ in evs if min(abs(t - b_) for b_ in big) > .3]
     last_i = None
