@@ -1,0 +1,16 @@
+【タイトル】
+A Chaos Pendulum Laser Splits Every Ball It Touches. 3 to 1024 Balls #shorts #physics
+
+【説明】
+A double pendulum swings inside a round container. Its arms are a laser, and every ball it touches splits in two. It starts with 3 balls and keeps going until there are 1024.
+
+How it works:
+- A double pendulum is chaotic: a tiny change at the start leads to a completely different motion. It never moves the same way twice.
+- The pendulum moves under gravity alone. The balls never push it.
+- Each ball can split only once in a while.
+
+Sound: a glassy note on every split, using the chords of Pachelbel's Canon
+Animation and sound: original (made with Python)
+
+【タグ】
+double pendulum, chaos, laser, physics, simulation, satisfying, shorts

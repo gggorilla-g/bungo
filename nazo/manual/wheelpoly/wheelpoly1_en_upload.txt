@@ -1,0 +1,17 @@
+【タイトル】
+Every Bump Cuts a Corner. When Does a Triangle Become a Wheel? 440 Bumps a Second = A #shorts
+
+【説明】
+A gold triangle rolls down a slope. Every bump cuts off one corner and adds one side.
+3 sides, 4, 5... The bumps get faster and faster, and at 440 a second they sound like the note A (440 Hz). In the end it has infinitely many sides and zero bump height: a perfect wheel.
+
+How it works:
+- Cutting off one corner adds one side.
+- Repeated clicks start to sound like one pitch above about 20 a second. 440 a second is the note A.
+- The perfect wheel pushes the next triangle, and the loop starts again.
+
+Music: Pachelbel, Canon (public domain), synthesized
+Animation and sound: original (made with Python)
+
+【タグ】
+triangle, wheel, polygon, 440hz, note a, math, physics, loop, shorts

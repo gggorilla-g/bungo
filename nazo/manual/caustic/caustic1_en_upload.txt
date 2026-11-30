@@ -1,0 +1,17 @@
+【タイトル】
+More Light Rays, and a Curve Appears in the Mirror. Nephroid, Heart, One Point #shorts #math
+
+【説明】
+Straight rays fall from above and bounce off a mirror. With 12, then 120, then 1200 rays, the overlaps draw a curve.
+
+How it works:
+- In a round mirror the curve is a nephroid, the same shape you see in a coffee cup.
+- Shine from the edge of the mirror and you get a heart: a cardioid.
+- In a parabolic mirror every ray travels the same distance to the focus, so they all meet at one point at once.
+- Shine from the focus instead and every reflected ray comes out parallel, like a flashlight reflector.
+- Last, a mirror shaped like a gentle valley.
+
+Animation and sound: original (made with Python)
+
+【タグ】
+light, reflection, mirror, nephroid, cardioid, parabola, focus, caustics, math, shorts

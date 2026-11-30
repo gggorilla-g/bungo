@@ -1,0 +1,14 @@
+【タイトル】
+Every Hit Splits a Point in Two. When Does a Star Become a Saw? 7 Points to 160 #shorts #math
+
+【説明】
+A gold star rolls down a slope. Every time a point hits the ground, that point splits in two.
+7 points become 32, then 160, and the star turns into a saw. The hits get faster too, and above about 20 a second the clicks start to blur into one tone.
+
+How it works:
+- Repeated clicks stop sounding separate above about 20 a second and start to sound like one pitch.
+
+Animation and sound: original (made with Python)
+
+【タグ】
+star, saw, polygon, pitch, math, physics, satisfying, shorts

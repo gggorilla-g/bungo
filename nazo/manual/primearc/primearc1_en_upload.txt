@@ -1,0 +1,14 @@
+【タイトル】
+Primes Are Random... Right? Sieve With Arcs, Wind Up the Number Line, Spirals Appear #shorts
+
+【説明】
+On a vertical number line, each prime hops upward in half-circle arcs by its own size. Any number an arc lands on is not prime. The ones never landed on are prime (the sieve of Eratosthenes).
+Then the number line winds up from the centre, so every number n sits at distance n and angle n radians. Zoom out and the primes trace spirals.
+
+How it works:
+- The spirals appear because one full turn (2 pi) is very close to 44/7 and 710/113. It is not a pattern in the primes themselves.
+
+Animation and sound: original (made with Python)
+
+【タグ】
+prime numbers, sieve of eratosthenes, spiral, math, pi, shorts

@@ -1,0 +1,16 @@
+【タイトル】
+Do Balls From One Point All Reach One Small Mirror? 4 to 2048 Balls #shorts #math #satisfying
+
+【説明】
+Inside an elliptical mirror, balls fly out in many directions from the lower point, one of the two foci. After bouncing off the wall, every ball reaches the small mirror at the top at the same moment and goes straight back the way it came.
+Each round doubles the balls: 4, 8 ... 2048. Every path stays behind as a line.
+
+How it works:
+- In an ellipse, a line from one focus always reflects off the wall through the other focus.
+- Every path from focus to focus has the same length, so they all arrive together.
+- The small mirror is an arc centred on the top focus, so each ball heads straight back.
+
+Animation and sound: original (made with Python)
+
+【タグ】
+ellipse, focus, mirror, reflection, math, physics, string art, satisfying, shorts

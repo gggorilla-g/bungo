@@ -1,0 +1,16 @@
+【タイトル】
+Five Glowing Balls Play Bach's Prelude in C on the Score, Start to Finish #shorts #music #bach
+
+【説明】
+A 3D score on grey paper. Five glowing balls hop from note to note and play the whole Prelude in C major from Bach's Well-Tempered Clavier, Book I.
+
+How it works:
+- Every half bar has five notes. They are split into five voices from low to high, one ball per voice.
+- Every bar uses the same broken-chord shape. Only the chord changes from bar to bar.
+- At the end, all five voices land on one chord.
+
+Music: J.S. Bach, Prelude in C major, BWV 846 (1722, public domain)
+Animation and sound: original (made with Python)
+
+【タグ】
+bach, prelude in c, well tempered clavier, sheet music, classical, music, relaxing, shorts

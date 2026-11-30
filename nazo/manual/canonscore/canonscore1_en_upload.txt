@@ -1,0 +1,16 @@
+【タイトル】
+Glowing Balls Play Pachelbel's Canon on a 3D Score. The Tune Chases Itself #shorts #music
+
+【説明】
+A 3D score on grey paper. Glowing balls hop from note to note and play Pachelbel's Canon.
+The bass repeats eight chords, a melody comes in on top, then a second voice and a third voice enter two bars apart with the same tune. That is a canon.
+
+How it works:
+- One ball per voice. The number of balls is the number of voices sounding at once.
+- Each note head stays lit in its voice's colour after it is played.
+
+Music: Pachelbel, Canon (around 1700, public domain)
+Animation and sound: original (made with Python)
+
+【タグ】
+canon, pachelbel, sheet music, classical, music, relaxing, satisfying, shorts
