@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""release.py — 見本を見せた動画を、公開予約つきで上げる（docs/trend-pipeline.md の「6 上げる」）
+"""release.py — 見本を見せた動画を、公開予約つきで上げる（docs/trend-pipeline.md の「7 上げる」）
+  12/1 から：持ち主が OK した動画（nazo/trend/ok.txt にある id。tools/trend/approve.py で書く）か、--only で名指しした動画だけを上げる
 
   python3 tools/trend/release.py [--at 2026-11-28T12:00:00Z | --now] [--only <id のはじめの文字>] [--dry]
     --only：持ち主が先に「上げていい」と言った動画だけを上げる時に使う（ほかは順番待ちに残る）
@@ -39,10 +40,15 @@ def held():
     hp = os.path.join(ROOT, "nazo", "trend", "hold.txt")
     return {l.split()[0] for l in open(hp, encoding="utf-8") if l.strip() and not l.startswith("#")} if os.path.exists(hp) else set()
 
+def approved():
+    """持ち主が「アップしていい」と言った動画（12/1 から、OK したものだけ上げる）。nazo/trend/ok.txt に1行1つ"""
+    op = os.path.join(ROOT, "nazo", "trend", "ok.txt")
+    return {l.split()[0] for l in open(op, encoding="utf-8") if l.strip() and not l.startswith("#")} if os.path.exists(op) else set()
+
 def main():
     at = "" if "--now" in sys.argv else sys.argv[sys.argv.index("--at") + 1] if "--at" in sys.argv else default_at(); dry = "--dry" in sys.argv
     rows = [json.loads(l) for l in open(Q, encoding="utf-8") if l.strip()] if os.path.exists(Q) else []
-    keep = []; full = set(); done = []; hold = held(); only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else ""
+    keep = []; full = set(); done = []; hold = held(); okset = approved(); only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else ""
     jst = datetime.datetime.strptime(at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc).astimezone(ZoneInfo("Asia/Tokyo")) if at else datetime.datetime.now(ZoneInfo("Asia/Tokyo"))
     when = f"{jst:%m/%d %H:%M} JST に公開予約" if at else "すぐ公開"
     print(f"公開：{when} 順番待ち {len(rows)} 本")
@@ -50,6 +56,7 @@ def main():
         vid, ch = r["id"], r["ch"]; mp4 = os.path.join(ROOT, "output", vid + ".mp4")
         if vid in hold: print(f"外す：{vid}（hold.txt にある＝持ち主が止めた）"); continue
         if only and not vid.startswith(only): keep.append(r); continue
+        if vid not in okset and not only: keep.append(r); print(f"残す：{vid}（まだ OK が出ていない。ok.txt に無い）"); continue   # 持ち主 12/1「1」＝OK したものだけ上げる
         if r.get("after") and not only and datetime.datetime.now(datetime.timezone.utc) < datetime.datetime.strptime(r["after"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc):
             keep.append(r); print(f"残す：{vid}（見本を送った日の 20:40 まで待つ。after={r['after']}）"); continue   # 持ち主が見本を見る時間をとる。--only で名指しした時は待たない
         if ch in full: keep.append(r); print(f"残す：{vid}（{ch} は上限）"); continue
