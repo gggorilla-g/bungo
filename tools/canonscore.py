@@ -3,7 +3,8 @@
 #     当たった符頭が光る。玉のうしろにきらきらの粒）の録画 →「これテクスチャとかも真似て」
 #   まねたのは見せ方だけ（紙の質感、斜めの透視、立体の黒い譜面、光る玉と粒、当たった符頭が光る、紙の上に光る文字）。
 #     参考の曲（戦場のメリークリスマス）は著作権があるので使わない。曲はパッヘルベルのカノン（1700年ごろ、著作権なし）。チャンネルで人気の曲
-#   話の流れ：低音だけ（青緑）→ 旋律（だいだい）→ 同じ旋律を2小節おくれて2つめの声（黄）が追いかける＝「カノン」→ 8分音符で細かく → D の和音
+#   話の流れ：低音だけ（青緑）→ 旋律（だいだい）→ 同じ旋律を2小節おくれて2つめの声（黄）→ 3つめ（ばら色）も加わる＝「カノン」→ D の和音
+#   持ち主 12/1「素晴らしいのでそのまま最後まで」「5分は無理だけどもっとキリのいいところまで」→ 3つの声が全部入るところ（32拍）まで
 #   python3 tools/canonscore.py stills ／ all（LANG_OUT=en で英語）→ output/canonscore1_<ja|en>.mp4
 import math, os, sys, wave
 import numpy as np, cv2
@@ -13,7 +14,7 @@ import trendkit as T
 import kalimba as K
 
 W, H, FPS, SR = T.W, T.H, T.FPS, T.SR
-BPM = 72; BEAT = 60 / BPM; NB = 24; INTRO, OUTRO = 1.2, 3.0; DUR = INTRO + NB * BEAT + OUTRO; NF = int(DUR * FPS)
+BPM = 72; BEAT = 60 / BPM; NB = 32; INTRO, OUTRO = 1.2, 3.0; DUR = INTRO + NB * BEAT + OUTRO; NF = int(DUR * FPS)
 def tb(b): return INTRO + b * BEAT
 
 # ---------- 曲（拍, MIDI, 長さ） ----------
@@ -22,13 +23,11 @@ L1 = [78, 76, 74, 73, 71, 69, 71, 73]          # F#5 E5 D5 C#5 B4 A4 B4 C#5
 L2 = [74, 73, 71, 69, 67, 66, 67, 64]          # D5 C#5 B4 A4 G4 F#4 G4 E4
 L3 = [74, 78, 81, 79, 78, 74, 78, 76, 74, 71, 74, 81, 79, 83, 81, 79]   # 8分音符
 VOICES = {   # 名前: (色, [(拍, MIDI, 長さ)], 段, 符尾の向き)
-    "bass": ((90, 230, 210), [(c * 8 + k, BASS[k], 1) for c in range(3) for k in range(8)], 1, -1),
-    "v1": ((255, 150, 60), [(8 + k, L1[k], 1) for k in range(8)] + [(16 + k, L2[k], 1) for k in range(8)] + [(24, 74, 2)], 0, 1),
-    "v2": ((255, 214, 90), [(16 + k, L1[k], 1) for k in range(8)] + [(24, 78, 2)], 0, -1),
-}
-VOICES["v1"] = (VOICES["v1"][0], [(8 + k, L1[k], 1) for k in range(8)] + [(16 + k * .5, L3[k], .5) for k in range(16)] + [(24, 74, 2)], 0, 1)
-VOICES["v2"] = (VOICES["v2"][0], [(16 + k, L1[k], 1) for k in range(8)] + [(24, 81, 2)], 0, -1)
-VOICES["bass"][1].append((24, 38 + 12, 2))
+    "bass": ((90, 230, 210), [(c * 8 + k, BASS[k], 1) for c in range(4) for k in range(8)] + [(32, 50, 2)], 1, -1),
+    "v1": ((255, 150, 60), [(8 + k, L1[k], 1) for k in range(8)] + [(16 + k, L2[k], 1) for k in range(8)] + [(24 + k * .5, L3[k], .5) for k in range(16)] + [(32, 74, 2)], 0, 1),
+    "v2": ((255, 214, 90), [(16 + k, L1[k], 1) for k in range(8)] + [(24 + k, L2[k], 1) for k in range(8)] + [(32, 78, 2)], 0, -1),
+    "v3": ((246, 128, 160), [(24 + k, L1[k], 1) for k in range(8)] + [(32, 81, 2)], 0, 1),
+}   # 本物のカノンの入り方：2小節ごとに声が1つずつ、同じ旋律で入ってくる（低音 → 1つめ → 2つめ → 3つめ）
 
 # ---------- 紙の上の座標（px）。u＝五線に沿う向き、v＝上下 ----------
 BW = 190.0; U0 = 260.0; LSP = 24.0                          # 1拍の幅、最初の拍の位置、五線の間
@@ -104,6 +103,7 @@ def build_ink():
     em = Image.new("L", (w, h), 0); d2 = ImageDraw.Draw(em)
     d2.text(P(note_u(-.3), STAFF_V[0] - 4 * LSP - 150), T.tr("パッヘルベルのカノン", "Pachelbel's Canon"), font=ImageFont.truetype(T.FJ, int(110 * SS)), fill=255, anchor="lm")
     d2.text(P(note_u(15.4), STAFF_V[0] - 4 * LSP - 150), T.tr("2つめの声が、同じ旋律で追いかける", "A second voice chases the same tune"), font=ImageFont.truetype(T.FJ, int(72 * SS)), fill=255, anchor="lm")
+    d2.text(P(note_u(23.4), STAFF_V[0] - 4 * LSP - 150), T.tr("3つめの声も、同じ旋律で加わる", "Then a third voice joins in"), font=ImageFont.truetype(T.FJ, int(72 * SS)), fill=255, anchor="lm")
     em = np.array(em).astype(np.float32) / 255
     sh = np.maximum(sh, .9 * cv2.GaussianBlur(np.roll(np.roll(em, int(8 * SS), 0), int(5 * SS), 1), (0, 0), 4 * SS))
     U8 = lambda x: (np.clip(x, 0, 1) * 255).astype(np.uint8)
@@ -198,8 +198,9 @@ def make_frame(fi):
         cap = None
         if -0.5 < tc < 8 * BEAT - .3: cap = T.tr("低音が、8つの和音をくり返す", "The bass repeats 8 chords")
         elif 8 * BEAT < tc < 16 * BEAT - .3: cap = T.tr("その上に、旋律", "A melody on top")
-        elif 16 * BEAT < tc < 24 * BEAT: cap = T.tr("同じ旋律を、2小節おくれて追いかける", "The same melody, 2 bars behind")
-        elif tc >= 24 * BEAT: cap = T.tr("これが「カノン」", "That's a canon")
+        elif 16 * BEAT < tc < 24 * BEAT - .3: cap = T.tr("同じ旋律を、2小節おくれて追いかける", "The same melody, 2 bars behind")
+        elif 24 * BEAT < tc < 32 * BEAT: cap = T.tr("3つめも加わって、3人で追いかける", "A third joins. Three voices chasing")
+        elif tc >= 32 * BEAT: cap = T.tr("これが「カノン」", "That's a canon")
         if cap: T.fit_text(d, (W / 2, 1640), cap, 58, 840, (246, 244, 238, 255))
     out = T.to_frame(np.clip(buf, 0, 1), draw, grain=fi); g = min(T.sstep(0, .3, t), 1 - T.sstep(DUR - .6, DUR, t))
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
@@ -209,13 +210,13 @@ def audio(path):
     def put(x, t, vel, pan):
         i = int(t * SR); k = min(len(x), N_ - i)
         if k > 0: st[i:i + k, 0] += x[:k] * vel * math.cos(pan * math.pi / 2); st[i:i + k, 1] += x[:k] * vel * math.sin(pan * math.pi / 2)
-    pans = {"bass": .5, "v1": .32, "v2": .68}
+    pans = {"bass": .5, "v1": .3, "v2": .7, "v3": .5}
     for name, (col, notes, s_, _) in VOICES.items():
         for b, m, ln in notes:
             t = tb(b)
             if name == "bass": put(K.note(m, .8), t, .85, .5); put(K.note(m + 12, .6), t, .25, .5)
-            else: put(K.bell(m, .85), t, .62 if name == "v1" else .55, pans[name]); put(K.note(m, .5), t, .18, pans[name])
-    for k, m in enumerate((62, 66, 69, 74, 78)): put(K.bell(m, 1.0), tb(24) + .05 * k, .4, .2 + .15 * k)
+            else: put(K.bell(m, .85), t, {"v1": .62, "v2": .55, "v3": .5}[name], pans[name]); put(K.note(m, .5), t, .18, pans[name])
+    for k, m in enumerate((62, 66, 69, 74, 78)): put(K.bell(m, 1.0), tb(NB) + .05 * k, .4, .2 + .15 * k)
     st = K.room(st, send=.2, rt=1.6)
     tt = np.arange(N_) / SR; st *= np.minimum(1, (DUR - tt) / .8).clip(0, 1)[:, None]
     st = st / (np.sqrt((st ** 2).mean()) + 1e-9) * .15; st = np.tanh(st * 1.1) / 1.1
