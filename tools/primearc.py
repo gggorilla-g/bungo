@@ -8,6 +8,7 @@
 #     2) 100 まで：素数は 25 個
 #     3) 素数 p を、中心から p の距離、角度 p ラジアンの所に置いて引いていくと、うずまきが現れる
 #        うずが出るのは、2π（1周）が 44/7 や 710/113 にとても近いから（素数そのものの模様ではない）
+#   持ち主 12/1（2回め）「全然ダメ。渦巻きへの繋がりがおかしいし、もっと普通に真似ていい」→ 数直線そのものが中心から巻いていって（0 が中心）、うずまきになる
 #   python3 tools/primearc.py stills ／ all（LANG_OUT=en で英語）→ output/primearc1_<ja|en>.mp4
 import math, os, sys, wave
 import numpy as np, cv2
@@ -17,8 +18,8 @@ import trendkit as T
 import kalimba as K
 
 W, H, FPS, SR = T.W, T.H, T.FPS, T.SR
-INTRO = .8; T1 = 17.0; TM = 2.2; T2 = 9.5; DUR = INTRO + T1 + TM + T2 + 1.0; NF = int(DUR * FPS)
-NMAX = 100; RMAX = 42000
+INTRO = .8; T1 = 25.0; TMV, TCU = 1.6, 5.4; TM = TMV + TCU; T2 = 15.0; DUR = INTRO + T1 + TM + T2 + 1.6;   # 持ち主 12/1「それぞれ50秒くらいあっていいのでは」 NF = int(DUR * FPS)
+NMAX = 150; RMAX = 42000
 def sieve(n):
     s = np.ones(n + 1, bool); s[:2] = False
     for p in range(2, int(n ** .5) + 1):
@@ -69,53 +70,77 @@ def part1(buf, t, al=1.0):
     gl = cv2.GaussianBlur(lay, (0, 0), 5) * .6
     return 1 - (1 - buf) * (1 - np.clip((lay + gl) * al, 0, 1)), lab, s
 
-def polar_xy(p, S, rot=0.0):
-    return W / 2 + p * S * np.cos(p + rot), 960 - p * S * np.sin(p + rot)
-def S2(t):   # うずまきの倍率（1 あたり何 px）。100 → 42000 まで引いていく
+# ---------- 数直線が巻いて、うずまきになる ----------
+#   数 u の位置：中心 O から u·s の距離、角度 90°（真上）＋ λ·u ラジアン。λ=0 はまっすぐ上にのびた数直線、λ=1 で「距離 n・角度 n」
+OC = np.array([W / 2, 1000.0])
+def curl_xy(u, O, s, lam):
+    th = math.pi / 2 + lam * u; return O[0] + u * s * np.cos(th), O[1] - u * s * np.sin(th)
+S_CURL = 430 / NMAX
+def S2(t):   # 巻き終わったあとの倍率。100 → 42000 まで引いていく
     u = min(1.0, max(0.0, (t - INTRO - T1 - TM) / T2)); u = u * u * (3 - 2 * u)
-    return 4.2 * (520 / 4.2 / (RMAX * .95 / 520 * 520 / 520) / 1) ** 0 * (110 / 42000 * 1.0) ** u if False else 4.2 * ((540 / RMAX) / 4.2) ** u
+    return S_CURL * ((540 / RMAX) / S_CURL) ** u
+def line_layer(buf, O, s, lam, nmax, tick_a=1.0, comp_a=1.0, line_a=1.0, prime_r=None):
+    lay = np.zeros_like(buf)
+    if line_a > .01:   # 数直線（巻いていく線）
+        uu = np.linspace(0, nmax, int(nmax * 12) + 2); x, y = curl_xy(uu, O, s, lam)
+        cv2.polylines(lay, [(np.stack([x, y], 1) * 16).round().astype(np.int32)], False, tuple(.9 * line_a for _ in range(3)), 3, cv2.LINE_AA, 4)
+    if tick_a > .01:
+        for k in range(1, int(nmax) + 1):
+            th = math.pi / 2 + lam * k; nx, ny = math.cos(th - math.pi / 2), -math.sin(th - math.pi / 2)
+            x, y = curl_xy(k, O, s, lam); L = 14 if k % 5 else 22
+            cv2.line(lay, (int((x - nx * L) * 16), int((y - ny * L) * 16)), (int((x + nx * L) * 16), int((y + ny * L) * 16)), tuple(.7 * tick_a for _ in range(3)), 2, cv2.LINE_AA, 4)
+    for k in range(2, int(nmax) + 1):
+        x, y = curl_xy(k, O, s, lam)
+        if ISP[k]: cv2.circle(lay, (int(x * 16), int(y * 16)), int(prime_r * 16), (1, .98, .92), -1, cv2.LINE_AA, 4)
+        elif comp_a > .01: cv2.circle(lay, (int(x * 16), int(y * 16)), int(3 * 16), tuple(.35 * comp_a for _ in range(3)), -1, cv2.LINE_AA, 4)
+    return 1 - (1 - buf) * (1 - np.clip(lay + cv2.GaussianBlur(lay, (0, 0), 4) * .5, 0, 1))
 
 def make_frame(fi):
     t = fi / FPS; buf = np.zeros((H, W, 3), np.float32) + np.array([.012, .012, .016], np.float32); lab = []
-    tm0 = INTRO + T1
-    if t < tm0 + TM:
-        al = 1.0 if t < tm0 else 1 - T.sstep(tm0, tm0 + TM * .8, t)
-        buf, lab, s = part1(buf, min(t, tm0), al)
-        if t >= tm0:   # 素数の点が、数直線から渦の位置へ動く
-            e = T.sstep(tm0 + .2, tm0 + TM, t); S = S2(t)
-            for p in PR[PR <= NMAX]:
-                x1, y1 = X0, YB - p * s; x2, y2 = polar_xy(p, S)
-                x, y = x1 + (x2 - x1) * e, y1 + (y2 - y1) * e
-                cv2.circle(buf, (int(x * 16), int(y * 16)), int(max(3.5, min(11, s * .22)) * (1 - .4 * e) * 16), (1, .98, .92), -1, cv2.LINE_AA, 4)
-    else:
-        S = S2(t); rmax = 1100 / S
-        lay = np.zeros_like(buf)
+    tm0 = INTRO + T1; tc0 = tm0 + TMV; tz0 = tm0 + TM
+    s_end = scale(NMAX); O0 = np.array([X0, YB])
+    if t < tm0:
+        buf, lab, s = part1(buf, t)
+    elif t < tc0:   # 弧が消えながら、数直線が中心へ（0 が中心）
+        e = T.sstep(tm0, tc0, t); fa = 1 - T.sstep(tm0, tm0 + .7, t)
+        if fa > 0: buf, lab, _ = part1(buf, tm0, fa)
+        O = O0 + (OC - O0) * e; s = s_end + (S_CURL - s_end) * e
+        buf = line_layer(buf, O, s, 0.0, NMAX, tick_a=1 - e * .5, comp_a=1, line_a=1, prime_r=max(3.5, min(11, s_end * .22)) * (1 - .3 * e))
+    elif t < tz0:   # 巻いていく
+        lam = T.sstep(tc0, tz0 - .3, t)
+        buf = line_layer(buf, OC, S_CURL, lam, NMAX, tick_a=.5 * (1 - lam), comp_a=1 - lam, line_a=1 - .75 * lam, prime_r=max(3.5, min(11, s_end * .22)) * .7)
+    else:   # 引いていく：素数をふやしながら
+        S = S2(t); rmax = 1100 / S; lay = np.zeros_like(buf)
         stp = next(v * 10 ** k for k in range(6) for v in (1, 2, 5) if v * 10 ** k * S >= 34)
         for k in range(1, int(rmax / stp) + 1):   # うすい同心円
             rr = k * stp * S
             if rr > 1300: break
-            cv2.circle(lay, (int(W / 2 * 16), int(960 * 16)), int(rr * 16), (.05, .055, .065), 1, cv2.LINE_AA, 4)
-        ps = PR[PR <= rmax]; x, y = polar_xy(ps.astype(float), S)
-        rr = max(1.6, min(6.6, 6.6 * (S / 4.2) ** .25))
+            cv2.circle(lay, (int(OC[0] * 16), int(OC[1] * 16)), int(rr * 16), (.05, .055, .065), 1, cv2.LINE_AA, 4)
+        la = max(0.0, .25 * (1 - (t - tz0) / 1.5))
+        if la > 0:
+            uu = np.linspace(0, min(rmax, 400), 4000); x, y = curl_xy(uu, OC, S, 1.0)
+            cv2.polylines(lay, [(np.stack([x, y], 1) * 16).round().astype(np.int32)], False, (la, la, la), 2, cv2.LINE_AA, 4)
+        ps = PR[PR <= rmax].astype(float); x, y = curl_xy(ps, OC, S, 1.0)
+        rr = max(1.6, min(7.7, 7.7 * (S / S_CURL) ** .3))
         for xx, yy in zip(x, y):
             if 0 <= xx < W and 0 <= yy < H: cv2.circle(lay, (int(xx * 16), int(yy * 16)), int(rr * 16), (.96, .95, .92), -1, cv2.LINE_AA, 4)
         buf = 1 - (1 - buf) * (1 - np.clip(lay + cv2.GaussianBlur(lay, (0, 0), 4) * .5, 0, 1))
-    n_ = nf(t); cnt = int(np.sum(PR <= min(n_, NMAX))); tp = t - INTRO - T1 - TM
+    n_ = nf(t); cnt = int(np.sum(PR <= min(n_, NMAX)))
     def draw(d):
         T.fit_text(d, (W / 2, 150), T.tr("素数はランダム…？", "Primes are random... right?"), 66, 960, (246, 244, 238, 255))
-        if t < INTRO + T1 + TM * .5:
-            T.fit_text(d, (W / 2, 238), T.tr(f"素数　{cnt} 個", f"Primes: {cnt}"), 54, 960, (255, 214, 150, 255))
+        if t < tm0 + .4:
+            a = int(255 * (1 - T.sstep(tm0, tm0 + .4, t)))
+            T.fit_text(d, (W / 2, 238), T.tr(f"素数　{cnt} 個", f"Primes: {cnt}"), 54, 960, (255, 214, 150, a))
             for k, y, col in lab:
-                if YT * .4 < y < 1800: d.text((X0 - 44, y), str(k), font=FS, fill=col + (255,), anchor="rm")
-            cap = T.tr("素数から、その数ずつ弧ではねる", "From each prime, hop by that prime") if t < INTRO + 6 else T.tr("弧に踏まれた数は、素数じゃない", "Any number an arc lands on isn't prime") if t < INTRO + 12 else T.tr("踏まれずに残った数が、素数", "The ones never landed on are prime")
-            if t >= INTRO + T1 - .4: cap = T.tr("100 までに、素数は 25 個", "25 primes up to 100")
-            T.fit_text(d, (W * .62, 1790), cap, 44, 760, (236, 234, 228, 255))
+                if YT * .4 < y < 1800: d.text((X0 - 44, y), str(k), font=FS, fill=col + (a,), anchor="rm")
+            cap = T.tr("素数から、その数ずつ弧ではねる", "From each prime, hop by that prime") if t < INTRO + 6 else T.tr("踏まれずに残った数が、素数", "The ones never landed on are prime")
+            T.fit_text(d, (W * .62, 1790), cap, 44, 760, (236, 234, 228, a))
+        elif t < tz0:
+            T.fit_text(d, (W / 2, 1760), T.tr("この数直線を、巻いてみる", "Now wind the number line up"), 48, 960, (240, 238, 232, 255))
         else:
             r_now = min(RMAX, 540 / S2(t))
             T.fit_text(d, (W / 2, 238), T.tr(f"{int(r_now):,} までの素数", f"Primes up to {int(r_now):,}"), 50, 960, (255, 214, 150, 255))
-            cap = T.tr("素数 p を、距離 p・角度 p の所に置くと…", "Put each prime p at distance p, angle p...") if tp < 4.0 else T.tr("うずまきが現れる", "Spirals appear")
-            T.fit_text(d, (W / 2, 1720), cap, 50, 960, (240, 238, 232, 255))
-            if tp > 6.0: T.fit_text(d, (W / 2, 1800), T.tr("うずの正体は、1周（2π）が 44/7 にとても近いこと", "Why: one turn (2π) is very close to 44/7"), 34, 960, (180, 178, 172, 255), bold=False)
+            if t > tz0 + 3.0: T.fit_text(d, (W / 2, 1760), T.tr("うずまきが現れる", "Spirals appear"), 52, 960, (240, 238, 232, 255))
     out = T.to_frame(np.clip(buf, 0, 1), draw, grain=fi); g = min(T.sstep(0, .3, t), 1 - T.sstep(DUR - .6, DUR, t))
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
@@ -146,8 +171,8 @@ def audio(path):
     pd = K.pad([(62, 66, 69), (59, 62, 66), (55, 59, 62, 67), (57, 61, 64, 69)], (T2 + TM) / 4, T2 + TM + 1.5, gain=.06); i0 = int((INTRO + T1) * SR); k = min(len(pd), N_ - i0)
     env = np.minimum(1, np.arange(k) / (SR * 2.0)); st[i0:i0 + k, 0] += pd[:k] * env; st[i0:i0 + k, 1] += pd[:k] * env
     rng = np.random.default_rng(3); tones = [74, 76, 78, 81, 83, 86]
-    for j in range(26):
-        t = INTRO + T1 + TM + j * T2 / 26 + rng.uniform(0, .1); put(K.bell(tones[rng.integers(len(tones))], .7), t, .25, rng.uniform(.2, .8))
+    for j in range(int(T2 * 3)):
+        t = INTRO + T1 + TM + j / 3.0 + rng.uniform(0, .1); put(K.bell(tones[rng.integers(len(tones))], .7), t, .25, rng.uniform(.2, .8))
     tf = DUR - 3.2
     for k, m in enumerate((50, 62, 66, 69, 74, 78)): put(K.bell(m, 1.0), tf + .05 * k, .4, .2 + .12 * k)
     st = K.room(st, send=.22, rt=1.8)

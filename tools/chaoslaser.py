@@ -13,9 +13,9 @@ import trendkit as T
 import kalimba as K
 
 W, H, FPS, SR = T.W, T.H, T.FPS, T.SR
-CX, CY, RC = W / 2, 1000.0, 440.0; RB = 12.0; G = 1500.0
+CX, CY, RC = W / 2, 1000.0, 440.0; RB = 10.0; G = 1500.0
 L1, L2 = 212.0, 210.0; GP = 9.81 * 100       # 振り子の腕の長さ（px）と、振り子にかかる重力
-DUR = 25.0; NF = int(DUR * FPS); SUB = 4; NMAX = 512; COOL = 1.0
+DUR = 53.0; NF = int(DUR * FPS); SUB = 4; NMAX = 1024; COOL = 2.6
 
 def pend_deriv(s):
     a1, a2, w1, w2 = s; m1 = m2 = 1.0; d = a1 - a2
@@ -34,7 +34,7 @@ def seg_push(P, a, b, rad):   # レーザーなので玉を押さない。重な
 
 def simulate():
     rng = np.random.default_rng(4)
-    n0 = 10; X = np.zeros((NMAX, 2)); Xp = np.zeros((NMAX, 2)); HUE = np.zeros(NMAX); LAST = np.full(NMAX, -9.0); BORN = np.zeros(NMAX)
+    n0 = 3; X = np.zeros((NMAX, 2)); Xp = np.zeros((NMAX, 2)); HUE = np.zeros(NMAX); LAST = np.full(NMAX, -9.0); BORN = np.zeros(NMAX)
     for i in range(n0):
         a = rng.uniform(-1.2, 1.2); r_ = RC * rng.uniform(.6, .9); X[i] = (CX + r_ * math.sin(a), CY + r_ * math.cos(a)); HUE[i] = i / n0
     Xp[:n0] = X[:n0]; n = n0

@@ -11,12 +11,12 @@ import trendkit as T
 import kalimba as K
 
 W, H, FPS, SR = T.W, T.H, T.FPS, T.SR
-DUR = 24.0; NF = int(DUR * FPS); N0, NCAP = 7, 64
+DUR = 48.0; NF = int(DUR * FPS); N0, NCAP = 7, 160   # 持ち主 12/1「それぞれ50秒くらい」
 R = 235.0; ALPHA = math.radians(21); U = np.array([math.cos(ALPHA), math.sin(ALPHA)]); NRM = np.array([math.sin(ALPHA), -math.cos(ALPHA)])
 CXS, CYS = W * .5, 1000.0            # 星の中心は画面のここに固定（坂が流れる）
 DEPTH = np.array([16.0, 22.0])        # 厚み（右下へ）
 def rin(n): return 1 - 2.5 / n ** .95
-def omega(t): return 2 * math.pi * (.12 + .0009 * t * t)   # 回る速さ（だんだん速く）
+def omega(t): return 2 * math.pi * (.09 + .00005 * t * t + .006 * max(0.0, t - 31) ** 2)   # 回る速さ（だんだん速く。終わりの方でぐっと速く）
 def star(n, th):
     k = np.arange(2 * n); r = np.where(k % 2 == 0, R, R * rin(n)); a = th + k * math.pi / n
     return np.stack([r * np.cos(a), r * np.sin(a)], 1)
@@ -103,7 +103,7 @@ def audio(path):
     N_ = int(SR * DUR); st = np.zeros((N_, 2), np.float32); ck = click()
     for t, n in EV:   # 角が当たる音（金属の小さな打音）
         i = int(t * SR); k = min(len(ck), N_ - i)
-        if k > 0: st[i:i + k] += ck[:k, None] * .55
+        if k > 0: st[i:i + k] += ck[:k, None] * .55 * min(1.0, (12 / max(1.0, rate_at(t))) ** .5)   # 回数が多いほど1打は小さく（重なって大きくなりすぎないように）
     st = K.room(st, send=.08, rt=.6)
     tt = np.arange(N_) / SR; st *= np.minimum(1, (DUR - tt) / .8).clip(0, 1)[:, None]
     st = st / (np.sqrt((st ** 2).mean()) + 1e-9) * .15; st = np.tanh(st * 1.1) / 1.1

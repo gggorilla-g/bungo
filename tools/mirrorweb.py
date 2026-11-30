@@ -17,8 +17,8 @@ W, H, FPS, SR = T.W, T.H, T.FPS, T.SR
 CX, CY, A, B = W / 2, 1060.0, 590.0, 380.0
 C_ = math.sqrt(A * A - B * B); F1 = np.array([CX, CY - C_]); F2 = np.array([CX, CY + C_])
 RM, PHI = 58.0, math.radians(58)                     # 小さな鏡：上の焦点からの距離、左右に広がる角度
-V = 720.0; LEN = 4 * A + 2 * RM; RT = LEN / V        # 1往復の長さと時間
-COUNTS = [16, 32, 64, 128, 256, 512]; INTRO, TAIL = .8, 3.2
+V = 600.0; LEN = 4 * A + 2 * RM; RT = LEN / V        # 1往復の長さと時間
+COUNTS = [4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048]; INTRO, TAIL = .8, 4.0   # 持ち主 12/1「それぞれ50秒くらい」
 DUR = INTRO + RT * len(COUNTS) + TAIL; NF = int(DUR * FPS)
 
 def wall(p, d):   # 点 p から向き d で進んで、楕円に当たる点
@@ -55,13 +55,22 @@ cv2.ellipse(FR, (int(F1[0] * 16), int(F1[1] * 16)), (int((RM + 4) * 16), int((RM
 for f in (F1, F2): cv2.circle(FR, (int(f[0] * 16), int(f[1] * 16)), 6 * 16, (.8, .78, .74), 2, cv2.LINE_AA, 4)
 FRG = cv2.GaussianBlur(FR, (0, 0), 6) * .7
 
+_DONE = {}
+def DONE(k):
+    if k not in _DONE:
+        acc = np.zeros((W * H, 3), np.float64)
+        for j in range(k):
+            X, Y, S, Cc, info = ROUNDS[j]; w = .55 * (16 / COUNTS[j]) ** .55
+            idx = np.clip(Y.astype(np.int32), 0, H - 1) * W + np.clip(X.astype(np.int32), 0, W - 1)
+            for c in range(3): acc[:, c] += np.bincount(idx, weights=Cc[:, c] * w, minlength=W * H)
+        _DONE.clear(); _DONE[k] = acc
+    return _DONE[k]
 def make_frame(fi):
     t = fi / FPS; buf = BG.copy(); k, e = round_at(t); n = COUNTS[k]
-    acc = np.zeros(W * H * 3, np.float64).reshape(-1, 3)
-    for j in range(k + 1):   # 通った道（前の回は全部、いまの回は進んだ所まで）
-        X, Y, S, Cc, info = ROUNDS[j]; w = .55 * (16 / COUNTS[j]) ** .55
-        m = S <= (1e9 if j < k else max(0.0, min(e, RT / 2)) * V)
-        if not m.any(): continue
+    acc = DONE(k).copy()   # 前の回までの道（作りおき）
+    X, Y, S, Cc, info = ROUNDS[k]; w = .55 * (16 / COUNTS[k]) ** .55
+    m = S <= max(0.0, min(e, RT / 2)) * V
+    if m.any():
         idx = np.clip(Y[m].astype(np.int32), 0, H - 1) * W + np.clip(X[m].astype(np.int32), 0, W - 1)
         for c in range(3): acc[:, c] += np.bincount(idx, weights=Cc[m, c] * w, minlength=W * H)
     acc = cv2.GaussianBlur(acc.reshape(H, W, 3).astype(np.float32), (0, 0), .6) * 1.5
@@ -71,7 +80,7 @@ def make_frame(fi):
     X, Y, S, Cc, info = ROUNDS[k]; s = max(0.0, e) * V; s_ = s if s <= LEN / 2 else LEN - s
     lay = np.zeros((H, W, 3), np.float32)
     if t >= INTRO and t < INTRO + RT * len(COUNTS):
-        rr = 7 if n <= 64 else 5 if n <= 128 else 4
+        rr = 7 if n <= 64 else 5 if n <= 128 else 4 if n <= 512 else 3
         for pl, cum, pw, th in info:
             x = np.interp(s_, cum, pl[:, 0]); y = np.interp(s_, cum, pl[:, 1]); c = col(th)
             cv2.circle(lay, (int(x * 16), int(y * 16)), rr * 16, tuple(float(v) for v in c * .6 + .4), -1, cv2.LINE_AA, 4)
@@ -80,7 +89,7 @@ def make_frame(fi):
     tm = (2 * A + RM) / V   # 鏡に着く瞬間（回の頭から）
     if t >= INTRO:
         d = abs(e - tm)
-        if d < .5: T.add_glow(buf, T.glow(34), F1[0], F1[1] - RM * .5, (255, 236, 196), .7 * math.exp(-d / .14) * (.6 + .4 * k / 5))
+        if d < .5: T.add_glow(buf, T.glow(34), F1[0], F1[1] - RM * .5, (255, 236, 196), .7 * math.exp(-d / .14) * (.6 + .4 * k / (len(COUNTS) - 1)))
     fin = t >= INTRO + RT * len(COUNTS)
     def draw(d):
         T.fit_text(d, (W / 2, 150), T.tr("全部、小さな鏡1枚に集まる？", "Do they all reach one small mirror?"), 62, 960, (246, 242, 236, 255))
@@ -89,7 +98,8 @@ def make_frame(fi):
                T.tr("壁で跳ね返ると、全部が同時に上の鏡へ", "Off the wall, all reach the mirror together"),
                T.tr("楕円では、2つの焦点を結ぶ道がどれも同じ長さ", "In an ellipse, every focus-to-focus path is the same length"),
                T.tr("鏡に当たると、来た道をそのまま戻る", "The mirror sends each ball straight back"),
-               T.tr("数をふやしても", "Even with more balls"), T.tr("512 個でも、全部が1点に", "Even 512 meet at one point")][k]
+               T.tr("数を倍にしても", "Double the balls"), T.tr("まだ全部が1点に", "Still, all at one point"),
+               T.tr("256 個", "256 balls"), T.tr("512 個", "512 balls"), T.tr("1024 個", "1024 balls"), T.tr("2048 個でも、全部が1点に", "Even 2048 meet at one point")][k]
         if fin: cap = T.tr("だから鏡は、こんなに小さくていい", "That's why the mirror can be this small")
         T.fit_text(d, (W / 2, 1790), cap, 46, 900, (236, 234, 228, 255))
     out = T.to_frame(np.clip(buf, 0, 1), draw, grain=fi); g = min(T.sstep(0, .3, t), 1 - T.sstep(DUR - .6, DUR, t))
