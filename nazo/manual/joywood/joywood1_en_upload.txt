@@ -1,0 +1,17 @@
+【タイトル】
+Ode to Joy, Played by Falling Balls. They ALL Line Up at 33 s #shorts #music #satisfying
+
+【説明】
+Ten balls bounce on their own wooden pads. In 33 seconds they bounce 20, 21, ... 29 times from left to right.
+Each one differs by a single bounce, so they drift into a wave, line up every other ball halfway, and all land together again at 33 seconds.
+
+Sound:
+- Each pad plays a note from the current chord or the current melody. The left three pads hold the chord, the right seven play the melody in different octaves.
+- Only the first landing after each new melody note is loud, so the tune of Ode to Joy rises out of the bounces.
+- Wood, bamboo and hollow wood sounds are synthesized in code.
+
+Music: Beethoven, Symphony No. 9, "Ode to Joy" (public domain), melody and chords
+Simulation, sound and animation: original (made with Python)
+
+【タグ】
+ode to joy, beethoven, symphony 9, satisfying, relaxing, music, simulation, shorts
