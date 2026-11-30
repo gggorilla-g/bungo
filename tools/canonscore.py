@@ -187,10 +187,10 @@ def make_frame(fi):
         if p is None: continue
         col = VOICES[name][0]; x, y, z = proj(c, W3(*p))
         if z < 50: continue
-        r = 13 * 1250 / z; gx, gy, _ = proj(c, W3(p[0], p[1], 0))
+        r = 15 * 1250 / z; gx, gy, _ = proj(c, W3(p[0], p[1], 0))
         T.add_glow(buf, GL_B, gx, gy, col, .2 * max(0, 1 - p[2] / 160))
         T.add_glow(buf, GL_B, x, y, col, .5); T.add_glow(buf, GL_M, x, y, col, .85)
-        for dx in (-r * .9, r * .9):
+        for dx in (0.0,):   # 持ち主 12/1「実際の音符の数と球の数が一致してたほうがいい」→ 1つの声に玉1つ（同時に鳴る音の数＝玉の数）
             cv2.circle(buf, (int((x + dx) * 16), int(y * 16)), int(r * 16), tuple(min(1, v_ / 255 * .45 + .6) for v_ in col), -1, cv2.LINE_AA, 4)
             cv2.circle(buf, (int((x + dx - r * .2) * 16), int((y - r * .2) * 16)), int(r * .55 * 16), (1, 1, .97), -1, cv2.LINE_AA, 4)
     tc = t - INTRO

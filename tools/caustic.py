@@ -83,7 +83,9 @@ def make_frame(fi):
     buf = BG.copy(); s = max(0.0, (t - t0) * V)
     fade = 1 - T.sstep(t0 + ln - .45, t0 + ln, t) if i < len(STAGES) - 1 else 1 - T.sstep(DUR - 1.0, DUR, t)
     m = S <= s; xi = np.clip(X[m].astype(np.int32), 0, W - 1); yi = np.clip(Y[m].astype(np.int32), 0, H - 1); idx = yi * W + xi
-    acc = np.stack([np.bincount(idx, weights=C[m, c], minlength=W * H) for c in range(3)], 1).reshape(H, W, 3).astype(np.float32) * WGT[n]
+    # 光の粒が道を流れ続ける（描き終わったあとも止まって見えないように）：先頭からうしろへ、900px ごとに明るい帯
+    ph_ = (s - S[m]) % 900; wt = 1 + .5 * np.exp(-((ph_ - 130) / 75) ** 2) * (S[m] < s - 60)
+    acc = np.stack([np.bincount(idx, weights=C[m, c] * wt, minlength=W * H) for c in range(3)], 1).reshape(H, W, 3).astype(np.float32) * WGT[n]
     acc = cv2.GaussianBlur(acc, (0, 0), .7) * 1.6; lit = 1 - np.exp(-acc)
     buf = 1 - (1 - buf) * (1 - lit * fade); buf = 1 - (1 - buf) * (1 - MIR[kind] * min(1, (t - t0 + .3) / .3))
     if kind == "parab":   # 焦点に集まる瞬間の光
