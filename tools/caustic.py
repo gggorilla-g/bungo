@@ -157,6 +157,11 @@ def audio(path):
             tf = t0 + FOCT / V
             for k, mm in enumerate((50, 62, 66, 69, 74, 78)): put(K.bell(mm, 1.0), tf + .03 * k, .55, .2 + .12 * k)
             put(K.note(38 + 12, 1.0), tf, .9, .5)
+    # うしろに温かい持続音（幕ごとの和音）。光が鏡に当たらない間も音が途切れないように
+    for si, (kind, n, t0, ln, ci, src) in enumerate(STAGES):
+        pd = K.pad([tuple(m + 12 for m in K.CANON[ci])], ln, ln + .6, gain=.045); i0 = int(t0 * SR); kk = min(len(pd), N_ - i0)
+        env = np.minimum(1, np.arange(kk) / (SR * .5)) * np.minimum(1, (kk - np.arange(kk)) / (SR * .6))
+        st[i0:i0 + kk, 0] += pd[:kk] * env; st[i0:i0 + kk, 1] += pd[:kk] * env
     st = K.room(st, send=.2, rt=1.6)
     tt = np.arange(N_) / SR; st *= np.minimum(1, (DUR - tt) / .8).clip(0, 1)[:, None]
     st = st / (np.sqrt((st ** 2).mean()) + 1e-9) * .15; st = np.tanh(st * 1.1) / 1.1
