@@ -1,0 +1,16 @@
+【タイトル】
+The Gaps Keep Growing. Which Color Lasts the Longest? #shorts #satisfying #simulation
+
+【説明】
+Eight colored balls bounce on a floor of tiles that keeps rolling toward you. Holes start to appear, and the longer it goes, the more holes there are.
+If a ball lands on a hole, it drops into the box below and is out. Which color lasts until the end?
+
+Rules:
+- Each lane bounces a slightly different number of times, so the landings drift like a wave.
+- Every lane has the same chance of a hole. The holes come from a fixed random seed, and the winner is not picked by hand.
+
+Sound: every landing plays a note from Pachelbel's Canon chords. Wood, bamboo and hollow wood sounds are synthesized in code.
+Simulation, sound and animation: original (made with Python)
+
+【タグ】
+satisfying, simulation, color race, marble, physics, canon, shorts
