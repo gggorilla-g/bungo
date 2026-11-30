@@ -67,6 +67,7 @@ def part1(buf, t, al=1.0):
         if y < YT * .4: break
         if ISP[k]: rr = max(3.5, min(11, s * .22)); cv2.circle(lay, (int(X0 * 16), int(y * 16)), int(rr * 16), (1, .98, .92), -1, cv2.LINE_AA, 4)
         elif s > 9: cv2.circle(lay, (int(X0 * 16), int(y * 16)), int(max(2.5, min(6, s * .1)) * 16), (.35, .35, .38), -1, cv2.LINE_AA, 4)
+    lay[:300] *= np.clip((np.arange(300, dtype=np.float32) - 230) / 70, 0, 1)[:, None, None]   # 上の題名・個数の所には描かない（重なり防止）
     gl = cv2.GaussianBlur(lay, (0, 0), 5) * .6
     return 1 - (1 - buf) * (1 - np.clip((lay + gl) * al, 0, 1)), lab, s
 
@@ -132,7 +133,7 @@ def make_frame(fi):
             a = int(255 * (1 - T.sstep(tm0, tm0 + .4, t)))
             T.fit_text(d, (W / 2, 238), T.tr(f"素数　{cnt} 個", f"Primes: {cnt}"), 54, 960, (255, 214, 150, a))
             for k, y, col in lab:
-                if YT * .4 < y < 1800: d.text((X0 - 44, y), str(k), font=FS, fill=col + (a,), anchor="rm")
+                if 300 < y < 1800: d.text((X0 - 44, y), str(k), font=FS, fill=col + (a,), anchor="rm")
             cap = T.tr("素数から、その数ずつ弧ではねる", "From each prime, hop by that prime") if t < INTRO + 6 else T.tr("踏まれずに残った数が、素数", "The ones never landed on are prime")
             T.fit_text(d, (W * .62, 1790), cap, 44, 760, (236, 234, 228, a))
         elif t < tz0:
