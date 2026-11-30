@@ -896,3 +896,6 @@
 - 2026-11-30 MIW fibbeat1_en L-kc4I4t5Pg（trend の流れ。11/30 21:00 JST に公開予約、見本は 2026-11-29 に送付）
 - 2026-11-30 gaps1_ja → XFBXAVx1yJI（妄想）／gaps1_en → rEM3RwLve1Y（MIW）。どちらも 12/3 21:00 JST 公開予約。tools/gaps.py（穴が増えていく床。8色、列ごとにはねる回数をずらす、穴の確率はどの列も同じ・乱数の種 1、紫の勝ち）。参考＝持ち主の画面（BouncyPhysics「THE GAPS KEEP GROWING」）。まねたのは仕組みだけ
 - 2026-11-30 長尺 canon1（カノン進行は、なぜ気持ちいいのか、7:45、tools/canonlong.py）：持ち主「もっと画像」「ランダム木琴だと主旨ぶれる」「モーション・エフェクトで見応えを」→ 作り直し。鳴らす場面は本物のカノン（低音＋和音＋旋律）に。画像の手段は持ち主に確認中（Canva の画像生成か、自前の図か）
+- 2026-11-30 harmonics1_ja → NG0lfWT_WtQ（妄想）／harmonics1_en → zULeOi7z4YU（MIW）。どちらも 12/4 21:00 JST 公開予約。tools/harmonics.py（ドの倍音 1〜9 倍で円・直径・三角・四角・星形、最後に全部重ねる）。参考＝resonara1 の見せ方だけ。ソルフェジオの効果はうたわない
+- 2026-11-30 mirrorfx1_ja → x_n_Ks1jg44（妄想）。12/5 21:00 JST 公開予約。tools/mirrorfx.py（楕円の鏡、焦点を通るたびにカノンの和音、壁に当たるとカリンバ）。参考＝Kinetickle の録画（持ち主「エフェクトも再現したい、カリンバっぽい音、焦点で和音」）
+- 2026-11-30 qWqqaGloyHc（30分の長尺）のサムネを Codex 作の A（スクショ＋「見る睡眠導入」）に差しかえ（yt_thumb run 46433360824 成功）
