@@ -1,0 +1,19 @@
+【タイトル】
+Each spike is painted from the jar. The edge grows forever. Is there enough ink? #Shorts #math
+
+【説明】
+A ball goes around a triangle. Each time it passes an edge, a new spike (a small equilateral triangle) grows out of the middle third of that edge, and the spike is painted with ink from the jar. The triangle itself is already painted.
+The jar holds 0.6 times the area of the triangle (on screen, the liquid in the jar has exactly that area). The ink is layered by color, one layer per lap.
+
+- Every lap, the number of edges is multiplied by 4 (3, 12, 48 ... 3,145,728 after lap 10) and the perimeter by 4/3, so the edge grows without end
+- But each lap uses only 4/9 of the ink the lap before used (1/3, 4/27, 16/243 ...)
+- Each time the liquid drops below a tenth of the jar, the jar is stretched 10 times taller (x10, x100, x1,000)
+- After lap 10 about 0.03% of the jar is left. Some ink is always left after any number of laps; it only reaches exactly zero on "lap infinity". This shape is the Koch snowflake, and its area is exactly 1.6 times (8/5) the triangle
+- Spikes after lap 6 are smaller than a pixel, so the outline is drawn as it is at lap 6 (the numbers keep following the rule)
+
+- Every sound is the ball that draws the new spikes turning a corner. Sharp tips sound higher, dips sound lower.
+
+Simulation, sound and animation: original (made with Python)
+
+【タグ】
+koch snowflake, fractal, math, infinity, geometric series, satisfying, oddly satisfying
