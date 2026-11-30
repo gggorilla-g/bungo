@@ -149,9 +149,10 @@ def make_frame(fi):
         INK = (246, 238, 226, 255)
         T.fit_text(d, (W / 2, 168), T.tr("歓喜の歌を", "Ode to Joy,"), 66, 840, (255, 214, 128, 255))
         T.fit_text(d, (W / 2, 252), T.tr("落ちるボールで鳴らすと？", "played by falling balls?"), 66, 840, INK)
-        
-        for i in range(NB):
-            pass   # 板の下の音名は出さない（持ち主 11/29「板の下の音階はなくして」）
+        d.text((W / 2, 344), T.tr(f"鳴った音 {nland}", f"Notes played {nland}"), font=T.fnt(44), fill=(232, 224, 210, 255), anchor="mm")
+        for i in range(NB):   # 板の下の音名（持ち主 11/30「a とか d とか出していいよ」＝カノンの板と同じく出す）
+            x = XL + (i + .5) * DX; d.text((x, PADY + 80), NOTE[tn[i] % 12], font=f_note, fill=(236, 226, 210, 255), anchor="mm")
+        if t >= INTRO: d.text((W / 2, PADY + 156), T.tr(f"いまの和音  {PROG[ci]}", f"Now: {PROG[ci]}"), font=T.fnt(38, False), fill=(214, 200, 180, 255), anchor="mm")
 
         cap = None; tc = t - INTRO
         if CYC / 2 - .3 <= tc < CYC / 2 + 1.4: cap = T.tr("1つおきに、そろった", "Every other ball lines up")
