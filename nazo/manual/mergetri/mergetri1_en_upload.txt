@@ -1,0 +1,19 @@
+【タイトル】
+Three of a Kind Merge Into a Bigger Planet. How Many Moons Until a Sun? Wait for "One More" #shorts
+
+【説明】
+Moons drop into a tube one by one. When three of the same stack up, they merge into one bigger body.
+Moon, Mercury, Mars, Earth, Neptune, Jupiter, Sun. Two of each have to wait for a third, so the stack keeps growing.
+At 728 Moons there are two of every body and the stack is just below the mouth of the tube. Then one more: Moon number 729 turns everything into a single Sun.
+
+How it works:
+- Three make one bigger body, so the Sun is worth 3x3x3x3x3x3 = 729 Moons.
+- The bodies in the tube are the number of Moons dropped, written in base 3 (the dots in the top row).
+- Each time the count triples, the drops get faster.
+- Sizes are not to scale. They were chosen so that the stack at 728 just fits in the tube.
+
+Sound: one wooden knock per merge, on the Canon chord progression (synthesized)
+Animation and sound: original (made with Python)
+
+【タグ】
+merge, planets, sun, moon, base 3, ternary, math, space, simulation, loop, shorts
