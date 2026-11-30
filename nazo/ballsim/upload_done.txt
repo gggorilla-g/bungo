@@ -184,3 +184,5 @@ cup2_en success jVC0_GRQjRw (MIW 11/28 妄想の上位の英語版を234で作�
 2026-11-29T00:03:31Z formulabeat1_ja success asuk4Yci6Cg (trend、11/29 21:00 JST に公開予約)
 2026-11-29T00:08:06Z dropvote1_ja success uKYWcskWjPs (trend、11/29 21:00 JST に公開予約)
 2026-11-29T00:15:29Z podfill1_ja success ZYD2pgVHi0k (trend、11/29 21:00 JST に公開予約)
+2026-11-30T02:10:55Z chaossaw1_ja success FU9Hc33UFyk (trend、11/30 21:00 JST に公開予約)
+2026-11-30T02:14:49Z chaossaw1_en success IgpKFr_5bzk (trend、11/30 21:00 JST に公開予約)
