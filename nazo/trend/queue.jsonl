@@ -1,4 +1,2 @@
 {"id": "fibbeat1_ja", "kit": "nazo/manual/fibbeat/fibbeat1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/fibbeat.py all", "shown": "2026-11-29", "after": "2026-11-30T11:40:00Z"}
 {"id": "fibbeat1_en", "kit": "nazo/manual/fibbeat/fibbeat1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/fibbeat.py all", "shown": "2026-11-29", "after": "2026-11-30T11:40:00Z"}
-{"id": "kochink1_ja", "kit": "nazo/manual/kochgrow/kochink1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/kochink.py all", "shown": "2026-11-30", "after": "2026-11-30T11:40:00Z"}
-{"id": "kochink1_en", "kit": "nazo/manual/kochgrow/kochink1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/kochink.py all", "shown": "2026-11-30", "after": "2026-11-30T11:40:00Z"}
