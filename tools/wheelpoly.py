@@ -3,6 +3,7 @@
 #     →（2回め）「poly1は車輪が三角を押すところから始めてループさせてカノンで」
 #   まねたのは仕組みと見せ方（厚みのある金色の多角形、坂、辺の数と1秒あたりの回数、440 回でラの音、∞ で完全な車輪、ループ）。色・音・数字は自前
 #   事実：1秒に 440 回の打音は、440Hz＝ラ（A4）の音として聞こえる。角を1つ削ると辺は1つ増える
+#   最後のフレーム（NF 番目）＝最初のフレーム（0 番目）。持ち主 12/1「最初のフレームと最後のフレームが同じになる」
 #   ループ：坂に止まっている三角形を、転がってきた完全な車輪が押す → 三角形が転がり出す（最初）… 三角形が車輪になり、次に止まっている三角形を押す（最後＝最初）
 #   音：カノン（D A Bm F#m G D G A）。長さをカノンの4周ぴったりにして、音もつながるループにする。打音は小さく下に（1秒に 440 回で「ラ」＝カノンの和音の音）
 #   python3 tools/wheelpoly.py stills ／ all（LANG_OUT=en で英語）→ output/wheelpoly1_<ja|en>.mp4
@@ -130,13 +131,14 @@ def make_frame(fi):
     def draw(d):
         T.fit_text(d, (W / 2, 120), T.tr("でこぼこに当たるたびに、角が1つ削れる", "Every bump cuts off one corner"), 38, 960, (214, 222, 222, 255), bold=False)
         T.fit_text(d, (W / 2, 200), T.tr("三角形はいつ、車輪になる？", "When does a triangle become a wheel?"), 64, 960, (246, 244, 238, 255))
-        lab = "∞" if t >= TCAP else f"{n}"
+        last = t >= DUR - .6   # 最後の 0.6 秒：最初のフレームと同じ文字に（次の三角形の「3 辺」）
+        lab = "3" if last else ("∞" if t >= TCAP else f"{n}")
         d.text((W / 2 - 10, 300), lab, font=T.fnt(84), fill=(236, 196, 110, 255), anchor="rm")
         d.text((W / 2 + 6, 312), T.tr("辺", "sides"), font=T.fnt(40), fill=(236, 196, 110, 255), anchor="lm")
         if rt >= 1 and t < TCAP: T.fit_text(d, (W / 2, 420), T.tr(f"1秒に {rt} 回", f"{rt} bumps per second"), 50, 960, (240, 240, 236, 255))
         if t < TCAP and rt >= 440: T.fit_text(d, (W / 2, 496), T.tr("1秒に440回＝ラの音", "440 per second = the note A"), 42, 960, (236, 196, 110, 255))
-        elif t >= TCAP: T.fit_text(d, (W / 2, 420), T.tr("でこぼこの高さゼロ＝完全な車輪", "Zero bump height: a perfect wheel"), 46, 960, (236, 196, 110, 255))
-    return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi % (NF))
+        elif t >= TCAP and not last: T.fit_text(d, (W / 2, 420), T.tr("でこぼこの高さゼロ＝完全な車輪", "Zero bump height: a perfect wheel"), 46, 960, (236, 196, 110, 255))
+    return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi % NF)   # NF 番目（最後）の粒＝0 番目の粒
 
 def click():
     n = int(SR * .05); tt = np.arange(n) / SR; rng = np.random.default_rng(1)
@@ -169,4 +171,4 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_wheelpoly", exist_ok=True)
     print("長さ", round(DUR, 2), "∞ になる時刻", round(TCAP, 2), "触れる距離", round(DT, 1), "1拍", round(BEAT, 3), "当たった回数", len(EV))
     if cmd == "stills": print(T.stills(NF, make_frame, "build_wheelpoly/s", at=(0.0, .05, .4, .75, .95, (NF - 1) / NF))); sys.exit()
-    out = f"output/wheelpoly1_{T.LANG}.mp4"; audio("build_wheelpoly/a.wav"); T.encode(NF, make_frame, "build_wheelpoly/a.wav", out); print(out)
+    out = f"output/wheelpoly1_{T.LANG}.mp4"; audio("build_wheelpoly/a.wav"); T.encode(NF + 1, make_frame, "build_wheelpoly/a.wav", out); print(out)
