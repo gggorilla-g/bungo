@@ -42,7 +42,9 @@ def tones_t(t):
     base = [r[0] - 12 if r[0] >= 48 else r[0], r[2] if len(r) > 2 else r[1], r[0] + 12]
     return base + [m - 24, m - 12, m - 12, m, m, m + 12, m + 12]
 def tones(ci): return tones_t(INTRO + ci * CHL)
-def col(i): return [(214, 160, 104), (150, 190, 120), (196, 190, 176)][i % 3]   # 木・竹・石の色
+def col(i):   # 玉の色はカノンの板（chordwood1）と同じ：桃 → 橙 → 黄（持ち主 11/30「球の色とテクスチャは売れてるカノンのやつに戻して」）
+    u = i / (NB - 1); a, b, c = np.array([238, 128, 150.]), np.array([246, 170, 104.]), np.array([240, 214, 112.])
+    return tuple(int(v) for v in (a + (b - a) * min(1, u * 2) if u < .5 else b + (c - b) * (u * 2 - 1)))
 def ypos(i, t):
     """板の上からの高さ。t=INTRO で全員が着地。その前は、上から落ちてくる"""
     if t < INTRO: tau = PER[i] / 2 - (INTRO - t); return max(0.0, HT[i] - .5 * G * (tau + PER[i] / 2 - PER[i] / 2) ** 2) if tau >= 0 else HT[i]
@@ -87,7 +89,7 @@ def bell_sprite(c):
     sp[..., :3] = sp[..., :3] * (1 - ra[..., None]) + np.array([.78, .66, .38], np.float32) * ra[..., None]; sp[..., 3] = np.maximum(sp[..., 3], ra); return sp
 KIND = ["bell", "glass", "wood", "bamboo", "stone"]                    # 玉ごとに材質をかえ、音も材質の音に（持ち主 11/29「球ごとにテクスチャを変える」）
 KNAME = {"bell": ("金の鈴", "gold bell"), "glass": ("ガラスの玉", "glass ornament"), "wood": ("木の玉", "wooden bead"), "bamboo": ("竹の玉", "bamboo ball"), "stone": ("石の玉", "stone ball")}
-def kind(i): return ["wood", "bamboo", "stone"][i % 3]
+def kind(i): return MATS3[i % 3]   # 音の材質もカノンの板と同じ（木・竹・空洞の木を順に）
 def tex_sprite(k):
     S = 4; Rr = RB * S; s_ = int(2 * Rr + 8 * S); yy, xx = np.mgrid[0:s_, 0:s_].astype(np.float32); c0 = (s_ - 1) / 2
     X = (xx - c0) / Rr; Y = (yy - c0) / Rr; d2 = X * X + Y * Y; nz = np.sqrt(np.clip(1 - d2, 0, 1)); a = np.clip((1 - np.sqrt(d2)) * Rr + .5, 0, 1)
@@ -113,9 +115,7 @@ def ornament_sprite():                                                  # ガラ
     b = T.sprite((214, 46, 58), RB); h0, w0 = b.shape[:2]; P = 10; sp = np.zeros((h0 + P, w0, 4), np.float32); sp[P:] = b; cx = w0 / 2; top = P + (h0 / 2 - RB)
     cv2.rectangle(sp, (int(cx - 6), int(top - 3)), (int(cx + 6), int(top + 4)), (.84, .70, .36, 1.0), -1)
     cv2.circle(sp, (int(cx), int(top - 6)), 4, (.84, .70, .36, 1.0), 2, cv2.LINE_AA); return sp
-SPR = []
-for i in range(NB):
-    k = kind(i); SPR.append(bell_sprite((236, 196, 92)) if k == "bell" else ornament_sprite() if k == "glass" else tex_sprite(k))
+SPR = [T.sprite(col(i), RB) for i in range(NB)]   # カノンの板と同じ、つやのある玉
 GL = T.glow(46); GLS = T.glow(22)
 f_note = T.fnt(40); f_cnt = T.fnt(64); LCOL = np.array([1.0, .93, .80], np.float32)          # 線の色（生成りの糸）
 def squash(sp, k):
