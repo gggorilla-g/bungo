@@ -899,3 +899,4 @@
 - 2026-11-30 harmonics1_ja → NG0lfWT_WtQ（妄想）／harmonics1_en → zULeOi7z4YU（MIW）。どちらも 12/4 21:00 JST 公開予約。tools/harmonics.py（ドの倍音 1〜9 倍で円・直径・三角・四角・星形、最後に全部重ねる）。参考＝resonara1 の見せ方だけ。ソルフェジオの効果はうたわない
 - 2026-11-30 mirrorfx1_ja → x_n_Ks1jg44（妄想）。12/5 21:00 JST 公開予約。tools/mirrorfx.py（楕円の鏡、焦点を通るたびにカノンの和音、壁に当たるとカリンバ）。参考＝Kinetickle の録画（持ち主「エフェクトも再現したい、カリンバっぽい音、焦点で和音」）
 - 2026-11-30 qWqqaGloyHc（30分の長尺）のサムネを Codex 作の A（スクショ＋「見る睡眠導入」）に差しかえ（yt_thumb run 46433360824 成功）
+- 2026-11-30 mirrorfx1_en → 4sqMrt5bNGk（MIW）。12/5 21:00 JST 公開予約
