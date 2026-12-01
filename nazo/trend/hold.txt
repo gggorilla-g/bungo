@@ -26,3 +26,5 @@ mergerace1_ja 同上
 mergerace1_en 同上
 splitsun1_ja 同上
 splitsun1_en 同上
+outfill1_ja 持ち主 12/1「クソつまらんのだけど。ほか」→ 上げない
+outfill1_en 同上
