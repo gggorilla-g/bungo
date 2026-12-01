@@ -1,0 +1,20 @@
+【タイトル】
+Can 256 Moons All Merge Back Into One Sun? Same Bodies Merge on Touch #shorts
+
+【説明】
+The Sun bursts, and 256 Moons shoot out of the jar.
+They rain back down. When two of the same body touch, they merge into the next bigger one.
+Moon, Mercury, Mars, Venus, Earth, Neptune, Uranus, Jupiter, Sun. Where each merge happens depends on how they collide.
+Will the last few bodies find their partners?
+
+How it works:
+- A merge turns two into one. 256 is 2 multiplied 8 times, so if every body finds a partner, 255 merges leave exactly one Sun.
+- In the row at the top, only the bodies now in the jar are lit. It moves like a binary counter of the Moons dropped so far.
+- Same bodies pull on each other a little. After the rain, a body that cannot reach its partner slips past the others to get there.
+- The collisions are a gravity simulation. Sizes are not to scale.
+
+Sound: one wooden knock per merge, lower for bigger bodies, on the Canon chord progression (synthesized)
+Animation and sound: original (made with Python)
+
+【タグ】
+planets, sun, moon, merge, powers of 2, binary, math, space, simulation, loop, shorts
