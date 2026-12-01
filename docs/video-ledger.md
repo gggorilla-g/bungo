@@ -909,3 +909,5 @@
 - 2026-12-01 妄想 wheelpoly1_ja nuCLo_CLNnk（trend の流れ。12/01 11:30 JST に公開予約、見本は 2026-12-01 に送付）
 - 2026-12-01 MIW wheelpoly1_en 3X0FbRTHXyI（trend の流れ。12/01 11:30 JST に公開予約、見本は 2026-12-01 に送付）
 - 2026-12-01 作る係 10:07：見本1つ（OK 待ち・未投稿）。mergerace1（2本の管の競争。左＝2つで合体、右＝3つで合体、月200個ぶんより重い星が太陽。右が243個めで先、左は256個め。50.5秒・ループ・竹、tools/mergerace.py）。release.py は OK 済みが無く 0 本
+- 2026-12-01 妄想 caustic1_ja 8izHyYDzduo（trend の流れ。12/01 13:00 JST に公開予約、見本は 2026-12-01 に送付）
+- 2026-12-01 MIW caustic1_en ronGbMoLyDE（trend の流れ。12/01 13:00 JST に公開予約、見本は 2026-12-01 に送付）
