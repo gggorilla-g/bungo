@@ -913,3 +913,5 @@
 - 2026-12-01 MIW caustic1_en ronGbMoLyDE（trend の流れ。12/01 13:00 JST に公開予約、見本は 2026-12-01 に送付）
 - 2026-12-01 妄想 mirrorweb1_ja 355Hyh6Op9Y（trend の流れ。12/01 14:30 JST に公開予約、見本は 2026-12-01 に送付）
 - 2026-12-01 MIW mirrorweb1_en e2324z5dAVg（trend の流れ。12/01 14:30 JST に公開予約、見本は 2026-12-01 に送付）
+- 2026-12-01 妄想 chaoslaser1_ja kjqy_rq2wyg（trend の流れ。12/01 16:00 JST に公開予約、見本は 2026-12-01 に送付）
+- 2026-12-01 MIW chaoslaser1_en terw0Zd2_vY（trend の流れ。12/01 16:00 JST に公開予約、見本は 2026-12-01 に送付）
