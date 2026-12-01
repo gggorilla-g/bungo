@@ -1,0 +1,16 @@
+【タイトル】
+Roll One Square on Its Corners and Leave a Copy Each Time. What Pattern Appears? 262,144 #shorts #math
+
+【説明】
+One square rolls 90 degrees on a corner and leaves a copy in every cell it passes.
+Two copies set off from the bottom left, one going up and one going right, and meet at the top right: 8 squares, with the middle left empty.
+Then those 8 act as one block and do the same thing. 8, 64, 512, 4,096, 32,768, and after six rounds 262,144 squares (calculated: 8 to the 6th power).
+
+How it works:
+- The pattern is the Sierpinski carpet: the same shape you get by cutting a square into 9 and removing the middle, again and again.
+- Zoom in anywhere and the same square with a hole shows up.
+
+Animation and sound: original (made with Python)
+
+【タグ】
+square, sierpinski carpet, fractal, geometry, math, satisfying, shorts

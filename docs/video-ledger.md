@@ -927,3 +927,4 @@
 - 2026-12-01 MIW mochi1_en 9XYsXh3ljx0（trend の流れ。すぐ公開、見本は 2026-12-01 に送付）
 - 2026-12-01 MIW mergeloop1_en UFciyTtbGKQ（trend の流れ。すぐ公開、見本は 2026-12-01 に送付）
 - 2026-12-01 MIW sakuzu1_en 4NZwV7VUiFw（trend の流れ。すぐ公開、見本は 2026-12-01 に送付）
+- 2026-12-01 見本（OK 待ち・未投稿）：rollcarpet1（正方形を角でころがして写す → 6段で 262,144枚のシェルピンスキーのカーペット → 寄る → 巻きもどって1枚。52.5秒・中身でループ・石の音、tools/rollcarpet.py）。持ち主が録画（1 Square Flips Itself Into 32,768）を送って「つくれ」
