@@ -29,3 +29,4 @@ nestroll1 wood
 hexfill1 bamboo
 twinroom1 kalimba
 sakuzu1 nylon
+hollow outfill1 2026-12-01
