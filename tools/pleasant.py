@@ -94,6 +94,9 @@ class Mix:
         x = tone(m, inst, float(np.clip(vel, .05, 1))); i = int(t * SR); k = min(len(x), self.N - i)
         if k <= 0: return False
         g = .5 * float(np.clip(vel, .05, 1)) ** 1.3; p = float(np.clip(pan, 0, 1))
+        x = x.copy(); n = min(len(x), int(.012 * SR))   # はじく・たたく瞬間の手ざわり（12ms の色のついた雑音。高い音ほど明るい）
+        cl = self.rng.normal(0, 1, n) * np.exp(-np.arange(n) / (SR * .0025)); cl = _lp1(cl, min(9000, mtof(m) * 6)); cl = cl / (np.max(np.abs(cl)) + 1e-9)
+        x[:n] += (cl * .12 * float(np.clip(vel, .05, 1))).astype(np.float32)
         self.st[i:i + k, 0] += x[:k] * g * math.cos(p * math.pi / 2); self.st[i:i + k, 1] += x[:k] * g * math.sin(p * math.pi / 2); return True
     def pad(self, t0, t1, notes, gain=.05):
         """温かい持続音：少しずつずらした3本の鋸歯を丸めて、ゆっくり出入り"""
@@ -114,15 +117,21 @@ class Mix:
             tt = np.arange(len(x)) / SR; x *= np.minimum(1, tt / .8)
             i = int(t0 * SR); k = min(len(x), self.N - i)
             self.st[i:i + k, 0] += (x[:k] * gain).astype(np.float32); self.st[i:i + k, 1] += (x[:k] * gain).astype(np.float32)
-    def write(self, path, reverb=.16, dur=None):
+    def write(self, path, reverb=.06, dur=None, texture=True):
         st = self.st.astype(np.float64)
-        st = room(st, reverb)
+        st = room(st, reverb, rt=.9)   # 12/1「もう少し乾いてていい」→ 響きは少なく短く
         # 耳に刺さる帯域（2〜5kHz）を少し下げ、こもらない程度に 9kHz から上も落とす
         sos = butter(2, [2200, 4800], btype="bandpass", fs=SR, output="sos")
-        st = st - .3 * sosfilt(sos, st, axis=0)
-        st = sosfilt(butter(2, 9000, fs=SR, output="sos"), st, axis=0)
+        st = st - .15 * sosfilt(sos, st, axis=0)
+        st = sosfilt(butter(2, 15000, fs=SR, output="sos"), st, axis=0)   # 12/1「テクスチャがでるとさらにいい」→ 上の細かさは残す
         st = sosfilt(butter(2, 35, btype="high", fs=SR, output="sos"), st, axis=0)
         if dur: st = st[:int(SR * dur)]
+        if texture:
+            pk = np.max(np.abs(st)) + 1e-9; y = st / pk
+            st = (np.tanh(y * 1.6 + .08 * y * y) / np.tanh(1.6)) * pk   # テープのやわらかい飽和（ほんの少しの偶数倍音で温かく）
+            rng = np.random.default_rng(5); nz = rng.normal(0, 1, st.shape)
+            nz = sosfilt(butter(1, [300, 6000], btype="bandpass", fs=SR, output="sos"), nz, axis=0)
+            st = st + nz * pk * 10 ** (-54 / 20)   # 部屋のざわめき（-54dB。聞こえるか聞こえないか）
         st = loud(st, -14.0)
         with wave.open(path, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(st, -1, 1) * 32767).astype(np.int16).tobytes())
         return path
