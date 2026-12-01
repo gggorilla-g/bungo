@@ -117,9 +117,9 @@ class Mix:
             tt = np.arange(len(x)) / SR; x *= np.minimum(1, tt / .8)
             i = int(t0 * SR); k = min(len(x), self.N - i)
             self.st[i:i + k, 0] += (x[:k] * gain).astype(np.float32); self.st[i:i + k, 1] += (x[:k] * gain).astype(np.float32)
-    def write(self, path, reverb=.06, dur=None, texture=True):
+    def write(self, path, reverb=0.0, dur=None, texture=True):   # 12/1「2467のエコーはずして」→ 響きは既定でなし
         st = self.st.astype(np.float64)
-        st = room(st, reverb, rt=.9)   # 12/1「もう少し乾いてていい」→ 響きは少なく短く
+        if reverb > 0: st = room(st, reverb, rt=.9)   # 12/1「もう少し乾いてていい」→ 少なく短く。「2467のエコーはずして」→ 既定は 0
         # 耳に刺さる帯域（2〜5kHz）を少し下げ、こもらない程度に 9kHz から上も落とす
         sos = butter(2, [2200, 4800], btype="bandpass", fs=SR, output="sos")
         st = st - .15 * sosfilt(sos, st, axis=0)
@@ -170,7 +170,7 @@ def demo(audio_only=False):
     """音色ごとにカノン進行を4小節（1小節＝和音2つ）。画面に音色の名前"""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import trendkit as T
     from PIL import Image, ImageDraw
-    INSTS = [("piano", "ピアノ"), ("musicbox", "オルゴール"), ("celesta_s", "チェレスタ"), ("harp_s", "ハープ"), ("marimba_s", "マリンバ"), ("vibes", "ビブラフォン"), ("nylon", "ナイロン弦のギター"), ("kalimba_s", "カリンバ")]   # 2回め：録音の音（12/1）
+    INSTS = [("musicbox", "オルゴール"), ("harp_s", "ハープ"), ("vibes", "ビブラフォン"), ("nylon", "ナイロン弦のギター")]   # 4回め：持ち主が選んだ 2・4・6・7、響きなし（12/1）
     BEAT = 60 / 72; SEG = 16 * BEAT; dur = SEG * len(INSTS) + 2.5
     mx = Mix(dur); rng = np.random.default_rng(3)
     for si, (inst, _) in enumerate(INSTS):
@@ -196,7 +196,7 @@ def demo(audio_only=False):
             if k == si: buf[int(y) - 4:int(y) + 4, 200:200 + int(680 * e)] = np.array(col, np.float32)
         def draw(d):
             T.fit_text(d, (T.W / 2, 200), "音色の聞き比べ", 64, 960, (246, 244, 238, 255))
-            T.fit_text(d, (T.W / 2, 290), "録音した楽器の音で、同じカノン進行", 40, 960, (200, 198, 205, 255), bold=False)
+            T.fit_text(d, (T.W / 2, 290), "選んだ4つ・響きなし", 40, 960, (200, 198, 205, 255), bold=False)
             for k, (_, nm) in enumerate(INSTS):
                 d.text((200, 620 + k * 110 - 34), f"{k + 1}  {nm}", font=T.fnt(40, k == si), fill=(255, 226, 170, 255) if k == si else (150, 148, 156, 255), anchor="ls")
         return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)
