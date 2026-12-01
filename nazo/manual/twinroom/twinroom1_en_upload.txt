@@ -1,0 +1,23 @@
+【タイトル】
+Launched From Top and Bottom: Do All Balls Meet at One Small Mirror? Then We Remove It #shorts
+
+【説明】
+Two elliptical rooms are joined end to end. Balls are launched at the same moment from the top point and the bottom point, in many directions.
+After bouncing off the wall, every ball arrives at the small mirror in the middle at the same instant. The mirror sends each ball straight back along its own path.
+Each time they return, the number of balls doubles: 8, 16, ... 256. Every path stays as a line.
+Then the mirror is taken away. The balls pass through the single middle point, and the top balls and bottom balls swap rooms.
+
+How it works:
+- In an ellipse, a ball leaving one focus and bouncing off the wall always heads to the other focus. Every such path has the same length, so balls launched together arrive together.
+- The two ellipses share the middle focus. The launch points are the other focus of each ellipse.
+- The middle mirror is a small circle centered on that shared focus. A ball heading for the focus hits the mirror head-on and goes back the way it came.
+- Without the mirror, the same rule holds in the other ellipse. So all balls reach the far launch point together, and after four bounces each ball is back where it started, moving in its starting direction.
+- Launch directions are evenly spaced. Directions that lead out through the joint between the rooms (where there is no wall), and the opposite directions, are left out. No randomness is used.
+- Ball counts: 8, 16, 32, 64, 128, 256 with the mirror, then 512, 1024, 2048 without it.
+- When the balls return to their launch points at the end, the picture is the first frame again (it loops).
+
+Sound: a hollow-wood knock at the moment balls hit the wall. Pitches are chord tones of a canon progression, higher for hits higher up. When all balls meet, the chord is strummed from low to high (synthesized).
+Visuals and sound: original (made with Python).
+
+【タグ】
+ellipse, focus, mirror, reflection, math, physics, geometry, simulation, string art, loop, satisfying, relaxing
