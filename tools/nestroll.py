@@ -19,7 +19,7 @@ NB = 4 ** NL                # 256 回で全部がもとの角にそろう
 EPS = .035; RHO = .5 * (1 - 2 * EPS)       # ふちの幅（外の辺の 3.5%）と、ひとつ内側との大きさの比
 A = [RHO ** -j for j in range(NL + 1)]    # 辺の長さ（いちばん小さい四角形＝1）
 DMAX = .5                   # 1回転がるのにかける時間の上限（秒）。間がこれより短いときは、ずっと転がりつづける
-REST = 2.1                  # そろったあと、カメラが寄ってもどる時間
+REST = 3.5                  # そろったあと、カメラが寄ってもどる時間
 
 # ---------- 時間（何回めが何秒か） ----------
 R0, R1, R2 = 2.2, 6.6, 2.6  # 1秒に転がる回数：はじめ → まん中 → 最後（そろう直前はゆっくり）
@@ -67,10 +67,11 @@ ZE = (BX1 - BX0) / A[NL]                 # 引ききったときの拡大率（�
 CS = (BX0 + XS * ZE, BY1 - XS * ZE)
 TA0, TA1, TB0, TB1 = t_of(4.6), t_of(13.2), t_of(30), t_of(57)
 def lam(t):      # 何段ぶん引いたか（0＝段2が枠いっぱい … 2＝台が枠いっぱい）
-    if t >= TE: return 2 - 2 * T.sstep(TE + .30, DUR - .05, t)
+    if t >= TE: return 2 - 2 * T.sstep(TE + 1.7, DUR - .05, t)
     return T.sstep(TA0, TA1, t) + T.sstep(TB0, TB1, t)
 def zoom(t): return ZE * RHO ** (lam(t) - 2)
-def to_scr(P, z): P = np.asarray(P, np.float64); return np.stack([CS[0] + z * (P[..., 0] - XS), CS[1] - z * (P[..., 1] - XS)], -1)
+MIR = BX0 + BX1                           # 左右を鏡にうつす（持ち主 12/1「逆回りになってない？」→ 右下の角から、左へ倒れていく。回る向きは時計回りの1周）
+def to_scr(P, z): P = np.asarray(P, np.float64); return np.stack([MIR - (CS[0] + z * (P[..., 0] - XS)), CS[1] - z * (P[..., 1] - XS)], -1)
 
 # ---------- 絵 ----------
 COL = [np.array(c, np.float32) / 255 for c in [(240, 224, 190), (226, 156, 88), (190, 92, 78), (116, 72, 106), (62, 60, 98)]]   # 小さい方から：生成り・琥珀・れんが・すみれ茶・藍（つや消し）
@@ -101,7 +102,7 @@ def draw_plate(buf, j, Wj, z, flash):
     if cx1 <= cx0 or cy1 <= cy0: return sp
     mk = np.zeros((cy1 - cy0, cx1 - cx0), np.float32); cv2.fillPoly(mk, [_fix(sp - (cx0, cy0))], 1.0, cv2.LINE_AA, 4)
     Wi = np.linalg.inv(Wj); k = ZE * 1.6                                          # 画面 → 板の座標 → もようの座標
-    S2w = np.array([[1 / z, 0, XS - (CS[0] - cx0) / z], [0, -1 / z, XS + (CS[1] - cy0) / z], [0, 0, 1.0]]); Mt = (np.diag([k, k, 1.0]) @ Wi @ S2w)[:2].copy(); Mt[:, 2] += TOFF[j]
+    S2w = np.array([[-1 / z, 0, XS + (MIR - cx0 - CS[0]) / z], [0, -1 / z, XS + (CS[1] - cy0) / z], [0, 0, 1.0]]); Mt = (np.diag([k, k, 1.0]) @ Wi @ S2w)[:2].copy(); Mt[:, 2] += TOFF[j]
     tex = cv2.warpAffine(TEX, Mt.astype(np.float32), (cx1 - cx0, cy1 - cy0), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_WRAP)
     c = COL[j] * (1 + .16 * flash); reg = buf[cy0:cy1, cx0:cx1]; reg[:] = reg * (1 - mk[..., None]) + (c[None, None, :] * tex[..., None]) * mk[..., None]
     # 面取り：光の側のふちは明るく、反対側は暗く
@@ -114,6 +115,16 @@ def draw_plate(buf, j, Wj, z, flash):
         cv2.line(buf, tuple(_fix(pa)), tuple(_fix(pb)), tuple(float(v) for v in np.clip(col, 0, 1)), max(1, int(round(bw))), cv2.LINE_AA, 4)
     return sp
 
+# 光の軌跡（展開の1つめ）：いちばん小さい四角形の角が通った道を、台の上に残す。256 回で1つのもようになる
+_TP = np.linspace(0, NB, NB * 24 + 1); _TT = np.array([t_of(p) for p in _TP])
+TRAIL = np.array([(world(tt)[0] @ np.array([A[0], A[0], 1.0]))[:2] for tt in _TT])
+def draw_trail(buf, t, z):
+    n = int(np.searchsorted(_TT, min(t, TE), "right")); al = 1.0 if t < TE + 1.3 else max(0.0, 1 - (t - TE - 1.3) / .7)
+    if n < 2 or al <= 0: return buf
+    sp = to_scr(TRAIL[:n], z); g = np.zeros((H // 2, W // 2, 3), np.float32); wd = max(1, int(round(np.clip(A[0] * z * .03, 2.4, 4) / 2 + .4)))
+    cv2.polylines(g, [_fix(sp / 2)], False, (1.0, .86, .58), wd, cv2.LINE_AA, 4)
+    g = g * .55 + cv2.GaussianBlur(g, (0, 0), 3.5) * .6; g = cv2.resize(g, (W, H), interpolation=cv2.INTER_LINEAR) * al
+    return 1 - (1 - buf) * (1 - np.clip(g, 0, .8))
 def base(t):
     """文字をのせる前の絵（0..1）"""
     buf = BG.copy(); z = zoom(t); Wm = world(t); st = [tip(j, t) for j in range(NL)]; glow = None
@@ -127,7 +138,7 @@ def base(t):
             cv2.line(glow, tuple(_fix(seg[0] / 2)), tuple(_fix(seg[1] / 2)), tuple(float(v) for v in col), max(1, int(round(np.clip(A[j] * z * .018, 1.5, 7) / 2 + .5))), cv2.LINE_AA, 4)
     if glow is not None:
         g = glow + cv2.GaussianBlur(glow, (0, 0), 5) * .9; g = cv2.resize(g, (W, H), interpolation=cv2.INTER_LINEAR); buf = 1 - (1 - buf) * (1 - np.clip(g, 0, .85))
-    return buf
+    return draw_trail(buf, t, z)
 CREAM = (246, 240, 228, 255); AMB = (236, 196, 110, 255)
 def make_frame(fi):
     fi = fi % NF; t = fi / FPS; buf = base(t)                                    # NF 番め（最後）＝0 番め（最初）
@@ -137,6 +148,10 @@ def make_frame(fi):
         T.fit_text(d, (W / 2, 232), T.tr("全部が角にそろうのは、何回め？", "When are they all home again?"), 60, 840, CREAM)
         s = f"{cnt}"; f = T.fnt(92); u = T.tr("回", "rolls"); fu = T.fnt(40, False); w1 = d.textlength(s, font=f); w2 = d.textlength(u, font=fu); x = W / 2 - (w1 + 12 + w2) / 2
         d.text((x, 400), s, font=f, fill=AMB, anchor="lm"); d.text((x + w1 + 12, 414), u, font=fu, fill=AMB, anchor="lm")
+        if not (TE <= t <= DUR - .55):                                           # 展開の2つめ：四角形ごとの数字（4進数の桁上がり。色は四角形の色）
+            for j in range(NL):
+                dg = (cnt // 4 ** j) % 4; c = tuple(int(v * 255) for v in np.minimum(1, COL[j] * 1.35 + .12)) + (255,)
+                x = W / 2 + (1.5 - j) * 84; d.rounded_rectangle([x - 30, 462, x + 30, 540], radius=8, outline=c, width=3); d.text((x, 500), str(dg), font=T.fnt(50), fill=c, anchor="mm")
         if TE <= t <= DUR - .55: T.fit_text(d, (W / 2, 500), "4 × 4 × 4 × 4 = 256", 46, 840, (246, 240, 228, int(255 * min(1, (t - TE) / .25, (DUR - .55 - t) / .2 + .001))))
     return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)
 
