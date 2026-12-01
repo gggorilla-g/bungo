@@ -1,0 +1,26 @@
+【タイトル】
+Every Time the Lid Lands, the Top Layer Doubles. How Many Drops to Fill the Jar? #shorts
+
+【説明】
+One ball sits at the bottom of a jar.
+Every time the wooden lid lands, each ball in the top layer splits into two.
+1, 2, 4, 8, 16, 32, 64. So far it doubles.
+But once a layer spans the jar, only the top layer gets hit, and the growth changes.
+
+The lid always falls from the same line and bounces back up to it.
+As the pile grows, the fall gets shorter, so the hits come closer and closer together,
+like a dropped coin rattling faster just before it stops.
+
+Answer: 56 drops, 1,797 balls. The lid comes to rest at the line.
+
+How it works:
+- A ball splits if no other ball is resting on top of it.
+- New balls take the color of that drop. Old balls keep theirs, so colors stack in layers.
+- The short marks on the right record where the lid landed, one per drop.
+- The pushing between balls is a physics simulation. The tempo is not adjusted by hand.
+
+Sound: one bamboo knock each time the lid lands, higher as the pile grows, on the Canon chord progression (synthesized)
+Animation and sound: original (made with Python)
+
+【タグ】
+physics simulation, doubling, balls, jar, satisfying, math, simulation, loop, shorts
