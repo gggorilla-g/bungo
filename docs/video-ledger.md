@@ -917,3 +917,5 @@
 - 2026-12-01 MIW chaoslaser1_en terw0Zd2_vY（trend の流れ。12/01 16:00 JST に公開予約、見本は 2026-12-01 に送付）
 - 2026-12-01 妄想 starsaw1_ja GS7TWff27k0（trend の流れ。12/01 17:30 JST に公開予約、見本は 2026-12-01 に送付）
 - 2026-12-01 MIW starsaw1_en QoxJJsxOUco（trend の流れ。12/01 17:30 JST に公開予約、見本は 2026-12-01 に送付）
+- 2026-12-01 妄想 primearc1_ja 1vDIcpyoCPc（trend の流れ。12/01 20:30 JST に公開予約、見本は 2026-12-01 に送付）
+- 2026-12-01 MIW primearc1_en rMD62d8nLAg（trend の流れ。12/01 20:30 JST に公開予約、見本は 2026-12-01 に送付）
