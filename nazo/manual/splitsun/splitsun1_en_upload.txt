@@ -1,0 +1,20 @@
+【タイトル】
+Keep Splitting the Sun in Half. How Many Splits Until It Is All Moons? Wait for "One More" #shorts
+
+【説明】
+One Sun sits in a jar. When a body splits, it becomes two of the next smaller one.
+Sun, Jupiter, Uranus, Neptune, Earth, Venus, Mars, Mercury, Moon. The biggest body always splits first, starting from the bottom.
+Every split adds one more body, so the pile keeps rising. After 254 splits a single Mercury is left. One more split, and the jar is all Moons.
+
+How it works:
+- Each split adds one body, so reaching 256 Moons takes 1+2+4+8+16+32+64+128 = 255 splits.
+- There are 8 rounds of halving. 2 multiplied 8 times is 256.
+- Each round, the splits come faster.
+- The two halves are born small enough to fit inside the parent, then swell. The pushing is a gravity simulation.
+- Sizes are not to scale. They were chosen so that 256 Moons just fit in the jar.
+
+Sound: one hollow wooden knock per split, higher for smaller bodies, on the Canon chord progression (synthesized)
+Animation and sound: original (made with Python)
+
+【タグ】
+planets, sun, moon, powers of 2, doubling, math, space, simulation, loop, shorts

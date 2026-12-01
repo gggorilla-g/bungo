@@ -24,3 +24,4 @@ kochink1 bamboo
 chaossaw1 hollow
 mergetri1 wood
 mergerace1 bamboo
+splitsun1 hollow
