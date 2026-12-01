@@ -1,0 +1,24 @@
+【タイトル】
+Every Hit Splits the Triangle in 4. Can 4,096 Pieces Become One Again? #shorts
+
+【説明】
+A triangle bounces inside a box.
+Every time it hits a wall, it splits into 4 smaller triangles: three at the corners and one upside down in the middle.
+After 6 splits there are 4,096 pieces.
+Then every piece flies back to where it came from, and they build one triangle again.
+
+The colors of the rebuilt triangle follow one rule:
+- A piece that was never the middle one stays cream.
+- The more often it was the middle one, the darker it is.
+The result is a pattern of triangles inside triangles, known as the Sierpinski triangle.
+
+How it works:
+- One becomes four, six times over: 4 x 4 x 4 x 4 x 4 x 4 = 4,096.
+- Each split is an exact division into 4, so the pieces fit back together with no gaps.
+- The bouncing is a reflection simulation. The return is animated row by row from the bottom.
+
+Sound: one wooden knock per split and per row locking in, higher for smaller pieces, on the Canon chord progression (synthesized)
+Animation and sound: original (made with Python)
+
+【タグ】
+triangle, sierpinski triangle, fractal, powers of 4, math, geometry, simulation, loop, shorts

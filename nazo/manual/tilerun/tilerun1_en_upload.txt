@@ -1,0 +1,20 @@
+【タイトル】
+Which Color Lasts the Longest? 8 Glowing Balls on a Breaking Keyboard Road #shorts
+
+【説明】
+Eight glowing balls bounce on a road of tiles.
+The road moves toward you. Far ahead, black balls fall and break the tiles.
+Each ball steps left or right to avoid the holes. A ball that has nowhere to go falls.
+Pick one color and watch to the end. Tell me in the comments which color you picked.
+
+How it works:
+- Each ball lands on a tile once per second. On each landing it can move left, stay, or move right.
+- It chooses a tile in the next row that is not a hole. Two balls cannot share a tile. If every choice is a hole, it falls.
+- Black balls break tiles 8 rows ahead. The share of broken tiles grows over time.
+- The order of falls is the result of running these rules. The random starting point was chosen so the falls are spread out.
+
+Sound: one marimba note per landing, lower on the left, on the Canon chord progression (synthesized from recorded samples)
+Animation and sound: original (made with Python)
+
+【タグ】
+elimination, glowing balls, keyboard, marimba, simulation, which color wins, loop, shorts
