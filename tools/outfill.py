@@ -4,7 +4,7 @@
 #   決まり：玉は輪かくの中をまっすぐ進み、壁ではね返る。壁に当たると2つに分かれる（分かれた直後 CD 秒は分かれない）。ますの数（NT）に達したら増えない。
 #           そのあと、玉は1つずつ自分のますへ動き、色がそのますの絵の色に変わる。最後に、なめらかな絵に入れかわる
 #   3つの絵（木 → おくりもの → 雪だるま）で 14 秒ずつ。3つめの絵が消えると、1つめの輪かくと玉1個にもどる（最後のコマ＝最初のコマ）
-#   音：壁に当たった瞬間の音（材質 MAT）。玉が増えるほど、高く・こまかく（1秒に 2 → 9 回まで）。絵になる瞬間に和音を下から上へ
+#   音：壁に当たった瞬間の音（材質 MAT）。玉が増えるほど、高く・こまかく（1秒に 2 → 9 回まで）。ますに入る間は小さく、絵になる瞬間に和音を下から上へ、消える時に低い1音
 #   python3 tools/outfill.py [info|stills|all]   LANG_OUT=en で英語
 import math, os, sys, pickle, hashlib
 import numpy as np, cv2
@@ -108,7 +108,9 @@ def notes():
         for fi in range(len(cnt)):
             t = T_GO + fi / FPS; lv = math.log2(max(1, cnt[fi])) / math.log2(NT); gap = 1 / (2 + 7 * lv)
             if hits[fi] and t - last >= gap: out.append((t0 + t, .12 + .8 * lv + (.0, .06, -.05)[len(out) % 3], .5 + .3 * lv)); last = t
-        out += [(t0 + T_REV + .08 * j, .2 + .22 * j, .8) for j in range(4)]
+        out += [(t0 + T_SET + .25 + .21 * j, .3 + .07 * j, .42) for j in range(7)]              # ますに入っていく間：小さく、だんだん高く
+        out += [(t0 + T_REV + .08 * j, .2 + .22 * j, .8) for j in range(4)]                       # 絵になる瞬間：和音を下から上へ
+        out += [(t0 + T_OUT, .15, .6)]                                                            # 絵が消えて、輪かくにもどる
     return out
 def audio(path):
     A = T.Audio(DUR, lo=59, hi=90, mat=MAT, chord_len=SEG / 4)
