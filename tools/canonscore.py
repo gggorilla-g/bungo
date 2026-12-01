@@ -101,9 +101,9 @@ def build_ink():
     sh = cv2.GaussianBlur(np.roll(np.roll(ink, int(9 * SS), 0), int(6 * SS), 1), (0, 0), 4.5 * SS)
     gy, gx = np.gradient(cv2.GaussianBlur(ink, (0, 0), 1.6 * SS)); rim = np.clip(-(gx + gy) * 2.5, 0, 1) * ink
     em = Image.new("L", (w, h), 0); d2 = ImageDraw.Draw(em)
-    d2.text(P(note_u(-.3), STAFF_V[0] - 4 * LSP - 150), T.tr("パッヘルベルのカノン", "Pachelbel's Canon"), font=ImageFont.truetype(T.FJ, int(110 * SS)), fill=255, anchor="lm")
-    d2.text(P(note_u(15.4), STAFF_V[0] - 4 * LSP - 150), T.tr("2つめの声が、同じ旋律で追いかける", "A second voice chases the same tune"), font=ImageFont.truetype(T.FJ, int(72 * SS)), fill=255, anchor="lm")
-    d2.text(P(note_u(23.4), STAFF_V[0] - 4 * LSP - 150), T.tr("3つめの声も、同じ旋律で加わる", "Then a third voice joins in"), font=ImageFont.truetype(T.FJ, int(72 * SS)), fill=255, anchor="lm")
+    d2.text(P(note_u(-.3), STAFF_V[0] - 4 * LSP - 150), "Pachelbel's Canon", font=ImageFont.truetype(T.FJ, int(110 * SS)), fill=255, anchor="lm")
+    d2.text(P(note_u(15.4), STAFF_V[0] - 4 * LSP - 150), "A second voice chases the same tune", font=ImageFont.truetype(T.FJ, int(72 * SS)), fill=255, anchor="lm")
+    d2.text(P(note_u(23.4), STAFF_V[0] - 4 * LSP - 150), "Then a third voice joins in", font=ImageFont.truetype(T.FJ, int(72 * SS)), fill=255, anchor="lm")
     em = np.array(em).astype(np.float32) / 255
     sh = np.maximum(sh, .9 * cv2.GaussianBlur(np.roll(np.roll(em, int(8 * SS), 0), int(5 * SS), 1), (0, 0), 4 * SS))
     U8 = lambda x: (np.clip(x, 0, 1) * 255).astype(np.uint8)
@@ -132,6 +132,7 @@ def plane_H(c, sx, ox, oy):
     tg = c[4]; us = [tg[0] - 300, tg[0] + 900]; vs = [-tg[1] - 500, -tg[1] + 500]
     src = np.float32([[u * sx + ox, v * sx + oy] for u in us for v in vs])
     dst, _ = proj_many(c, np.array([W3(u, v) for u in us for v in vs])); return cv2.getPerspectiveTransform(src, dst.astype(np.float32))
+# 紙の上に書く文字（3Dの中の文字）は日本語版でも英語にする（持ち主 12/1「日本語だとネタバレちっく。英語だと、お？なんだ？ってなる」）。下の字幕は日本語のまま
 def warp_band(c, img):
     return cv2.warpPerspective(img, plane_H(c, SS, 0, -PV0 * SS), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
 
