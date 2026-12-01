@@ -16,7 +16,7 @@ def loopify(path, X=1.2):
           f"[0:a]atrim=start={X},asetpts=PTS-STARTPTS[ma];[1:a]atrim=0:{X},asetpts=PTS-STARTPTS[ha];"   # 音は同じ動画を2回読む（ffmpeg 6.1 では asplit から acrossfade へつなぐと音が1つも出なかった。12/1）
           f"[ma][ha]acrossfade=d={X}:c1=tri:c2=tri[au]")
     tmp = path + ".tmp.mp4"
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", orig, "-i", orig, "-filter_complex", fc, "-map", "[v]", "-map", "[au]",
+    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", orig, "-i", orig, "-filter_complex", fc, "-map", "[v]", "-map", "[au]",
                     "-c:v", "libx264", "-crf", "18", "-preset", "veryfast", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", tmp], check=True)
     os.replace(tmp, path); print(path, "ループ", round(D, 2), "→", round(dur(path), 2), "秒")
 

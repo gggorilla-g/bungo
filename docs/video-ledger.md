@@ -900,3 +900,4 @@
 - 2026-11-30 mirrorfx1_ja → x_n_Ks1jg44（妄想）。12/5 21:00 JST 公開予約。tools/mirrorfx.py（楕円の鏡、焦点を通るたびにカノンの和音、壁に当たるとカリンバ）。参考＝Kinetickle の録画（持ち主「エフェクトも再現したい、カリンバっぽい音、焦点で和音」）
 - 2026-11-30 qWqqaGloyHc（30分の長尺）のサムネを Codex 作の A（スクショ＋「見る睡眠導入」）に差しかえ（yt_thumb run 46433360824 成功）
 - 2026-11-30 mirrorfx1_en → 4sqMrt5bNGk（MIW）。12/5 21:00 JST 公開予約
+- 2026-12-01 妄想 canonscore1_ja tirGcgPWT4Y（trend の流れ。12/01 10:00 JST に公開予約、見本は 2026-12-01 に送付）
