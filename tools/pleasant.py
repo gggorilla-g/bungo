@@ -63,25 +63,36 @@ def orgel(m, vel=.7):
         if f * k > SR * .45: continue
         ph = 2 * np.pi * f * k * np.cumsum(glide) / SR; x += a * np.sin(ph + rng.uniform(0, 6)) * np.exp(-tt / d)
     x += .35 * np.sin(2 * np.pi * f * 2 ** (3 / 1200) * tt) * np.exp(-tt / (dec * .9))   # となりの歯
-    pre = int(.006 * SR); sc = rng.normal(0, 1, pre) * np.linspace(.2, 1, pre); sc = sc - _lp1(sc, 3000)   # ピンのこすれ
-    att = np.minimum(1, tt / .0008)
-    x = np.concatenate([sc * .08 * v, x * att])
-    tick = rng.normal(0, 1, int(.004 * SR)) * np.exp(-np.arange(int(.004 * SR)) / (SR * .0007)); x[pre:pre + len(tick)] += tick * .25 * v   # はじける瞬間
+    # 12/1「ノイズが乗ってる感じ」→ 雑音はやめる。ピンが歯を離す瞬間は、歯の高い振動がごく短く鳴る「チッ」（澄んだ音）で表す
+    x = x * np.minimum(1, tt / .0006)
+    ch = int(.01 * SR); tc = np.arange(ch) / SR
+    x[:ch] += .18 * v * np.sin(2 * np.pi * min(f * 9.4, 9000) * tc) * np.exp(-tc / .0018)
     x = x + .5 * fftconvolve(x, _body_ir([(350, 1), (720, .7), (1250, .4)], .05))[:len(x)]
     return x
 
 def harp_pluck(m, vel=.7):
-    """ハープ（弦の物理のまね：カープラス＝ストロング法）。指で弾いた弦＋響板。電子音っぽさを減らす"""
-    f = mtof(m); v = float(np.clip(vel, .05, 1)); rng = np.random.default_rng(int(m) * 17)
-    N = int(round(SR / f)); L = min(5.0, float(np.clip(3.2 * (440 / f) ** .5, .8, 5))); n = int(SR * L)
-    buf = rng.uniform(-1, 1, N); buf = _lp1(_lp1(buf, 2500 + 4000 * v), 6000)   # 指の腹で弾く（やわらかい初期の形）
-    pos = max(1, int(N * .18)); buf = buf - np.roll(buf, pos)                   # 弾く位置（弦の 18% の所）
-    out = np.zeros(n); damp = .996 if f < 300 else .9935; i = 0
-    while i < n:   # 弦を伝わる波：1周ごとに隣と平均して少しずつ丸く
-        k = min(N, n - i); out[i:i + k] = buf[:k]
-        buf = damp * .5 * (buf + np.roll(buf, -1)); i += N
-    out = out + .6 * fftconvolve(out, _body_ir([(190, 1), (410, .6), (900, .3)], .07, 3))[:n]
-    return out
+    """ハープ（弦の物理のまね）。12/1「ハープはなんか論外。もう少し大人びて艶やかに」
+       ・弦の形で弾く（三角の形を離す。雑音で弾かない）→ 澄んだ音
+       ・音程を正確に（端数の遅れ）。弦は長く鳴る（低い音ほど長い）。上の倍音から先に消える
+       ・2本の弦をほんの少しずらす（1.5 セント）→ 艶。オクターブ上と5度上がかすかに共鳴する
+       ・響板は低めの温かい鳴り（150・310Hz）"""
+    f = mtof(m); v = float(np.clip(vel, .05, 1))
+    L = min(6.0, float(np.clip(4.5 * (440 / f) ** .45, 1.5, 6))); n = int(SR * L)
+    def string(fr, pos=.13):
+        d = SR / fr; bright = .35 + .25 * v; N = int(math.ceil(d + bright)); frac = N - d - bright   # 1周の遅れ＝N − bright − frac＝d（音程を正確に）
+        buf = np.interp(np.arange(N), [0, N * pos, N - 1], [0, 1, 0])           # 三角の形（弾く位置 13%）
+        buf = buf - buf.mean(); out = np.zeros(n); i = 0; fb = .9992 if fr < 220 else (.9986 if fr < 600 else .997)
+        while i < n:
+            k = min(N, n - i); out[i:i + k] = buf[:k]
+            nb = (1 - bright) * buf + bright * np.roll(buf, -1)                  # 弦の損失（上の倍音ほど早く消える）
+            buf = fb * ((1 - frac) * nb + frac * np.roll(nb, -1)); i += N
+        return out
+    x = string(f) + .7 * string(f * 2 ** (1.5 / 1200), .15)
+    tt = np.arange(n) / SR
+    x += .06 * np.sin(2 * np.pi * 2 * f * tt) * (1 - np.exp(-tt / .08)) * np.exp(-tt / (L * .4))     # オクターブ上の共鳴
+    x += .04 * np.sin(2 * np.pi * 1.5 * f * tt) * (1 - np.exp(-tt / .1)) * np.exp(-tt / (L * .35))   # 5度上の共鳴
+    x = _lp1(x, 3500 + 3000 * v) * np.minimum(1, tt / .003)
+    return x + .45 * fftconvolve(x, _body_ir([(150, 1), (310, .6), (620, .2)], .09, 3))[:n]
 
 def tone(m, inst="felt", vel=.7, dur=None):
     """1音（モノラル float32）。vel が強いほど明るい"""
@@ -137,9 +148,11 @@ class Mix:
         x = tone(m, inst, float(np.clip(vel, .05, 1))); i = int(t * SR); k = min(len(x), self.N - i)
         if k <= 0: return False
         g = .5 * float(np.clip(vel, .05, 1)) ** 1.3; p = float(np.clip(pan, 0, 1))
-        x = x.copy(); n = min(len(x), int(.012 * SR))   # はじく・たたく瞬間の手ざわり（12ms の色のついた雑音。高い音ほど明るい）
-        cl = self.rng.normal(0, 1, n) * np.exp(-np.arange(n) / (SR * .0025)); cl = _lp1(cl, min(9000, mtof(m) * 6)); cl = cl / (np.max(np.abs(cl)) + 1e-9)
-        x[:n] += (cl * .12 * float(np.clip(vel, .05, 1))).astype(np.float32)
+        if inst in ("orgel", "harp_pluck"): x = x.copy(); n = 0   # 物理のまねの楽器は、手ざわりを中に持っているので足さない
+        else: x = x.copy(); n = min(len(x), int(.012 * SR))   # はじく・たたく瞬間の手ざわり（12ms の色のついた雑音。高い音ほど明るい）
+        if n > 0:
+            cl = self.rng.normal(0, 1, n) * np.exp(-np.arange(n) / (SR * .0025)); cl = _lp1(cl, min(9000, mtof(m) * 6)); cl = cl / (np.max(np.abs(cl)) + 1e-9)
+            x[:n] += (cl * .12 * float(np.clip(vel, .05, 1))).astype(np.float32)
         self.st[i:i + k, 0] += x[:k] * g * math.cos(p * math.pi / 2); self.st[i:i + k, 1] += x[:k] * g * math.sin(p * math.pi / 2); return True
     def pad(self, t0, t1, notes, gain=.05):
         """温かい持続音：少しずつずらした3本の鋸歯を丸めて、ゆっくり出入り"""
@@ -174,7 +187,7 @@ class Mix:
             st = (np.tanh(y * 1.6 + .08 * y * y) / np.tanh(1.6)) * pk   # テープのやわらかい飽和（ほんの少しの偶数倍音で温かく）
             rng = np.random.default_rng(5); nz = rng.normal(0, 1, st.shape)
             nz = sosfilt(butter(1, [300, 6000], btype="bandpass", fs=SR, output="sos"), nz, axis=0)
-            st = st + nz * pk * 10 ** (-54 / 20)   # 部屋のざわめき（-54dB。聞こえるか聞こえないか）
+            # 部屋のざわめきは入れない（12/1「ノイズが乗ってる感じ」）
         st = loud(st, -14.0)
         with wave.open(path, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(st, -1, 1) * 32767).astype(np.int16).tobytes())
         return path
@@ -213,7 +226,7 @@ def demo(audio_only=False):
     """音色ごとにカノン進行を4小節（1小節＝和音2つ）。画面に音色の名前"""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import trendkit as T
     from PIL import Image, ImageDraw
-    INSTS = [("orgel", "オルゴール（ピンで弾く歯のまね）"), ("harp_pluck", "ハープ（弦のまね）"), ("musicbox", "オルゴール（前回の録音）"), ("harp_s", "ハープ（前回の録音）"), ("vibes", "ビブラフォン"), ("nylon", "ナイロン弦のギター")]   # 5回め（12/1）
+    INSTS = [("orgel", "オルゴール（雑音なし）"), ("harp_pluck", "ハープ（作り直し）"), ("vibes", "ビブラフォン"), ("nylon", "ナイロン弦のギター")]   # 6回め（12/1）
     BEAT = 60 / 72; SEG = 16 * BEAT; dur = SEG * len(INSTS) + 2.5
     mx = Mix(dur); rng = np.random.default_rng(3)
     for si, (inst, _) in enumerate(INSTS):
@@ -239,7 +252,7 @@ def demo(audio_only=False):
             if k == si: buf[int(y) - 4:int(y) + 4, 200:200 + int(680 * e)] = np.array(col, np.float32)
         def draw(d):
             T.fit_text(d, (T.W / 2, 200), "音色の聞き比べ", 64, 960, (246, 244, 238, 255))
-            T.fit_text(d, (T.W / 2, 290), "オルゴールとハープを作り直し（1・2が新しい音）", 40, 960, (200, 198, 205, 255), bold=False)
+            T.fit_text(d, (T.W / 2, 290), "オルゴールの雑音をなくし、ハープを作り直し", 40, 960, (200, 198, 205, 255), bold=False)
             for k, (_, nm) in enumerate(INSTS):
                 d.text((200, 620 + k * 110 - 34), f"{k + 1}  {nm}", font=T.fnt(40, k == si), fill=(255, 226, 170, 255) if k == si else (150, 148, 156, 255), anchor="ls")
         return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)
