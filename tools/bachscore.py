@@ -218,6 +218,20 @@ def make_frame(fi):
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
 def audio(path):
+    """粒の立った音（持ち主 12/1「これがダメな理由は音がつぶだって無いからだ」）：1音ずつ、はじいた瞬間がはっきり聞こえる楽器（録音のナイロン弦）。
+       長く鳴りつづける鐘の音と、部屋の響きをやめる。次の音が来たら前の音は短く消す（同じ声の中で音が重ならない）。音の時刻はずらさない（玉が着く瞬間と同じ）"""
+    import pleasant as P
+    INST = os.environ.get("INST", "nylon"); mix = P.Mix(DUR); N_ = mix.N
+    pans = {"bass": .5, "tenor": .42, "s1": .3, "s2": .58, "s3": .72}; vel = {"bass": .62, "tenor": .5, "s1": .62, "s2": .64, "s3": .68}
+    for name, (col, notes, s_, _) in VOICES.items():
+        ns = sorted(notes)
+        for k, (b, m, ln) in enumerate(ns):
+            t = tb(b); nxt = tb(ns[k + 1][0]) if k + 1 < len(ns) else t + 2.5; hold = max(.16, nxt - t)       # 同じ声の次の音まで
+            x = P.tone(m, INST, vel[name]).astype(np.float64).copy(); n = min(len(x), int((hold + .06) * SR)); x = x[:n]; r = min(n, int(.06 * SR)); x[-r:] *= np.linspace(1, 0, r)
+            i = int(t * SR); k2 = min(n, N_ - i); g = .5 * vel[name] ** 1.3; pn = pans[name]
+            if k2 > 0: mix.st[i:i + k2, 0] += x[:k2] * g * math.cos(pn * math.pi / 2); mix.st[i:i + k2, 1] += x[:k2] * g * math.sin(pn * math.pi / 2)
+    return mix.write(path, dur=DUR)
+def audio_old(path):
     N_ = int(SR * DUR); st = np.zeros((N_, 2), np.float32)
     def put(x, t, vel, pan):
         i = int(t * SR); k = min(len(x), N_ - i)
