@@ -902,3 +902,7 @@
 - 2026-11-30 mirrorfx1_en → 4sqMrt5bNGk（MIW）。12/5 21:00 JST 公開予約
 - 2026-12-01 妄想 canonscore1_ja tirGcgPWT4Y（trend の流れ。12/01 10:00 JST に公開予約、見本は 2026-12-01 に送付）
 - 2026-12-01 MIW canonscore1_en k4vNe2qHimg（trend の流れ。12/01 10:00 JST に公開予約、見本は 2026-12-01 に送付）
+- 2026-12-01 作る係 8:07：見本2つ（どちらも OK 待ち・未投稿）。mergetri1（3つで合体・月729個で太陽、44.2秒、木、tools/mergetri.py）／長尺 loopmix1_ja（11本×2回、11分09秒：chordwood・tiles・podfill・ripplefloor・primehop・jinglewood・gaps・starrun・harmonics・bheat・joywood。この組み合わせは次に使わない）
+  - loopmix1_ja は release.py では上がらない（検査が --long でないため NG になり、build も手順の書きおき）。OK が出たら、作り直して check.py --long --echo のあと tools/up.sh で上げる
+  - tools/loopify.py：この作業場の ffmpeg 6.1 では音が1つも出ず（asplit → acrossfade）、音なしの動画になっていた。入力を2回読む形に直した。順番待ちの loopify つきの型（canonscore・caustic・mirrorweb ほか）を、この作業場で作り直した場合に当たる
+  - 観測：bowl.py はメモリ 5GB をこえて止まる（この作業場の上限）。ellipray・canonscore・caustic は書き出しに20分以上。joywood の画面の字「18秒後、全部そろった」「左から12回…18秒で」は、題名の「33秒後」と合っていない（公開予約済みの版と同じかは未確認）
