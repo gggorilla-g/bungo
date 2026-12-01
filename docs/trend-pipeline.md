@@ -24,6 +24,10 @@
   返事が無い・あいまいなものは上げない（順番待ちに残る。release.py は ok.txt に無いものを上げない）。別の回のチャットや元のチャットで OK が出たときも同じ。
   持ち主 12/1：「リサーチから制作アップまで定期的に」→「毎日何度も」→「私がチェックするのもいい」→ 2択から「1」（OK したものだけ上げる）。20:40 まで「だめ」を待つ流れ（11/27〜11/30）はやめた。
 - 状況の知らせ（12/1「作る係が施策ださないから、今何を作ってるのか、なに待ちなのかがわからない」）：作る係は毎回、作るものを決めたらすぐ「今回作るもの」と OK待ちの一覧を送り、終わりにも見本と OK待ちの一覧を送る。一覧は `TZ=Asia/Tokyo python3 tools/trend/status.py`。
+- マンネリにしない（12/1 星の合体の3本に「つまんないからおもろくして」、鏡の型に「これはこれでいいけどマンネリにならない方がいい」）。
+  同じ系統（玉が増える／鏡と光／転がる形／楽譜と音／作図／合体 など）は、1日に1本まで。前の見本と同じ系統を続けて作らない。
+  1つの型の言いかえ（数や向きだけ変えた兄弟。例：G2・G3・G4）を、別々の動画にしない。作るなら1本にまとめ、途中に展開（軌跡が絵になる・数字が桁上がりする・結末が読めない など）を入れる。
+  見本の説明には、系統と「これまでの型と何が違うか」を1行で書く。
 - 「だめ」に限らず、見本に直しの指摘（音が…、絵が…）が来たら、その版は上げない。直して、見本を送り直す。
 - 音（11/27「電子音ぽすぎる。もっと物理的な音がいい」「二度うちは違う感じがする。恣意的な感じがする」）：
   硬い玉が板に当たる音（`tools/kalimba.py` の `knock`。当たる力の短い山から、物の響きを出す）。音の高さはカノン進行の和音の音。残響はほとんどかけない。
@@ -84,8 +88,13 @@ python3 -c "import pymunk" 2>/dev/null || pip install -q pymunk --break-system-p
   （11/30 観測：`satisfying simulation` の20分以上は、ゲーム実況が上位をしめ、シミュレーションは最高 2.4万回。入れかえ候補）
   長尺のコマ（CAP）は、ストーリーボードの最初の3枚（はじめの数分）しか見えない。しくみは題名・説明・最初の数分で書き、途中の変化は「未確認」とする。
 - 検索語（伸びた語が見つかったら入れかえる）
-  ショート：`physics simulation satisfying` ／ `ball simulation` ／ `satisfying simulation which color wins`
-  長尺：`physics simulation`（今月・4〜20分） ／ `satisfying simulation`（今月・20分以上）
+  ショート：`physics simulation satisfying`（毎回）＋ 下の「回す語」から2つ
+  長尺：`physics simulation`（今月・4〜20分）＋ 下の「回す長尺の語」から1つ
+  回す語（12/1 持ち主「ちゃんとリサーチできてんのかな」「マンネリにならない方がいい」→ 玉の型ばかり見ないよう、分野を毎回かえる。量は検索5語・動画10本のまま）。
+  上から順に2つずつ使い、最後まで行ったら頭にもどる。前の回がどこまで使ったかは `docs/trend/<日付>.md` の頭に書く。
+  `ball simulation` ／ `geometry animation satisfying` ／ `math visualization loop` ／ `music visualization animation` ／ `pendulum wave` ／ `kinetic art loop` ／ `chain reaction simulation` ／ `optical illusion animation` ／ `fractal animation` ／ `satisfying simulation which color wins`
+  回す長尺の語：`math explained visually` ／ `music theory explained animation` ／ `satisfying simulation`（今月・20分以上）
+  候補を足すときは、型の「系統」（例：玉が増える／鏡と光／転がる形／楽譜と音／作図／合体）を1語で書く。同じ系統ばかり足さない。
   （11/28 にはずした語：`marble race simulation` は実物の撮影が上位、`物理エンジン シミュレーション` は上位でも2千回台）
 - 動画10本の内わけの目安：ショート6本・長尺4本。
 - Chrome に届かないとき（Chrome が閉じている・拡張が応答しない）は、その旨を1行で報告して終える。ログイン操作はしない。
