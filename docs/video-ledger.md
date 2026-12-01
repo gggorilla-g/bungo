@@ -919,3 +919,4 @@
 - 2026-12-01 MIW starsaw1_en QoxJJsxOUco（trend の流れ。12/01 17:30 JST に公開予約、見本は 2026-12-01 に送付）
 - 2026-12-01 妄想 primearc1_ja 1vDIcpyoCPc（trend の流れ。12/01 20:30 JST に公開予約、見本は 2026-12-01 に送付）
 - 2026-12-01 MIW primearc1_en rMD62d8nLAg（trend の流れ。12/01 20:30 JST に公開予約、見本は 2026-12-01 に送付）
+- 2026-12-01 妄想 bachscore1_ja b2SvniOBEqk（12/01 19:00 JST に公開予約。2分8秒。持ち主「2分！？」「どっちにも使えなくない？」→ 止めるか確認中。英語版は書き出しを止めた）
