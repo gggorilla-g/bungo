@@ -27,4 +27,4 @@ mergerace1 bamboo
 splitsun1 hollow
 nestroll1 wood
 hexfill1 bamboo
-twinroom1 hollow
+twinroom1 kalimba

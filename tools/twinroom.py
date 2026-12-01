@@ -7,7 +7,7 @@
 #     ・2つの楕円は、まん中の焦点を共有している。まん中の鏡は、その焦点を中心にした小さな円（上の半分と下の半分＝背中合わせ）→ 当たった玉は来た道をそのまま戻る
 #     ・鏡をはずすと、玉は焦点を通りぬけて向こうの部屋へ。向こうの楕円でも同じ決まりなので、向こうの焦点に全部が同時に着く。4回跳ね返ると、打った点に、打った向きでもどる
 #     ・打つ向きは、壁のない所（2つの部屋のつなぎ目）へ出ていく向きと、その反対の向きを除いた範囲に等間隔
-#   音：玉が壁に当たるたびに1音ずつ、空洞のある木の音（高い所ほど高い音。その時の和音の音だけ。束ねない）。全部がそろう瞬間は、和音を下から上へ流す。打つ瞬間に低い音を1つ
+#   音：玉が壁に当たるたびに1音ずつ、カリンバの音（持ち主 12/1「カリンバにして音」。その前は空洞のある木。高い所ほど高い音。その時の和音の音だけ。束ねない）。全部がそろう瞬間は、和音を下から上へ流す。打つ瞬間に低い音を1つ
 #   python3 tools/twinroom.py test ／ stills ／ strip ／ all（LANG_OUT=en で英語）→ output/twinroom1_<ja|en>.mp4
 import math, os, sys
 import numpy as np, cv2
@@ -199,7 +199,26 @@ def audio(path):
         # 全部がそろう瞬間（鏡に当たる／まん中の点ですれちがう）：和音を下から上へ流す。玉が多い回ほど音を1つ多く、少し強く
         nn = 3 + (k >= 2) + (k >= 5) + (k >= 8); tg = ln / 2; vv = (.5 + .22 * g) * (1.0 if kind == "m" else .8)
         for j in range(nn): a.hit(t0 + tg + .042 * j, .2 + .68 * j / max(1, nn - 1) * (.7 + .3 * g), vv * (1 - .07 * (nn - 1 - j)), chord=ch[1]); ngath += 1
-    kept = a.write(path, room=(.06, .5)); return nwall, ngath, kept
+    kept = write_kalimba(a, path); return nwall, ngath, kept
+def write_kalimba(a, path, target_rms=.15):
+    """音色はカリンバ（kalimba.note。持ち主 12/1「カリンバにして音」）。出来事（時刻・高さ・強さ）は T.Audio で集めたものをそのまま使う。同じ瞬間（0.012 秒）に鳴るのは強い3音まで"""
+    import wave, kalimba as K
+    N = int(SR * a.dur); st = np.zeros((N, 2), np.float32); ev = sorted(a.ev, key=lambda e: (e[0], e[1])); kept = []; i = 0
+    while i < len(ev):
+        j = i
+        while j < len(ev) and ev[j][0] - ev[i][0] < a.window: j += 1
+        kept += sorted(ev[i:j], key=lambda e: -e[2])[:a.max_same]; i = j
+    tone = {}
+    for t, m, vel, pan, _ in kept:
+        if m not in tone: tone[m] = np.asarray(K.note(m, .7), np.float32)
+        x = tone[m]; i0 = int(t * SR)
+        if i0 < 0 or i0 >= N: continue
+        k = min(len(x), N - i0); st[i0:i0 + k, 0] += x[:k] * math.cos(pan * math.pi / 2) * vel; st[i0:i0 + k, 1] += x[:k] * math.sin(pan * math.pi / 2) * vel
+    st = K.room(st, .08, .6)
+    tt = np.arange(N) / SR; st *= (np.minimum(1, tt / .03) * np.minimum(1, (a.dur - tt) / .4))[:, None]
+    act = np.abs(st).max(1) > 1e-4; rms = float(np.sqrt((st[act] ** 2).mean())); st = np.tanh(st / rms * target_rms * 1.2) / 1.2
+    with wave.open(path, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((st * 32767).astype(np.int16).tobytes())
+    return len(kept)
 
 def test():
     print(f"a={A:.1f} c={C:.1f} 離心率={C / A:.3f} 上のはし={YM - SUM:.0f} 下のはし={YM + SUM:.0f} つなぎ目の半分の幅={BB * BB / A:.1f} ひらきの角度={math.degrees(ALPHA):.1f}度 打つ向き={math.degrees(TH0):.1f}〜{math.degrees(TH1):.1f}度")

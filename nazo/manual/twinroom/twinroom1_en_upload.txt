@@ -16,7 +16,7 @@ How it works:
 - Ball counts: 8, 16, 32, 64, 128, 256 with the mirror, then 512, 1024, 2048 without it.
 - When the balls return to their launch points at the end, the picture is the first frame again (it loops).
 
-Sound: every ball makes its own hollow-wood knock when it hits the wall (a left-right pair that hits at the same instant shares one note; in the 2048-ball rounds, at most 3 notes sound within 0.012 s). Pitches are chord tones of a canon progression, higher for hits higher up. When all balls meet, the chord is strummed from low to high (synthesized).
+Sound: every ball plays its own kalimba note when it hits the wall (a left-right pair that hits at the same instant shares one note; in the 2048-ball rounds, at most 3 notes sound within 0.012 s). Pitches are chord tones of a canon progression, higher for hits higher up. When all balls meet, the chord is strummed from low to high (synthesized).
 Visuals and sound: original (made with Python).
 
 【タグ】
