@@ -1,0 +1,27 @@
+【タイトル】
+Six compass-and-ruler drawings all start from the same circle. What happens when you stack them? #Shorts #math #loop
+
+【説明】
+Black paper, white pencil. Six drawings are made at the same time.
+There is one rule: every sheet starts with the same circle, and everything after that is drawn inside it with a compass and a straightedge.
+At the end, all six sheets are stacked in the middle.
+
+What is being drawn (152 strokes across the six sheets):
+- Petals: 18 arcs with the same radius, centred on points of the circle.
+- Hexagon and star: a regular hexagon, a hexagram, and the hexagons and stars that appear inside, three levels deep.
+- Ring: 18 circles of half the radius. Each one passes through the centre and touches the outer circle from inside.
+- Nested squares and circles: a square in the circle, a circle in the square, six levels. Each level is about 0.71 times the last (one over the square root of 2).
+- Twelve points: a regular 12-gon and the star that joins every fifth point. A circle is left in the middle, outlined by the lines.
+- Nineteen circles of one third the radius, in a hexagonal arrangement.
+
+How it works:
+- Each pencil moves at a steady speed. The total line length differs from sheet to sheet, so each sheet has its own speed and all six finish at about the same time. Overall the drawing speeds up slightly toward the end.
+- Where the strokes are short, the notes come closer together.
+- Because the first circle is the same size on every sheet, the six drawings fit exactly inside one circle when stacked. Each sheet takes its colour as it lands.
+- At the end the figure is erased from the outside in and returns to the first frame (loop).
+
+Sound: one nylon-string note each time a pencil touches the paper and each time a sheet lands. Pitches are chord tones of the Canon progression, with a separate register for each sheet; the progression plays exactly twice.
+Video and audio: original (made with Python).
+
+【タグ】
+geometry, compass and straightedge, construction, circle, hexagon, math, satisfying, loop, canon progression, relaxing

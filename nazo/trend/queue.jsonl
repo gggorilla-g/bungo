@@ -5,3 +5,5 @@
 {"id": "hexfill1_en", "kit": "nazo/manual/hexfill/hexfill1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/hexfill.py all", "shown": "2026-12-01"}
 {"id": "twinroom1_ja", "kit": "nazo/manual/twinroom/twinroom1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/twinroom.py all", "shown": "2026-12-01"}
 {"id": "twinroom1_en", "kit": "nazo/manual/twinroom/twinroom1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/twinroom.py all", "shown": "2026-12-01"}
+{"id": "sakuzu1_ja", "kit": "nazo/manual/sakuzu/sakuzu1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/sakuzu.py all", "shown": "2026-12-01"}
+{"id": "sakuzu1_en", "kit": "nazo/manual/sakuzu/sakuzu1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/sakuzu.py all", "shown": "2026-12-01"}
