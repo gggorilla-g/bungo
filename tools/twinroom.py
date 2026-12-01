@@ -7,7 +7,7 @@
 #     ・2つの楕円は、まん中の焦点を共有している。まん中の鏡は、その焦点を中心にした小さな円（上の半分と下の半分＝背中合わせ）→ 当たった玉は来た道をそのまま戻る
 #     ・鏡をはずすと、玉は焦点を通りぬけて向こうの部屋へ。向こうの楕円でも同じ決まりなので、向こうの焦点に全部が同時に着く。4回跳ね返ると、打った点に、打った向きでもどる
 #     ・打つ向きは、壁のない所（2つの部屋のつなぎ目）へ出ていく向きと、その反対の向きを除いた範囲に等間隔
-#   音：壁に当たった瞬間に、空洞のある木の音（高い所ほど高い音。その時の和音の音だけ）。全部がそろう瞬間は、和音を下から上へ流す。打つ瞬間に低い音を1つ
+#   音：玉が壁に当たるたびに1音ずつ、空洞のある木の音（高い所ほど高い音。その時の和音の音だけ。束ねない）。全部がそろう瞬間は、和音を下から上へ流す。打つ瞬間に低い音を1つ
 #   python3 tools/twinroom.py test ／ stills ／ strip ／ all（LANG_OUT=en で英語）→ output/twinroom1_<ja|en>.mp4
 import math, os, sys
 import numpy as np, cv2
@@ -186,16 +186,16 @@ def audio(path):
         r = RD[k]; ch = (CH20[leg0], CH20[leg0 + 1]); leg0 += 2; g = k / (len(ROUNDS) - 1)
         def chord_of(tt): return ch[0] if tt < ln / 2 else ch[1]
         a.hit(t0 + .004, .02, .5 + .12 * g, chord=ch[0], octave=-1)                                   # 打つ瞬間：低い音を1つ
-        # 壁：当たる時刻を 0.36 秒ごとの束にして、束の最初の時刻に2音（上の部屋＝高い音、下の部屋＝低い音）
-        ts = sorted(set(round(float(x), 4) for x in r.ht)); grp = []
-        for x in ts:
-            if grp and x - grp[-1][0] < .36: grp[-1].append(x)
-            else: grp.append([x])
-        for gp in grp:
-            x0 = gp[0]; mm = np.isin(np.round(r.ht, 4), gp); yy = np.array([r.cool[i, j, 1] for i, j in zip(r.hi[mm], r.hj[mm])])
-            ylo = float(yy.mean()); yhi = 2 * YM - ylo; vel = min(.62, .34 + .035 * math.sqrt(mm.sum()))
-            for y_, v_ in ((yhi, vel), (ylo, vel * .8)):
-                u = .12 + .7 * (1 - (y_ - (YM - SUM)) / (2 * SUM)); a.hit(t0 + x0, u, v_, chord=chord_of(x0)); nwall += 1
+        # 壁：玉が当たるたびに、その時刻に1音ずつ（持ち主 12/1「バウンドした時は一球ずつ音鳴らさないと。この連なるズレが面白いんだから」）。束ねない
+        #   左右で同時に当たる2個は同じ高さの1音。上の部屋の玉と下の部屋の玉は、当たった高さがちがうので別の音
+        #   玉が多い回ほど1音は小さく（1秒あたりの音の数に合わせる）。0.012 秒の中で鳴るのは3音まで（T.Audio の決まり。1024個の回で効く）
+        seen = set(); vel = .62 * (4 / n) ** .4
+        for th_, i, j in zip(r.ht, r.hi, r.hj):
+            y = float(r.cool[i, j, 1]); key = (round(float(th_), 4), round(y, 1))
+            if key in seen: continue
+            seen.add(key)
+            for y_, v_ in ((y, vel), (2 * YM - y, vel)):
+                u = .1 + .8 * (1 - (y_ - (YM - SUM)) / (2 * SUM)); a.hit(t0 + th_, u, v_, chord=chord_of(th_)); nwall += 1
         # 全部がそろう瞬間（鏡に当たる／まん中の点ですれちがう）：和音を下から上へ流す。玉が多い回ほど音を1つ多く、少し強く
         nn = 3 + (k >= 2) + (k >= 5) + (k >= 8); tg = ln / 2; vv = (.5 + .22 * g) * (1.0 if kind == "m" else .8)
         for j in range(nn): a.hit(t0 + tg + .042 * j, .2 + .68 * j / max(1, nn - 1) * (.7 + .3 * g), vv * (1 - .07 * (nn - 1 - j)), chord=ch[1]); ngath += 1
