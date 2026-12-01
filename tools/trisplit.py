@@ -3,7 +3,7 @@
 #   うちで足した展開（持ち主 12/1「これやるならかなり展開作らないと」）：割れ方をきっちり4等分にして、割れきったあと全部が元の場所へもどる。
 #     組み上がったら寄って、細かいもようを見せる。組み上がると、まん中だった三角形だけ色がちがうので、入れ子の三角形のもよう（シェルピンスキーの三角形）がうかび上がる → 1色にもどって、また跳ねはじめる（最後のコマ＝最初のコマ）
 #   決まり：三角形は箱の中をまっすぐ進み、回りながら、壁ではね返る。壁に当たると4つに割れる（頂点側の3つと、まん中の逆さの1つ）。6回割れた三角形（4096分の1）は、もう割れない
-#   音：割れた瞬間に1音（録音のマリンバ、カノン進行。小さい三角形ほど高い。1秒に 8 回まで）。組み上がる間は、列がはまるたびに1音。もようが出た瞬間に和音を下から上へ
+#   音：当たった瞬間だけ。割れた瞬間に1音（材質 MAT。小さい三角形ほど高い。1秒に 8 回まで）。組み上がる間は、列がはまるたびに1音。飾りの音は入れない
 #   python3 tools/trisplit.py [info|stills|all]   LANG_OUT=en で英語
 import math, os, sys, pickle, hashlib
 import numpy as np, cv2
@@ -15,8 +15,8 @@ W, H, FPS, SR = T.W, T.H, T.FPS, T.SR
 MAT = os.environ.get("MAT", "hollow")
 BX0, BX1, BY0, BY1 = 110.0, 970.0, 470.0, 1520.0; HOME = np.array([540.0, 1020.0])
 SIDE = 430.0; LMAX = 6; NMAX = 4 ** LMAX
-V0 = float(os.environ.get("V0", "320")); CDS = float(os.environ.get("CDS", "1.0"))    # 速さ、割れた直後に割れない時間
-DRIFT = 2.0; RET_D = 1.8; RET_SPREAD = 9.0                       # 割れきってから漂う時間、もどるのにかける時間、出発のずれ
+V0 = float(os.environ.get("V0", "300")); CDS = float(os.environ.get("CDS", "1.0"))    # 速さ、割れた直後に割れない時間
+DRIFT = 2.0; RET_D = 1.8; RET_SPREAD = 11.0                       # 割れきってから漂う時間、もどるのにかける時間、出発のずれ
 h_ = SIDE * math.sqrt(3) / 2; V_HOME = np.array([[0, -2 * h_ / 3], [SIDE / 2, h_ / 3], [-SIDE / 2, h_ / 3]])     # もとの三角形（重心が原点。上向き）
 
 def simulate():
@@ -55,14 +55,13 @@ def load():
     if os.path.exists(p): return pickle.load(open(p, "rb"))
     fr, ev, P, shapes, tick = simulate(); d = (fr, ev, shapes, tick); pickle.dump(d, open(p, "wb")); return d
 FR, EV, SH, TICK = load()
-T_RET = (len(FR) - 1) / FPS; T_PAT = T_RET + RET_D + RET_SPREAD; T_FADE = T_PAT + 5.6; DUR = T_FADE + 2.4; NF = int(DUR * FPS)
+T_RET = (len(FR) - 1) / FPS; T_PAT = T_RET + RET_D + RET_SPREAD; T_FADE = T_PAT + 2.6; DUR = T_FADE + 2.4; NF = int(DUR * FPS)
 EVT = np.array([e[0] for e in EV]); LAST = FR[-1]; NP_ = len(LAST)
 # もどる動き：かけらごとに、出発を少しずつずらす（下の列から順に、もとの場所へ）
 _ids = [r[0] for r in LAST]; _hc = np.array([SH[i][3] for i in _ids]); _ord = np.argsort(-_hc[:, 1] * 1.0 + _hc[:, 0] * .02); DELAY = np.zeros(NP_); DELAY[_ord] = np.linspace(0, RET_SPREAD, NP_)
 ROWS = sorted(set(np.round(_hc[:, 1], 1)))                                # 列（高さ）ごとに、はまる時刻
 LCOL = np.array([(232, 176, 92), (226, 138, 88), (206, 108, 110), (160, 104, 160), (108, 122, 190), (92, 160, 178), (120, 186, 150)], np.float32) / 255      # 段ごとの色（つや消し）：琥珀 → 橙 → ばら → すみれ → 青 → 青みどり
 PCOL = np.array([(240, 224, 190), (226, 156, 88), (190, 92, 78), (116, 72, 106), (72, 70, 112), (56, 56, 92)], np.float32) / 255            # もようの色：まん中だった回数 0（生成り）→ 多い（藍）
-TFL = [T_PAT + 1.5 + .55 * k for k in range(6)]                            # もようの色ごとに光る時刻
 def state(t):
     """t 秒の、全部のかけら [(id, x, y, 角度)] と、色をもようへ寄せる割合"""
     if t <= T_RET: return FR[min(len(FR) - 1, int(t * FPS))], None
@@ -84,19 +83,13 @@ def notes():
         if t - lt >= .33 and t > (EV[-1][0] if EV else 0) - 2: out.append((t, .9, .3)); lt = t
     for r in ROWS[::-1][::3]:                                             # 組み上がる間：下から1列おきに、はまった瞬間
         tt = T_RET + RET_D + float(DELAY[np.abs(hy - r) < .2].max()); out.append((tt, .15 + .7 * k / max(1, len(ROWS) // 3), .5)); k += 1
-    out += [(T_PAT + .25 + .09 * j, .15 + .24 * j, .85) for j in range(4)]
-    out += [(TFL[k], .9 - .15 * k, .6) for k in range(6)] + [(T_FADE + .1, .12, .6)]
     return sorted(out)
 def audio(path):
-    """マリンバでカノン進行（持ち主 12/1「いいね マリンバでカノンにして」）。録音のマリンバ（pleasant.py の marimba_s）。響きなし。
-       和音は動画1本でカノン進行をちょうど2周（8つの和音 × 2）。鳴らすのは、その時の和音の音だけ"""
-    import pleasant as P
-    INST = os.environ.get("INST", "marimba_s"); CL = DUR / 16; mix = P.Mix(DUR); N_ = mix.N
-    for t, u, v in notes():
-        tones = K.canon_tones(int(t // CL) % 8, 55, 88); m = tones[int(min(.999, max(0, u)) * len(tones))]; x = P.tone(m, INST, float(np.clip(v, .2, 1))).astype(np.float64); x = x * np.exp(-np.arange(len(x)) / (SR * .3))   # 尾を短くして、1音ずつの粒を立てる
-        i = int(t * SR); k = min(len(x), N_ - i); g = .5 * v ** 1.3; pn = .2 + .6 * min(1, max(0, u))
-        if k > 0: mix.st[i:i + k, 0] += x[:k] * g * math.cos(pn * math.pi / 2); mix.st[i:i + k, 1] += x[:k] * g * math.sin(pn * math.pi / 2)
-    return mix.write(path, dur=DUR)
+    """鳴るのは、物が当たった瞬間だけ（持ち主 12/1 マリンバのカノンの版に「なんか恣意的すぎるので音はあなたのおすすめで」）。
+       割れた瞬間＝壁に当たった音。小さいかけらほど高い。もどる時は、列がはまった瞬間。飾りの音（もようが出た時の和音・色ごとの音）は入れない。材質は木（MAT）"""
+    A = T.Audio(DUR, lo=57, hi=91, mat=MAT, chord_len=DUR / 16)
+    for t, u, v in notes(): A.hit(t, min(.98, max(0, u)), vel=v)
+    return A.write(path)
 
 # ---------- 絵 ----------
 BG = T.background(center=(W / 2, 1000))
@@ -111,8 +104,6 @@ def make_frame(fi):
     for j, (i, x, y, th) in enumerate(st):
         L, lv, nc, hc = SH[i]; c, s = math.cos(th), math.sin(th); wv = lv @ np.array([[c, s], [-s, c]]) + (x, y); m = 0.0 if mix is None else mix[j]
         cc = LCOL[L] * (1 - m) + PCOL[min(5, nc)] * m
-        tk = TFL[min(5, nc)]
-        if tk <= t < tk + 1.2: cc = cc * (1 + .45 * math.exp(-(t - tk) / .28))   # もようの色ごとに、順に光る（生成り → 藍）
         cc = cc * (1 - fade) + LCOL[0] * fade; polys.append((wv, cc, L))
     for wv, cc, L in polys:
         if L <= 4: o = max(2.0, 9 - 2 * L); cv2.fillPoly(sh, [np.round((wv + (o * .6, o)) * 16).astype(np.int32)], 1.0, cv2.LINE_AA, 4)
@@ -120,7 +111,7 @@ def make_frame(fi):
     for wv, cc, L in polys:
         q = np.round(wv * 16).astype(np.int32); c8 = tuple(int(v * 255) for v in np.clip(cc, 0, 1)); cv2.fillPoly(col, [q], c8, cv2.LINE_AA, 4); cv2.fillPoly(al, [q], 255, cv2.LINE_AA, 4)
     a = (al.astype(np.float32) / 255)[..., None]; buf = buf * (1 - a) + col.astype(np.float32) / 255 * a
-    z = 1 + .85 * (T.sstep(T_PAT + .3, T_PAT + 2.0, t) - T.sstep(T_FADE - .2, DUR - .3, t)) + .22 * T.sstep(T_PAT + 1.2, T_FADE, t) * (1 - T.sstep(T_FADE - .2, DUR - .3, t))   # もようが出たら、寄って細かい所を見せる → 引いて頭の絵へ
+    z = 1 + .85 * (T.sstep(T_PAT + .3, T_PAT + 2.0, t) - T.sstep(T_FADE - .2, DUR - .3, t))   # もようが出たら、寄って細かい所を見せる → 引いて頭の絵へ
     if z > 1.001: buf = cv2.warpAffine(buf, np.float32([[z, 0, HOME[0] * (1 - z)], [0, z, (HOME[1] + 20) * (1 - z)]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
     nd = int(np.searchsorted(EVT, t, "right"))
     for tm, L, x, y in EV[max(0, nd - 30):nd]:                                # 割れた所が、ほんのり光る
