@@ -6,3 +6,5 @@ mochi1_ja
 mochi1_en
 mergeloop1_ja
 mergeloop1_en
+sakuzu1_ja
+sakuzu1_en
