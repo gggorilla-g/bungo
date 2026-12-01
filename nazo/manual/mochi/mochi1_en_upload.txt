@@ -1,0 +1,23 @@
+【タイトル】
+Softness 0% to 100%: Which One Fits Through the Narrow Gaps? 4 Squishy Tests #shorts
+
+【説明】
+Five balls of the same size. Only the softness is different: 0%, 25%, 50%, 75%, 100%.
+Four tests, side by side.
+
+1 Gaps: four gaps, each narrower than the last. How far does each one get?
+2 Bounce: dropped from the same height. How high does it bounce back?
+3 Iron ball: an iron ball is dropped on top. How high does the ball bounce?
+4 Weight: the same weight is placed on top. How tall is it now?
+
+How it works:
+- Each soft ball is a ring of 30 particles joined by springs. When the inside is squeezed, a force pushes back out.
+- Softness means weaker springs and a weaker push. The gap and weight tests are the simulation as it is.
+- The bounce strength in tests 2 and 3 is a value set for each softness.
+- Motion is shown at 0.72 times the simulated speed.
+
+Sound: only on impacts and when a ball pops through a gap. Harder balls knock, softer balls thump (synthesized)
+Animation and sound: original (made with Python)
+
+【タグ】
+softness, soft body, squishy, simulation, physics, comparison, satisfying, loop, shorts
