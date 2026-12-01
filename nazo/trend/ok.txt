@@ -4,3 +4,5 @@ twinroom1_ja
 twinroom1_en
 mochi1_ja
 mochi1_en
+mergeloop1_ja
+mergeloop1_en
