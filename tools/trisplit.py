@@ -3,7 +3,7 @@
 #   うちで足した展開（持ち主 12/1「これやるならかなり展開作らないと」）：割れ方をきっちり4等分にして、割れきったあと全部が元の場所へもどる。
 #     組み上がったら寄って、細かいもようを見せる。組み上がると、まん中だった三角形だけ色がちがうので、入れ子の三角形のもよう（シェルピンスキーの三角形）がうかび上がる → 1色にもどって、また跳ねはじめる（最後のコマ＝最初のコマ）
 #   決まり：三角形は箱の中をまっすぐ進み、回りながら、壁ではね返る。壁に当たると4つに割れる（頂点側の3つと、まん中の逆さの1つ）。6回割れた三角形（4096分の1）は、もう割れない
-#   音：割れた瞬間に1音（材質 MAT。小さい三角形ほど高い。1秒に 8 回まで）。組み上がる間は、列がはまるたびに1音。もようが出た瞬間に和音を下から上へ
+#   音：割れた瞬間に1音（録音のマリンバ、カノン進行。小さい三角形ほど高い。1秒に 8 回まで）。組み上がる間は、列がはまるたびに1音。もようが出た瞬間に和音を下から上へ
 #   python3 tools/trisplit.py [info|stills|all]   LANG_OUT=en で英語
 import math, os, sys, pickle, hashlib
 import numpy as np, cv2
@@ -88,9 +88,15 @@ def notes():
     out += [(TFL[k], .9 - .15 * k, .6) for k in range(6)] + [(T_FADE + .1, .12, .6)]
     return sorted(out)
 def audio(path):
-    A = T.Audio(DUR, lo=57, hi=91, mat=MAT, chord_len=2.4)
-    for t, u, v in notes(): A.hit(t, min(.98, max(0, u)), vel=v)
-    return A.write(path)
+    """マリンバでカノン進行（持ち主 12/1「いいね マリンバでカノンにして」）。録音のマリンバ（pleasant.py の marimba_s）。響きなし。
+       和音は動画1本でカノン進行をちょうど2周（8つの和音 × 2）。鳴らすのは、その時の和音の音だけ"""
+    import pleasant as P
+    INST = os.environ.get("INST", "marimba_s"); CL = DUR / 16; mix = P.Mix(DUR); N_ = mix.N
+    for t, u, v in notes():
+        tones = K.canon_tones(int(t // CL) % 8, 55, 88); m = tones[int(min(.999, max(0, u)) * len(tones))]; x = P.tone(m, INST, float(np.clip(v, .2, 1))).astype(np.float64); x = x * np.exp(-np.arange(len(x)) / (SR * .3))   # 尾を短くして、1音ずつの粒を立てる
+        i = int(t * SR); k = min(len(x), N_ - i); g = .5 * v ** 1.3; pn = .2 + .6 * min(1, max(0, u))
+        if k > 0: mix.st[i:i + k, 0] += x[:k] * g * math.cos(pn * math.pi / 2); mix.st[i:i + k, 1] += x[:k] * g * math.sin(pn * math.pi / 2)
+    return mix.write(path, dur=DUR)
 
 # ---------- 絵 ----------
 BG = T.background(center=(W / 2, 1000))
