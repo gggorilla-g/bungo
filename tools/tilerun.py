@@ -120,6 +120,7 @@ def make_frame(fi):
     for i, (x, y, dead, dt) in enumerate(states):
         if dead: continue
         px, py = proj(x + .5, 0, y + .40); put_sphere(buf, SPH[i], px, py, 33)
+    buf[1462:] = BG[1462:]; buf[1456:1462] *= .55                                             # 道の手前の端（ここで切る。下は箱の場所）
     # 下の箱
     for j in range(NB - 1):
         x0 = RX0 + j * (RW + 16); cv2.rectangle(buf, (int(x0), int(RY)), (int(x0 + RW), int(RY + 150)), (.20, .21, .25), -1, cv2.LINE_AA); cv2.rectangle(buf, (int(x0), int(RY)), (int(x0 + RW), int(RY + 5)), (.34, .35, .40), -1)
