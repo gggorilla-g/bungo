@@ -62,6 +62,7 @@ _ids = [r[0] for r in LAST]; _hc = np.array([SH[i][3] for i in _ids]); _ord = np
 ROWS = sorted(set(np.round(_hc[:, 1], 1)))                                # 列（高さ）ごとに、はまる時刻
 LCOL = np.array([(232, 176, 92), (226, 138, 88), (206, 108, 110), (160, 104, 160), (108, 122, 190), (92, 160, 178), (120, 186, 150)], np.float32) / 255      # 段ごとの色（つや消し）：琥珀 → 橙 → ばら → すみれ → 青 → 青みどり
 PCOL = np.array([(240, 224, 190), (226, 156, 88), (190, 92, 78), (116, 72, 106), (72, 70, 112), (56, 56, 92)], np.float32) / 255            # もようの色：まん中だった回数 0（生成り）→ 多い（藍）
+TFL = [T_PAT + 1.5 + .55 * k for k in range(6)]                            # もようの色ごとに光る時刻
 def state(t):
     """t 秒の、全部のかけら [(id, x, y, 角度)] と、色をもようへ寄せる割合"""
     if t <= T_RET: return FR[min(len(FR) - 1, int(t * FPS))], None
@@ -84,6 +85,7 @@ def notes():
     for r in ROWS[::-1][::3]:                                             # 組み上がる間：下から1列おきに、はまった瞬間
         tt = T_RET + RET_D + float(DELAY[np.abs(hy - r) < .2].max()); out.append((tt, .15 + .7 * k / max(1, len(ROWS) // 3), .5)); k += 1
     out += [(T_PAT + .25 + .09 * j, .15 + .24 * j, .85) for j in range(4)]
+    out += [(TFL[k], .9 - .15 * k, .6) for k in range(6)] + [(T_FADE + .1, .12, .6)]
     return sorted(out)
 def audio(path):
     A = T.Audio(DUR, lo=57, hi=91, mat=MAT, chord_len=2.4)
@@ -102,14 +104,17 @@ def make_frame(fi):
     sh = np.zeros((H, W), np.float32); col = np.zeros((H, W, 3), np.uint8); al = np.zeros((H, W), np.uint8); polys = []
     for j, (i, x, y, th) in enumerate(st):
         L, lv, nc, hc = SH[i]; c, s = math.cos(th), math.sin(th); wv = lv @ np.array([[c, s], [-s, c]]) + (x, y); m = 0.0 if mix is None else mix[j]
-        cc = LCOL[L] * (1 - m) + PCOL[min(5, nc)] * m; cc = cc * (1 - fade) + LCOL[0] * fade; polys.append((wv, cc, L))
+        cc = LCOL[L] * (1 - m) + PCOL[min(5, nc)] * m
+        tk = TFL[min(5, nc)]
+        if tk <= t < tk + 1.2: cc = cc * (1 + .45 * math.exp(-(t - tk) / .28))   # もようの色ごとに、順に光る（生成り → 藍）
+        cc = cc * (1 - fade) + LCOL[0] * fade; polys.append((wv, cc, L))
     for wv, cc, L in polys:
         if L <= 4: o = max(2.0, 9 - 2 * L); cv2.fillPoly(sh, [np.round((wv + (o * .6, o)) * 16).astype(np.int32)], 1.0, cv2.LINE_AA, 4)
     if sh.any(): buf *= (1 - .38 * cv2.GaussianBlur(sh, (0, 0), 6))[..., None]
     for wv, cc, L in polys:
         q = np.round(wv * 16).astype(np.int32); c8 = tuple(int(v * 255) for v in np.clip(cc, 0, 1)); cv2.fillPoly(col, [q], c8, cv2.LINE_AA, 4); cv2.fillPoly(al, [q], 255, cv2.LINE_AA, 4)
     a = (al.astype(np.float32) / 255)[..., None]; buf = buf * (1 - a) + col.astype(np.float32) / 255 * a
-    z = 1 + .85 * (T.sstep(T_PAT + .3, T_PAT + 2.0, t) - T.sstep(T_FADE - .2, DUR - .3, t))   # もようが出たら、寄って細かい所を見せる → 引いて頭の絵へ
+    z = 1 + .85 * (T.sstep(T_PAT + .3, T_PAT + 2.0, t) - T.sstep(T_FADE - .2, DUR - .3, t)) + .22 * T.sstep(T_PAT + 1.2, T_FADE, t) * (1 - T.sstep(T_FADE - .2, DUR - .3, t))   # もようが出たら、寄って細かい所を見せる → 引いて頭の絵へ
     if z > 1.001: buf = cv2.warpAffine(buf, np.float32([[z, 0, HOME[0] * (1 - z)], [0, z, (HOME[1] + 20) * (1 - z)]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
     nd = int(np.searchsorted(EVT, t, "right"))
     for tm, L, x, y in EV[max(0, nd - 30):nd]:                                # 割れた所が、ほんのり光る
