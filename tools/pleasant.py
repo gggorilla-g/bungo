@@ -1,0 +1,171 @@
+# pleasant.py — 人が心地よいと感じる音のための道具（音色・混ぜ方・仕上げ）
+#   持ち主 12/1「とにかく人間が心地よいと思う、感じる音を追求して」
+#   よく知られている聴こえの性質に合わせて作る（ねらいを1行ずつ）：
+#     1 協和：鳴らすのは今の和音（または五音音階）の音だけ。周波数が簡単な比になる組み合わせは濁らない
+#     2 うなり（ざらつき）を避ける：低い音域で近い音を同時に鳴らさない（臨界帯域の中で 20〜200Hz のうなりがざらつきになる）。 Mix.add が自動で間引く
+#     3 耳に刺さらない：立ち上がりを数 ms やわらげる。人の耳がいちばん敏感な 2〜5kHz を少し下げる。強く鳴らした音ほど明るく、弱い音は丸く（本物の楽器と同じ）
+#     4 自然なゆらぎ：時刻を ±8ms、強さを ±8% ばらつかせ、同じ音の繰り返しでも機械に聞こえないようにする
+#     5 空間：短い初期反射と、高い音ほど早く消える残響（部屋の響き）。かけすぎない
+#     6 音量：最後に -14 LUFS（YouTube の基準）にそろえ、ピークはやわらかく丸める。急な大音を出さない
+#   音色：felt（フェルトのピアノ）、celesta（チェレスタ・オルゴール）、glass（ガラス）、harp（ハープ）、marimba（木琴の丸い音）、kalimba（kalimba.py）、pad（温かい持続音）、bass（やわらかい低音）
+#   使い方：
+#     import pleasant as P
+#     m = P.Mix(dur)                       # ステレオの入れ物
+#     m.add(t, midi, "felt", vel=.7, pan=.4)
+#     m.pad(t0, t1, [62, 66, 69], gain=.05)
+#     m.write("a.wav")                     # 残響・耳に刺さる帯域の調整・-14 LUFS まで
+#   聞き比べ：python3 tools/pleasant.py demo → output/pleasant_demo.mp4（音色ごとにカノン進行を4小節ずつ）
+import math, os, sys, wave
+import numpy as np
+from scipy.signal import lfilter, butter, sosfilt, fftconvolve
+
+SR = 48000
+def mtof(m): return 440.0 * 2 ** ((m - 69) / 12)
+def _lp1(x, fc):
+    a = math.exp(-2 * math.pi * min(fc, SR * .45) / SR); return lfilter([1 - a], [1, -a], x)
+_cache = {}
+
+def tone(m, inst="felt", vel=.7, dur=None):
+    """1音（モノラル float32）。vel が強いほど明るい"""
+    key = (int(m), inst, round(vel, 2), dur)
+    if key in _cache: return _cache[key]
+    f = mtof(m); v = float(np.clip(vel, .05, 1))
+    if inst == "kalimba":
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import kalimba as K
+        x = K.note(int(m), v).astype(np.float64)
+    else:
+        spec = {   # (倍音のずれ B、[(倍音, 大きさ, 減衰の速さ)], 減衰の時間(秒,440Hzで), 立ち上がり ms, 明るさの上限 Hz)
+            "felt":    (.00025, [(1, 1, 1), (2, .45, 1.6), (3, .2, 2.2), (4, .1, 2.8), (5, .05, 3.4), (6, .03, 4)], 2.6, 6, 3200),
+            "celesta": (0.0,    [(1, 1, 1), (4, .18, 3.5), (2, .08, 2)], 2.2, 2.5, 6000),
+            "glass":   (0.0,    [(1, 1, 1), (2.76, .3, 6), (5.4, .1, 12)], 3.0, 3, 6000),
+            "harp":    (.0001,  [(1, 1, 1), (2, .5, 1.8), (3, .25, 2.6), (4, .12, 3.4), (5, .06, 4)], 2.0, 4, 4200),
+            "marimba": (0.0,    [(1, 1, 1), (4, .25, 6), (10, .05, 14)], .9, 4, 4500),
+            "bass":    (0.0,    [(1, 1, 1), (2, .35, 1.5), (3, .12, 2)], 2.2, 15, 1200),
+        }[inst]
+        B, parts, dec0, att, bright = spec
+        dec = float(np.clip(dec0 * (440 / f) ** .5, .25, 6.0))
+        L = dur or min(6.0, dec * 3.2); n = int(SR * L); tt = np.arange(n) / SR
+        x = np.zeros(n)
+        rng = np.random.default_rng(int(m) * 7 + len(inst))
+        for k, a, sp in parts:
+            fk = f * k * math.sqrt(1 + B * k * k)
+            if fk > SR * .45: continue
+            amp = a * (v ** (.6 * (k - 1)))   # 強く鳴らすと上の倍音が出る
+            x += amp * np.sin(2 * np.pi * fk * tt + rng.uniform(0, 6.28)) * np.exp(-tt * sp / dec)
+        if inst in ("felt", "harp"):   # 2本の弦のわずかなずれ（ゆるい広がり）
+            x += .25 * np.sin(2 * np.pi * f * 1.0009 * tt) * np.exp(-tt / dec)
+        x *= np.minimum(1, tt / (att / 1000)) ** 1.5
+        x = _lp1(_lp1(x, bright * (.55 + .45 * v)), bright * (.7 + .3 * v))
+    x = x / (np.max(np.abs(x)) + 1e-9)
+    _cache[key] = x.astype(np.float32); return _cache[key]
+
+def _rough_ok(placed, t, m, win=.12):
+    """低い音域で、近い音（全音以内）がほぼ同時に鳴っていたら False（うなり・ざらつき防止）"""
+    if m >= 67: return True
+    lim = 3 if m < 55 else 2
+    return not any(abs(t - t2) < win and 0 < abs(m - m2) < lim for t2, m2 in placed)
+
+class Mix:
+    def __init__(self, dur, seed=1):
+        self.N = int(SR * dur) + SR; self.st = np.zeros((self.N, 2), np.float32); self.rng = np.random.default_rng(seed); self.placed = []
+    def add(self, t, m, inst="felt", vel=.7, pan=.5, human=True):
+        if not _rough_ok(self.placed, t, m): return False
+        if human: t += self.rng.normal(0, .008); vel *= 1 + self.rng.normal(0, .08)
+        t = max(0.0, t); self.placed.append((t, m))
+        x = tone(m, inst, float(np.clip(vel, .05, 1))); i = int(t * SR); k = min(len(x), self.N - i)
+        if k <= 0: return False
+        g = .5 * float(np.clip(vel, .05, 1)) ** 1.3; p = float(np.clip(pan, 0, 1))
+        self.st[i:i + k, 0] += x[:k] * g * math.cos(p * math.pi / 2); self.st[i:i + k, 1] += x[:k] * g * math.sin(p * math.pi / 2); return True
+    def pad(self, t0, t1, notes, gain=.05):
+        """温かい持続音：少しずつずらした3本の鋸歯を丸めて、ゆっくり出入り"""
+        n = int(SR * (t1 - t0)); tt = np.arange(n) / SR; x = np.zeros(n)
+        for m in notes:
+            f = mtof(m)
+            for d in (-.0025, 0, .0025):
+                ph = 2 * np.pi * f * (1 + d) * tt; x += sum(np.sin(ph * h) / h for h in range(1, 7))
+        x = _lp1(_lp1(x, 900), 1400); x /= (np.max(np.abs(x)) + 1e-9)
+        env = np.minimum(1, tt / 1.2) * np.minimum(1, (tt[-1] - tt) / 1.5 + 1e-9)
+        i = int(t0 * SR); k = min(n, self.N - i)
+        lfo = 1 + .1 * np.sin(2 * np.pi * .13 * tt)
+        self.st[i:i + k, 0] += (x * env * gain * lfo)[:k]; self.st[i:i + k, 1] += (x * env * gain * (2 - lfo))[:k]
+    def write(self, path, reverb=.16, dur=None):
+        st = self.st.astype(np.float64)
+        st = room(st, reverb)
+        # 耳に刺さる帯域（2〜5kHz）を少し下げ、こもらない程度に 9kHz から上も落とす
+        sos = butter(2, [2200, 4800], btype="bandpass", fs=SR, output="sos")
+        st = st - .3 * sosfilt(sos, st, axis=0)
+        st = sosfilt(butter(2, 9000, fs=SR, output="sos"), st, axis=0)
+        st = sosfilt(butter(2, 35, btype="high", fs=SR, output="sos"), st, axis=0)
+        if dur: st = st[:int(SR * dur)]
+        st = loud(st, -14.0)
+        with wave.open(path, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(st, -1, 1) * 32767).astype(np.int16).tobytes())
+        return path
+
+def room(st, send=.16, rt=1.6, seed=7):
+    """初期反射（ばらばらの 7〜40ms）＋ 高い音ほど早く消える残響。send は響きの量"""
+    rng = np.random.default_rng(seed); n = int(SR * rt * 1.5); tt = np.arange(n) / SR
+    out = st.copy()
+    for ch in range(2):
+        ir = rng.normal(0, 1, n) * np.exp(-tt * 6.9 / rt)
+        lo = _lp1(ir, 2500) * 1.0; hi = (ir - _lp1(ir, 2500)) * np.exp(-tt * 6.9 / (rt * .45))   # 高い成分は早く消える
+        ir = lo + .5 * hi; ir[:int(.02 * SR)] = 0   # 20ms 遅れて響き出す
+        for d, a in ((.007, .5), (.013, .35), (.021, .3), (.029, .22), (.041, .15)):
+            ir[int((d + .002 * ch) * SR)] += a * 30
+        ir /= np.sqrt((ir ** 2).sum()) + 1e-9
+        out[:, ch] = st[:, ch] + send * fftconvolve(st[:, ch], ir)[:len(st)] * 6
+    return out
+
+def loud(st, target=-14.0):
+    """LUFS（ITU-R BS.1770。pyloudnorm）を target に合わせる。ピークが -1dB をこえる所だけ、やわらかく丸める（ふだんは何もしない）"""
+    try:
+        import pyloudnorm as pyln
+        lufs = pyln.Meter(SR).integrated_loudness(st)
+    except Exception:
+        lufs = 20 * np.log10(np.sqrt(np.mean(st ** 2)) + 1e-12) - .7
+    st = st * 10 ** ((target - lufs) / 20)
+    lim = 10 ** (-1 / 20); a = np.abs(st); over = a > lim * .8
+    st[over] = np.sign(st[over]) * (lim * .8 + (lim * .2) * np.tanh((a[over] - lim * .8) / (lim * .2)))
+    return st
+
+CANON = [(62, 66, 69), (57, 61, 64), (59, 62, 66), (54, 57, 61), (55, 59, 62), (50, 54, 57), (55, 59, 62), (57, 61, 64)]
+def chord_tones(i, lo=60, hi=88):
+    pcs = {m % 12 for m in CANON[i % 8]}; return [m for m in range(lo, hi + 1) if m % 12 in pcs]
+
+def demo(audio_only=False):
+    """音色ごとにカノン進行を4小節（1小節＝和音2つ）。画面に音色の名前"""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import trendkit as T
+    from PIL import Image, ImageDraw
+    INSTS = [("felt", "フェルトのピアノ"), ("celesta", "チェレスタ（オルゴール）"), ("glass", "ガラス"), ("harp", "ハープ"), ("marimba", "マリンバ（木の丸い音）"), ("kalimba", "カリンバ（いまの音）")]
+    BEAT = 60 / 72; SEG = 16 * BEAT; dur = SEG * len(INSTS) + 2.5
+    mx = Mix(dur); rng = np.random.default_rng(3)
+    for si, (inst, _) in enumerate(INSTS):
+        t0 = si * SEG; mx.pad(t0, t0 + SEG + 1.5, [m + 12 for m in CANON[0]], gain=.035)
+        last = 4
+        for b in range(16):
+            c = b // 2 % 8; tones = chord_tones(c, 62, 86); t = t0 + b * BEAT
+            mx.add(t, CANON[c][0] - 12, "bass", vel=.55, pan=.5)
+            for k in range(2):   # 8分で、となりの音へ少しずつ動く旋律
+                last = int(np.clip(last + rng.choice([-1, 0, 1, 1]), 0, len(tones) - 1)); mx.add(t + k * BEAT / 2, tones[last], inst, vel=.55 + .2 * (k == 0), pan=.35 + .3 * rng.random())
+            if b % 2 == 0:
+                for j, m in enumerate(chord_tones(c, 60, 72)[:3]): mx.add(t + .03 * j, m, inst, vel=.32, pan=.5)
+    os.makedirs("build_pleasant", exist_ok=True); mx.write("build_pleasant/demo.wav", dur=dur)
+    if audio_only: return
+    NF = int(dur * T.FPS); BG = T.background((T.W / 2, 900))
+    def frame(fi):
+        t = fi / T.FPS; si = min(len(INSTS) - 1, int(t // SEG)); e = (t - si * SEG) / SEG
+        buf = BG.copy()
+        for k in range(len(INSTS)):
+            y = 700 + k * 110; col = (1, .84, .55) if k == si else (.35, .33, .38)
+            buf[int(y) - 3:int(y) + 3, 200:880] = np.array(col, np.float32) * (.35 if k != si else .25)
+            if k == si: buf[int(y) - 4:int(y) + 4, 200:200 + int(680 * e)] = np.array(col, np.float32)
+        def draw(d):
+            T.fit_text(d, (T.W / 2, 200), "音色の聞き比べ", 64, 960, (246, 244, 238, 255))
+            T.fit_text(d, (T.W / 2, 290), "同じカノン進行を、音色だけ変えて", 40, 960, (200, 198, 205, 255), bold=False)
+            for k, (_, nm) in enumerate(INSTS):
+                d.text((200, 700 + k * 110 - 34), f"{k + 1}  {nm}", font=T.fnt(40, k == si), fill=(255, 226, 170, 255) if k == si else (150, 148, 156, 255), anchor="ls")
+        return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)
+    T.encode(NF, frame, "build_pleasant/demo.wav", "output/pleasant_demo.mp4"); print("output/pleasant_demo.mp4", round(dur, 1), "秒")
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "demo": demo()
+    if len(sys.argv) > 1 and sys.argv[1] == "demo_audio": demo(True)
