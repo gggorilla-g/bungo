@@ -1,0 +1,21 @@
+【タイトル】
+A Beam Splits in Two at Every Hit on the Center Bead. Will the Mirror Hexagon Reach 100%? #shorts
+
+【説明】
+One beam of light travels in a straight line inside a hexagon of mirrors.
+There is only one rule. The beam reflects off the walls like a mirror, and each time it hits the glass bead at the center it splits on the spot into two beams, 30 degrees to the left and right.
+Wherever light has passed stays lit. Will the hexagon fill without a single gap?
+
+How it works:
+- The first split comes at about 2.2 seconds. The count then keeps doubling: 60 beams at 30 seconds and 240 at the end.
+- The lit share is 50% at about 17 seconds and 99% at about 33 seconds. The last part is the slow one: 100% comes at about 40 seconds.
+- Every beam has the same speed. All directions follow from the direction of the first beam. No random numbers are used.
+- A beam's color is set by its direction (same direction, same color).
+- The percentage counts the pixels covered by beams 7 pixels wide. Thinner beams would take longer.
+- After 100% the light returns to the center bead, which is the first frame again (a loop).
+
+Sound: one bamboo knock when a beam hits a wall or the bead. Pitches come from the Canon chord progression, higher when many beams split at once. The whole video is exactly two rounds of the progression (synthesized).
+Animation and sound: original (made with Python)
+
+【タグ】
+hexagon, mirror, reflection, light, math, geometry, simulation, loop, canon progression, satisfying, shorts
