@@ -906,3 +906,5 @@
   - loopmix1_ja は release.py では上がらない（検査が --long でないため NG になり、build も手順の書きおき）。OK が出たら、作り直して check.py --long --echo のあと tools/up.sh で上げる
   - tools/loopify.py：この作業場の ffmpeg 6.1 では音が1つも出ず（asplit → acrossfade）、音なしの動画になっていた。入力を2回読む形に直した。順番待ちの loopify つきの型（canonscore・caustic・mirrorweb ほか）を、この作業場で作り直した場合に当たる
   - 観測：bowl.py はメモリ 5GB をこえて止まる（この作業場の上限）。ellipray・canonscore・caustic は書き出しに20分以上。joywood の画面の字「18秒後、全部そろった」「左から12回…18秒で」は、題名の「33秒後」と合っていない（公開予約済みの版と同じかは未確認）
+- 2026-12-01 妄想 wheelpoly1_ja nuCLo_CLNnk（trend の流れ。12/01 11:30 JST に公開予約、見本は 2026-12-01 に送付）
+- 2026-12-01 MIW wheelpoly1_en 3X0FbRTHXyI（trend の流れ。12/01 11:30 JST に公開予約、見本は 2026-12-01 に送付）
