@@ -1,27 +1,28 @@
 【タイトル】
-Six compass-and-ruler drawings all start from the same circle. What happens when you stack them? #Shorts #math #loop
+Six compass drawings start from the same circle. Stack them, spin them. Will they line up again? #Shorts #math #loop
 
 【説明】
-Black paper, white pencil. Six drawings are made at the same time.
-There is one rule: every sheet starts with the same circle, and everything after that is drawn inside it with a compass and a straightedge.
-At the end, all six sheets are stacked in the middle.
+Black paper, white pencil. Six drawings begin at the same moment.
+Two rules: every sheet starts with the same circle, and every pencil moves at the same speed.
+The drawing with the fewest lines finishes first. Each finished sheet lands on the big circle in the middle and takes its colour.
+Once all six are stacked, each sheet spins at its own speed and direction. Will the scrambled pattern ever line up again?
 
-What is being drawn (152 strokes across the six sheets):
-- Petals: 18 arcs with the same radius, centred on points of the circle.
-- Hexagon and star: a regular hexagon, a hexagram, and the hexagons and stars that appear inside, three levels deep.
-- Ring: 18 circles of half the radius. Each one passes through the centre and touches the outer circle from inside.
-- Nested squares and circles: a square in the circle, a circle in the square, six levels. Each level is about 0.71 times the last (one over the square root of 2).
-- Twelve points: a regular 12-gon and the star that joins every fifth point. A circle is left in the middle, outlined by the lines.
-- Nineteen circles of one third the radius, in a hexagonal arrangement.
+What is being drawn (97 strokes across the six sheets):
+- An equilateral triangle (finished at about 6 seconds, the first to land at about 7 seconds)
+- A regular hexagon and a hexagram
+- Nested squares and circles: a square in the circle, a circle in the square, four levels. Each level is about 0.71 times the last (one over the square root of 2).
+- Twelve points: the star joining every fifth point, the circle left in its middle, and the regular 12-gon.
+- Twelve circles of half the radius. Each passes through the centre and touches the outer circle from inside.
+- Nineteen circles of one third the radius in a hexagonal arrangement (the sixth and last sheet, at about 26 seconds).
 
-How it works:
-- Each pencil moves at a steady speed. The total line length differs from sheet to sheet, so each sheet has its own speed and all six finish at about the same time. Overall the drawing speeds up slightly toward the end.
-- Where the strokes are short, the notes come closer together.
-- Because the first circle is the same size on every sheet, the six drawings fit exactly inside one circle when stacked. Each sheet takes its colour as it lands.
+How the spin works:
+- Each figure has an angle at which it lands back on itself: 120 degrees for the triangle, 60 for the hexagon and star, 90 for the squares, 30 for the twelve points and the twelve circles.
+- Every sheet turns by a whole multiple of its own angle (240, 180, 270, 150, 120 and 360 degrees). So the pattern is scrambled on the way, and after 12 seconds all six line up at the same moment.
+- Whenever one sheet passes a position where it matches itself, that sheet brightens slightly.
 - At the end the figure is erased from the outside in and returns to the first frame (loop).
 
-Sound: one nylon-string note each time a pencil touches the paper and each time a sheet lands. Pitches are chord tones of the Canon progression, with a separate register for each sheet; the progression plays exactly twice.
-Video and audio: original (made with Python).
+Sound: one nylon-string note each time a pencil touches the paper, a sheet lands, or a spinning figure matches itself. Pitches are chord tones of the Canon progression, which plays exactly twice.
+Video and audio: original (made with Python). Random numbers are used only for pencil pressure and paper texture.
 
 【タグ】
-geometry, compass and straightedge, construction, circle, hexagon, math, satisfying, loop, canon progression, relaxing
+geometry, compass and straightedge, construction, symmetry, circle, hexagon, math, satisfying, loop, canon progression, relaxing

@@ -26,5 +26,3 @@ mergerace1_ja 同上
 mergerace1_en 同上
 splitsun1_ja 同上
 splitsun1_en 同上
-sakuzu1_ja 持ち主 12/1「展開なくてつまんないな」→ 展開を足して作り直し（描けた順にまん中へ重ねる → 最後に回してそろえる）
-sakuzu1_en 同上
