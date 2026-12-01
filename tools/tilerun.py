@@ -4,7 +4,8 @@
 #   決まり：道は1秒に1列ずつ手前へ流れる。玉は1秒に1回、今いる列に着地する（8つの玉は2つずつ、1/4 秒ずれて着く）。着地のたびに、となりの列へ動ける（左・そのまま・右）。
 #           玉は、次の列で穴でない所をえらぶ（その先に逃げ道が多い方）。ほかの玉と同じ板には乗れない。えらべる板が全部穴なら、落ちる。
 #           黒い玉は、8列先の板に落ちて割る。割れる板の割合は、だんだん増える（22% → 72%）。乱数の種は、落ちる間かくがばらけるものを選んである（SEED）
-#   音：玉が板に着いた瞬間に1音（材質 MAT。左の列ほど低い。和音はカノン進行）。黒い玉が板を割った瞬間に低い1音。落ちた玉が箱に着いた瞬間に1音。飾りの音は入れない
+#   音：録音のマリンバ（持ち主 12/1「マリンバで」）。玉が板に着いた瞬間に1音（左の列ほど低い。和音はカノン進行）。黒い玉が板を割った瞬間に低い1音。落ちた玉は箱の上でも跳ねつづけ、小さく低い音が鳴る
+#   玉は光る玉（楽譜の型と同じ作り。持ち主 12/1「発光玉で」「下に行ってもバウンドで」）
 #   python3 tools/tilerun.py [info|stills|all]   LANG_OUT=en で英語。ループは、書き出したあと tools/loopify.py
 import math, os, sys
 import numpy as np, cv2
@@ -65,13 +66,19 @@ def make_bg():
     for _ in range(26):
         x0 = rs.uniform(-200, W + 200); w = rs.uniform(20, 70); a = rs.uniform(.03, .08); pts = np.array([[x0, 0], [x0 + w, 0], [x0 + w + 500, H], [x0 + 500, H]], np.int32) if rs.random() < .5 else np.array([[x0, 0], [x0 + w, 0], [x0 + w - 500, H], [x0 - 500, H]], np.int32); cv2.fillPoly(st, [pts], float(a))
     st = cv2.GaussianBlur(st, (0, 0), 9); bg = bg * (1 + st[..., None] * 2.2) * (1 - .25 * ((xx - CX) / CX) ** 2)[..., None]; return np.clip(bg, 0, 1).astype(np.float32)
-BG = make_bg(); FOG = np.array([86, 54, 36], np.float32)
+BG = make_bg() * .8; FOG = np.array([70, 44, 30], np.float32)
 def sphere(col, R=64, dark=False):
     yy, xx = np.mgrid[-R:R + 1, -R:R + 1].astype(np.float32) / R; d2 = xx ** 2 + yy ** 2; a = np.clip((1 - np.sqrt(d2)) * R / 1.5, 0, 1); nz = np.sqrt(np.clip(1 - d2, 0, 1))
     lam = np.clip(.38 + .62 * (-.45 * xx - .55 * yy + .7 * nz), 0, 1.2); c = np.asarray(col, np.float32) / 255; rgb = c[None, None, :] * lam[..., None]
     hl = np.exp(-((xx + .36) ** 2 + (yy + .42) ** 2) / .035); rgb = rgb + hl[..., None] * (.5 if not dark else .35); rgb = rgb * (.72 + .28 * nz)[..., None]
     return np.dstack([np.clip(rgb, 0, 1) * a[..., None], a]).astype(np.float32)        # 色に濃さをかけ済み
 SPH = [sphere(c) for c in COLS]; BLK = sphere((40, 40, 46), dark=True)
+GL_M, GL_B = T.glow(18), T.glow(52)
+def put_glowball(buf, col, x, y, r, gain=1.0):
+    """光る玉（楽譜の型と同じ作り：色の光の輪 ＋ 明るい玉 ＋ 白い芯）。持ち主 12/1「発光玉で」"""
+    T.add_glow(buf, GL_B, x, y, col, .5 * gain); T.add_glow(buf, GL_M, x, y, col, .85 * gain)
+    cv2.circle(buf, (int(x * 16), int(y * 16)), int(r * 16), tuple(min(1, v_ / 255 * .45 + .6) for v_ in col), -1, cv2.LINE_AA, 4)
+    cv2.circle(buf, (int((x - r * .2) * 16), int((y - r * .2) * 16)), int(r * .55 * 16), (1, 1, .97), -1, cv2.LINE_AA, 4)
 def put_sphere(buf, pm, x, y, r):
     k = max(3, int(round(r * 2))); im = cv2.resize(pm, (k, k), interpolation=cv2.INTER_AREA); T._over(buf, im, int(round(x - k / 2)), int(round(y - k / 2)))
 _tone = np.random.default_rng(9).uniform(.93, 1.04, (400, NC))
@@ -85,7 +92,7 @@ def make_frame(fi):
     for i, (x, y, dead, dt) in enumerate(states):
         if dead and dt < .5: px, py = proj(x + .5, 0, -9 * dt * dt); fallen.append((i, px, py, 26 * (1 - .3 * dt)))
     buf0 = img.astype(np.float32) / 255
-    for i, px, py, r in fallen: put_sphere(buf0, SPH[i], px, py, r)
+    for i, px, py, r in fallen: put_glowball(buf0, COLS[i], px, py, r * .8)
     img = (np.clip(buf0, 0, 1) * 255).astype(np.uint8)
     # 板（奥から手前へ）
     r_lo = int(math.floor(scroll - 1.8)); frags = []
@@ -113,13 +120,25 @@ def make_frame(fi):
     for (r, c), th in HITT.items():
         dt = th - t
         if 0 < dt < .75: zc = r + .5 - scroll; px, py = proj(c + .5, zc, .3 + 16 * dt * dt + 2 * dt); put_sphere(buf, BLK, px, py, .34 * W0 * sc(zc))
-    # 色の玉（影 → 玉）
+    # 色の玉（着いた板が光る → 粒 → 床に落ちる光 → 玉）
+    add = np.zeros((H, W, 3), np.float32)
     for i, (x, y, dead, dt) in enumerate(states):
         if dead: continue
-        px, py = proj(x + .5, 0, 0); sh = max(.25, 1 - y / 1.6); x0_, y0_, x1_, y1_ = int(px - 44), int(py - 16), int(px + 44), int(py + 22); reg = buf[y0_:y1_, x0_:x1_]; m_ = np.zeros(reg.shape[:2], np.float32); cv2.ellipse(m_, (44, 18), (int(22 * sh + 8), int(7 * sh + 3)), 0, 0, 360, 1.0, -1, cv2.LINE_AA); reg *= (1 - .42 * sh * cv2.GaussianBlur(m_, (0, 0), 3))[..., None]
+        u = t / TH - PHI[i]; k = int(math.floor(u)); e = (u - k) * TH
+        if k < 0: continue
+        c0 = HIST[min(len(HIST) - 1, k)].get(i, HIST[0][i]); zc = k + .5 - scroll; col = np.array(COLS[i], np.float32) / 255
+        if e < .5:
+            q = np.array([proj(c0 + .04, zc - .46), proj(c0 + .96, zc - .46), proj(c0 + .96, zc + .46), proj(c0 + .04, zc + .46)]); cv2.fillPoly(add, [np.round(q * 16).astype(np.int32)], tuple(float(v) * .55 * (1 - e / .5) ** 1.5 for v in col), cv2.LINE_AA, 4)
+        if e < .6:
+            rs = np.random.default_rng(i * 977 + k)
+            for _ in range(7):
+                vx, vy = rs.uniform(-.9, .9), rs.uniform(.8, 2.2); px, py = proj(c0 + .5 + vx * e, zc, .1 + vy * e - 2.4 * e * e); a_ = (1 - e / .6) * (.5 + .5 * math.sin(t * 13 + rs.uniform(0, 6)) ** 2)
+                cv2.circle(add, (int(px * 16), int(py * 16)), int(16 * 2.0), tuple(float(v) * a_ for v in col * 1.1 + .3), -1, cv2.LINE_AA, 4)
+    if add.any(): gl = cv2.GaussianBlur(add, (0, 0), 6) * 1.2 + cv2.GaussianBlur(add, (0, 0), 22) * .8; buf = 1 - (1 - buf) * (1 - np.clip(add + gl, 0, 1))
     for i, (x, y, dead, dt) in enumerate(states):
         if dead: continue
-        px, py = proj(x + .5, 0, y + .40); put_sphere(buf, SPH[i], px, py, 33)
+        gx, gy = proj(x + .5, 0, 0); T.add_glow(buf, GL_B, gx, gy, COLS[i], .28 * max(0, 1 - y / 1.2))
+        px, py = proj(x + .5, 0, y + .40); put_glowball(buf, COLS[i], px, py, 26)
     buf[1462:] = BG[1462:]; buf[1456:1462] *= .55                                             # 道の手前の端（ここで切る。下は箱の場所）
     # 下の箱
     for j in range(NB - 1):
@@ -129,8 +148,8 @@ def make_frame(fi):
         j = SLOT[i]; cx = RX0 + j * (RW + 16) + RW / 2; e = min(1.0, (dt - .5) / .45); sx, _ = proj(x + .5, 0, 0); bx = sx + (cx - sx) * e; by = 1400 + (RY - 22 - 1400) * e * e
         if e >= 1:
             c = np.array(COLS[i], np.float32) / 255 * .9; cv2.rectangle(buf, (int(cx - RW / 2), int(RY)), (int(cx + RW / 2), int(RY + 150)), tuple(float(v) for v in c), -1, cv2.LINE_AA); cv2.rectangle(buf, (int(cx - RW / 2), int(RY)), (int(cx + RW / 2), int(RY + 5)), tuple(float(v) * 1.15 for v in c), -1)
-            b2 = max(0.0, 1 - (dt - .95) / .25); by = RY - 22 - 14 * 4 * b2 * (1 - b2) if dt < 1.2 else RY - 22
-        put_sphere(buf, SPH[i], bx, by, 24)
+            f_ = (t / TH - PHI[i]) % 1.0; by = RY - 22 - 46 * 4 * f_ * (1 - f_)                      # 箱の上でも、同じ拍で跳ねつづける（持ち主 12/1「下に行ってもバウンドで」）
+        put_glowball(buf, COLS[i], bx, by, 20, .8)
     nalive = sum(1 for s_ in states if not s_[2])
     def draw(d):
         T.fit_text(d, (W / 2, 180), T.tr("最後まで残るのは、どの色？", "Which color lasts the longest?"), 58, 840, (255, 226, 122, 255))
@@ -150,20 +169,31 @@ def make_frame(fi):
         if t > tw: A = int(255 * min(1, (t - tw) / .3)); d.text((W / 2, 1730), T.tr(f"最後まで残ったのは、{NAMES[WIN]}", f"{NAMES[WIN]} WINS"), font=T.fnt(58), fill=COLS[WIN] + (A,), anchor="mm")
     return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)
 
-# ---------- 音 ----------
+# ---------- 音（マリンバ。持ち主 12/1「マリンバで」） ----------
 def notes():
+    """(時刻, 高さ 0..1, 強さ, 種類)。種類：0＝道の板に着く／1＝黒い玉が板を割る／2＝箱の上で跳ねる"""
     out = []
     for i in range(NB):
         kd = KD.get(i, 10 ** 9); k = 0
-        while (k + PHI[i]) * TH < DUR - .3 and k < kd: out.append(((k + PHI[i]) * TH, .12 + .8 * HIST[min(k, len(HIST) - 1)].get(i, 0) / (NC - 1), .52, None)); k += 1
-        if kd < 10 ** 9: out.append(((kd + PHI[i]) * TH + .95, .05, .7, None))                 # 箱に着く
+        while (k + PHI[i]) * TH < DUR - .3:
+            tt = (k + PHI[i]) * TH
+            if k < kd: out.append((tt, .12 + .8 * HIST[min(k, len(HIST) - 1)].get(i, 0) / (NC - 1), .55, 0))
+            elif tt > (kd + PHI[i]) * TH + .95: out.append((tt, .5 * SLOT[i] / (NB - 1), .2, 2))      # 箱の上：小さく、低く
+            k += 1
     for (r, c), th in HITT.items():
-        if 0 < th < DUR - .5: out.append((th, .0, .3, None))                                 # 黒い玉が板を割る
+        if 0 < th < DUR - .5: out.append((th, .0, .3, 1))
     return sorted(out)
 def audio(path):
-    A = T.Audio(DUR, lo=55, hi=88, mat=MAT, chord_len=2 * TH, max_same=3, window=.02)
-    for t, u, v, _ in notes(): A.hit(t, min(.98, max(0, u)), vel=v)
-    return A.write(path)
+    import pleasant as P
+    mix = P.Mix(DUR); N_ = mix.N; CL = 2 * TH; seen = {}
+    for t, u, v, kind in notes():
+        key = (round(t, 2), kind)
+        if kind == 1 and key in seen: continue                                                # 同時に割れた板は、1音にまとめる
+        seen[key] = 1; tones = K.canon_tones(int(t // CL) % 8, 55, 86) if kind == 0 else K.canon_tones(int(t // CL) % 8, 43, 62)
+        m = tones[int(min(.999, max(0, u)) * len(tones))]; x = P.tone(m, "marimba_s", float(np.clip(v, .2, 1))).astype(np.float64); x = x * np.exp(-np.arange(len(x)) / (SR * .3))
+        i = int(t * SR); k = min(len(x), N_ - i); g = .5 * v ** 1.3; pn = .2 + .6 * min(1, max(0, u)) if kind == 0 else .5
+        if k > 0: mix.st[i:i + k, 0] += x[:k] * g * math.cos(pn * math.pi / 2); mix.st[i:i + k, 1] += x[:k] * g * math.sin(pn * math.pi / 2)
+    return mix.write(path, dur=DUR)
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_tilerun", exist_ok=True)
