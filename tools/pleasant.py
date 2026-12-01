@@ -25,10 +25,29 @@ def _lp1(x, fc):
     a = math.exp(-2 * math.pi * min(fc, SR * .45) / SR); return lfilter([1 - a], [1, -a], x)
 _cache = {}
 
+# 録音した楽器の音（SoundFont。この作業場に入っている TimGM6mb.sf2。持ち主 12/1「テイストはあってるんだけど電子音っぽすぎる」→ 合成の正弦波ではなく、録音の音を使う）
+SF2 = os.environ.get("SF2", "/usr/share/sounds/sf2/TimGM6mb.sf2")
+GM = {"strings": 48, "piano": 0, "celesta_s": 8, "musicbox": 10, "vibes": 11, "marimba_s": 12, "nylon": 24, "harp_s": 46, "kalimba_s": 108}
+_syn = None
+def sampled(m, inst, vel=.7, hold=None):
+    global _syn
+    import tinysoundfont as tsf
+    if _syn is None:
+        _syn = tsf.Synth(samplerate=SR); _syn.sfid = _syn.sfload(SF2)
+    hold = hold or (1.2 if inst in ("piano", "nylon", "harp_s") else .6)
+    ch = 0; _syn.program_select(ch, _syn.sfid, 0, GM[inst]); _syn.noteon(ch, int(m), int(np.clip(vel, .05, 1) * 127))
+    a = np.frombuffer(_syn.generate(int(SR * hold)), np.float32).copy(); _syn.noteoff(ch, int(m))
+    b = np.frombuffer(_syn.generate(int(SR * 2.5)), np.float32).copy(); _syn.notes_off()
+    x = np.concatenate([a, b]).reshape(-1, 2).mean(1)
+    nz = np.flatnonzero(np.abs(x) > 1e-4); x = x[:nz[-1] + 1] if len(nz) else x
+    return x.astype(np.float64)
+
 def tone(m, inst="felt", vel=.7, dur=None):
     """1音（モノラル float32）。vel が強いほど明るい"""
     key = (int(m), inst, round(vel, 2), dur)
     if key in _cache: return _cache[key]
+    if inst in GM:
+        x = sampled(m, inst, vel); x = x / (np.max(np.abs(x)) + 1e-9); _cache[key] = x.astype(np.float32); return _cache[key]
     f = mtof(m); v = float(np.clip(vel, .05, 1))
     if inst == "kalimba":
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import kalimba as K
@@ -88,6 +107,13 @@ class Mix:
         i = int(t0 * SR); k = min(n, self.N - i)
         lfo = 1 + .1 * np.sin(2 * np.pi * .13 * tt)
         self.st[i:i + k, 0] += (x * env * gain * lfo)[:k]; self.st[i:i + k, 1] += (x * env * gain * (2 - lfo))[:k]
+    def strings(self, t0, t1, notes, gain=.05):
+        """録音の弦楽合奏で、和音をうすく伸ばす（合成の持続音より自然）"""
+        for m in notes:
+            x = sampled(m, "strings", .45, hold=t1 - t0); x = x / (np.max(np.abs(x)) + 1e-9)
+            tt = np.arange(len(x)) / SR; x *= np.minimum(1, tt / .8)
+            i = int(t0 * SR); k = min(len(x), self.N - i)
+            self.st[i:i + k, 0] += (x[:k] * gain).astype(np.float32); self.st[i:i + k, 1] += (x[:k] * gain).astype(np.float32)
     def write(self, path, reverb=.16, dur=None):
         st = self.st.astype(np.float64)
         st = room(st, reverb)
@@ -135,15 +161,16 @@ def demo(audio_only=False):
     """音色ごとにカノン進行を4小節（1小節＝和音2つ）。画面に音色の名前"""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import trendkit as T
     from PIL import Image, ImageDraw
-    INSTS = [("felt", "フェルトのピアノ"), ("celesta", "チェレスタ（オルゴール）"), ("glass", "ガラス"), ("harp", "ハープ"), ("marimba", "マリンバ（木の丸い音）"), ("kalimba", "カリンバ（いまの音）")]
+    INSTS = [("piano", "ピアノ"), ("musicbox", "オルゴール"), ("celesta_s", "チェレスタ"), ("harp_s", "ハープ"), ("marimba_s", "マリンバ"), ("vibes", "ビブラフォン"), ("nylon", "ナイロン弦のギター"), ("kalimba_s", "カリンバ")]   # 2回め：録音の音（12/1）
     BEAT = 60 / 72; SEG = 16 * BEAT; dur = SEG * len(INSTS) + 2.5
     mx = Mix(dur); rng = np.random.default_rng(3)
     for si, (inst, _) in enumerate(INSTS):
-        t0 = si * SEG; mx.pad(t0, t0 + SEG + 1.5, [m + 12 for m in CANON[0]], gain=.035)
+        t0 = si * SEG
+        for cc in range(8): mx.strings(t0 + cc * 2 * BEAT, t0 + (cc + 1) * 2 * BEAT + .2, [m for m in CANON[cc]], gain=.03)
         last = 4
         for b in range(16):
             c = b // 2 % 8; tones = chord_tones(c, 62, 86); t = t0 + b * BEAT
-            mx.add(t, CANON[c][0] - 12, "bass", vel=.55, pan=.5)
+            mx.add(t, CANON[c][0] - 12, "piano" if inst != "nylon" else "nylon", vel=.5, pan=.5)
             for k in range(2):   # 8分で、となりの音へ少しずつ動く旋律
                 last = int(np.clip(last + rng.choice([-1, 0, 1, 1]), 0, len(tones) - 1)); mx.add(t + k * BEAT / 2, tones[last], inst, vel=.55 + .2 * (k == 0), pan=.35 + .3 * rng.random())
             if b % 2 == 0:
@@ -155,14 +182,14 @@ def demo(audio_only=False):
         t = fi / T.FPS; si = min(len(INSTS) - 1, int(t // SEG)); e = (t - si * SEG) / SEG
         buf = BG.copy()
         for k in range(len(INSTS)):
-            y = 700 + k * 110; col = (1, .84, .55) if k == si else (.35, .33, .38)
+            y = 620 + k * 110; col = (1, .84, .55) if k == si else (.35, .33, .38)
             buf[int(y) - 3:int(y) + 3, 200:880] = np.array(col, np.float32) * (.35 if k != si else .25)
             if k == si: buf[int(y) - 4:int(y) + 4, 200:200 + int(680 * e)] = np.array(col, np.float32)
         def draw(d):
             T.fit_text(d, (T.W / 2, 200), "音色の聞き比べ", 64, 960, (246, 244, 238, 255))
-            T.fit_text(d, (T.W / 2, 290), "同じカノン進行を、音色だけ変えて", 40, 960, (200, 198, 205, 255), bold=False)
+            T.fit_text(d, (T.W / 2, 290), "録音した楽器の音で、同じカノン進行", 40, 960, (200, 198, 205, 255), bold=False)
             for k, (_, nm) in enumerate(INSTS):
-                d.text((200, 700 + k * 110 - 34), f"{k + 1}  {nm}", font=T.fnt(40, k == si), fill=(255, 226, 170, 255) if k == si else (150, 148, 156, 255), anchor="ls")
+                d.text((200, 620 + k * 110 - 34), f"{k + 1}  {nm}", font=T.fnt(40, k == si), fill=(255, 226, 170, 255) if k == si else (150, 148, 156, 255), anchor="ls")
         return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)
     T.encode(NF, frame, "build_pleasant/demo.wav", "output/pleasant_demo.mp4"); print("output/pleasant_demo.mp4", round(dur, 1), "秒")
 
