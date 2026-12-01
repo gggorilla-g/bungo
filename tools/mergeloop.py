@@ -27,9 +27,9 @@ def spr(l, r): return _ns["sprite"](KIDX[l], r)
 
 # ---------- 時間割 ----------
 NM = 2 ** TOP                                                             # 月 256 個
-TB = 1.3; TBL = 1.0                                                       # 太陽が割れはじめる時刻、月をふき出しきるまで
+TB = .3; TBL = 1.0                                                       # 太陽が割れはじめる時刻、月をふき出しきるまで
 TD0 = TB + 1.7                                                            # 雨のはじまり
-IVS = float(os.environ.get("IVS", ".55")); IVE = float(os.environ.get("IVE", ".066")); NSLOW = 6
+IVS = float(os.environ.get("IVS", ".55")); IVE = float(os.environ.get("IVE", ".076")); NSLOW = 6
 TD = []; t_ = TD0
 for k in range(NM):
     TD.append(t_); t_ += IVS if k < NSLOW else max(IVE, IVS * (1 - (k - NSLOW) / 70) ** 2.2 if k - NSLOW < 70 else IVE)
@@ -114,7 +114,7 @@ EVT = np.array([e[0] for e in EV])
 # ふき上がる月（計算で動かす。びんの口から上へ出ていく）
 _r = np.random.default_rng(3); FT = TB + np.sort(_r.uniform(0, TBL, NM)); FVX = _r.uniform(-240, 240, NM); FVY = -_r.uniform(2900, 3900, NM); FX0 = CX + _r.uniform(-60, 60, NM); FY0 = REST[1] + _r.uniform(-60, 40, NM)
 def fountain(t):
-    e = t - FT; m = e > 0; x = FX0 + FVX * e; y = FY0 + FVY * e + 1200 * e * e; m &= y > -80; return x[m], y[m], (FVX)[m], (FVY + 2400 * e)[m]
+    e = t - FT; m = e > 0; x = FX0 + FVX * e; y = FY0 + FVY * e + 1200 * e * e; m &= (y > -80) & (FVY + 2400 * e < 0); return x[m], y[m], (FVX)[m], (FVY + 2400 * e)[m]
 
 # ---------- 音 ----------
 def notes():
