@@ -1,0 +1,20 @@
+【タイトル】
+Every bounce makes the ball 4% bigger. Can it escape the ring before it's too big? #Shorts #physics #loop
+
+【説明】
+A ring with one gap turns slowly. Every time the ball bounces off the ring, it grows by 4%.
+The gap is 176 wide. Can the ball slip out before its diameter passes that?
+
+How it works:
+- The ball falls under gravity and bounces off the inside of the ring and the two corners of the gap, without losing speed.
+- Each bounce multiplies the radius by 1.04. The diameter starts at 30 and reaches 809 (about 27 times) at bounce 85.
+- The path stays as a band as thick as the ball was. The band's color is the pitch of that bounce (low = dark brown, high = pale blue).
+- The bar at the bottom compares the ball's diameter with the gap, at the same scale.
+- In this run the ball hits the corners of the gap 6 times, never gets out, and outgrows the gap at about 25 seconds. It keeps growing, and bounce 85 breaks the ring.
+- Only the starting direction and the gap position are random. Out of 300 runs, the ball escaped in 257 and failed in 43. This is one of the 43.
+
+Sound: one knock on a wooden bar at each bounce. Higher contact points play higher notes, chosen from the chords of a canon progression, which plays exactly twice (synthesized).
+Video and sound: original (made with Python).
+
+【タグ】
+physics, simulation, ball, ring, gap, escape, bouncing ball, loop, satisfying, canon progression, Make It Work 3D
