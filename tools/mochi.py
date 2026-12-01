@@ -3,7 +3,7 @@
 #   まねたのは見せ方（やわらかさを % で並べて同じ場面に通す）だけ。絵・場面・色・音・数字は自前（2D、押し合いは自前の計算）
 #   場面：1 すきま（だんだんせまくなる4つのすきま。どこまで通れる？）／2 はねる（同じ高さから落とす。どこまではね返る？）／3 おもり（同じおもりをのせる。高さは何%になる？）
 #   やわらかい玉のしくみ：輪に並べた30個の粒を、ばねでつなぐ（となり・2つとなり・向かい）。中の面積がへると、外へ押し返す力がはたらく。やわらかさ＝ばねと押し返す力の弱さ
-#   音：玉が物に当たった瞬間・すきまを通りぬけた瞬間にだけ1音（材質 MAT。かたい玉ほど高く強い）。裏に低い持続音（カノン進行の根音）
+#   音：もちの音を自前で作る（下の「音」）。当たった瞬間・すきまを抜けた瞬間にだけ鳴る。かたい玉はコツ、やわらかい玉はぽむ
 #   python3 tools/mochi.py [info|stills|all]   LANG_OUT=en で英語。ループは、書き出したあと tools/loopify.py
 import math, os, sys, pickle, hashlib
 import numpy as np, cv2
@@ -124,30 +124,62 @@ def ballb(li):                                                        # 場面�
     if not k: return None, 0.0, None
     i0 = k[0]; i1 = k[1] if len(k) > 1 else len(y) - 1; ip = i0 + int(np.argmin(y[i0:i1 + 1])); return i0 / FPS, max(0.0, (y[i0] - y[ip]) / (y[i0] - (YT + 60)) * 100), ip
 
-# ---------- 音 ----------
-def notes():
+# ---------- 音（もちの音。持ち主 12/1「音作って。今なんか木の音になってるから」） ----------
+#   当たる音：物が当たる時間が長いほど、音は丸くなる（かたい玉は 1ms 弱＝コツ、やわらかい玉は 14ms＝ぽむ）。その短い押しで、棚の板（高さは今の和音の音）を鳴らす。
+#             やわらかい玉は、板より玉そのものがふるえる：低い音が少し下がりながら消える（ぽよ）
+#   通りぬける音：すきまから抜けた瞬間の「ぽんっ」（高さがすっと上がって消える。あわがはじける音と同じ形）
+#   雑音は足さない。響きも足さない（乾いた音）。裏の低い持続音は、ごく小さく
+import wave
+from scipy.signal import fftconvolve, butter, sosfilt
+def _ir(f, dec, modes=((1, 1.0), (2.76, .34), (5.4, .12))):
+    n = int(SR * dec * 6); tt = np.arange(n) / SR; return sum(a * np.sin(2 * np.pi * f * r * tt) * np.exp(-tt / (dec / (1 + .9 * k))) for k, (r, a) in enumerate(modes))
+def thud(f, soft, vel):
+    """soft：0＝かたい … 1＝やわらかい"""
+    tc = .0008 + .013 * soft ** 1.3; n = max(2, int(SR * tc)); pulse = np.sin(np.pi * np.arange(n) / n) ** 2; pulse /= pulse.sum()
+    x = fftconvolve(_ir(f, .16 - .09 * soft), pulse) * (1 - .55 * soft)
+    m = int(SR * .5); tt = np.arange(m) / SR; fb = f / 2; ph = 2 * np.pi * np.cumsum(fb * (1 + .45 * np.exp(-tt / .045))) / SR
+    body = np.sin(ph) * np.exp(-tt / (.07 + .09 * soft)) * np.minimum(1, tt / (.002 + .006 * soft)) * (.25 + 1.1 * soft)
+    y = np.zeros(max(len(x), m)); y[:len(x)] += x; y[:m] += body; return (y * vel).astype(np.float32)
+def pop(f, vel):
+    m = int(SR * .3); tt = np.arange(m) / SR; fr = f * (.62 + .7 * (1 - np.exp(-tt / .022))); ph = 2 * np.pi * np.cumsum(fr) / SR
+    return ((np.sin(ph) + .18 * np.sin(2 * ph)) * np.minimum(1, tt / .003) * np.exp(-tt / .055) * vel).astype(np.float32)
+def events():
+    """(時刻, 種類, 列, 強さ 0..1)。種類：land＝玉が板や床に当たる／pop＝すきまを抜ける／ball＝鉄の玉が当たる／plate＝おもりがのる／lift＝おもりが上がって、玉がもどる"""
     out = []
     for li in range(NLANE):
-        u0 = .85 - .16 * li; v0 = .85 - .1 * li
-        c = cen(0, li)[:, 1]; v = np.diff(c) * FPS                     # 場面1：着いた瞬間（落ちる速さが急にへる）と、通りぬけた瞬間
-        last = -9
+        c = cen(0, li)[:, 1]; v = np.diff(c) * FPS; last = -9
         for i in range(2, len(v)):
-            if v[i - 1] > 220 and v[i] < v[i - 1] * .45 and i / FPS - last > .25: out.append((T0[0] + i / FPS / SLOW, u0, v0 * min(1, v[i - 1] / 700))); last = i / FPS
-        for k, tp in enumerate(passed(li)): out.append((T0[0] + tp / SLOW, min(.98, u0 + .12), .6))
+            if v[i - 1] > 220 and v[i] < v[i - 1] * .45 and i / FPS - last > .25: out.append((T0[0] + i / FPS / SLOW, "land", li, min(1, v[i - 1] / 700))); last = i / FPS
+        for tp in passed(li): out.append((T0[0] + tp / SLOW, "pop", li, .8))
         for tt, sp_ in bounce(li)[2][:6]:
-            if sp_ > 90: out.append((T0[1] + tt / SLOW, u0, v0 * min(1, sp_ / 900)))
-        tl = squash(li)[1]
-        if tl: out.append((T0[2] + tl / SLOW, u0 * .6, .7))
-        out.append((T0[2] + (T_LIFT + .12) / SLOW, u0, .45))
+            if sp_ > 90: out.append((T0[1] + tt / SLOW, "land", li, min(1, sp_ / 1100)))
         yb = SIM[3][li][2][:, 1]; vb = np.diff(yb) * FPS; nb = 0
-        for i in range(1, len(vb)):
-            if vb[i - 1] > 120 and vb[i] <= 0 and nb < 5: out.append((T0[3] + i / FPS / SLOW, min(.98, u0 + .1), min(1, .4 + vb[i - 1] / 1500))); nb += 1
+        for i in range(3, len(vb)):
+            if max(vb[i - 3:i]) > 120 and vb[i] <= 0 and vb[i - 1] > 0 and nb < 5: out.append((T0[3] + i / FPS / SLOW, "ball", li, min(1, .35 + max(vb[i - 3:i]) / 1500))); nb += 1
+        tl = squash(li)[1]
+        if tl: out.append((T0[2] + tl / SLOW, "plate", li, .8))
+        out.append((T0[2] + (T_LIFT + .1) / SLOW, "lift", li, .5))
     return sorted(out)
 def audio(path):
-    A = T.Audio(DUR, lo=57, hi=88, mat=MAT, chord_len=2.4)
-    for t, u, v in notes(): A.hit(t, u, vel=max(.2, v))
-    under = K.pad([(K.CANON[i % 8][0], K.CANON[i % 8][0] + 12) for i in range(int(DUR / 2.4) + 1)], 2.4, DUR, gain=.03)
-    return A.write(path, under=under)
+    N_ = int(SR * DUR); st = np.zeros((N_ + SR, 2)); sf = [0.0, .25, .5, .75, 1.0]
+    for t, kind, li, vel in events():
+        ci = int(t // 2.4) % 8; pan = .22 + .14 * li; soft = sf[li]
+        if kind == "land": tn = K.canon_tones(ci, 57, 76); x = thud(440 * 2 ** ((tn[min(len(tn) - 1, 4 - li)] - 69) / 12), soft, .9 * (.45 + .55 * vel))
+        elif kind == "pop": tn = K.canon_tones(ci, 69, 84); x = pop(440 * 2 ** ((tn[min(len(tn) - 1, li)] - 69) / 12), .5)
+        elif kind == "ball": tn = K.canon_tones(ci, 74, 90); x = thud(440 * 2 ** ((tn[min(len(tn) - 1, 4 - li)] - 69) / 12), soft, .55 * vel) * (1 - .4 * soft)
+        elif kind == "plate": tn = K.canon_tones(ci, 50, 62); x = thud(440 * 2 ** ((tn[0] - 69) / 12), .35 + .65 * soft, .8)
+        else:
+            if soft < .2: continue
+            tn = K.canon_tones(ci, 62, 76); x = pop(440 * 2 ** ((tn[min(len(tn) - 1, li)] - 69) / 12), .3 * soft)
+        a = int((t + .012 * li) * SR); k = min(len(x), len(st) - a)   # 同時の出来事は、左の列から少しずつずらす
+        if k > 0: st[a:a + k, 0] += x[:k] * math.cos(pan * math.pi / 2); st[a:a + k, 1] += x[:k] * math.sin(pan * math.pi / 2)
+    under = np.asarray(K.pad([(K.CANON[i % 8][0], K.CANON[i % 8][0] + 12) for i in range(int(DUR / 2.4) + 1)], 2.4, DUR, gain=1.0), np.float64)
+    pk = np.abs(st).max() + 1e-9; st /= pk; un = under[:N_] / (np.abs(under).max() + 1e-9) * .035; st[:len(un)] += un[:, None]
+    st = sosfilt(butter(2, 35, btype="high", fs=SR, output="sos"), st[:N_], axis=0); tt = np.arange(N_) / SR; st *= (np.minimum(1, tt / .05) * np.minimum(1, (DUR - tt) / .3))[:, None]
+    import pleasant as P
+    st = P.loud(st, -14.0)
+    with wave.open(path, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(st, -1, 1) * 32767).astype(np.int16).tobytes())
+    return path
 
 # ---------- 絵 ----------
 def build_bg(rd):   # rd：0 すきま／1 はねる／2 おもり／3 鉄の玉
@@ -218,7 +250,7 @@ if __name__ == "__main__":
     if cmd == "info":
         print("長さ", DUR, "秒")
         for li in range(NLANE): print(f"  {PCT[li]:3d}%：鉄の玉 {BB[li][1]:.0f}%（当たる {BB[li][0]}）／通れたすきま {len(PS[li])}（{[round(x, 2) for x in PS[li]]} 秒）／はね返り {BN[li][0]:.0f}%（床に当たる {[round(h[0], 2) for h in BN[li][2][:4]]}）／おもりの下 {SQ[li][0]:.0f}%（着く {SQ[li][1]}）")
-        nt = notes(); ts = np.array([x[0] for x in nt]); print("音の数", len(nt), "／ 1秒ごと", list(np.histogram(ts, bins=np.arange(0, DUR + 1, 1.0))[0])); sys.exit()
+        nt = events(); ts = np.array([x[0] for x in nt]); print("音の数", len(nt), "／ 1秒ごと", list(np.histogram(ts, bins=np.arange(0, DUR + 1, 1.0))[0])); sys.exit()
     if cmd == "stills":
         secs = [float(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else [0.0, 4, 10.5, 13.5, 17, 21.5, 24.5, 27, 30, 33.5, 37, 40]
         for x in secs: Image.fromarray(make_frame(int(x * FPS))).save(f"build_mochi/s_{T.LANG}_{x:05.2f}.jpg", quality=90)
