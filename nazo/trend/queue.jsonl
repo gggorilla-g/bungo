@@ -5,3 +5,5 @@
 {"id": "mergerace1_en", "kit": "nazo/manual/mergerace/mergerace1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/mergerace.py all && python3 tools/loopify.py output/mergerace1_en.mp4", "shown": "2026-12-01", "echo": true}
 {"id": "splitsun1_ja", "kit": "nazo/manual/splitsun/splitsun1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/splitsun.py all && python3 tools/loopify.py output/splitsun1_ja.mp4", "shown": "2026-12-01", "echo": true}
 {"id": "splitsun1_en", "kit": "nazo/manual/splitsun/splitsun1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/splitsun.py all && python3 tools/loopify.py output/splitsun1_en.mp4", "shown": "2026-12-01", "echo": true}
+{"id": "nestroll1_ja", "kit": "nazo/manual/nestroll/nestroll1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/nestroll.py all", "shown": "2026-12-01"}
+{"id": "nestroll1_en", "kit": "nazo/manual/nestroll/nestroll1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/nestroll.py all", "shown": "2026-12-01"}

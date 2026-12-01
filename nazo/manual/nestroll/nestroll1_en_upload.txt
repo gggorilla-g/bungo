@@ -1,0 +1,19 @@
+【タイトル】
+Each Lap Inside Rolls the Outer Square Once. When Are All the Nested Squares Home Again? #shorts
+
+【説明】
+A square inside a square inside a square.
+There is only one rule. Each square rolls around the inside of the next one, tipping over a corner. Four rolls make one lap, and the moment a lap is finished, the next square out rolls once.
+Pull the camera back and there are more squares outside. Four of them move. On which roll are they all back in their home corner?
+
+How it works:
+- Every 4 rolls of the smallest square, the second one rolls once. Every 16, the third. Every 64, the fourth.
+- All four are home again on roll 4 x 4 x 4 x 4 = 256. It is the same carry rule as counting in base 4.
+- The rolling starts at about 2 per second and speeds up to about 7. It slows down only just before the end.
+- After roll 256 the camera moves back in to the smallest square, which is the first frame again (a loop).
+
+Sound: one wooden knock each time a square lands. Pitches come from the Canon chord progression, higher for the outer squares. The chord changes every 16 rolls, so 256 rolls are exactly two rounds (synthesized).
+Animation and sound: original (made with Python)
+
+【タグ】
+nested squares, rolling square, base 4, math, geometry, simulation, loop, canon progression, satisfying, shorts
