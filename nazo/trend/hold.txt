@@ -20,3 +20,9 @@ relay1  11/29 持ち主「鏡の長さが限定的すぎて焦点も意味なく
 kochgrow1_ja 持ち主11/30「もっとギミック増やして最後が予想つきそうでつかないくらいの」→ 作り直し中
 kochgrow1_en 同上
 bachscore1_en 2分の長さがショートにも長尺にも合わない（持ち主 12/1）。作り直す
+mergetri1_ja 持ち主 12/1「つまんないからおもろくして」→ 星の合体を1本に作り直し（mergeloop1）
+mergetri1_en 同上
+mergerace1_ja 同上
+mergerace1_en 同上
+splitsun1_ja 同上
+splitsun1_en 同上
