@@ -924,3 +924,4 @@
 - 2026-12-01 MIW nestroll1_en 28OR2i85tlM（trend の流れ。12/01 21:00 JST に公開予約、見本は 2026-12-01 に送付）
 - 2026-12-01 妄想 twinroom1_ja n6HOOe1KNAY（trend の流れ。12/01 21:00 JST に公開予約、見本は 2026-12-01 に送付）
 - 2026-12-01 MIW twinroom1_en HXbmmqJ25lM（trend の流れ。12/01 21:00 JST に公開予約、見本は 2026-12-01 に送付）
+- 2026-12-01 MIW mochi1_en 9XYsXh3ljx0（trend の流れ。すぐ公開、見本は 2026-12-01 に送付）
