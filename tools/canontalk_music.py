@@ -96,6 +96,13 @@ def clips(CH=1.2):
         for j, m in enumerate(v): n.append((t + j * .05, m, CJ * .95, 9, "vibes", .34))
     mk("jazzy", n + line(L1, CJ, 0, 1, inst="vibes", vel=.6), cs, 8 * CJ + 1.0)
     HK = 1.0; p1, c1 = pad(PROG, HK, bass=BASS, vel=.18); mk("hook", p1 + line(L3, HK / 2, 0, 1) + line(L1, HK, 0, 2, inst="vibes", vel=.5) + line(L4, HK / 4, 0, 3, inst="nylon", vel=.5), c1, 8 * HK + .5)
+    # ---- 第3版：和音を知らない人向けの入口 ----
+    mk("note1", [(0.2, 62, 2.2, 1, "marimba_s", .7)], [(0.0, "D")], 2.8)
+    mk("stack", [(0.2, 62, 1.0, 1, "marimba_s", .66), (1.5, 62, 1.0, 1, "marimba_s", .6), (1.5, 66, 1.0, 2, "marimba_s", .6), (2.8, 62, 2.4, 1, "marimba_s", .6), (2.8, 66, 2.4, 2, "marimba_s", .6), (2.8, 69, 2.4, 3, "marimba_s", .6)], [(0.0, "D")], 5.6)
+    n = []
+    for k, (c, t) in enumerate((("D", .2), ("Bm", 2.6), ("D", 5.0), ("Bm", 7.4))):
+        for j, m in enumerate(TRI[c]): n.append((t + j * .04, m, 2.0, j + 1, "marimba_s", .6))
+    mk("bright_dark", n, [(.2, "D"), (2.6, "Bm"), (5.0, "D"), (7.4, "Bm")], 9.8)
     return C
 
 def clash(C):
