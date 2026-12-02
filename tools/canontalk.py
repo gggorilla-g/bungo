@@ -210,6 +210,20 @@ def cards(img, clip, tp):
         put_text(img, nm, x + cw / 2, y0 + 38, 42, (40, 34, 26) if on else (170, 176, 200))
         if on: add_glow(img, x + cw / 2, y0 + 38, 46, (236, 210, 150), .35)
 
+# ---------- ずんだもんの立ち絵（坂本アヒル氏の素材から作った差分。暗号化して置いてあり、GitHub の制作の場でだけ開ける。無い所では光る玉だけ） ----------
+ZDIR = "assets/enc/parts"; ZH = 330; _zp = {}
+def zunda(mouth, blink):
+    k = f"通常_{mouth}_{1 if blink else 0}"
+    if k not in _zp:
+        p = next((q for q in (f"{ZDIR}/{k}.png", f"{ZDIR}/通常_{mouth}_0.png", f"{ZDIR}/通常_0_0.png") if os.path.exists(q)), None)
+        if p is None: _zp[k] = None
+        else: im = Image.open(p).convert("RGBA"); im = im.resize((int(im.width * ZH / im.height), ZH), Image.LANCZOS); a = np.asarray(im, np.float32) / 255; _zp[k] = (a[..., :3] * 255, a[..., 3:4])
+    return _zp[k]
+def put_rgba(img, sp, x0, y0):
+    rgb, a = sp; h, w = a.shape[:2]; xa, ya, xb, yb = max(0, x0), max(0, y0), min(W, x0 + w), min(H, y0 + h)
+    if xb <= xa or yb <= ya: return
+    A = a[ya - y0:yb - y0, xa - x0:xb - x0]; reg = img[ya:yb, xa:xb].astype(np.float32); img[ya:yb, xa:xb] = (reg * (1 - A) + rgb[ya - y0:yb - y0, xa - x0:xb - x0] * A).astype(np.uint8)
+
 def build():
     V = voices(); TL, DUR = timeline(V); NF = int(DUR * FPS)
     env = {}
@@ -239,6 +253,11 @@ def make_frame(fi, S):
         if kind == "say" and inside: spk = it[0]
     for k, (x, lab) in (("z", (118, "ずんだもん")), ("m", (W - 118, "めたん"))):
         col = SPK[k]["col"]; on = spk == k; e = float(env[it][min(len(env[it]) - 1, int((t - t0) * FPS))]) if on else 0.0
+        if k == "z":
+            zp = zunda(0 if not on else (2 if e > .5 else 1 if e > .16 else 0), (t % 4.3) < .13)
+            if zp is not None:
+                if on: add_glow(img, 150, 900, 46, col, .5)
+                put_rgba(img, zp, 150 - zp[1].shape[1] // 2, H - ZH + 14 - int(6 * e)); continue
         if on: ball(img, x, 950, 26 + 10 * e, col, 1.0 + e)
         else: cv2.circle(img, (x, 950), 20, tuple(int(v * .32) for v in col), -1, cv2.LINE_AA); cv2.circle(img, (x, 950), 20, tuple(int(v * .5) for v in col), 2, cv2.LINE_AA); put_text(img, lab, x, 1022, 26, col if on else tuple(int(v * .6) for v in col), bold=False)
     if spk:
