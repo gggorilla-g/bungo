@@ -226,6 +226,9 @@ def build():
 def zoomed(img, z, cx=W / 2, cy=500):
     if z <= 1.001: return img
     w, h = W / z, H / z; x0 = int(min(max(cx - w / 2, 0), W - w)); y0 = int(min(max(cy - h / 2, 0), H - h)); return cv2.resize(img[y0:y0 + int(h), x0:x0 + int(w)], (W, H), interpolation=cv2.INTER_LINEAR)
+def _tint(spk):
+    sm = np.zeros((H // 8, W // 8, 3), np.uint8); cv2.circle(sm, (int((W / 2 + (1 if spk == "m" else -1) * 640) / 8), 620 // 8), 65, tuple(int(v * .16) for v in SPK[spk]["col"]), -1); return cv2.resize(cv2.GaussianBlur(sm, (0, 0), 15), (W, H), interpolation=cv2.INTER_LINEAR)
+TINT = {k: _tint(k) for k in SPK}
 def make_frame(fi, S):
     """カット割：実演＝楽譜（和音1周ごとに寄り・引きを切りかえ、ゆっくり寄る）／せりふ＝楽譜を暗くして、話す人と字を大きく（1行ごとに切りかわる）／レベルの札＝短く大きく"""
     V, TL, DUR, NF, env, ctx = S; t = fi / FPS; img = BG.copy()
@@ -244,7 +247,7 @@ def make_frame(fi, S):
         if kind == "say" and inside: spk = it[0]
     if spk:                                                                                  # せりふのカット
         u = t - t0; col = SPK[spk]["col"]; e = float(env[it][min(len(env[it]) - 1, int(u * FPS))]); img = (img.astype(np.float32) * .3).astype(np.uint8)
-        side = 1 if spk == "m" else -1; cxp = W / 2 + side * 640; tint = np.zeros_like(img); cv2.circle(tint, (int(cxp), 620), 520, tuple(int(v * .16) for v in col), -1); img = cv2.add(img, cv2.GaussianBlur(tint, (0, 0), 120))
+        side = 1 if spk == "m" else -1; cxp = W / 2 + side * 640; img = cv2.add(img, TINT[spk])
         face = it[2] if len(it) > 2 else "通常"; zp = zunda(2 if e > .5 else 1 if e > .16 else 0, (t % 4.3) < .13, face, 620) if spk == "z" else None
         if zp is not None: put_rgba(img, zp, int(cxp - zp[1].shape[1] / 2), H - 600 - int(8 * e) + int(40 * max(0, 1 - u / .1)))
         else: ball(img, cxp, 600 - 10 * e, 70 + 26 * e, col, 1.0 + e); put_text(img, SPK[spk]["name"], cxp, 760, 34, col, bold=False)
