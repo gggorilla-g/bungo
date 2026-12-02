@@ -934,3 +934,5 @@
 - 2026-12-02 妄想 sakuzu1_ja hKWJgjQOZuA（trend の流れ。12/02 18:00 JST に公開予約、見本は 2026-12-01 に送付）
 - 2026-12-02 重複（作る係 10:07 の回）：mergeloop1_ja FGkqwvFMWDs・mochi1_ja TWgqZVseoo8 を 21:00 JST の公開予約で上げてしまった。同じ時刻に別のチャットが同じ2本（f6XVjeQikO4・9pvmoYLFZ5A）を上げていて、台帳がまだ届いていなかった（観測：upload_done.txt の時刻が 01:12〜01:27Z で重なる）。作る係は消せないので、持ち主に Studio で2本を消してもらうよう知らせた
 - 2026-12-02 作る係 10:07：見本（OK 待ち・未投稿）itokiri1（糸を切り合う勝ち抜き。8色・糸7本より・糸切り55回・もも色が残り1本で勝つ。40.9秒・中身でループ・空洞のある木、tools/itokiri.py）
+- 2026-12-02 作る係 8:07：長尺の見本（OK 待ち・未投稿）loopmix2_ja（10本×2回、13分15秒：canonscore・wheelpoly・primearc・chaoslaser・sakuzu・twinroom・mirrorweb・mergeloop・starsaw・chordwood。この組み合わせは次に使わない）。check.py --long --echo 通過
+  - 観測：nestroll を2回くり返すと、つなぎ目に 3.4 秒の無音。mochi は長尺の中で 1.75 秒止まって見える（どちらも検査 NG になるので外した）。題名に半角の % があると loopmix_long.py の見出しの行が消える → 全角にして直した。check.py --long は 15.6 分の動画でメモリ不足で止まった（13.9 分は通る）。caustic・canonscore は書き出しに40分前後（2コアを3本で分けた時）

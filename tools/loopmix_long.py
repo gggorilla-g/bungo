@@ -15,7 +15,7 @@ def title_of(mp4):
         t = open(k, encoding="utf-8").read().split("【タイトル】")[1].strip().splitlines()[0]
         return re.sub(r"\s*#\S+", "", t).strip()
     return ""
-def esc(s): return s.replace("\\", "\\\\").replace(":", "\\:").replace("'", "’").replace("%", "\\%")
+def esc(s): return s.replace("\\", "\\\\").replace(":", "\\:").replace("'", "’").replace("%", "％")   # 半角の % は drawtext が展開の記号として読み、その行が消える（12/2 mochi の題名で観測）→ 全角にする
 def part(src, out, rep, k, n, ttl):
     d = dur(src) * rep
     lines = []; cur = ""
@@ -33,8 +33,11 @@ def part(src, out, rep, k, n, ttl):
 def main():
     vid, rep, srcs = sys.argv[1], int(sys.argv[2]), sys.argv[3:]
     os.makedirs("build_loopmix", exist_ok=True); parts = []; ds = []
+    only = [int(x) for x in os.environ.get("ONLY", "").split(",") if x]   # ONLY=11：その番号の部分だけ作り直す（ほかは build_loopmix/ に残っているものを使う）
     for k, s in enumerate(srcs, 1):
-        o = f"build_loopmix/{vid}_{k:02d}.mp4"; ds.append(part(s, o, rep, k, len(srcs), title_of(s))); parts.append(o); print("できた", k, os.path.basename(s), round(ds[-1], 1), "秒", flush=True)
+        o = f"build_loopmix/{vid}_{k:02d}.mp4"
+        if only and k not in only and os.path.exists(o): ds.append(dur(s) * rep); parts.append(o); continue
+        ds.append(part(s, o, rep, k, len(srcs), title_of(s))); parts.append(o); print("できた", k, os.path.basename(s), round(ds[-1], 1), "秒", flush=True)
     X = .6; ins = sum((["-i", p] for p in parts), []); fv = ""; fa = ""; last_v, last_a = "[0:v]", "[0:a]"; off = 0
     for i in range(1, len(parts)):
         off += ds[i - 1] - X
