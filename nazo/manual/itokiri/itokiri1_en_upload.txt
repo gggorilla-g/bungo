@@ -1,0 +1,28 @@
+【タイトル】
+Every Crossing Cuts One Strand. Which Color Stays Lit to the End? #shorts
+
+【説明】
+Eight colored threads are pinned to the rim of a wooden hoop, each with a glowing ball on its end.
+Every thread has 7 strands. Each time another ball crosses a thread, exactly one strand snaps.
+When all 7 are gone, that color goes out.
+Each time a color goes out, the hoop gets one size smaller.
+
+Pick a color and watch.
+
+Answer: Pink is the last one glowing, with a single strand left.
+The final duel is Red against Pink, and it is only decided after both are down to one strand.
+55 strands snap in total.
+
+How it works:
+- Balls fly straight and bounce off the rim and each other. The speed is not adjusted by hand.
+- A strand snaps when the center of another ball crosses the thread.
+- The thinner the thread, the dimmer the ball.
+- Colors that went out line up below, in order.
+- The camera moves in as the hoop shrinks. The rules inside stay the same.
+- Only the starting directions and speeds were chosen. The rest is the simulation.
+
+Sound: a low wooden knock when a ball hits the rim or another ball, a higher one when a strand snaps, on the Canon chord progression (synthesized)
+Animation and sound: original (made with Python)
+
+【タグ】
+physics simulation, last one standing, threads, glowing balls, which color wins, satisfying, math, simulation, loop, shorts
