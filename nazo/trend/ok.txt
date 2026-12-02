@@ -8,3 +8,9 @@ mergeloop1_ja
 mergeloop1_en
 sakuzu1_ja
 sakuzu1_en
+trisplit1_ja
+trisplit1_en
+tilerun1_ja
+tilerun1_en
+pendcanon1_ja
+pendcanon1_en
