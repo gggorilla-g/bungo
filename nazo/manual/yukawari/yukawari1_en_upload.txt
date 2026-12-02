@@ -1,0 +1,29 @@
+【タイトル】
+One ball, 14 floors, 40 seconds on the clock. Does it make it? #Shorts #simulation #loop
+
+【説明】
+A box holds 14 colored wooden floors. The deeper the floor, the thicker it is.
+There is one ball, and 40 seconds on the clock.
+
+One rule.
+The ball always bounces back up to the mouth of the box.
+Each hit drives the cracks deeper. When a crack reaches the bottom of a floor, the floor breaks.
+Hits needed, top to bottom: 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4. That is 32 hits in total.
+
+The deeper the floor, the farther the ball falls.
+So the time between hits stretches from 0.4 seconds to 1.6 seconds, while each hit lands harder.
+The first four floors are gone in about 2 seconds. The last one takes more than 6.
+
+Answer: it makes it. Floor 14 breaks with 0.3 seconds left.
+
+How it works:
+- The motion is gravity and bouncing, computed. The speed is never changed by hand.
+- The strength of gravity was chosen so the race comes down to the wire.
+- The short marks inside the posts show where the broken floors were.
+- At the end the floors return while the ball rises, and the last frame matches the first (loop).
+
+Sound: a wooden knock at the instant the ball hits a floor, a wall, or the base. Deeper floors sound lower. Chords follow a canon progression (synthesized).
+Video and sound: original (made with Python).
+
+【タグ】
+physics simulation, bouncing ball, countdown, floors, satisfying, simulation, loop, canon progression, race against time

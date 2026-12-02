@@ -36,3 +36,4 @@ growgap1 wood
 stone rollcarpet1 2026-12-01
 press1 bamboo
 itokiri1 hollow
+yukawari1 wood
