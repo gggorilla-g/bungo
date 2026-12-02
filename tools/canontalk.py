@@ -25,30 +25,30 @@ READ = {"A": "エー", "B": "ビー", "10分": "じゅっぷん", "2小節": "�
 SCRIPT = [
  # 第3版（持ち主 12/2）：「和音とはなんぞやって人が見る」→ 音1つから始める。「これ、和音は8つだけ、みたいな文章はいらない」→ 実演の上の字は、鳴っている物の名前だけ
  ("play", "hook", None),
- ("m", "これ、聞いたことある。卒業式のやつ？"), ("z", "おしいのだ。これ、曲じゃないのだ。"), ("m", "曲じゃない？"), ("z", "音の並べ方なのだ。名前は、カノン進行。", "指差し"), ("m", "並べ方だけで、こんなにそれっぽくなるの？"), ("z", "音1つから、順番に作ってみせるのだ。"),
+ ("m", "これ、聞いたことある。卒業式のやつ？"), ("z", "おしいのだ。これ、曲じゃないのだ。"), ("m", "曲じゃない？", "驚き"), ("z", "音の並べ方なのだ。名前は、カノン進行。", "指差し"), ("m", "並べ方だけで、こんなにそれっぽくなるの？"), ("z", "音1つから、順番に作ってみせるのだ。"),
  ("ch", "Lv.1　音を1つ"),
  ("play", "note1", "音を1つ"),
- ("m", "ポーン。……で？"),
+ ("m", "ポーン。……で？", "おこ"),
  ("ch", "Lv.2　3つ重ねる"),
  ("z", "1つおきに、3つ重ねるのだ。"),
  ("play", "stack", "1つ → 2つ → 3つ"),
  ("m", "あ、急に音楽っぽい。"), ("z", "この3つ重ねを、和音と呼ぶのだ。", "指差し"), ("z", "重ねる場所を変えると、気分が変わるのだ。"),
  ("play", "bright_dark", "明るい和音 → 暗い和音"),
- ("m", "2つめ、急に失恋した。"),
+ ("m", "2つめ、急に失恋した。", "驚き"),
  ("ch", "Lv.3　和音を8つ並べる"),
  ("z", "明るいのと暗いのを、この順で8つ並べるのだ。"),
  ("play", "chords8", "カノン進行"),
- ("m", "これ！ さっきのやつ！"), ("z", "ここから先、この並びは一度も変えないのだ。"), ("m", "言ったわね。変えたら負けよ。"),
+ ("m", "これ！ さっきのやつ！", "驚き"), ("z", "ここから先、この並びは一度も変えないのだ。"), ("m", "言ったわね。変えたら負けよ。"),
  ("ch", "Lv.4　メロディー"),
  ("z", "上に、適当に音をのせてみるのだ。"),
  ("play", "bad_mel", "適当にのせた"),
- ("m", "気持ち悪い。帰っていい？"), ("z", "待つのだ。和音の3つの音から選ぶのだ。", "泣き"),
+ ("m", "気持ち悪い。帰っていい？", "おこ"), ("z", "待つのだ。和音の3つの音から選ぶのだ。", "泣き"),
  ("play", "v1", "和音の音から選んだ"),
  ("m", "急にまとも。"),
  ("ch", "Lv.5　追いかける"),
- ("m", "で、次のメロディーは？"), ("z", "考えないのだ。"), ("m", "は？"), ("z", "同じのを、遅れてもう1回弾くのだ。", "指差し"), ("m", "コピペじゃない。"),
+ ("m", "で、次のメロディーは？"), ("z", "考えないのだ。"), ("m", "は？", "おこ"), ("z", "同じのを、遅れてもう1回弾くのだ。", "指差し"), ("m", "コピペじゃない。", "おこ"),
  ("play", "v12", "青のあとから、赤が同じことを弾く"),
- ("m", "……ずるい。厚くなった。"), ("z", "この追いかけっこの名前が、カノンなのだ。"),
+ ("m", "……ずるい。厚くなった。", "驚き"), ("z", "この追いかけっこの名前が、カノンなのだ。"),
  ("ch", "Lv.6　3人で追いかける"),
  ("m", "まさか、3人めも。"), ("z", "コピペなのだ。"),
  ("play", "v123", "青 → 赤 → 緑"),
@@ -64,11 +64,11 @@ SCRIPT = [
  ("ch", "Lv.9　知ってる歌をのせる"),
  ("m", "知ってる曲がいい。"),
  ("play", "twinkle", "きらきら星"),
- ("m", "きらきら星！ 合うの？"), ("z", "合うのだ。"), ("m", "じゃあ3曲同時にやれば？"), ("z", "やるのだ。"),
+ ("m", "きらきら星！ 合うの？", "驚き"), ("z", "合うのだ。"), ("m", "じゃあ3曲同時にやれば？"), ("z", "やるのだ。"),
  ("play", "mash_fail", "3曲を同じ高さで同時に"),
  ("z", "ぐちゃぐちゃなのだ。", "泣き"), ("m", "ほらね。"), ("z", "入る場所と高さを、ずらすのだ。"),
  ("play", "mash_ok", "きらきら星 → 蛍の光 → もろびとこぞりて"),
- ("m", "……全部聞こえる。くやしい。"),
+ ("m", "……全部聞こえる。くやしい。", "おこ"),
  ("ch", "Lv.10　300年前の本家"),
  ("z", "最後は元ネタなのだ。300年前の、パッヘルベルのカノン。"), ("m", "あの8つの並び、まだ同じなの？"), ("z", "最初から最後まで同じなのだ。右上で数えるのだ。", "指差し"),
  ("play", "canon_full", "パッヘルベルのカノン（短くまとめた版）"),
@@ -203,13 +203,16 @@ def cards(img, clip, tp):
         if on: add_glow(img, x + cw / 2, y0 + 38, 46, (236, 210, 150), .35)
 
 # ---------- ずんだもんの立ち絵（坂本アヒル氏の素材から作った差分。暗号化して置いてあり、GitHub の制作の場でだけ開ける。無い所では光る玉だけ） ----------
-ZDIR = "assets/enc/parts"; _zp = {}
-def zunda(mouth, blink, face="通常", zh=330):
-    k = (face, mouth, 1 if blink else 0, zh)
+CDIR = {"z": "assets/enc/parts", "m": "assets/enc/parts_metan"}; _zp = {}      # ずんだもん・四国めたん：どちらも坂本アヒル氏の立ち絵素材から作った差分。リポジトリには開けられる形で置かない
+def zunda(mouth, blink, face="通常", zh=330, who="z"):
+    k = (who, face, mouth, 1 if blink else 0, zh); d = CDIR[who]
     if k not in _zp:
-        p = next((q for q in (f"{ZDIR}/{face}_{mouth}_{k[2]}.png", f"{ZDIR}/{face}_{mouth}_0.png", f"{ZDIR}/通常_{mouth}_{k[2]}.png", f"{ZDIR}/通常_{mouth}_0.png", f"{ZDIR}/通常_0_0.png") if os.path.exists(q)), None)
+        p = next((q for q in (f"{d}/{face}_{mouth}_{k[3]}.png", f"{d}/{face}_{mouth}_0.png", f"{d}/通常_{mouth}_{k[3]}.png", f"{d}/通常_{mouth}_0.png", f"{d}/通常_0_0.png") if os.path.exists(q)), None)
         if p is None: _zp[k] = None
-        else: im = Image.open(p).convert("RGBA"); im = im.resize((int(im.width * zh / im.height), zh), Image.LANCZOS); a = np.asarray(im, np.float32) / 255; _zp[k] = (a[..., :3] * 255, a[..., 3:4])
+        else:
+            im = Image.open(p).convert("RGBA")
+            if who == "m": im = im.crop((0, 0, im.width, int(im.height * .56)))            # めたんは全身の絵なので、胸から上だけ使う
+            im = im.resize((int(im.width * zh / im.height), zh), Image.LANCZOS); a = np.asarray(im, np.float32) / 255; _zp[k] = (a[..., :3] * 255, a[..., 3:4])
     return _zp[k]
 def put_rgba(img, sp, x0, y0):
     rgb, a = sp; h, w = a.shape[:2]; xa, ya, xb, yb = max(0, x0), max(0, y0), min(W, x0 + w), min(H, y0 + h)
@@ -253,7 +256,8 @@ def make_frame(fi, S):
     if spk:                                                                                  # せりふのカット
         u = t - t0; col = SPK[spk]["col"]; e = float(env[it][min(len(env[it]) - 1, int(u * FPS))]); img = (img.astype(np.float32) * .3).astype(np.uint8)
         side = 1 if spk == "m" else -1; cxp = W / 2 + side * 640; img = cv2.add(img, TINT[spk])
-        face = it[2] if len(it) > 2 else "通常"; zp = zunda(2 if e > .5 else 1 if e > .16 else 0, (t % 4.3) < .13, face, 620) if spk == "z" else None
+        face = it[2] if len(it) > 2 else "通常"; zp = zunda(2 if e > .5 else 1 if e > .16 else 0, ((t + (1.7 if spk == "m" else 0)) % 4.3) < .13, face, 620, spk); ot = "m" if spk == "z" else "z"; op = zunda(0, ((t + (1.7 if ot == "m" else 0)) % 4.3) < .13, "通常", 330, ot)
+        if op is not None: put_rgba(img, (op[0] * .55, op[1]), int(W / 2 - side * 800 - op[1].shape[1] / 2), H - 316)          # 聞いている側（小さく、少し暗く）
         if zp is not None: put_rgba(img, zp, int(cxp - zp[1].shape[1] / 2), H - 600 - int(8 * e) + int(40 * max(0, 1 - u / .1)))
         else: ball(img, cxp, 600 - 10 * e, 70 + 26 * e, col, 1.0 + e); put_text(img, SPK[spk]["name"], cxp, 760, 34, col, bold=False)
         s = it[1]; size = 86 + 4 * int(3 * max(0, 1 - u / .1)); tx = W / 2 - side * 170; tc = tuple(int(v * .3 + 178) for v in col)
@@ -262,8 +266,9 @@ def make_frame(fi, S):
     elif not playing or True:
         pass
     if not spk and not playing:                                                              # 間：小さく両者
-        zp = zunda(0, (t % 4.3) < .13)
-        if zp is not None: put_rgba(img, zp, 150 - zp[1].shape[1] // 2, H - 316)
+        for who_, x_ in (("z", 150), ("m", W - 150)):
+            zp = zunda(0, ((t + (1.7 if who_ == "m" else 0)) % 4.3) < .13, "通常", 330, who_)
+            if zp is not None: put_rgba(img, zp, x_ - zp[1].shape[1] // 2, H - 316)
     lv = ch + 1                                                                              # 上：いまのレベル（10個の目盛り）
     put_text(img, "カノン進行　レベル1〜10", X0 - 20, 60, 34, (170, 176, 200), anchor="l")
     for k in range(10):
@@ -288,7 +293,7 @@ if __name__ == "__main__":
         secs = [float(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else [1.5, 8, 14, 40, 120, 250, 400, DUR - 60]
         for x in secs: Image.fromarray(make_frame(int(x * FPS), S)).save(f"{BD}/s_{x:06.1f}.jpg", quality=88)
         print("ok"); sys.exit()
-    wav = audio(TL, DUR, V, f"{BD}/a.wav"); out = "output/canontalk2.mp4"; os.makedirs("output", exist_ok=True)
+    wav = audio(TL, DUR, V, f"{BD}/a.wav"); out = "output/canontalk4.mp4"; os.makedirs("output", exist_ok=True)
     p = subprocess.Popen(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", wav, "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
     for fi in range(NF):
         p.stdin.write(make_frame(fi, S).tobytes())
