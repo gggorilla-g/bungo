@@ -26,42 +26,42 @@ SCRIPT = [
  # 第3版（持ち主 12/2）：「和音とはなんぞやって人が見る」→ 音1つから始める。「これ、和音は8つだけ、みたいな文章はいらない」→ 実演の上の字は、鳴っている物の名前だけ
  ("play", "hook", None),
  ("m", "これ、聞いたことある。卒業式のやつ？"), ("z", "おしいのだ。これ、曲じゃないのだ。"), ("m", "曲じゃない？", "驚き"), ("z", "音の並べ方なのだ。名前は、カノン進行。", "指差し"), ("m", "並べ方だけで、こんなにそれっぽくなるの？"), ("z", "音1つから、順番に作ってみせるのだ。"),
- ("ch", "Lv.1　音を1つ"),
+ ("ch", "音を1つ"),
  ("play", "note1", "音を1つ"),
  ("m", "ポーン。……で？", "おこ"),
- ("ch", "Lv.2　3つ重ねる"),
+ ("ch", "3つ重ねる"),
  ("z", "1つおきに、3つ重ねるのだ。"),
  ("play", "stack", "1つ → 2つ → 3つ"),
  ("m", "あ、急に音楽っぽい。"), ("z", "この3つ重ねを、和音と呼ぶのだ。", "指差し"), ("z", "重ねる場所を変えると、気分が変わるのだ。"),
  ("play", "bright_dark", "明るい和音 → 暗い和音"),
  ("m", "2つめ、急に失恋した。", "驚き"),
- ("ch", "Lv.3　和音を8つ並べる"),
+ ("ch", "和音を8つ並べる"),
  ("z", "明るいのと暗いのを、この順で8つ並べるのだ。"),
  ("play", "chords8", "カノン進行"),
  ("m", "これ！ さっきのやつ！", "驚き"), ("z", "ここから先、この並びは一度も変えないのだ。"), ("m", "言ったわね。変えたら負けよ。"),
- ("ch", "Lv.4　メロディー"),
+ ("ch", "メロディー"),
  ("z", "上に、適当に音をのせてみるのだ。"),
  ("play", "bad_mel", "適当にのせた"),
  ("m", "気持ち悪い。帰っていい？", "おこ"), ("z", "待つのだ。和音の3つの音から選ぶのだ。", "泣き"),
  ("play", "v1", "和音の音から選んだ"),
  ("m", "急にまとも。"),
- ("ch", "Lv.5　追いかける"),
+ ("ch", "追いかける"),
  ("m", "で、次のメロディーは？"), ("z", "考えないのだ。"), ("m", "は？", "おこ"), ("z", "同じのを、遅れてもう1回弾くのだ。", "指差し"), ("m", "コピペじゃない。", "おこ"),
  ("play", "v12", "青のあとから、赤が同じことを弾く"),
  ("m", "……ずるい。厚くなった。", "驚き"), ("z", "この追いかけっこの名前が、カノンなのだ。"),
- ("ch", "Lv.6　3人で追いかける"),
+ ("ch", "3人で追いかける"),
  ("m", "まさか、3人めも。"), ("z", "コピペなのだ。"),
  ("play", "v123", "青 → 赤 → 緑"),
  ("m", "手抜きなのに、いちばん豪華じゃない。"),
- ("ch", "Lv.7　刻む"),
+ ("ch", "刻む"),
  ("m", "でも遅い。眠くなる。"), ("z", "和音はそのまま、細かく刻むのだ。"),
  ("play", "sub", "1つの和音を4つに刻む"), ("play", "all", "さらに速く"),
  ("m", "起きた。"),
- ("ch", "Lv.8　おしゃれにする"),
+ ("ch", "おしゃれにする"),
  ("m", "もっと大人っぽいのがいい。"), ("z", "3つ重ねに、4つめの音を足すのだ。"),
  ("play", "jazzy", "4つめの音を足した"),
  ("m", "カフェになった。"), ("m", "ほんとに並び、変えてない？"), ("z", "下のカードを見るのだ。同じ8枚なのだ。", "指差し"),
- ("ch", "Lv.9　知ってる歌をのせる"),
+ ("ch", "知ってる歌をのせる"),
  ("m", "知ってる曲がいい。"),
  ("play", "twinkle", "きらきら星"),
  ("m", "きらきら星！ 合うの？", "驚き"), ("z", "合うのだ。"), ("m", "じゃあ3曲同時にやれば？"), ("z", "やるのだ。"),
@@ -69,12 +69,19 @@ SCRIPT = [
  ("z", "ぐちゃぐちゃなのだ。", "泣き"), ("m", "ほらね。"), ("z", "入る場所と高さを、ずらすのだ。"),
  ("play", "mash_ok", "きらきら星 → 蛍の光 → もろびとこぞりて"),
  ("m", "……全部聞こえる。くやしい。", "おこ"),
- ("ch", "Lv.10　300年前の本家"),
+ ("ch", "300年前の本家"),
  ("z", "最後は元ネタなのだ。300年前の、パッヘルベルのカノン。"), ("m", "あの8つの並び、まだ同じなの？"), ("z", "最初から最後まで同じなのだ。右上で数えるのだ。", "指差し"),
  ("play", "canon_full", "パッヘルベルのカノン（短くまとめた版）"),
  ("m", "結局、最後まで聞いちゃったじゃない。"), ("z", "カノン進行の曲、ほかにもあったらコメントで教えてほしいのだ。"),
 ]
 CLIPS = M.clips()
+# 12/3 持ち主「楽譜とか音階とかドレミとかは下に出した方が親切では」→ ドレミで読みやすいよう、全部をハ長調（ド＝C）に移す（元はニ長調）。和音の名前も C G Am Em F C F G
+_CN = {"D": "C", "A": "G", "Bm": "Am", "F#m": "Em", "G": "F"}; PROGC = [_CN[x] for x in M.PROG]
+for _c in CLIPS.values():
+    _c["notes"] = [(a, m - 2, d, v, inst, vel) for a, m, d, v, inst, vel in _c["notes"]]; _c["chords"] = [(a, _CN.get(n, n)) for a, n in _c["chords"]]
+DOREMI = ["ド", "ド#", "レ", "レ#", "ミ", "ファ", "ファ#", "ソ", "ソ#", "ラ", "ラ#", "シ"]
+_ROOT = {"C": 0, "G": 7, "Am": 9, "Em": 4, "F": 5, "D": 2, "A": 9, "Bm": 11, "F#m": 6}
+def chord_doremi(nm): r = _ROOT[nm]; return "・".join(DOREMI[(r + k) % 12] for k in ((0, 3, 7) if nm.endswith("m") else (0, 4, 7)))
 VC = {0: (86, 214, 196), 1: (110, 170, 255), 2: (255, 120, 110), 3: (130, 226, 130), 4: (255, 176, 84), 9: (150, 156, 176)}
 BD = "build_canontalk"; os.makedirs(BD, exist_ok=True)
 
@@ -99,7 +106,7 @@ def voices():
     return res
 
 # ---------- 時間割 ----------
-GAP, PLAY_PRE, PLAY_POST, CH_SEC = .16, .25, .3, 1.15
+GAP, PLAY_PRE, PLAY_POST, CH_SEC = .16, .25, .3, .6
 def timeline(V):
     """[(始まり, 終わり, 種類, 中身, 章の番号)]"""
     t = .2; out = []; ch = -1
@@ -131,7 +138,7 @@ def audio(TL, DUR, V, path):
     return path
 
 # ---------- 絵 ----------
-X0, X1, Y0, Y1 = 150, 1770, 190, 730
+X0, X1, Y0, Y1 = 150, 1770, 132, 548
 def make_bg():
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); g = (yy / H)[..., None]; bg = np.array([20, 22, 34], np.float32) * (1 - g) + np.array([30, 28, 44], np.float32) * g
     bg *= (1 - .28 * (((xx - W / 2) / (W / 2)) ** 2 + ((yy - H / 2) / (H / 2)) ** 2) / 2)[..., None]
@@ -183,24 +190,58 @@ def roll(img, clip, tp, cap=None):
             continue
         on = tp is not None and nt <= t < nt + d; past = tp is not None and t >= nt + d; k = 1.0 if on else .72 if past else .42 if tp is not None else .55
         cv2.rectangle(img, (xa, y - hb // 2), (xb, y + hb // 2), tuple(int(c * k) for c in col), -1, cv2.LINE_AA)
-        if on: act[v] = (y, col, (t - nt) / max(d, 1e-6)); add_glow(img, (xa + xb) // 2, y, 34, col, .55 * max(.25, 1 - (t - nt) / .6))
+        if xb - xa >= 54 and tp is not None: put_text(img, DOREMI[m % 12], xa + 6, y - hb // 2 - 13, 20, tuple(int(c * (.95 if on else .6)) for c in col), anchor="l")
+        if on: act[v] = (y, col, (t - nt) / max(d, 1e-6), m); add_glow(img, (xa + xb) // 2, y, 34, col, .55 * max(.25, 1 - (t - nt) / .6))
     if tp is not None:
         px = int(xf(t)) if fit else int(head if off < dur - WIN and t > .32 * WIN else xf(t)); px = min(max(px, X0), X1); cv2.line(img, (px, Y0), (px, Y1), (120, 126, 150), 1)
-        for v, (y, col, u) in sorted(act.items()): ball(img, px, y - hb // 2 - 17 - 12 * math.sin(min(1, u * 3) * math.pi) * (1 if u < .34 else 0), 16, col, 1.3)
-    if cap: put_text(img, cap, X0 - 10, Y0 - 58, 40, (236, 232, 222), anchor="l")
+        for v, (y, col, u, m_) in sorted(act.items()): ball(img, px, y - hb // 2 - 17 - 12 * math.sin(min(1, u * 3) * math.pi) * (1 if u < .34 else 0), 16, col, 1.3)
+    if cap: put_text(img, cap, X0 - 10, Y0 - 34, 36, (236, 232, 222), anchor="l")
 def cards(img, clip, tp):
     cs = clip["chords"]; names = [c[1] for c in cs]
     if len(names) > 8:                                                                       # 長い実演は、カノン進行の8枚をくり返し光らせる
-        idx = None if tp is None else max((i for i, c in enumerate(cs) if c[0] <= tp + 1e-6), default=None); show = M.PROG; cur = None if idx is None else (idx % 8 if names[idx] == M.PROG[idx % 8] else None)
+        idx = None if tp is None else max((i for i, c in enumerate(cs) if c[0] <= tp + 1e-6), default=None); show = PROGC; cur = None if idx is None else (idx % 8 if names[idx] == PROGC[idx % 8] else None)
         if idx is not None and idx == len(cs) - 1 and len(cs) % 8 == 1: cur = 0
     else: show = names; cur = None if tp is None else max((i for i, c in enumerate(cs) if c[0] <= tp + 1e-6), default=None)
-    n = len(show); cw, gap = 150, 26; x0 = W / 2 - (n * cw + (n - 1) * gap) / 2; y0 = 782
+    n = len(show); cw, gap = 168, 20; x0 = W / 2 - (n * cw + (n - 1) * gap) / 2; y0 = 566
     for i, nm in enumerate(show):
-        x = int(x0 + i * (cw + gap)); on = cur == i
-        mi = nm.endswith("m"); cv2.rectangle(img, (x, y0), (x + cw, y0 + 76), ((176, 204, 244) if mi else (244, 222, 170)) if on else ((40, 50, 78) if mi else (62, 54, 48)), -1, cv2.LINE_AA); cv2.rectangle(img, (x, y0), (x + cw, y0 + 76), (250, 240, 210) if on else ((84, 104, 150) if mi else (130, 110, 84)), 2, cv2.LINE_AA)
-        put_text(img, "暗" if mi else "明", x + cw / 2, y0 + 96, 22, (120, 150, 210) if mi else (200, 170, 120), bold=False)
-        put_text(img, nm, x + cw / 2, y0 + 38, 42, (40, 34, 26) if on else (170, 176, 200))
-        if on: add_glow(img, x + cw / 2, y0 + 38, 46, (236, 210, 150), .35)
+        x = int(x0 + i * (cw + gap)); on = cur == i; mi = nm.endswith("m")
+        cv2.rectangle(img, (x, y0), (x + cw, y0 + 60), ((176, 204, 244) if mi else (244, 222, 170)) if on else ((40, 50, 78) if mi else (62, 54, 48)), -1, cv2.LINE_AA); cv2.rectangle(img, (x, y0), (x + cw, y0 + 60), (250, 240, 210) if on else ((84, 104, 150) if mi else (130, 110, 84)), 2, cv2.LINE_AA)
+        put_text(img, nm, x + cw / 2, y0 + 30, 38, (40, 34, 26) if on else (170, 176, 200))
+        put_text(img, ("暗　" if mi else "明　") + chord_doremi(nm), x + cw / 2, y0 + 82, 22, ((150, 180, 236) if mi else (226, 198, 146)) if on else ((104, 128, 180) if mi else (160, 140, 104)), bold=False)
+
+# ---------- 下の段：五線（いま鳴っている音）と、ドレミを書いた鍵盤 ----------
+KX0, KX1, KY0, KY1 = 590, 1600, 690, 838; KLO = 48; NWH = 22; KW = (KX1 - KX0) / NWH                 # ド（C3）から3オクターブ
+_WH = [0, 2, 4, 5, 7, 9, 11]
+def fold(m):
+    while m < KLO: m += 12
+    while m > KLO + 36: m -= 12
+    return m
+def keyboard(img, active):
+    """active＝[(音の高さ, 色)]"""
+    lit = {}
+    for m, col in active: lit[fold(m)] = col
+    for k in range(NWH):
+        m = KLO + 12 * (k // 7) + _WH[k % 7]; x = int(KX0 + k * KW); col = lit.get(m)
+        cv2.rectangle(img, (x + 1, KY0), (int(KX0 + (k + 1) * KW) - 1, KY1), tuple(int(c * .9 + 25) for c in col) if col else (216, 214, 206), -1, cv2.LINE_AA)
+        put_text(img, DOREMI[m % 12], x + KW / 2, KY1 - 20, 20 if m % 12 != 5 else 16, (30, 30, 40) if col else ((150, 60, 50) if m % 12 == 0 else (110, 110, 120)), bold=m % 12 == 0)
+    for k in range(NWH - 1):
+        if k % 7 in (2, 6): continue
+        m = KLO + 12 * (k // 7) + _WH[k % 7] + 1; x = int(KX0 + (k + 1) * KW); col = lit.get(m)
+        cv2.rectangle(img, (x - 14, KY0), (x + 14, KY0 + 88), tuple(int(c * .85) for c in col) if col else (26, 26, 34), -1, cv2.LINE_AA)
+SX0, SX1, SYB, SSP = 336, 566, 800, 16                                                              # 五線（ト音記号の段）。SYB＝いちばん下の線（ミ）
+_STEP = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6]
+def staff(img, active):
+    for k in range(5): cv2.line(img, (SX0, SYB - k * SSP), (SX1, SYB - k * SSP), (150, 154, 176), 2, cv2.LINE_AA)
+    put_text(img, "五線", SX0 + 4, SYB - 4 * SSP - 30, 20, (120, 124, 150), bold=False, anchor="l")
+    ms = sorted({m for m, col in active}); cols = dict((m, col) for m, col in active)
+    for j, m in enumerate(ms):
+        mm = m
+        while mm < 60: mm += 12
+        while mm > 81: mm -= 12
+        st = 7 * (mm // 12) + _STEP[mm % 12] - (7 * 5 + 2); x = int(SX0 + 70 + (j % 4) * 38 + (18 if j % 2 else 0)); y = int(SYB - st * SSP / 2); col = cols[m]
+        for l in range(-2, st - 1, -2) if st < 0 else range(10, st + 1, 2): cv2.line(img, (x - 20, int(SYB - l * SSP / 2)), (x + 20, int(SYB - l * SSP / 2)), (150, 154, 176), 2, cv2.LINE_AA)
+        cv2.ellipse(img, (x, y), (12, 9), -20, 0, 360, tuple(int(c) for c in col), -1, cv2.LINE_AA)
+        if mm % 12 in (1, 3, 6, 8, 10): put_text(img, "#", x - 26, y, 26, tuple(int(c) for c in col))
 
 # ---------- ずんだもんの立ち絵（坂本アヒル氏の素材から作った差分。暗号化して置いてあり、GitHub の制作の場でだけ開ける。無い所では光る玉だけ） ----------
 CDIR = {"z": "assets/enc/parts", "m": "assets/enc/parts_metan"}; _zp = {}      # ずんだもん・四国めたん：どちらも坂本アヒル氏の立ち絵素材から作った差分。リポジトリには開けられる形で置かない
@@ -231,55 +272,33 @@ def build():
         near = nx is not None and sum(1 for x in TL[i + 1:TL.index(nx)] if x[2] == "say") <= 1          # 次の実演の直前（残り1行まで）は、次の楽譜を先に見せる。それより前は、いま聞いた楽譜を残す
         ctx.append(nx if (near or pv is None) else pv)
     return V, TL, DUR, NF, env, ctx
-def zoomed(img, z, cx=W / 2, cy=500):
-    if z <= 1.001: return img
-    w, h = W / z, H / z; x0 = int(min(max(cx - w / 2, 0), W - w)); y0 = int(min(max(cy - h / 2, 0), H - h)); return cv2.resize(img[y0:y0 + int(h), x0:x0 + int(w)], (W, H), interpolation=cv2.INTER_LINEAR)
-def _tint(spk):
-    sm = np.zeros((H // 8, W // 8, 3), np.uint8); cv2.circle(sm, (int((W / 2 + (1 if spk == "m" else -1) * 640) / 8), 620 // 8), 65, tuple(int(v * .16) for v in SPK[spk]["col"]), -1); return cv2.resize(cv2.GaussianBlur(sm, (0, 0), 15), (W, H), interpolation=cv2.INTER_LINEAR)
-TINT = {k: _tint(k) for k in SPK}
 def make_frame(fi, S):
-    """カット割：実演＝楽譜（和音1周ごとに寄り・引きを切りかえ、ゆっくり寄る）／せりふ＝楽譜を暗くして、話す人と字を大きく（1行ごとに切りかわる）／レベルの札＝短く大きく"""
+    """12/3 持ち主「レベル●みたいなのいらない」「ずんだもん達がデカくなる時に画面がフラッシュしてストレス」→ 画面の組みは最後まで動かさない。
+    上＝楽譜の絵（音の名前つき）／中＝和音の札（明・暗と中身の3音）／下＝五線・ドレミの鍵盤／いちばん下＝左右に2人（大きさは変えない）とせりふ。暗転・寄り引き・札は無し"""
     V, TL, DUR, NF, env, ctx = S; t = fi / FPS; img = BG.copy()
     i = max((k for k, x in enumerate(TL) if x[0] <= t), default=0); t0, t1, kind, it, ch = TL[i]; inside = t < t1
-    spk = None; playing = kind == "play" and inside
+    spk = None; playing = kind == "play" and inside; active = []
     if playing:
         c = CLIPS[it[1]]; tp = t - t0; roll(img, c, tp, it[2]); cards(img, c, tp)
-        if it[1] == "canon_full": put_text(img, f"8つの並び　{min(8, int(tp // 12) + 1)}周め", X1 + 10, Y0 - 58, 40, (255, 226, 122), anchor="r")
-        cyc = (c["chords"][8][0] - c["chords"][0][0]) if len(c["chords"]) > 8 else c["dur"]; k = int(tp // cyc); u = (tp % cyc) / cyc
-        img = zoomed(img, (1.0 if k % 2 == 0 else 1.2) + .05 * u)
+        active = [(m, VC[v]) for nt, m, d, v, inst, vel in c["notes"] if nt <= tp < nt + d and vel > 0 and v != 9] + [(m, (236, 222, 170)) for nt, m, d, v, inst, vel in c["notes"] if nt <= tp < nt + d and vel > 0 and v == 9]
+        if it[1] == "canon_full": put_text(img, f"8つの並び　{min(8, int(tp // 12) + 1)}周め", X1 + 10, Y0 - 34, 34, (255, 226, 122), anchor="r")
     else:
         cx = ctx[i] if kind != "play" else (ctx[i + 1] if i + 1 < len(ctx) and TL[i + 1][2] != "ch" else None)
         if kind == "play" and not inside and i + 1 < len(TL) and TL[i + 1][2] == "play": cx = TL[i + 1]
+        if kind == "ch": cx = None
         if cx is not None:
             c = CLIPS[cx[3][1]]; done = cx[1] <= t; roll(img, c, c["dur"] - .01 if done else None, cx[3][2]); cards(img, c, None)
         if kind == "say" and inside: spk = it[0]
-    if spk:                                                                                  # せりふのカット
-        u = t - t0; col = SPK[spk]["col"]; e = float(env[it][min(len(env[it]) - 1, int(u * FPS))]); img = (img.astype(np.float32) * .3).astype(np.uint8)
-        side = 1 if spk == "m" else -1; cxp = W / 2 + side * 640; img = cv2.add(img, TINT[spk])
-        face = it[2] if len(it) > 2 else "通常"; zp = zunda(2 if e > .5 else 1 if e > .16 else 0, ((t + (1.7 if spk == "m" else 0)) % 4.3) < .13, face, 620, spk); ot = "m" if spk == "z" else "z"; op = zunda(0, ((t + (1.7 if ot == "m" else 0)) % 4.3) < .13, "通常", 330, ot)
-        if op is not None: put_rgba(img, (op[0] * .55, op[1]), int(W / 2 - side * 800 - op[1].shape[1] / 2), H - 316)          # 聞いている側（小さく、少し暗く）
-        if zp is not None: put_rgba(img, zp, int(cxp - zp[1].shape[1] / 2), H - 600 - int(8 * e) + int(40 * max(0, 1 - u / .1)))
-        else: ball(img, cxp, 600 - 10 * e, 70 + 26 * e, col, 1.0 + e); put_text(img, SPK[spk]["name"], cxp, 760, 34, col, bold=False)
-        s = it[1]; size = 86 + 4 * int(3 * max(0, 1 - u / .1)); tx = W / 2 - side * 170; tc = tuple(int(v * .3 + 178) for v in col)
-        rgb, a = text_sprite(s, size, tc, True, 1150); h, w = a.shape[:2]; cv2.rectangle(img, (int(tx - w / 2 - 40), 470 - 84), (int(tx + w / 2 + 40), 470 + 84), (12, 13, 20), -1, cv2.LINE_AA); cv2.rectangle(img, (int(tx - w / 2 - 40), 470 - 84), (int(tx + w / 2 + 40), 470 + 84), tuple(int(v * .7) for v in col), 3, cv2.LINE_AA)
-        put_text(img, s, tx, 470, size, tc, maxw=1150)
-    elif not playing or True:
-        pass
-    if not spk and not playing:                                                              # 間：小さく両者
-        for who_, x_ in (("z", 150), ("m", W - 150)):
-            zp = zunda(0, ((t + (1.7 if who_ == "m" else 0)) % 4.3) < .13, "通常", 330, who_)
-            if zp is not None: put_rgba(img, zp, x_ - zp[1].shape[1] // 2, H - 316)
-    lv = ch + 1                                                                              # 上：いまのレベル（10個の目盛り）
-    put_text(img, "カノン進行　レベル1〜10", X0 - 20, 60, 34, (170, 176, 200), anchor="l")
-    for k in range(10):
-        x = X1 - 10 * 46 + k * 46 + 30; on = k < lv; cur = k == lv - 1
-        cv2.circle(img, (x, 60), 15 if cur else 11, (255, 226, 122) if cur else (150, 136, 84) if on else (52, 54, 74), -1, cv2.LINE_AA)
-        if cur: add_glow(img, x, 60, 20, (255, 210, 110), .5)
-    if lv > 0: put_text(img, f"Lv.{lv}", X1 - 10 * 46 - 8, 60, 38, (255, 226, 122), anchor="r")
-    if kind == "ch" and inside:                                                              # レベルの札：短く、大きく
-        u = (t - t0) / CH_SEC; a = min(1, u / .08, (1 - u) / .15); img = (img.astype(np.float32) * (1 - .86 * a)).astype(np.uint8); lvs, ttl = it[1].split("　", 1); k = 1 + .25 * max(0, 1 - u / .12)
-        put_text(img, lvs, W / 2, 430, int(200 * k), (255, 226, 122), alpha=a); put_text(img, ttl, W / 2, 640, 84, (240, 236, 226), alpha=a)
-        if u < .06: img = cv2.add(img, np.full_like(img, 60))
+    staff(img, [a for a in active if a[1] != (236, 222, 170)][:6]); keyboard(img, active)
+    ttl = next((x[3][1] for x in reversed(TL[:i + 1]) if x[2] == "ch"), ""); put_text(img, "カノン進行" + ("　｜　" + ttl if ttl else ""), X0 - 20, 46, 32, (170, 176, 200), anchor="l")
+    for who_, x_ in (("z", 150), ("m", W - 150)):                                            # 2人：場所も大きさも変えない。話す側だけ口が動いて、少しだけ弾む
+        on = spk == who_; e = float(env[it][min(len(env[it]) - 1, int((t - t0) * FPS))]) if on else 0.0; face = (it[2] if len(it) > 2 else "通常") if on else "通常"
+        zp = zunda((2 if e > .5 else 1 if e > .16 else 0) if on else 0, ((t + (1.7 if who_ == "m" else 0)) % 4.3) < .13, face, 380, who_)
+        if zp is not None: put_rgba(img, zp, x_ - zp[1].shape[1] // 2 + (20 if who_ == "z" else -20), H - 366 - int(5 * e))
+        else: ball(img, x_, 940 - 8 * e, 44 + 14 * e, SPK[who_]["col"], (1.0 + e) if on else .5)
+    cv2.rectangle(img, (340, 880), (1580, 1048), (14, 15, 24), -1, cv2.LINE_AA); cv2.rectangle(img, (340, 880), (1580, 1048), (58, 62, 86), 2, cv2.LINE_AA)   # せりふの箱（いつも同じ場所）
+    if spk:
+        col = SPK[spk]["col"]; xb = 340 if spk == "z" else 1580; cv2.rectangle(img, (xb - 5, 880), (xb + 5, 1048), col, -1); put_text(img, it[1], W / 2, 964, 58, tuple(int(v * .3 + 178) for v in col), maxw=1180)
     if t < .3: img = (img.astype(np.float32) * (t / .3)).astype(np.uint8)
     if t > DUR - .8: img = (img.astype(np.float32) * max(0, (DUR - t) / .8)).astype(np.uint8)
     return img
@@ -288,12 +307,12 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; S = build(); V, TL, DUR, NF, env, ctx = S
     if cmd == "info":
         say = sum(x[1] - x[0] for x in TL if x[2] == "say"); pl = sum(x[1] - x[0] for x in TL if x[2] == "play"); print(f"長さ {DUR / 60:.1f} 分（語り {say / 60:.1f} 分・実演 {pl / 60:.1f} 分）。せりふ {sum(1 for x in TL if x[2] == 'say')} 行")
-        print("章立て（説明欄用）："); [print(f"{int(x[0] // 60)}:{int(x[0] % 60):02d} {x[3][1].split('　', 1)[1]}") for x in TL if x[2] == "ch"]; pc = next(x for x in TL if x[2] == "play" and x[3][1] == "canon_full"); print(f"{int(pc[0] // 60)}:{int(pc[0] % 60):02d} パッヘルベルのカノン（通し）"); sys.exit()
+        print("章立て（説明欄用）："); [print(f"{int(x[0] // 60)}:{int(x[0] % 60):02d} {x[3][1]}") for x in TL if x[2] == "ch"]; pc = next(x for x in TL if x[2] == "play" and x[3][1] == "canon_full"); print(f"{int(pc[0] // 60)}:{int(pc[0] % 60):02d} パッヘルベルのカノン（通し）"); sys.exit()
     if cmd == "stills":
         secs = [float(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else [1.5, 8, 14, 40, 120, 250, 400, DUR - 60]
         for x in secs: Image.fromarray(make_frame(int(x * FPS), S)).save(f"{BD}/s_{x:06.1f}.jpg", quality=88)
         print("ok"); sys.exit()
-    wav = audio(TL, DUR, V, f"{BD}/a.wav"); out = "output/canontalk4.mp4"; os.makedirs("output", exist_ok=True)
+    wav = audio(TL, DUR, V, f"{BD}/a.wav"); out = "output/canontalk5.mp4"; os.makedirs("output", exist_ok=True)
     p = subprocess.Popen(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", wav, "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
     for fi in range(NF):
         p.stdin.write(make_frame(fi, S).tobytes())
