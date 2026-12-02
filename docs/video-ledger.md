@@ -932,3 +932,4 @@
 - 2026-12-02 妄想 mochi1_ja 9pvmoYLFZ5A（trend の流れ。12/02 12:00 JST に公開予約、見本は 2026-12-01 に送付）
 - 2026-12-02 妄想 mergeloop1_ja f6XVjeQikO4（trend の流れ。12/02 15:00 JST に公開予約、見本は 2026-12-01 に送付）
 - 2026-12-02 妄想 sakuzu1_ja hKWJgjQOZuA（trend の流れ。12/02 18:00 JST に公開予約、見本は 2026-12-01 に送付）
+- 2026-12-02 重複（作る係 10:07 の回）：mergeloop1_ja FGkqwvFMWDs・mochi1_ja TWgqZVseoo8 を 21:00 JST の公開予約で上げてしまった。同じ時刻に別のチャットが同じ2本（f6XVjeQikO4・9pvmoYLFZ5A）を上げていて、台帳がまだ届いていなかった（観測：upload_done.txt の時刻が 01:12〜01:27Z で重なる）。作る係は消せないので、持ち主に Studio で2本を消してもらうよう知らせた
