@@ -1,9 +1,6 @@
 {"id": "loopmix1_ja", "kit": "nazo/manual/loopmix/loopmix1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "long": true, "echo": true, "build": "（長尺・手で作る）chordwood tiles podfill ripplefloor primehop jinglewood gaps starrun harmonics bheat joywood の各 all → ループでないものは loopify（podfill は終わりを3.2秒、gaps は2.3秒短くしてから）→ python3 tools/loopmix_long.py loopmix1_ja 2 <この順の11本>", "shown": "2026-12-01"}
 {"id": "hexfill1_ja", "kit": "nazo/manual/hexfill/hexfill1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/hexfill.py all", "shown": "2026-12-01"}
 {"id": "hexfill1_en", "kit": "nazo/manual/hexfill/hexfill1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/hexfill.py all", "shown": "2026-12-01"}
-{"id": "mergeloop1_ja", "kit": "nazo/manual/mergeloop/mergeloop1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/mergeloop.py all", "shown": "2026-12-01", "echo": true}
-{"id": "sakuzu1_ja", "kit": "nazo/manual/sakuzu/sakuzu1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/sakuzu.py all", "shown": "2026-12-01"}
-{"id": "mochi1_ja", "kit": "nazo/manual/mochi/mochi1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/mochi.py all && python3 tools/loopify.py output/mochi1_ja.mp4", "shown": "2026-12-01", "echo": true}
 {"id": "rollcarpet1_ja", "kit": "nazo/manual/rollcarpet/rollcarpet1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/rollcarpet.py all", "shown": "2026-12-01", "echo": true}
 {"id": "rollcarpet1_en", "kit": "nazo/manual/rollcarpet/rollcarpet1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/rollcarpet.py all", "shown": "2026-12-01", "echo": true}
 {"id": "trisplit1_ja", "kit": "nazo/manual/trisplit/trisplit1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/trisplit.py all", "shown": "2026-12-01"}
