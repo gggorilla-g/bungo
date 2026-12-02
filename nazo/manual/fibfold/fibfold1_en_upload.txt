@@ -1,0 +1,24 @@
+【タイトル】
+Fold a chain of squares 10 times: 1, 1, 2, 3, 5 ... 89 becomes a spiral, then a staircase of cubes #Shorts #math #loop
+
+【説明】
+Eleven squares with sides 1, 1, 2, 3, 5, 8, 13, 21, 34, 55 and 89 are joined corner to corner in a diagonal chain.
+Each square carries a quarter circle from corner to corner.
+One rule: starting from the small end, fold each hinge by 90 degrees. Ten folds in total.
+
+- With every fold, the arc joins the next one smoothly and the spiral grows by one square.
+- After ten folds the squares tile an 89 by 144 rectangle with no gaps.
+- Each number is the sum of the two before it (the Fibonacci sequence), so the side of the next square always equals the long side of the rectangle built so far. That is why folding alone makes everything fit.
+- The ratio of neighbours (89 / 55 = about 1.618) approaches the golden ratio.
+
+In the second half every square rises into a cube (height = side length).
+A glowing ball rolls along the spiral from the tallest cube, 89, and drops step by step toward the centre.
+The step heights and arc lengths shrink in the same sequence, so the gaps between the sounds close up on their own.
+At the end the view returns to straight overhead, the chain unfolds, and it joins the first frame (loop).
+
+The curve is ten quarter circles joined together, a close approximation of the golden (logarithmic) spiral.
+Sound: one nylon-string note when a square lands, when light runs along the joined arcs, when a cube reaches full height, and when the ball lands or bounces. Pitches are chord tones of a canon progression.
+Video and sound: original (made with Python). Randomness is used only for the paper texture.
+
+【タグ】
+fibonacci, golden ratio, golden spiral, squares, cubes, folding, math, geometry, satisfying, loop, canon progression, relaxing

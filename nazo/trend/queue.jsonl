@@ -12,3 +12,5 @@
 {"id": "itokiri1_ja", "kit": "nazo/manual/itokiri/itokiri1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/itokiri.py all", "shown": "2026-12-02"}
 {"id": "itokiri1_en", "kit": "nazo/manual/itokiri/itokiri1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/itokiri.py all", "shown": "2026-12-02"}
 {"id": "loopmix2_ja", "kit": "nazo/manual/loopmix/loopmix2_ja_upload.txt", "ch": "MOSO", "lang": "ja", "long": true, "echo": true, "build": "（長尺・手で作る）canonscore wheelpoly primearc chaoslaser sakuzu twinroom mirrorweb mergeloop starsaw chordwood の各 all → python3 tools/loopmix_long.py loopmix2_ja 2 <この順の10本の output/*1_ja.mp4>", "shown": "2026-12-02"}
+{"id": "fibfold1_ja", "kit": "nazo/manual/fibfold/fibfold1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/fibfold.py all", "shown": "2026-12-02"}
+{"id": "fibfold1_en", "kit": "nazo/manual/fibfold/fibfold1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/fibfold.py all", "shown": "2026-12-02"}
