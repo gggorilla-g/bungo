@@ -18,3 +18,5 @@
 {"id": "yukawari1_en", "kit": "nazo/manual/yukawari/yukawari1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/yukawari.py all", "shown": "2026-12-02"}
 {"id": "uzukurabe1_ja", "kit": "nazo/manual/uzukurabe/uzukurabe1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/uzukurabe.py all", "shown": "2026-12-02"}
 {"id": "uzukurabe1_en", "kit": "nazo/manual/uzukurabe/uzukurabe1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/uzukurabe.py all", "shown": "2026-12-02"}
+{"id": "kennobi1_ja", "kit": "nazo/manual/kennobi/kennobi1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/kennobi.py all", "shown": "2026-12-02"}
+{"id": "kennobi1_en", "kit": "nazo/manual/kennobi/kennobi1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/kennobi.py all", "shown": "2026-12-02"}

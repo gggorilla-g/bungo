@@ -1,0 +1,27 @@
+【タイトル】
+Land a Hit, Grow Your Sword. Red or Blue: Who Reaches 0 First? #shorts
+
+【説明】
+Two glowing balls inside a wooden hoop, each with one sword. Both start at 12.
+Every time a sword touches the other ball, that ball loses 1 and the attacker's sword gets longer.
+Red or Blue: who reaches 0 first?
+
+Pick one and watch.
+
+Answer: Red reaches 0 first. Blue wins with just 1 left.
+A little after 25 seconds it is Red 7, Blue 3. Then Blue lands 5 hits in a row, and it is only decided after the score gets to 1 against 1.
+There are 23 scoring hits in total.
+
+How it works:
+- Each ball and its sword move as one rigid body. No gravity, no friction. They bounce off the rim, the balls and the swords.
+- A sword grows by about 7% of its starting length per hit. At the end Blue's is about 1.85 times and Red's about 1.78 times the starting length.
+- A longer sword is heavier and turns more slowly, so longer is not always better.
+- The total kinetic energy is kept constant. Nothing is adjusted in favor of one side.
+- The lower the number, the dimmer the ball. The row at the bottom records the hits in order.
+- Only the starting directions were chosen: 400 were tried and one with lead changes was picked. The rest is the simulation.
+
+Sound: a wooden knock at each impact. A high note when a sword hits a ball (higher as the number drops), a low note on the rim, on the Canon chord progression (synthesized)
+Animation and sound: original (made with Python)
+
+【タグ】
+physics simulation, duel, sword, glowing balls, red vs blue, who wins, satisfying, simulation, loop, shorts, canon progression, pachelbel canon

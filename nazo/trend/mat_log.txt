@@ -38,3 +38,4 @@ press1 bamboo
 itokiri1 hollow
 yukawari1 wood
 uzukurabe1 bamboo
+kennobi1 hollow
