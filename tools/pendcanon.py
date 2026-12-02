@@ -35,7 +35,8 @@ def audio(path):
     import pleasant as Pl
     INST = os.environ.get("INST", "vibes"); mix = Pl.Mix(DUR); N_ = mix.N
     for t, m, v, pn in notes():
-        x = Pl.tone(m, INST, v).astype(np.float64); x = x * np.exp(-np.arange(len(x)) / (SR * .5)); i = int(t * SR); g = .5 * v ** 1.3
+        # 尾を短くして、粒を立てる
+        x = Pl.tone(m, INST, v).astype(np.float64); x = x * np.exp(-np.arange(len(x)) / (SR * .2)); i = int(t * SR); g = .5 * v ** 1.3
         for seg, a in ((x, i),):
             k = min(len(seg), N_ - a); mix.st[a:a + k, 0] += seg[:k] * g * math.cos(pn * math.pi / 2); mix.st[a:a + k, 1] += seg[:k] * g * math.sin(pn * math.pi / 2)
             if k < len(seg): r = len(seg) - k; mix.st[:r, 0] += seg[k:] * g * math.cos(pn * math.pi / 2); mix.st[:r, 1] += seg[k:] * g * math.sin(pn * math.pi / 2)   # 終わりをまたぐ余韻は頭へ回す（ループ）
