@@ -35,4 +35,4 @@ jobs:
           ls assets/enc/parts | head -40 || true
           python tools/canontalk.py all 2> >(tee err.txt >&2) || { tail -n 8 err.txt | sed "s/^/::error::/"; exit 1; }
       - uses: actions/upload-artifact@v4
-        with: { name: canontalk1, path: output/canontalk1.mp4, retention-days: 7 }
+        with: { name: canontalk2, path: output/canontalk2.mp4, retention-days: 7 }

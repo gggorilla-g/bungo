@@ -86,6 +86,16 @@ def clips(CH=1.2):
     te = NCY * 8 * CF
     for j, m in enumerate((38, 50, 62, 66, 69, 74)): n.append((te + j * .06, m, 3.2, 0 if j < 2 else 9, "nylon", .55))
     cs.append((te, "D")); mk("canon_full", n, cs, te + 4.0)
+    # ---- 第2版（レベル1〜10）で足した実演 ----
+    p, cs = pad(PROG, CH, bass=BASS, vel=0); mk("bass1", [x for x in p if x[3] == 0], cs, 8 * CH + .6)
+    p, cs = pad(PROG, CH, bass=BASS, vel=.3); mk("bad_mel", p + line([75, 70, 72, 68, 77, 63, 80, 70], CH, 0, 2), cs, 8 * CH + .6)       # わざと和音の外の音だけ
+    JZ = [(66, 69, 73, 76), (64, 69, 71, 73), (62, 66, 69, 73), (61, 64, 66, 69), (62, 66, 69, 71), (61, 66, 69, 73), (59, 62, 66, 71), (62, 64, 67, 71)]   # 和音に1〜2音足したもの（並びは同じ）
+    n = []; cs = []; CJ = CH * 1.25
+    for k, v in enumerate(JZ):
+        t = k * CJ; cs.append((t, PROG[k])); n.append((t, BASS[k], CJ * .98, 0, "nylon", .55))
+        for j, m in enumerate(v): n.append((t + j * .05, m, CJ * .95, 9, "vibes", .34))
+    mk("jazzy", n + line(L1, CJ, 0, 1, inst="vibes", vel=.6), cs, 8 * CJ + 1.0)
+    HK = 1.0; p1, c1 = pad(PROG, HK, bass=BASS, vel=.18); mk("hook", p1 + line(L3, HK / 2, 0, 1) + line(L1, HK, 0, 2, inst="vibes", vel=.5) + line(L4, HK / 4, 0, 3, inst="nylon", vel=.5), c1, 8 * HK + .5)
     return C
 
 def clash(C):
