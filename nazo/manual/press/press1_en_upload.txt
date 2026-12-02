@@ -23,4 +23,4 @@ Sound: one bamboo knock each time the lid lands, higher as the pile grows, on th
 Animation and sound: original (made with Python)
 
 【タグ】
-physics simulation, doubling, balls, jar, satisfying, math, simulation, loop, shorts
+physics simulation, doubling, balls, jar, satisfying, math, simulation, loop, shorts, canon progression, pachelbel canon

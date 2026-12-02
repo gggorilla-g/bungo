@@ -25,4 +25,4 @@ Sound: a low wooden knock when a ball hits the rim or another ball, a higher one
 Animation and sound: original (made with Python)
 
 【タグ】
-physics simulation, last one standing, threads, glowing balls, which color wins, satisfying, math, simulation, loop, shorts
+physics simulation, last one standing, threads, glowing balls, which color wins, satisfying, math, simulation, loop, shorts, canon progression, pachelbel canon

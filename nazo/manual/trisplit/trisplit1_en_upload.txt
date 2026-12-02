@@ -21,4 +21,4 @@ Sound: one wooden knock per split and per row locking in, higher for smaller pie
 Animation and sound: original (made with Python)
 
 【タグ】
-triangle, sierpinski triangle, fractal, powers of 4, math, geometry, simulation, loop, shorts
+triangle, sierpinski triangle, fractal, powers of 4, math, geometry, simulation, loop, shorts, canon progression, pachelbel canon

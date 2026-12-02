@@ -17,4 +17,4 @@ Sound: one marimba note per landing, lower on the left, on the Canon chord progr
 Animation and sound: original (made with Python)
 
 【タグ】
-elimination, glowing balls, keyboard, marimba, simulation, which color wins, loop, shorts
+elimination, glowing balls, keyboard, marimba, simulation, which color wins, loop, shorts, canon progression, pachelbel canon
