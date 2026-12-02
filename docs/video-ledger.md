@@ -943,3 +943,4 @@
 - 2026-12-03 MIW tilerun1_en -jzAgoxJ2gk（trend の流れ。12/03 15:00 JST に公開予約、見本は 2026-12-01 に送付）
 - 2026-12-03 妄想 trisplit1_ja VzkQBP4lLys（trend の流れ。12/03 18:00 JST に公開予約、見本は 2026-12-01 に送付）
 - 2026-12-03 MIW trisplit1_en OUZNQk2bHTM（trend の流れ。12/03 18:00 JST に公開予約、見本は 2026-12-01 に送付）
+- 2026-12-02 20時台（元のチャット）：pendcanon1_en → KAIDAN idRSYd_QmGU（12/03 12:00 JST 公開予約）。【事故】tools/up.sh が実行を見つけられず「失敗」と出たのに、実際は上がっていた。確かめずに2回やり直したため、同じ動画が MucmcbXsSQ8・85gBtN9WslQ にも上がっている（どちらも 12/03 12:00 の予約）。この2本は公開前に非公開へ（持ち主に確認中）。

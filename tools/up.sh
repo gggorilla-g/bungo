@@ -17,6 +17,17 @@ T="$(mktemp -d)"; cp "$ROOT/output/$ID.mp4" "$T/"
 ( cd "$T" && git init -q && git checkout -q -b "up-$ID" && git add . && git -c user.name=bot -c user.email=bot@example.com commit -qm up && git remote add origin "$URL" && git push -q -f origin "up-$ID" 2>&1 | grep -v -e "^remote:" -e "negotiation" || true )
 git -C "$ROOT" ls-remote origin "up-$ID" | grep -q . || { echo "ブランチの push に失敗: up-$ID"; exit 1; }
 cd "$ROOT"
+# 同じ id がこの6時間に上がっていないか、先に実行の記録で確かめる（12/2 の事故：「実行が見つからない」と出たのに実際は上がっていて、やり直しで同じ動画が3本上がった）
+#   わざと上げ直すときだけ ALLOW_REUP=1。終了コード4 = もう上がっている
+if [ -z "$ALLOW_REUP" ]; then
+  SINCE="$(date -u -d '6 hours ago' +%Y-%m-%dT%H:%M:%SZ)"
+  for c in $(gh run list --workflow upload_file.yml -L 30 --json databaseId,createdAt -q ".[] | select(.createdAt > \"$SINCE\") | .databaseId"); do
+    if gh run view "$c" --log 2>/dev/null | grep -q "/tmp/$ID.mp4"; then
+      V0="$(gh run view "$c" --log 2>/dev/null | grep -oE '"id": "[^"]+"' | head -1 | sed 's/"id": "//; s/"//')"
+      echo "$ID はもう上がっている（run $c、動画ID ${V0:-不明}）。上げ直さない"; exit 4
+    fi
+  done
+fi
 SEEN="$(gh run list --workflow upload_file.yml -L 20 --json databaseId -q '.[].databaseId' | sort)"
 gh workflow run upload_file.yml --ref kaizo3d-fridge -f id="$ID" -f kit="$KIT" -f token="$TOKEN" -f publish_at="$PUB" -f lang="$LANGC" -f no_voice="$NOVOICE" -f kids="${KIDS:-}" -f thumb="${THUMB:-}" >/dev/null
 R=""   # 新しく出てきた実行のうち、ログにこの動画IDがあるものを選ぶ
@@ -28,7 +39,7 @@ for i in $(seq 1 60); do
   done
   [ -n "$R" ] && break
 done
-[ -n "$R" ] || { echo "$ID 実行が見つからない"; exit 1; }
+[ -n "$R" ] || { echo "$ID 実行が見つからない（上がっているかもしれない。やり直す前に gh run list で確かめること）"; exit 1; }
 gh run watch "$R" --exit-status >/dev/null 2>&1 || true
 C="$(gh run view "$R" --json conclusion -q .conclusion)"
 V="$(gh run view "$R" --log 2>/dev/null | grep -oE '"id": "[^"]+"' | head -1 | sed 's/"id": "//; s/"//')"
