@@ -4,7 +4,7 @@ on:
     inputs:
       ref: { description: "作るブランチ", default: "kaizo3d-fridge" }
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: canontalk
   cancel-in-progress: true
@@ -36,3 +36,10 @@ jobs:
           python tools/canontalk.py all 2> >(tee err.txt >&2) || { tail -n 8 err.txt | sed "s/^/::error::/"; exit 1; }
       - uses: actions/upload-artifact@v4
         with: { name: canontalk2, path: output/canontalk2.mp4, retention-days: 7 }
+      - name: 見本を暗号化して受け渡し用の枝に置く（公開の場所に、開けられる形では置かない）
+        run: |
+          openssl rand -hex 32 > k.txt
+          openssl enc -aes-256-cbc -pbkdf2 -in output/canontalk2.mp4 -out /tmp/v.enc -pass file:k.txt
+          openssl pkeyutl -encrypt -pubin -inkey tools/long_out_pub.pem -in k.txt -out /tmp/k.enc
+          mkdir /tmp/o && cd /tmp/o && git init -q && cp /tmp/v.enc /tmp/k.enc . && git add . && git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm out
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/out-canontalk
