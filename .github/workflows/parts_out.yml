@@ -1,0 +1,22 @@
+name: 立ち絵の差分を作業場へ渡す（暗号化したまま）
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  out:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: kaizo3d-fridge }
+      - env:
+          ASSET_KEY: ${{ secrets.ASSET_KEY }}
+        run: |
+          # 立ち絵は再配布できない。ここで開いたものを、作業場だけが持つ鍵で暗号化し直して受け渡し用の枝に置く（開けられる形では公開の場所に置かない）
+          openssl enc -d -aes-256-cbc -pbkdf2 -in assets/enc/zunda_parts.tar.enc -out /tmp/p.tar -pass env:ASSET_KEY
+          openssl rand -hex 32 > k.txt
+          openssl enc -aes-256-cbc -pbkdf2 -in /tmp/p.tar -out /tmp/v.enc -pass file:k.txt
+          openssl pkeyutl -encrypt -pubin -inkey tools/long_out_pub.pem -in k.txt -out /tmp/k.enc
+          mkdir /tmp/o && cd /tmp/o && git init -q && cp /tmp/v.enc /tmp/k.enc . && git add . && git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm out
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/out-parts

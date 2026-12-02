@@ -34,7 +34,9 @@ RD = simulate(); CNT = np.cumsum([len(x[0]) for x in RD]); assert CNT[-1] == 699
 #   測った結果：2〜8回めは約0.53秒に1回、9〜16回めは約0.19秒、17〜32回めは約0.094秒、そこから先は 0.73 秒ごとに回数が2倍。＝2の何乗の回でテンポが一段上がる
 _A = [0, .33, .83, 1.39, 1.91, 2.64, 3.16, 3.70, 3.89, 4.08, 4.29, 4.48, 4.67, 4.86, 5.05, 5.26]
 A = np.array(_A + [5.26 + .094 * k for k in range(1, 17)] + [6.764 + .7272 * math.log2(n / 32) for n in range(33, R + 1)])   # A[n-1]＝n回めの棒が出はじめる時刻
-T_END = float(A[-1]); DUR = T_END + 1.6; NF = int(DUR * FPS)
+T_END = float(A[-1]); T_DIVE = T_END + .7; DIVE = 1.7; DUR = T_DIVE + DIVE; NF = int(DUR * FPS)
+#   12/3「驚きがない」→ 収録に無い2つを足す：(1) 問いを「100万本をこえる？」の二択にする（答えは「こえない」。倍々に見えて 699,051 本） (2) 最後に、出来上がった絵のまん中へ飛びこむ。
+#   そこには最初の1本がそのまま残っていて、ほかの棒が消えると最初のコマに戻る（切れ目のないループ）
 def t_of(n): return float(A[min(max(n, 1), R) - 1])
 def eback(u, c=2.6): u = min(max(u, 0), 1); return 1 + (c + 1) * (u - 1) ** 3 + c * (u - 1) ** 2
 P2T = [t_of(2 ** k) + .2 for k in range(1, 6)] + [t_of(2 ** k) for k in range(6, 11)]
@@ -64,7 +66,9 @@ def notes():
         last = t; u = math.log2(n) / 10; tones = K.canon_tones(int(t // CL) % 8, 57, 93); mm = tones[int(round((.12 + .88 * u) * (len(tones) - 1)))]
         out.append((t, mm, .5 + .2 * u + (.12 if p2 else 0), .5))
         if p2 and n >= 8: lo = K.canon_tones(int(t // CL) % 8, 38, 52); out.append((t, lo[0], .8, .5))
-    return [x for x in out if x[0] < DUR - .3]
+    for j in range(int(DIVE * 12)):                                                           # 飛びこむ所：高い音から下りてくる
+        t = T_DIVE + .1 + j / 12; u = 1 - j / (DIVE * 12 - 1); tones = K.canon_tones(int(t // CL) % 8, 57, 93); out.append((t, tones[int(round((.12 + .88 * u) * (len(tones) - 1)))], .4 + .2 * u, .5))
+    return [x for x in out if x[0] < DUR - .12]
 def audio(path):
     import pleasant as Pl
     mix = Pl.Mix(DUR); N_ = mix.N
@@ -74,15 +78,25 @@ def audio(path):
     return mix.write(path, dur=DUR)
 
 BG = T.background(center=(CX, CY)); GL = T.glow(26)
-Q1 = T.tr("棒のはしに、直角の棒をつぎ足す", "Add a stick across every open end"); Q2 = T.tr("1,024回やると、何本？", "After 1,024 rounds: how many?")
+Q1 = T.tr("棒のはしに、直角の棒をつぎ足す", "Add a stick across every open end"); Q2 = T.tr("1,024回で、100万本をこえる？", "1,024 rounds. Over 1 million?"); ANS = T.tr("100万には、とどかない", "Not even 1 million"); MID = T.tr("まん中には、最初の1本", "The first stick is still in the middle")
+ALLSEG = np.concatenate(SEG); ALLK = np.concatenate([np.full(len(x), k, np.int32) for k, x in enumerate(SEG)]); ALLC = ALLSEG.mean(1); QB = (np.log2(ALLK + 1) * 6).astype(np.int32)
 def make_frame(fi):
     fi = fi % NF; t = fi / FPS; mr = int(np.searchsorted(A, t, side="right")); nxt = float(A[mr]) if mr < R else T_END + .3; ud = min(.24, .9 * (nxt - float(A[mr - 1])))   # mr＝いま出てきている回
     fr = min(1, (t - float(A[mr - 1])) / ud); n = mr if fr >= 1 else mr - 1; grow = fr < 1 and ud > 2.5 / FPS; rd = ud
-    if not grow: n = mr; fr = 1
+    if not grow or mr == 1: n = mr; fr = 1; grow = False
     u = eback(fr, 1.5) if ud > .15 else eback(fr, .8) if ud > .06 else fr                          # 開き具合（1 で直角。ゆっくりの間は少し行きすぎて戻る）
     r = (mr - 1) + (1 - (1 - fr) ** 2); s = min(150.0, 440.0 / max(1.6, r + 1.4)); pt = max([x for x in P2T if x <= t], default=-9); flash = math.exp(-(t - pt) / .16) if t - pt < 1 else 0
-    buf = BG.copy(); add = np.zeros((H, W, 3), np.float32); ctr = np.array([CX, CY], np.float32)
-    if s >= MS:                                                                              # 寄り：線で描く
+    buf = BG.copy(); add = np.zeros((H, W, 3), np.float32); ctr = np.array([CX, CY], np.float32); dive = t >= T_DIVE; keep = 1.0
+    if dive:                                                                                 # まん中へ飛びこむ
+        ud_ = (t - T_DIVE) / DIVE; e = ud_ * ud_ * (3 - 2 * ud_); s = s * (150.0 / s) ** e; keep = min(1, (DUR - t) / .32); flash = 0
+    if dive and s >= MS:
+        hx = W / 2 / s + 1.5; hy = 1150 / s + 1.5; sel = np.nonzero((np.abs(ALLC[:, 0]) < hx) & (np.abs(ALLC[:, 1]) < hy))[0]; th = max(1, int(round(s * .075))); qs = QB[sel]
+        for q in np.unique(qs):
+            ii = sel[qs == q]; kk = int(ALLK[ii[0]]); col = COL[kk] * (1.0 if kk == 0 else keep)
+            pts = np.round((ALLSEG[ii] * s + ctr) * 16).astype(np.int32); cv2.polylines(add, list(pts), False, tuple(float(v) for v in col), th, cv2.LINE_AA, 4)
+        if s > 30:
+            for pp in SEG[0].reshape(-1, 2): T.add_glow(buf, GL, CX + pp[0] * s, CY + pp[1] * s, tuple(int(v * 255) for v in COL[0]), .35 * (1 - keep)); cv2.circle(add, (int((CX + pp[0] * s) * 16), int((CY + pp[1] * s) * 16)), int(max(4, s * .09) * 16), tuple(float(v * (1 - keep)) for v in (1, 1, .96)), -1, cv2.LINE_AA, 4)
+    elif s >= MS:                                                                              # 寄り：線で描く
         th = max(1, int(round(s * .075)))
         for k in range(n):
             col = COL[k] + (1 - COL[k]) * .6 * flash
@@ -101,14 +115,17 @@ def make_frame(fi):
         sm = sm / np.maximum(cov, 1e-3) * np.clip(cov * min(2.4, (MS / s) ** .9), 0, 1) ** .85 * .92            # 色は回の色のまま、明るさだけ「棒のこみ具合」で決める（白く飛ばさない）
         px = int(round(CX - (MO - x0) * k)); py = int(round(CY - (MO - y0) * k)); xa, ya = max(0, px), max(0, py); xb, yb = min(W, px + ow), min(H, py + oh); add[ya:yb, xa:xb] = sm[ya - py:yb - py, xa - px:xb - px]
     if s < MS: add *= 1 + .6 * flash
+    if dive:                                                                                 # 字の後ろを暗くする（絵が画面いっぱいになるので）
+        yy = np.arange(H, dtype=np.float32); sh = np.clip((600 - yy) / 110, 0, 1) + np.clip((yy - 1560) / 90, 0, 1) * np.clip((1760 - yy) / 60, 0, 1); add *= (1 - .88 * np.clip(sh, 0, 1) * min(1, (t - T_DIVE) / .3) * min(1, keep * 2 + .0))[:, None, None]
     add = np.clip(add, 0, 1); gq = 1.0 if s >= MS else .3; gl = (cv2.GaussianBlur(add, (0, 0), 5) * .45 + cv2.GaussianBlur(add, (0, 0), 18) * .25) * gq; buf = 1 - (1 - buf) * (1 - np.clip(add + gl, 0, 1))
-    done = t >= T_END; shown = mr; cnt = int(CNT[shown - 1]) if shown >= 1 else 0; lv = 0 if shown < 2 else int(math.log2(shown)); pop = int(12 * flash); fade = min(1, t / .25, (DUR - t) / .3)
+    done = t >= T_END; shown = mr; cnt = int(CNT[shown - 1]) if shown >= 1 else 0; lv = 0 if shown < 2 else int(math.log2(shown)); pop = int(12 * flash); fade = 1; cnt = cnt if (not dive or keep > .5) else 1; lv = lv if (not dive or keep > .5) else 0; shown = shown if (not dive or keep > .5) else 1
     def draw(d):
         T.fit_text(d, (W / 2, 168), Q1, 46, 840, (244, 244, 250, 255)); T.fit_text(d, (W / 2, 240), Q2, 58, 840, (255, 226, 122, 255))
-        c = (255, 226, 122, 255) if done else (244, 244, 250, 255); d.text((W / 2, 348), f"{cnt:,}", font=T.fnt((96 if done else 84) + pop), fill=c, anchor="mm")
+        c = (255, 226, 122, 255) if (done and cnt > 1) else (244, 244, 250, 255); d.text((W / 2, 348), f"{cnt:,}", font=T.fnt((96 if done else 84) + pop), fill=c, anchor="mm")
         d.text((W / 2, 418), "STICKS", font=T.fnt(26, False), fill=(170, 176, 200, 255), anchor="mm")
         for k in range(10):                                                                  # 目盛り：回数が2倍になるたびに1つ
             x = W / 2 - 4.5 * 34 + k * 34; on = k < lv; d.rectangle([x - 11, 448, x + 11, 460], fill=(255, 226, 122, 255) if on else (58, 60, 82, 255))
+        if done and (not dive or keep > .5): T.fit_text(d, (W / 2, 520), ANS if t < T_DIVE + .5 else MID, 50, 840, (255, 226, 122, 255))
         d.text((W / 2, 1668), f"ROUND {max(shown, 0):,}", font=T.fnt(44), fill=(196, 202, 224, 255), anchor="mm")
     out = T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)
     return out if fade >= 1 else (out.astype(np.float32) * fade).astype(np.uint8)
