@@ -1,0 +1,20 @@
+【タイトル】
+12 Pendulums of Different Lengths Play the Canon Chords. When Do They Line Up Again? #shorts
+
+【説明】
+Twelve pendulums, different only in length, are released together.
+Each time a pendulum passes the ring in the middle, it plays one note.
+The notes come from the Canon chord progression. Longer pendulums play lower notes. The chord changes every 3 seconds, and the progression runs exactly twice in 48 seconds.
+They start in one line, turn into a wave, scatter, and line up again after 48 seconds.
+
+How it works:
+- In 48 seconds the longest pendulum swings 12 times, the next 13 times, and so on up to 23 for the shortest. That is why they all meet again at 48 seconds.
+- At 24 seconds they split into two groups, left and right. At 16 and 32 seconds they split into three groups.
+- A note sounds when a pendulum passes the middle moving right, once per swing.
+- The letters at the bottom show the chord being played: D, A, Bm, F#m, G, D, G, A.
+
+Sound: synthesized from recorded vibraphone samples, no added reverb
+Animation and sound: original (made with Python)
+
+【タグ】
+canon progression, pachelbel canon, pendulum wave, pendulum, vibraphone, physics, math, simulation, loop, shorts
