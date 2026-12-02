@@ -16,3 +16,5 @@
 {"id": "fibfold1_en", "kit": "nazo/manual/fibfold/fibfold1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/fibfold.py all", "shown": "2026-12-02"}
 {"id": "yukawari1_ja", "kit": "nazo/manual/yukawari/yukawari1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/yukawari.py all", "shown": "2026-12-02"}
 {"id": "yukawari1_en", "kit": "nazo/manual/yukawari/yukawari1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/yukawari.py all", "shown": "2026-12-02"}
+{"id": "uzukurabe1_ja", "kit": "nazo/manual/uzukurabe/uzukurabe1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/uzukurabe.py all", "shown": "2026-12-02"}
+{"id": "uzukurabe1_en", "kit": "nazo/manual/uzukurabe/uzukurabe1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/uzukurabe.py all", "shown": "2026-12-02"}

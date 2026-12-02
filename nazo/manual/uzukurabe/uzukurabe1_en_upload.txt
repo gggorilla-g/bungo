@@ -1,0 +1,30 @@
+【タイトル】
+Which shape can reach the center of the spiral? 6 shapes, same speed #Shorts #simulation #loop
+
+【説明】
+A spiral corridor holds 51 plates.
+A ball, an octagon, a hexagon, a square, a rod and a triangle are launched in, one at a time, at the same speed.
+Same mass, same size (circumradius). The 51 plates are restored for every shape.
+
+One rule.
+The energy needed to break a plate is proportional to the width of the part that hits it.
+A pointed tip breaks a plate cheaply. A flat face pays much more.
+If the shape does not have enough left, the plate holds and the shape bounces back.
+
+Result (plates broken):
+Ball 36 / Octagon 32 / Hexagon 35 / Square 31 / Rod 50 / Triangle 51
+The rod stops one plate short. Only the triangle reaches the center.
+
+How it works:
+- The motion is computed with a physics engine (pymunk): friction and bounce against the walls, and a constant floor friction.
+- The plate pushes back at the point of contact, so the shapes spin. Spinning changes the width of the next hit.
+- The launch speed and the energy per width were chosen (out of about 100 combinations) so that the race is close. No random numbers are used.
+- This is the outcome under this rule. Real plates and real shapes may behave differently.
+- The faint shapes mark where the earlier ones stopped.
+- At the end the plates and counters come back and the ball returns to the entrance, so the last frame equals the first (loop).
+
+Sound: a bamboo knock when a plate breaks or a wall is hit hard. Deeper plates sound higher. Chords follow a canon progression (synthesized).
+Video and sound: original (made with Python).
+
+【タグ】
+physics simulation, shapes, geometry, spiral, triangle, which one wins, satisfying, simulation, loop, canon progression
