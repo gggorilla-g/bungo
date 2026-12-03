@@ -30,6 +30,8 @@ SCRIPT = [
  ("z", "めたん、卒業式で泣いたことあるのだ？"), ("m", "ない。……あの曲が流れるまでは。", "おこ"), ("z", "あの曲って、これなのだ？", "指差し"),
  ("play", "hook", None),
  ("m", "それ！ なんで泣けるの、これ。", "驚き"), ("z", "パッヘルベルのカノンなのだ。300年以上前の、ドイツの曲。"),
+ # 12/3 持ち主「ポップスのゴッドファーザー！？ カノン進行とは、的な。冒頭にちょうど触れた方がいいか」
+ ("z", "この曲の和音の並びは、ポップスのゴッドファーザーとまで呼ばれてるのだ。", "指差し"), ("m", "ゴッドファーザー！？", "驚き"), ("z", "なんでそう呼ばれるのか、順番に見ていくのだ。"),
  ("img", "signature", "ヨハン・パッヘルベル（1653〜1706）のサイン", "Wikimedia Commons／パブリックドメイン"),
  ("m", "パッヘルベル。名前しか知らない。"), ("z", "教会のオルガン弾きなのだ。これが本人のサイン。"),
  ("img", "manuscript", "いちばん古い楽譜（1838〜42年ごろの写し）", "ベルリン州立図書館 Mus.ms. 16481/8／パブリックドメイン"),
@@ -92,7 +94,7 @@ SCRIPT = [
  ("ch", "いまの扱い"),
  ("m", "この並び、いまはどういう扱いなの？"), ("z", "ポップスの定番なのだ。日本ではカノン進行、カノンコードと呼ばれるのだ。"),
  ("z", "90年代から2000年代のヒット曲に、特に多いと言われてるのだ。"), ("m", "ほめられてるの？"),
- ("z", "イギリスの有名なプロデューサーは、ポップスのゴッドファーザーみたいなもの、と言ったのだ。"), ("m", "大絶賛。", "驚き"),
+ ("z", "イギリスの有名なプロデューサーは、ポップスのゴッドファーザーみたいなもの、と言ったのだ。"), ("m", "最初に言ってたの、それね。", "驚き"),
  ("z", "逆に、どこへ行ってもこの並びが追いかけてくる、とネタにしたコメディアンもいるのだ。"), ("m", "愛されてるのか、飽きられてるのか。", "おこ"), ("z", "両方なのだ。"),
  ("ch", "300年前の本家"),
  ("z", "最後は元ネタなのだ。300年前の、パッヘルベルのカノン。"), ("m", "あの8つの並び、まだ同じなの？"), ("z", "最初から最後まで同じなのだ。右上で数えるのだ。", "指差し"),
@@ -375,7 +377,7 @@ if __name__ == "__main__":
         secs = [float(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else [1.5, 8, 14, 40, 120, 250, 400, DUR - 60]
         for x in secs: Image.fromarray(make_frame(int(x * FPS), S)).save(f"{BD}/s_{x:06.1f}.jpg", quality=88)
         print("ok"); sys.exit()
-    wav = audio(TL, DUR, V, f"{BD}/a.wav"); out = "output/canontalk10.mp4"; os.makedirs("output", exist_ok=True)
+    wav = audio(TL, DUR, V, f"{BD}/a.wav"); out = "output/canontalk11.mp4"; os.makedirs("output", exist_ok=True)
     p = subprocess.Popen(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", wav, "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
     for fi in range(NF):
         p.stdin.write(make_frame(fi, S).tobytes())
