@@ -144,6 +144,17 @@ def timeline(V):
     return out, t + 1.5
 
 # ---------- 音 ----------
+BASSC = [48, 43, 45, 40, 41, 36, 41, 43]; CB = 1.2; BASS_COL = (120, 214, 196)
+def bgm_events(TL, DUR):
+    """12/3 持ち主「BGMもないし。裏でカノン進行の低音鳴らしといて」→ 実演と実演のあいだを、低音の8つ（ド ソ ラ ミ ファ ド ファ ソ）で 1.2 秒ずつ埋める。→ [(時刻, 長さ, 音の高さ, 何番め)]"""
+    plays = sorted((t0, t1) for t0, t1, kind, it, ch in TL if kind == "play"); gaps = []; c = 0.0; out = []; k = 0
+    for a, b in plays + [(DUR - 1.5, DUR)]:
+        if a - c > .5: gaps.append((c, a))
+        c = max(c, b)
+    for a, b in gaps:
+        t = a
+        while t < b - .3: out.append((t, min(CB, b - t), BASSC[k % 8], k)); t += CB; k += 1
+    return out
 def audio(TL, DUR, V, path):
     import pleasant as P
     st = np.zeros((int(DUR * SR) + SR, 2), np.float64); cache = {}
@@ -161,16 +172,9 @@ def audio(TL, DUR, V, path):
                 a = int((t0 + t) * SR); pan = {0: .5, 9: .5, 1: .36, 2: .64, 3: .42, 4: .58}.get(v, .5); g = .5 * vel ** 1.3
                 st[a:a + n, 0] += x * g * math.cos(pan * math.pi / 2); st[a:a + n, 1] += x * g * math.sin(pan * math.pi / 2)
     # 12/3 持ち主「BGMもないし。裏でカノン進行の低音鳴らしといて」→ 実演以外のあいだ、低音の8つ（ド ソ ラ ミ ファ ド ファ ソ）を 1.2 秒ずつ、ずっと鳴らす
-    BASSC = [48, 43, 45, 40, 41, 36, 41, 43]; CB = 1.2; plays = sorted((t0, t1) for t0, t1, kind, it, ch in TL if kind == "play"); gaps = []; c = 0.0
-    for a, b in plays + [(DUR - 1.5, DUR)]:
-        if a - c > .5: gaps.append((c, a))
-        c = max(c, b)
-    k = 0
-    for a, b in gaps:                                                                      # 実演と実演のあいだを、すき間なく埋める（実演が始まる所で切る）
-        t = a
-        while t < b - .3:
-            L = min(CB, b - t); x = tone(BASSC[k % 8], "nylon", .5); n = min(len(x), int((L + .05) * SR)); x = x[:n].copy(); r = min(n, int(.1 * SR)); x[-r:] *= np.linspace(1, 0, r); s0 = int(t * SR); g = .5 * .5 ** 1.3 * .55
-            st[s0:s0 + n, 0] += x * g * .707; st[s0:s0 + n, 1] += x * g * .707; t += CB; k += 1
+    for t, L, m, k in bgm_events(TL, DUR):
+        x = tone(m, "nylon", .5); n = min(len(x), int((L + .05) * SR)); x = x[:n].copy(); r = min(n, int(.1 * SR)); x[-r:] *= np.linspace(1, 0, r); s0 = int(t * SR); g = .5 * .5 ** 1.3 * .55
+        st[s0:s0 + n, 0] += x * g * .707; st[s0:s0 + n, 1] += x * g * .707
     st = st[:int(DUR * SR)]; st = P.loud(st, -15.0)
     with wave.open(path, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(st, -1, 1) * 32767).astype(np.int16).tobytes())
     return path
@@ -320,6 +324,7 @@ def build():
         nx = next((x for x in TL[i + 1:] if x[4] == ch and x[2] == "play"), None); pv = next((x for x in reversed(TL[:i]) if x[4] == ch and x[2] == "play"), None)
         near = nx is not None and sum(1 for x in TL[i + 1:TL.index(nx)] if x[2] == "say") <= 1          # 次の実演の直前（残り1行まで）は、次の楽譜を先に見せる。それより前は、いま聞いた楽譜を残す
         ctx.append(nx if (near or pv is None) else pv)
+    global BGM; BGM = bgm_events(TL, DUR)
     return V, TL, DUR, NF, env, ctx
 def make_frame(fi, S):
     """12/3 持ち主「レベル●みたいなのいらない」「ずんだもん達がデカくなる時に画面がフラッシュしてストレス」→ 画面の組みは最後まで動かさない。
@@ -343,6 +348,10 @@ def make_frame(fi, S):
         if cx is not None:
             c = CLIPS[cx[3][1]]; done = cx[1] <= t; roll(img, c, c["dur"] - .01 if done else None, cx[3][2]); cards(img, c, None)
         if kind == "say" and inside: spk = it[0]
+    if not playing:                                                                          # 12/3「下の音階が死んでる」→ 話のあいだも、裏で鳴っている低音を光らせる
+        ev = next((e for e in BGM if e[0] <= t < e[0] + e[1]), None)
+        if ev is not None and cx is not None and len(CLIPS[cx[3][1]]["chords"]) >= 8: cards(img, {"chords": [(float(i), PROGC[i % 8]) for i in range(9)]}, float(ev[3] % 8))   # 和音の札も、いまの低音の所を光らせる
+        if ev is not None: active = [(ev[2], BASS_COL)]; put_text(img, "いまの低音　" + DOREMI[ev[2] % 12], SX0 + 4, SYB + 30, 22, BASS_COL, bold=False, anchor="l")
     staff(img, [a for a in active if a[1] != (236, 222, 170)][:6]); keyboard(img, active)
     ttl = next((x[3][1] for x in reversed(TL[:i + 1]) if x[2] == "ch"), ""); put_text(img, "カノン進行" + ("　｜　" + ttl if ttl else ""), X0 - 20, 46, 32, (170, 176, 200), anchor="l")
     for who_, x_ in (("z", 150), ("m", W - 150)):                                            # 2人：場所も大きさも変えない。話す側だけ口が動いて、少しだけ弾む
@@ -366,7 +375,7 @@ if __name__ == "__main__":
         secs = [float(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else [1.5, 8, 14, 40, 120, 250, 400, DUR - 60]
         for x in secs: Image.fromarray(make_frame(int(x * FPS), S)).save(f"{BD}/s_{x:06.1f}.jpg", quality=88)
         print("ok"); sys.exit()
-    wav = audio(TL, DUR, V, f"{BD}/a.wav"); out = "output/canontalk9.mp4"; os.makedirs("output", exist_ok=True)
+    wav = audio(TL, DUR, V, f"{BD}/a.wav"); out = "output/canontalk10.mp4"; os.makedirs("output", exist_ok=True)
     p = subprocess.Popen(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", wav, "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
     for fi in range(NF):
         p.stdin.write(make_frame(fi, S).tobytes())
