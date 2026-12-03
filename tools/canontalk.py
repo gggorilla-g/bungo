@@ -19,7 +19,7 @@ def fnt(s, bold=True):
     return _f[(s, bold)]
 SPK = {"z": dict(name="ずんだもん", style=3, col=(150, 226, 140)), "m": dict(name="四国めたん", style=2, col=(246, 150, 196))}
 SPEED = 1.14
-READ = {"A": "エー", "B": "ビー", "10分": "じゅっぷん", "2小節": "にしょうせつ", "1919年": "せんきゅうひゃくじゅうきゅうねん", "1968年": "せんきゅうひゃくろくじゅうはちねん", "300年": "さんびゃくねん", "下": "した", "上": "うえ", "頭": "あたま", "1周め": "いっしゅうめ", "2周め": "にしゅうめ", "3人": "さんにん", "足元": "あしもと", "8つ": "やっつ", "8枚": "はちまい", "1回": "いっかい", "1音": "いちおん", "3人め": "さんにんめ", "3曲": "さんきょく", "本家": "ほんけ", "元ネタ": "もとねた", "右上": "みぎうえ", "低い音": "ひくいおと", "1つ": "ひとつ", "3つ": "みっつ", "2つめ": "ふたつめ", "4つめ": "よっつめ", "和音": "わおん", "3曲同時": "さんきょくどうじ", "2小節": "にしょうせつ", "90年代": "きゅうじゅうねんだい", "型": "かた", "写した": "うつした", "縛りプレイ": "しばりぷれい", "定番": "ていばん", "並び": "ならび", "3人": "さんにん", "本人": "ほんにん", "手書き": "てがき", "大絶賛": "だいぜっさん"}
+READ = {"A": "エー", "B": "ビー", "10分": "じゅっぷん", "2小節": "にしょうせつ", "1919年": "せんきゅうひゃくじゅうきゅうねん", "1968年": "せんきゅうひゃくろくじゅうはちねん", "300年": "さんびゃくねん", "下": "した", "上": "うえ", "頭": "あたま", "1周め": "いっしゅうめ", "2周め": "にしゅうめ", "3人": "さんにん", "足元": "あしもと", "8つ": "やっつ", "8枚": "ハチマイ", "以上": "いじょう", "曲って": "キョクって", "何のために": "なんのために", "日本では": "ニホンでは", "1回": "いっかい", "1音": "いちおん", "3人め": "さんにんめ", "3曲": "さんきょく", "本家": "ほんけ", "元ネタ": "もとねた", "右上": "みぎうえ", "低い音": "ひくいおと", "1つ": "ひとつ", "3つ": "みっつ", "2つめ": "ふたつめ", "4つめ": "よっつめ", "和音": "わおん", "3曲同時": "さんきょくどうじ", "2小節": "にしょうせつ", "90年代": "きゅうじゅうねんだい", "型": "かた", "写した": "うつした", "縛りプレイ": "しばりぷれい", "定番": "ていばん", "並び": "ならび", "3人": "さんにん", "本人": "ほんにん", "手書き": "てがき", "大絶賛": "だいぜっさん"}
 
 # ---------- 台本（("ch", 章の題)／("z"|"m", せりふ)／("play", 実演の名前, 画面に出す説明)） ----------
 SCRIPT = [
@@ -124,6 +124,7 @@ def voices():
                 with VoiceModelFile.open(f"{A}/0.vvm") as m: syn.load_voice_model(m)
             r = it[1]
             for a, b in rd: r = r.replace(a, b)
+            if r == "は？": r = "ハ？"                                                        # 1文字の「は」は助詞の「ワ」と読まれる
             sid = SPK[it[0]]["style"]; q = syn.create_audio_query(r, sid); q.speed_scale = SPEED; q.pre_phoneme_length = .05; q.post_phoneme_length = .12
             w = wave.open(io.BytesIO(syn.synthesis(q, sid))); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
             x = resample_poly(x, SR, w.getframerate()).astype(np.float32); x *= .11 / (np.sqrt((x ** 2).mean()) + 1e-9); np.save(p, x)
@@ -159,6 +160,13 @@ def audio(TL, DUR, V, path):
                 x = tone(m, inst, vel); n = min(len(x), int((d + .25) * SR)); x = x[:n].copy(); r = min(n, int(.12 * SR)); x[-r:] *= np.linspace(1, 0, r); x *= np.exp(-np.arange(n) / (SR * (.9 if v in (0, 9) else .55)))
                 a = int((t0 + t) * SR); pan = {0: .5, 9: .5, 1: .36, 2: .64, 3: .42, 4: .58}.get(v, .5); g = .5 * vel ** 1.3
                 st[a:a + n, 0] += x * g * math.cos(pan * math.pi / 2); st[a:a + n, 1] += x * g * math.sin(pan * math.pi / 2)
+    # 12/3 持ち主「BGMもないし。裏でカノン進行の低音鳴らしといて」→ 実演以外のあいだ、低音の8つ（ド ソ ラ ミ ファ ド ファ ソ）を 1.2 秒ずつ、ずっと鳴らす
+    BASSC = [48, 43, 45, 40, 41, 36, 41, 43]; CB = 1.2; plays = [(t0 - .35, t1 + .4) for t0, t1, kind, it, ch in TL if kind == "play"]
+    for k in range(int(DUR / CB)):
+        t = k * CB
+        if any(a < t + CB and t < b for a, b in plays) or t > DUR - 2: continue
+        x = tone(BASSC[k % 8], "nylon", .5); n = min(len(x), int(CB * 1.05 * SR)); x = x[:n].copy(); r = int(.08 * SR); x[-r:] *= np.linspace(1, 0, r); a = int(t * SR); g = .5 * .5 ** 1.3 * .55
+        st[a:a + n, 0] += x * g * .707; st[a:a + n, 1] += x * g * .707
     st = st[:int(DUR * SR)]; st = P.loud(st, -15.0)
     with wave.open(path, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(st, -1, 1) * 32767).astype(np.int16).tobytes())
     return path
@@ -354,7 +362,7 @@ if __name__ == "__main__":
         secs = [float(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else [1.5, 8, 14, 40, 120, 250, 400, DUR - 60]
         for x in secs: Image.fromarray(make_frame(int(x * FPS), S)).save(f"{BD}/s_{x:06.1f}.jpg", quality=88)
         print("ok"); sys.exit()
-    wav = audio(TL, DUR, V, f"{BD}/a.wav"); out = "output/canontalk8.mp4"; os.makedirs("output", exist_ok=True)
+    wav = audio(TL, DUR, V, f"{BD}/a.wav"); out = "output/canontalk9.mp4"; os.makedirs("output", exist_ok=True)
     p = subprocess.Popen(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", wav, "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
     for fi in range(NF):
         p.stdin.write(make_frame(fi, S).tobytes())
