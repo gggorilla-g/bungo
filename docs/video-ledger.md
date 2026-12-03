@@ -945,3 +945,4 @@
 - 2026-12-03 MIW trisplit1_en OUZNQk2bHTM（trend の流れ。12/03 18:00 JST に公開予約、見本は 2026-12-01 に送付）
 - 2026-12-02 20時台（元のチャット）：pendcanon1_en → KAIDAN idRSYd_QmGU（12/03 12:00 JST 公開予約）。【事故】tools/up.sh が実行を見つけられず「失敗」と出たのに、実際は上がっていた。確かめずに2回やり直したため、同じ動画が MucmcbXsSQ8・85gBtN9WslQ にも上がっている（どちらも 12/03 12:00 の予約）。この2本は公開前に非公開へ（持ち主に確認中）。
 - 2026-12-02 20時台（元のチャット）：重複して上がった pendcanon1_en の2本（MucmcbXsSQ8・85gBtN9WslQ）を、持ち主の OK（「かえていい」）で Studio から非公開にした（公開予約を外した。削除はしていない）。残したのは idRSYd_QmGU（12/03 12:00 公開予約のまま、と確認）。
+- 2026-12-03 このチャット：長尺 canontalk1_ja → e35pEBXp_jc（妄想科学、8.9分、12/3 21:00 公開予約、サムネ nazo/manual/long/canontalk1_thumb.jpg）。持ち主 12/3「長尺アップするか」。作り方：tools/canontalk.py all（立ち絵は assets/enc/parts と parts_metan が要る。作業場にだけ置いてある）
