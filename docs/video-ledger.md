@@ -947,3 +947,4 @@
 - 2026-12-02 20時台（元のチャット）：重複して上がった pendcanon1_en の2本（MucmcbXsSQ8・85gBtN9WslQ）を、持ち主の OK（「かえていい」）で Studio から非公開にした（公開予約を外した。削除はしていない）。残したのは idRSYd_QmGU（12/03 12:00 公開予約のまま、と確認）。
 - 2026-12-03 このチャット：長尺 canontalk1_ja → e35pEBXp_jc（妄想科学、8.9分、12/3 21:00 公開予約、サムネ nazo/manual/long/canontalk1_thumb.jpg）。持ち主 12/3「長尺アップするか」。作り方：tools/canontalk.py all（立ち絵は assets/enc/parts と parts_metan が要る。作業場にだけ置いてある）
 - 2026-12-03 canontalk1_ja e35pEBXp_jc：持ち主が読みの誤り（「曲って」を「まがって」など）と BGM なしを指摘。21:00 すぎに確認した時点で Studio は非公開。読みを全行かなで出して直し（曲って・以上・何のため・8枚・は？・日本）、話のあいだにカノン進行の低音を足した版 canontalk9 を作成。上げ直しは持ち主の OK 待ち
+- 2026-12-04 このチャット：長尺 canontalk2_ja → s_kl_oJ5l1Y（妄想科学、9.0分、12/4 18:00 公開予約、サムネ nazo/manual/long/canontalk1_thumb.jpg「カノン進行って何？」）。中身は canontalk11（読み直し・低音・冒頭のゴッドファーザー）。持ち主 12/4「アップしていいよ」。前の版 e35pEBXp_jc は非公開のまま
