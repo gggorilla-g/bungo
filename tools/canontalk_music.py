@@ -85,7 +85,7 @@ def clips(CH=1.2):
             n += line(L, CF * 8 / len(L), cy * 8 * CF, v, inst=inst, vel=vel * (.85 if len(L) > 8 else 1))
     te = NCY * 8 * CF
     for j, m in enumerate((38, 50, 62, 66, 69, 74)): n.append((te + j * .06, m, 3.2, 0 if j < 2 else 9, "nylon", .55))
-    cs.append((te, "D")); mk("canon_full", n, cs, te + 4.0)
+    cs.append((te, "D")); mk("canon_full", n, cs, te + 2.2)
     # ---- 第2版（レベル1〜10）で足した実演 ----
     p, cs = pad(PROG, CH, bass=BASS, vel=0); mk("bass1", [x for x in p if x[3] == 0], cs, 8 * CH + .6)
     p, cs = pad(PROG, CH, bass=BASS, vel=.3); mk("bad_mel", p + line([75, 70, 72, 68, 77, 63, 80, 70], CH, 0, 2), cs, 8 * CH + .6)       # わざと和音の外の音だけ
@@ -97,12 +97,12 @@ def clips(CH=1.2):
     mk("jazzy", n + line(L1, CJ, 0, 1, inst="vibes", vel=.6), cs, 8 * CJ + 1.0)
     HK = 1.0; p1, c1 = pad(PROG, HK, bass=BASS, vel=.18); mk("hook", p1 + line(L3, HK / 2, 0, 1) + line(L1, HK, 0, 2, inst="vibes", vel=.5) + line(L4, HK / 4, 0, 3, inst="nylon", vel=.5), c1, 8 * HK + .5)
     # ---- 第3版：和音を知らない人向けの入口 ----
-    mk("note1", [(0.2, 62, 2.2, 1, "marimba_s", .7)], [(0.0, "D")], 2.8)
-    mk("stack", [(0.2, 62, 1.0, 1, "marimba_s", .66), (1.5, 62, 1.0, 1, "marimba_s", .6), (1.5, 66, 1.0, 2, "marimba_s", .6), (2.8, 62, 2.4, 1, "marimba_s", .6), (2.8, 66, 2.4, 2, "marimba_s", .6), (2.8, 69, 2.4, 3, "marimba_s", .6)], [(0.0, "D")], 5.6)
+    mk("note1", [(0.2, 62, 1.5, 1, "marimba_s", .7)], [(0.0, "D")], 1.8)
+    mk("stack", [(0.2, 62, .9, 1, "marimba_s", .66), (1.2, 62, .9, 1, "marimba_s", .6), (1.2, 66, .9, 2, "marimba_s", .6), (2.2, 62, 1.6, 1, "marimba_s", .6), (2.2, 66, 1.6, 2, "marimba_s", .6), (2.2, 69, 1.6, 3, "marimba_s", .6)], [(0.0, "D")], 4.0)
     n = []
-    for k, (c, t) in enumerate((("D", .2), ("Bm", 2.6), ("D", 5.0), ("Bm", 7.4))):
-        for j, m in enumerate(TRI[c]): n.append((t + j * .04, m, 2.0, j + 1, "marimba_s", .6))
-    mk("bright_dark", n, [(.2, "D"), (2.6, "Bm"), (5.0, "D"), (7.4, "Bm")], 9.8)
+    for k, (c, t) in enumerate((("D", .2), ("Bm", 1.8), ("D", 3.4), ("Bm", 5.0))):
+        for j, m in enumerate(TRI[c]): n.append((t + j * .04, m, 1.4, j + 1, "marimba_s", .6))
+    mk("bright_dark", n, [(.2, "D"), (1.8, "Bm"), (3.4, "D"), (5.0, "Bm")], 6.6)
     return C
 
 def clash(C):
