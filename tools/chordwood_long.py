@@ -64,14 +64,21 @@ if __name__ == "__main__":
         for ci, k in ((0, 2), (3, 150)):
             L = label(ci); a = L[..., 3:] / 255; Image.fromarray((B[k] * (1 - a) + L[..., :3] * a).astype(np.uint8)).save(f"{BD}/s_{ci}_{k}.jpg", quality=90)
         print("ok"); sys.exit()
-    lst = []; aud = []
+    lst = []; w = wave.open(f"{BD}/a.wav", "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); n = 0      # 音は1周ずつ書き足す（1時間ぶんを一度に持つと作業場の記憶が足りない）
     for ci in range(len(INST)):
         clip = f"{BD}/v{ci}.mp4"; L = label(ci); a = L[..., 3:] / 255
-        ff = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "slow", "-crf", "21", "-pix_fmt", "yuv420p", "-g", str(NFC), "-bf", "0", "-video_track_timescale", "15360", clip], stdin=subprocess.PIPE)
-        for k in range(NFC): ff.stdin.write((B[k] * (1 - a) + L[..., :3] * a).astype(np.uint8).tobytes())
-        ff.stdin.close(); ff.wait(); lst += [f"file '{os.path.abspath(clip)}'"] * REP; aud.append(np.tile(cycle_audio(ci), (REP, 1))); print(INST[ci][0], round(os.path.getsize(clip) / 1e6, 1), "MB／1周", flush=True)
-    A = np.concatenate(aud); n = len(A); f = int(SR * 2.5); A[:f] *= np.linspace(0, 1, f)[:, None] ** .5; A[-int(SR * 6):] *= np.linspace(1, 0, int(SR * 6))[:, None]
-    w = wave.open(f"{BD}/a.wav", "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(A, -1, 1) * 32767).astype(np.int16).tobytes()); w.close()
+        if not os.path.exists(clip):
+            ff = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "slow", "-crf", "21", "-pix_fmt", "yuv420p", "-g", str(NFC), "-bf", "0", "-video_track_timescale", "15360", clip + ".tmp.mp4"], stdin=subprocess.PIPE)
+            for k in range(NFC): ff.stdin.write((B[k] * (1 - a) + L[..., :3] * a).astype(np.uint8).tobytes())
+            ff.stdin.close(); ff.wait(); os.replace(clip + ".tmp.mp4", clip)
+        lst += [f"file '{os.path.abspath(clip)}'"] * REP; c = cycle_audio(ci)
+        for r in range(REP):
+            x = c.copy()
+            if ci == 0 and r == 0: f = int(SR * 2.5); x[:f] *= (np.linspace(0, 1, f)[:, None] ** .5).astype(np.float32)
+            if ci == len(INST) - 1 and r == REP - 1: f = int(SR * 6); x[-f:] *= np.linspace(1, 0, f)[:, None].astype(np.float32)
+            w.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes()); n += len(x)
+        print(INST[ci][0], round(os.path.getsize(clip) / 1e6, 1), "MB／1周", flush=True)
+    w.close()
     open(f"{BD}/list.txt", "w").write("\n".join(lst) + "\n"); out = "output/chordwood_long1.mp4"
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{BD}/list.txt", "-i", f"{BD}/a.wav", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out], check=True)
     print(out, round(n / SR / 60, 1), "分", round(os.path.getsize(out) / 1e6), "MB"); print("章：", " ／ ".join(f"{int(ci * REP * CYC // 60)}:{int(ci * REP * CYC % 60):02d} {INST[ci][0]}" for ci in range(len(INST))))
