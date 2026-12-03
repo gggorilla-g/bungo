@@ -1,0 +1,17 @@
+{
+ "thumb": "nazo/manual/long/canontalk1_thumb.jpg",
+ "thumb_error": "",
+ "id": "s_kl_oJ5l1Y",
+ "url": "https://youtube.com/watch?v=s_kl_oJ5l1Y",
+ "requested_publishAt": "2026-12-04T09:00:00Z",
+ "returned_status": {
+  "uploadStatus": "uploaded",
+  "privacyStatus": "private",
+  "publishAt": "2026-12-04T09:00:00Z",
+  "license": "youtube",
+  "embeddable": true,
+  "publicStatsViewable": true,
+  "selfDeclaredMadeForKids": false,
+  "containsSyntheticMedia": false
+ }
+}
