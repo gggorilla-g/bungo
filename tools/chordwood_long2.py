@@ -74,13 +74,15 @@ if __name__ == "__main__":
             ff.stdin.close(); ff.wait(); os.replace(clip + ".tmp.mp4", clip)
         lst += [f"file '{os.path.abspath(clip)}'"] * NSEC
         mel = melody(si); N = int(NSEC * CYC * SR); x = np.tile(ball, (NSEC, 1))[:N] * .62
-        mel = P.loud(mel.astype(np.float64), -19.0).astype(np.float32); x += mel[:N]
+        mel = P.loud(mel.astype(np.float64), -19.0).astype(np.float32); kk = 1.0
+        while kk > .4 and float(np.abs(x + mel[:N] * kk).max()) > .92: kk *= .93                     # 音割れしないよう、旋律だけ少し下げる（マリンバは粒が強い）
+        mel *= kk; x += mel[:N]
         if tail is not None: k = min(len(tail), N); x[:k] += tail[:k]                         # 前の区切りの響きの残り
         tail = mel[N:].copy()
         if si == 0: f = int(SR * 2.5); x[:f] *= (np.linspace(0, 1, f, dtype=np.float32)[:, None]) ** .5
         if si == len(SECS) - 1: f = int(SR * 6); x[-f:] *= np.linspace(1, 0, f, dtype=np.float32)[:, None]
         w.writeframes((np.clip(x * 1.0, -1, 1) * 32767).astype(np.int16).tobytes()); total += N
-        print(SECS[si][0], "ok", round(float(np.abs(x).max()), 2), flush=True)
+        print(SECS[si][0], "ok", round(float(np.abs(x).max()), 2), "旋律の倍率", round(kk, 2), flush=True)
     w.close(); open(f"{BD}/list2.txt", "w").write("\n".join(lst) + "\n"); out = "output/chordwood_long2.mp4"
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{BD}/list2.txt", "-i", f"{BD}/a2.wav", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out], check=True)
     print(out, round(total / SR / 60, 1), "分", round(os.path.getsize(out) / 1e6), "MB"); print("章：", " ／ ".join(f"{int(si * NSEC * CYC // 60)}:{int(si * NSEC * CYC % 60):02d} {SECS[si][0]}" for si in range(len(SECS))))
