@@ -24,10 +24,12 @@ READ = {"A": "エー", "B": "ビー", "10分": "じゅっぷん", "2小節": "�
 # ---------- 台本（("ch", 章の題)／("z"|"m", せりふ)／("play", 実演の名前, 画面に出す説明)） ----------
 SCRIPT = [
  # 第3版（持ち主 12/2）：「和音とはなんぞやって人が見る」→ 音1つから始める。「これ、和音は8つだけ、みたいな文章はいらない」→ 実演の上の字は、鳴っている物の名前だけ
- ("play", "hook", None),
+ # 12/3「会話から入った方がいいのでは」→ 曲を先に鳴らさず、2人の話から入って、話の答えとして曲を鳴らす
  # 12/3 持ち主「最初はコードとかカノンとか、事前情報を掛け合いで」「何が発明なのか、どういう扱いなのか」「カノンやパッヘルベルまわりのフリー画像があれば載せる」
  ("ch", "まず、何の話？"),
- ("m", "これ、聞いたことある。卒業式のやつ？"), ("z", "パッヘルベルのカノンなのだ。300年以上前の、ドイツの曲。"),
+ ("z", "めたん、卒業式で泣いたことあるのだ？"), ("m", "ない。……あの曲が流れるまでは。", "おこ"), ("z", "あの曲って、これなのだ？", "指差し"),
+ ("play", "hook", None),
+ ("m", "それ！ なんで泣けるの、これ。", "驚き"), ("z", "パッヘルベルのカノンなのだ。300年以上前の、ドイツの曲。"),
  ("img", "signature", "ヨハン・パッヘルベル（1653〜1706）のサイン", "Wikimedia Commons／パブリックドメイン"),
  ("m", "パッヘルベル。名前しか知らない。"), ("z", "教会のオルガン弾きなのだ。これが本人のサイン。"),
  ("img", "manuscript", "いちばん古い楽譜（1838〜42年ごろの写し）", "ベルリン州立図書館 Mus.ms. 16481/8／パブリックドメイン"),
@@ -352,7 +354,7 @@ if __name__ == "__main__":
         secs = [float(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else [1.5, 8, 14, 40, 120, 250, 400, DUR - 60]
         for x in secs: Image.fromarray(make_frame(int(x * FPS), S)).save(f"{BD}/s_{x:06.1f}.jpg", quality=88)
         print("ok"); sys.exit()
-    wav = audio(TL, DUR, V, f"{BD}/a.wav"); out = "output/canontalk6.mp4"; os.makedirs("output", exist_ok=True)
+    wav = audio(TL, DUR, V, f"{BD}/a.wav"); out = "output/canontalk7.mp4"; os.makedirs("output", exist_ok=True)
     p = subprocess.Popen(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", wav, "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
     for fi in range(NF):
         p.stdin.write(make_frame(fi, S).tobytes())
