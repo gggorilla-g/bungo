@@ -1,0 +1,120 @@
+# thumb_moso_shibui.py — 妄想科学の長尺サムネを、カノン進行の長尺と同じ渋いテイストにそろえる（持ち主 12/5「妄想の全サムネをこのテイストにして」→「長尺」）
+#   共通：暗い木の地、明朝（Noto Serif CJK JP）の生成りの大きい字＋淡い金の小さい字、主役は額か、つや消しの物。キャラなし。右下（再生時間）はあける
+#   写真は NASA のパブリックドメイン（assets/planets/meta.json）。ほかは自分で描いた線と面
+#   python3 tools/thumb_moso_shibui.py  → build_thumb/moso_shibui_<名前>.jpg と見本 sheet
+import math, os, sys
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageEnhance
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import thumb_canontalk2_shibui as S
+
+W, H, OUT = S.W, S.H, S.OUT
+CREAM, GOLD, DIM = S.CREAM, (225, 196, 140), S.DIM
+FB = lambda s: S.F(S.SERIF, s, S.SI)
+FM = lambda s: S.F(S.SERIF_M, s, S.SMI)
+LINE = (196, 176, 146)
+
+
+def disc(name, d):
+    """惑星の写真から丸い所だけを切り出し、少し落ち着いた色にして直径 d の丸にする"""
+    im = Image.open(f"assets/planets/{name}.jpg").convert("RGB"); a = np.asarray(im).astype(np.float32).mean(2)
+    ys, xs = np.where(a > 28); x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max(); s = max(x1 - x0, y1 - y0)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2; im = im.crop((int(cx - s / 2), int(cy - s / 2), int(cx + s / 2), int(cy + s / 2))).resize((d, d), Image.LANCZOS)
+    im = ImageEnhance.Color(im).enhance(.75); im = ImageEnhance.Brightness(im).enhance(.92)
+    m = Image.new("L", (d * 4, d * 4), 0); ImageDraw.Draw(m).ellipse([2, 2, d * 4 - 3, d * 4 - 3], fill=255); m = m.resize((d, d), Image.LANCZOS)
+    return im, m
+
+
+def put_disc(img, name, cx, cy, d):
+    im, m = disc(name, d); sh = Image.new("RGBA", (d + 60, d + 60), (0, 0, 0, 0)); ImageDraw.Draw(sh).ellipse([30, 38, d + 30, d + 38], fill=(0, 0, 0, 140))
+    sh = sh.filter(ImageFilter.GaussianBlur(12)); img.paste(sh, (int(cx - d / 2 - 30), int(cy - d / 2 - 30)), sh); img.paste(im, (int(cx - d / 2), int(cy - d / 2)), m)
+
+
+def title(d, big, small, y_big, y_small, big_size=128, small_size=60):
+    S.spaced(d, (W / 2, y_big), big, FB(big_size), CREAM, 10, "ms")
+    if small: S.spaced(d, (W / 2, y_small), small, FM(small_size), GOLD, 8, "ms")
+
+
+def tag(d, s):
+    S.spaced(d, (W / 2, 62), s, FM(28), DIM, 6, "ms")
+
+
+def solar():
+    img = S.ground(); d = ImageDraw.Draw(img)
+    title(d, "7惑星に移住", "してみた", 196, 290)
+    items = [("mercury", 60), ("venus_hi", 86), ("mars", 70), ("jupiter_hi", 176), ("saturn", 270), ("uranus", 108), ("neptune", 104)]
+    x = (W - (sum(w for _, w in items) + 36 * 6)) / 2
+    for n, w in items:
+        cx = x + w / 2
+        if n == "saturn":
+            sat = Image.open("assets/planets/saturn.jpg").convert("RGB"); sat = ImageEnhance.Color(sat).enhance(.75); h = int(w * sat.height / sat.width); sat = sat.resize((w, h), Image.LANCZOS)
+            a_ = np.asarray(sat).astype(np.float32).mean(2); m = Image.fromarray(np.clip((a_ - 14) * 6, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.6))
+            img.paste(sat, (int(cx - w / 2), int(520 - h / 2)), m)
+        else:
+            put_disc(img, n, cx, 520, w)
+        x += w + 36
+    return img
+
+
+def jidai():
+    img = S.ground(); d = ImageDraw.Draw(img)
+    title(d, "7つの時代に移住", "してみた", 196, 290, 116)
+    x0, y0, w, h = 200, 350, 880, 290
+    fr = Image.new("RGB", (w + 28, h + 28), (30, 22, 17)); ImageDraw.Draw(fr).rectangle([3, 3, w + 24, h + 24], outline=(120, 96, 66), width=2)
+    S.shadow_paste(img, fr, x0 - 14, y0 - 14); d = ImageDraw.Draw(img)
+    cols = [(96, 78, 60), (118, 92, 66), (84, 74, 62), (132, 104, 72), (104, 86, 68), (92, 82, 70), (122, 100, 76)]
+    labs = ["5億年前", "3億年前", "2億年前", "6600万年前", "1万年前", "いま", "2億5000万年後"]
+    rng = np.random.default_rng(3); yy = y0
+    for i, (c, lb) in enumerate(zip(cols, labs)):
+        hh = h / 7; pts = [(x0, yy)]
+        top = [(x0 + k * w / 20, yy + rng.normal(0, 3)) for k in range(21)]; bot = [(x0 + k * w / 20, yy + hh + rng.normal(0, 3)) for k in range(20, -1, -1)]
+        d.polygon(top + bot, fill=c); d.line(top, fill=(60, 46, 36), width=2)
+        S.spaced(d, (x0 + 22, yy + hh / 2), lb, FM(22), (236, 222, 196), 2, "lm"); yy += hh
+    return img
+
+
+def laws():
+    img = S.ground(); d = ImageDraw.Draw(img)
+    title(d, "そろう法則", "7つ", 196, 290)
+    bar_y, n = 360, 15; d.line([(250, bar_y), (1030, bar_y)], fill=LINE, width=3)
+    for i in range(n):
+        x = 290 + i * (700 / (n - 1)); L = 150 + 12 * i; ang = .32 * math.sin(i * .42)
+        bx, by = x + L * math.sin(ang), bar_y + L * math.cos(ang)
+        d.line([(x, bar_y), (bx, by)], fill=(150, 134, 110), width=2); r = 13
+        d.ellipse([bx - r, by - r, bx + r, by + r], fill=(222, 186, 120) if i % 5 == 0 else (206, 190, 160), outline=(90, 70, 50), width=2)
+    return img
+
+
+def merge():
+    img = S.ground(); d = ImageDraw.Draw(img)
+    tag(d, "睡眠用・作業用　30分"); title(d, "星が合体して", "太陽になるまで", 200, 296, 116, 62)
+    seq = [("mercury", 40), ("mars", 52), ("venus_hi", 64), ("neptune", 82), ("jupiter_hi", 116)]
+    x = 120
+    for i, (n, dd) in enumerate(seq):
+        put_disc(img, n, x, 520, dd); x += dd / 2 + 50 + (seq[i + 1][1] / 2 if i + 1 < len(seq) else 0)
+        if i + 1 < len(seq): d = ImageDraw.Draw(img); S.spaced(d, (x - (seq[i + 1][1] / 2) - 25, 520), "+", FM(30), DIM, 0, "mm")
+    d = ImageDraw.Draw(img); S.spaced(d, (x - 6, 520), "→", FM(40), GOLD, 0, "mm")
+    sx, sr = x + 120, 110; sun = Image.new("RGBA", (sr * 2 + 80, sr * 2 + 80), (0, 0, 0, 0)); sd = ImageDraw.Draw(sun)
+    for k in range(30, 0, -1): sd.ellipse([40 + sr - sr * k / 30, 40 + sr - sr * k / 30, 40 + sr + sr * k / 30, 40 + sr + sr * k / 30], fill=(int(200 + 30 * (1 - k / 30)), int(132 + 60 * (1 - k / 30)), int(60 + 50 * (1 - k / 30)), 255))
+    img.paste(sun, (int(sx - sr - 40), int(520 - sr - 40)), sun)
+    return img
+
+
+def obs():
+    img = S.ground(); d = ImageDraw.Draw(img)
+    tag(d, "睡眠用・ささやき"); title(d, "今夜の観測", "第1夜", 200, 294)
+    sat = Image.open("assets/planets/saturn.jpg").convert("RGB"); w, h = 700, 300
+    sat = sat.crop((0, int(sat.height * .06), sat.width, int(sat.height * .94))).resize((w, h), Image.LANCZOS)
+    sat = ImageEnhance.Color(sat).enhance(.7); sat = ImageEnhance.Brightness(sat).enhance(.95)
+    fr = Image.new("RGB", (w + 28, h + 28), (30, 22, 17)); ImageDraw.Draw(fr).rectangle([3, 3, w + 24, h + 24], outline=(120, 96, 66), width=2); fr.paste(sat, (14, 14))
+    S.shadow_paste(img, fr, (W - fr.width) // 2, 352)
+    return img
+
+
+if __name__ == "__main__":
+    ims = {"solar": solar(), "jidai": jidai(), "laws": laws(), "merge": merge(), "obs": obs()}
+    for k, im in ims.items(): im.save(f"{OUT}/moso_shibui_{k}.jpg", quality=92)
+    sheet = Image.new("RGB", (W + 380, (H // 2 + 10) * len(ims)), (20, 20, 20))
+    for i, (k, im) in enumerate(ims.items()):
+        sheet.paste(im.resize((W // 2, H // 2), Image.LANCZOS), (0, i * (H // 2 + 10))); sheet.paste(im.resize((360, 203), Image.LANCZOS), (W // 2 + 20, i * (H // 2 + 10)))
+    sheet.save(f"{OUT}/moso_shibui_sheet.jpg", quality=86); print("ok")
