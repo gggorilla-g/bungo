@@ -76,9 +76,12 @@ SPH = [sphere(c) for c in COLS]; BLK = sphere((40, 40, 46), dark=True)
 GL_M, GL_B = T.glow(18), T.glow(52)
 def put_glowball(buf, col, x, y, r, gain=1.0):
     """光る玉（楽譜の型と同じ作り：色の光の輪 ＋ 明るい玉 ＋ 白い芯）。持ち主 12/1「発光玉で」"""
-    T.add_glow(buf, GL_B, x, y, col, .5 * gain); T.add_glow(buf, GL_M, x, y, col, .85 * gain)
-    cv2.circle(buf, (int(x * 16), int(y * 16)), int(r * 16), tuple(min(1, v_ / 255 * .45 + .6) for v_ in col), -1, cv2.LINE_AA, 4)
-    cv2.circle(buf, (int((x - r * .2) * 16), int((y - r * .2) * 16)), int(r * .55 * 16), (1, 1, .97), -1, cv2.LINE_AA, 4)
+    #   12/4 持ち主「玉が同化しすぎかも」→ 白い鍵盤の上で白っぽい玉が溶けていた。玉は色をそのまま濃く出し、縁を暗く、下に影を落とす。光の輪と白い芯は小さく
+    cv2.ellipse(buf, (int(x * 16), int((y + r * .95) * 16)), (int(r * 1.05 * 16), int(r * .32 * 16)), 0, 0, 360, (.08, .05, .04), -1, cv2.LINE_AA, 4)
+    T.add_glow(buf, GL_B, x, y, col, .22 * gain); T.add_glow(buf, GL_M, x, y, col, .4 * gain)
+    cv2.circle(buf, (int(x * 16), int(y * 16)), int((r + 2.5) * 16), tuple(v_ / 255 * .35 for v_ in col), -1, cv2.LINE_AA, 4)
+    cv2.circle(buf, (int(x * 16), int(y * 16)), int(r * 16), tuple(min(1, v_ / 255 * 1.05) for v_ in col), -1, cv2.LINE_AA, 4)
+    cv2.circle(buf, (int((x - r * .3) * 16), int((y - r * .3) * 16)), int(r * .28 * 16), (1, 1, .97), -1, cv2.LINE_AA, 4)
 def put_sphere(buf, pm, x, y, r):
     k = max(3, int(round(r * 2))); im = cv2.resize(pm, (k, k), interpolation=cv2.INTER_AREA); T._over(buf, im, int(round(x - k / 2)), int(round(y - k / 2)))
 _tone = np.random.default_rng(9).uniform(.93, 1.04, (400, NC))
