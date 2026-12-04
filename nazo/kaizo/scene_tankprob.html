@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:"JumpSans";font-weight:400;src:url(fonts_jp/NotoSansCJKjp-Regular.woff2) format("woff2")}
+@font-face{font-family:"JumpSans";font-weight:700;src:url(fonts_jp/NotoSansCJKjp-Bold.woff2) format("woff2")}
+html,body{margin:0;background:#000}
+#c{display:block;width:540px;height:960px}
+</style></head>
+<body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// ドイツ戦車問題（雑学）：部品の通し番号から、敵の戦車の数を当てる。資料室のような暗い紙、細い線、刻印の数字。拍は72
+const getJ=u=>{const x=new XMLHttpRequest();x.open('GET',u,false);x.send();if(x.status!==200)throw new Error('読めない: '+u);return JSON.parse(x.responseText)};
+const ID=(new URLSearchParams(location.search).get('spec')||'ui_tankprob_ja').replace(/^.*\//,'').replace(/\.json$/,'');
+const SPEC=getJ('specs/'+ID+'.json'),TL=getJ('specs/'+ID+'_timeline.json');
+const W=540,H=960,DUR=TL.total,LAB=SPEC.labels||{},BEAT=60/(LAB.bpm||72);
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),lerp=(a,b,k)=>a+(b-a)*k,sstep=(a,b,x)=>{const k=clamp((x-a)/(b-a),0,1);return k*k*(3-2*k)};
+const LINES=SPEC.lines.map((l,i)=>Object.assign({},l,TL.beats[i]));
+const L_=fx=>LINES.find(l=>l.fx===fx);
+const T0=(fx,a)=>{const l=L_(fx);return l?l.t0+(a||0)*l.voice:1e9};
+const lineAt=t=>LINES.filter(l=>l.t0<=t+.001).pop()||LINES[0];
+const pulse=t=>Math.exp(-((t%BEAT)/BEAT)*5);
+const cv=document.getElementById('c'),g=cv.getContext('2d'),D=2;
+const BG='#0b0e0c',INK='#e9e5d8',DIM='#7d8777',AMB='#d8b26a',RED='#b45a46',LINE='rgba(233,229,216,.55)';
+const MONO='ui-monospace,Menlo,"DejaVu Sans Mono",monospace';
+function txt(s,x,y,o){o=o||{};g.save();g.globalAlpha=(o.a==null?1:o.a);g.font=`${o.w||400} ${o.s||16}px ${o.mono?MONO:'JumpSans'}`;g.textAlign=o.al||'center';g.textBaseline='alphabetic';
+  try{g.letterSpacing=(o.ls==null?2:o.ls)+'px'}catch(e){}
+  if(o.st!==0){g.lineJoin='round';g.lineWidth=o.st||Math.max(3,(o.s||16)*.16);g.strokeStyle=BG;g.strokeText(s,x,y)}
+  g.fillStyle=o.c||INK;g.fillText(s,x,y);g.restore()}
+
+// ---- 戦車の横顔（どの国の型でもない、単純な形）。中心 (x,y)、幅 100*s
+function tank(x,y,s,a,col,lit){if(a<=0)return;g.save();g.translate(x,y);g.scale(s,s);g.globalAlpha=a;g.strokeStyle=col||LINE;g.lineWidth=1.3/s;g.lineJoin='round';
+  g.fillStyle=lit?'rgba(216,178,106,.12)':'rgba(233,229,216,.035)';
+  g.beginPath();g.moveTo(-46,4);g.lineTo(46,4);g.quadraticCurveTo(52,10,46,17);g.lineTo(-46,17);g.quadraticCurveTo(-52,10,-46,4);g.closePath();g.fill();g.stroke();   // 履帯
+  for(let i=0;i<6;i++){g.beginPath();g.arc(-35+i*14,10.5,4.6,0,7);g.stroke()}
+  g.beginPath();g.moveTo(-44,4);g.lineTo(-38,-6);g.lineTo(40,-6);g.lineTo(47,4);g.closePath();g.fill();g.stroke();                                                  // 車体
+  g.beginPath();g.moveTo(-22,-6);g.lineTo(-18,-19);g.lineTo(14,-19);g.lineTo(20,-6);g.closePath();g.fill();g.stroke();                                              // 砲塔
+  g.beginPath();g.moveTo(16,-14);g.lineTo(58,-14);g.lineTo(58,-11);g.lineTo(18,-11);g.stroke();                                                                     // 砲身
+  g.restore()}
+// 刻印の板（番号）
+function plate(x,y,s,num,a,hi){if(a<=0)return;g.save();g.translate(x,y);g.scale(s,s);g.globalAlpha=a;
+  g.fillStyle=hi?'rgba(216,178,106,.16)':'rgba(233,229,216,.06)';g.strokeStyle=hi?AMB:'rgba(233,229,216,.6)';g.lineWidth=1.2/s;
+  g.beginPath();g.roundRect(-34,-17,68,34,4);g.fill();g.stroke();
+  g.fillStyle=hi?AMB:'rgba(233,229,216,.5)';for(const [px,py] of [[-28,-11],[28,-11],[-28,11],[28,11]]){g.beginPath();g.arc(px,py,1.6,0,7);g.fill()}
+  g.font=`700 19px ${MONO}`;g.textAlign='center';g.textBaseline='middle';try{g.letterSpacing='1px'}catch(e){}
+  g.fillStyle=hi?'#f0d9a6':INK;g.fillText(String(num),0,1.5);g.restore()}
+
+// ---- 背景：暗い紙、方眼、うっすら汚れ
+const paper=document.createElement('canvas');paper.width=W*D;paper.height=H*D;{const p=paper.getContext('2d');p.scale(D,D);p.fillStyle=BG;p.fillRect(0,0,W,H);
+  let s=11;const r=()=>{s=(s*16807)%2147483647;return s/2147483647};
+  for(let i=0;i<60;i++){const x=r()*W,y=r()*H,rad=40+r()*160;const gr=p.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,`rgba(${r()<.5?'120,130,105':'40,48,38'},${.05+r()*.05})`);gr.addColorStop(1,'rgba(0,0,0,0)');p.fillStyle=gr;p.fillRect(x-rad,y-rad,rad*2,rad*2)}
+  p.strokeStyle='rgba(180,195,165,.055)';p.lineWidth=1;for(let x=0;x<=W;x+=27){p.beginPath();p.moveTo(x+.5,0);p.lineTo(x+.5,H);p.stroke()}for(let y=0;y<=H;y+=27){p.beginPath();p.moveTo(0,y+.5);p.lineTo(W,y+.5);p.stroke()}
+  for(let i=0;i<9000;i++){p.fillStyle=`rgba(${r()<.5?255:0},${r()<.5?255:0},${r()<.5?240:0},${r()*.035})`;p.fillRect(r()*W,r()*H,1,1)}
+  const vg=p.createRadialGradient(W/2,H*.45,H*.25,W/2,H*.45,H*.75);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.55)');p.fillStyle=vg;p.fillRect(0,0,W,H)}
+
+// ---- はじめと終わりの野原：戦車がならび、それぞれに番号。ここへ戻ってループする
+const LANES=[0,1,2,3,4,5].map(r=>({y:180+r*96,v:22+((r*7)%5)*5,sp:150+((r*3)%4)*14,off:r*53}));
+const md=(a,b)=>((a%b)+b)%b;
+function field(tt,a){if(a<=0)return;const hb=Math.floor(md(tt,BEAT*40)/BEAT);let idx=0;
+  LANES.forEach((L,r)=>{const span=L.sp*4;for(let k=0;k<4;k++){const x=md(L.off+k*L.sp+tt*L.v,span)-L.sp*.5;const id=Math.floor((L.off+k*L.sp+tt*L.v)/span)*4+k;const n=7+r*31+md(id*13+r*5,97);
+    const ea=sstep(-40,20,x)*(1-sstep(W-20,W+40,x));const on=md(idx++,24)===md(hb*7,24);tank(x,L.y,.8,a*ea*(on?1:.7),on?AMB:LINE,on);txt('Nr.'+n,x,L.y+31,{s:11,mono:1,c:on?AMB:DIM,a:a*ea*(on?1:.75),st:0,ls:1})}})
+  txt('N = ?',W/2,138,{s:22,mono:1,w:700,c:AMB,st:4,ls:2,a:a})}
+// ---- 数直線（0〜80）
+const NX0=60,NX1=480,NY=470,nx=v=>NX0+(NX1-NX0)*v/80;
+const SAMP=[19,40,42,60];
+function numline(a,upto){if(a<=0)return;g.save();g.globalAlpha=a;g.strokeStyle='rgba(233,229,216,.7)';g.lineWidth=1.2;g.beginPath();g.moveTo(NX0,NY);g.lineTo(nx(upto||80),NY);g.stroke();
+  for(let v=0;v<=80;v+=2){if(nx(v)>nx(upto||80)+.5)break;const big=v%10===0;g.beginPath();g.moveTo(nx(v),NY-(big?7:3));g.lineTo(nx(v),NY+(big?7:3));g.stroke();if(big)txt(String(v),nx(v),NY+26,{s:11,mono:1,c:DIM,st:0,ls:0})}
+  g.restore()}
+function bracket(v0,v1,y,label,a,col,dash){if(a<=0)return;g.save();g.globalAlpha=a;g.strokeStyle=col||'rgba(233,229,216,.6)';g.lineWidth=1;if(dash)g.setLineDash([4,4]);
+  const x0=nx(v0)+2,x1=nx(v1)-2;g.beginPath();g.moveTo(x0,y-6);g.lineTo(x0,y);g.lineTo(x1,y);g.lineTo(x1,y-6);g.stroke();g.restore();
+  txt(label,(x0+x1)/2,y+20,{s:14,mono:1,c:col||INK,a,st:3,ls:0})}
+
+// ---- 車輪（パンサーの場面）
+function wheel(x,y,r,rot,a){g.save();g.translate(x,y);g.globalAlpha=a;g.strokeStyle='rgba(233,229,216,.7)';g.lineWidth=1.3;
+  g.beginPath();g.arc(0,0,r,0,7);g.stroke();g.beginPath();g.arc(0,0,r*.86,0,7);g.stroke();g.beginPath();g.arc(0,0,r*.22,0,7);g.stroke();
+  g.rotate(rot);for(let i=0;i<10;i++){const q=i/10*Math.PI*2;g.beginPath();g.arc(Math.cos(q)*r*.33,Math.sin(q)*r*.33,2,0,7);g.stroke()}
+  g.font=`700 13px ${MONO}`;g.fillStyle=AMB;g.textAlign='center';g.fillText('Nr.',0,-r*.55);g.restore()}
+
+function stamp(s,x,y,size,a,col,rot){if(a<=0)return;g.save();g.translate(x,y);g.rotate(rot||0);g.globalAlpha=a;g.font=`700 ${size}px JumpSans`;try{g.letterSpacing='4px'}catch(e){}
+  const w=g.measureText(s).width+28;g.strokeStyle=col;g.lineWidth=2.2;g.strokeRect(-w/2,-size*.95,w,size*1.35);g.lineWidth=.8;g.strokeRect(-w/2+4,-size*.95+4,w-8,size*1.35-8);
+  g.fillStyle=col;g.textAlign='center';g.fillText(s,0,size*.12);g.restore()}
+
+function caption(t,l){const cap=l.cap||[],a=l===LINES[0]?1:clamp((t-l.t0)/.15,0,1);let y=cap.length>1?778:796;
+  cap.forEach((c,i)=>{const n=[...c].reduce((w,ch)=>w+(ch.charCodeAt(0)<256?.58:1),0);const size=Math.min(27,400/n);
+    txt(c,270,y+(1-a)*8,{s:size,w:i===cap.length-1?700:400,c:i===cap.length-1?'#f2ecdc':'#b9b6a8',a:.3+.7*a,ls:2,st:Math.max(3,size*.18)});y+=size+13})}
+
+window.renderAt=function(t){const l=lineAt(t),fx=l.fx,u=clamp((t-l.t0)/Math.max(.4,l.voice),0,1),pb=pulse(t);
+  g.setTransform(1,0,0,1,0,0);g.drawImage(paper,0,0);g.setTransform(D,0,0,D,0,0);
+  // ゆっくり寄る（行ごと）。拍でほんの少し
+  const z=1+.035*(fx==='end'?1-sstep(0,1,u):sstep(0,1,u))+.004*pb;g.setTransform(D*z,0,0,D*z,D*W/2*(1-z),D*H*.45*(1-z));
+  const eA=sstep(T0('end',.1),T0('end',.75),t);
+  // はじめ：野原（t=0 から全部見えている＝終わりの絵と同じ）
+  if(fx==='hook')field(t,1);
+  if(fx==='end'){field(t-DUR,eA);
+    // 終わりの前半：記録の数字が消えていく
+    const fo=1-eA;if(fo>0){txt('スパイ　1000台以上',270,330,{s:18,c:DIM,a:fo});txt('番号から　169台',270,380,{s:22,w:700,c:AMB,a:fo});txt('記録　122台',270,428,{s:18,c:INK,a:fo})}}
+  if(fx==='war'){// 工場から戦車が出てくる
+    const gy=520;g.save();g.strokeStyle='rgba(233,229,216,.5)';g.lineWidth=1.2;g.beginPath();g.moveTo(30,gy);g.lineTo(510,gy);g.stroke();
+    g.beginPath();g.moveTo(40,gy);g.lineTo(40,gy-120);for(let i=0;i<3;i++){g.lineTo(40+i*50+25,gy-150);g.lineTo(40+(i+1)*50,gy-120)}g.lineTo(190,gy);g.stroke();
+    g.strokeRect(120,gy-62,56,62);g.beginPath();g.moveTo(60,gy-120);g.lineTo(60,gy-185);g.lineTo(76,gy-185);g.lineTo(76,gy-120);g.stroke();g.restore();
+    for(let k=0;k<6;k++){const x=150+((t-l.t0)*55+k*118)%590-0;if(x<175||x>520)continue;tank(x,gy-20,.9,sstep(175,215,x)*(1-sstep(470,520,x)),LINE)}
+    txt('ドイツの工場',115,gy+34,{s:13,c:DIM,st:0});txt('月に',360,300,{s:20,c:DIM});txt('？',360,372,{s:70,w:700,c:AMB,a:.6+.4*pb});txt('台',430,372,{s:20,c:DIM});
+    txt('1939 – 1945',270,190,{s:14,mono:1,c:DIM,st:0,ls:3})}
+  if(fx==='spy'){// 1000台が画面いっぱいに
+    const n=1000,cols=25,sh=sstep(.05,.7,u);for(let i=0;i<n;i++){const c=i%cols,r=Math.floor(i/cols),k=i/n;if(k>sh)break;tank(28+c*20.2,150+r*13.3,.15,.75,LINE)}
+    stamp('報告　月1000台以上',270,450,30,sstep(.55,.7,u)*(1-.15*pb),RED,-.08)}
+  if(fx==='serial'){// 1台に寄って、部品の番号の板が出る
+    tank(270,360,2.9,1,LINE,false);const pa=sstep(.25,.5,u);
+    g.save();g.globalAlpha=pa;g.strokeStyle=AMB;g.lineWidth=1;g.setLineDash([3,4]);g.beginPath();g.arc(250,372,28,0,7);g.stroke();g.beginPath();g.moveTo(262,398);g.lineTo(300,520);g.stroke();g.restore();
+    plate(300,560,2.2*(.8+.2*pa),'Nr. 40',pa,true);txt('変速機の通し番号',300,640,{s:15,c:DIM,a:pa});
+    txt('車輪・エンジン・車台にも番号',270,686,{s:13,c:DIM,a:sstep(.6,.8,u),st:0})}
+  const inNum=['sample','max','gap','add'].includes(fx);
+  if(inNum){const la=fx==='sample'?sstep(0,.2,u):1;numline(la,fx==='sample'?lerp(0,80,sstep(0,.25,u)):80);
+    const tk=fx==='sample'?[.33,.47,.6,.73]:[0,0,0,0];
+    SAMP.forEach((v,i)=>{const k=fx==='sample'?sstep(tk[i],tk[i]+.08,u):1;if(k<=0)return;const yy=lerp(NY-190,NY-(i===2?100:52),k*k);
+      const hi=(fx==='max'&&v===60)||(fx==='add'&&v===60);plate(nx(v),yy,1.0,v,k,hi);g.save();g.globalAlpha=k*.6;g.strokeStyle=hi?AMB:'rgba(233,229,216,.5)';g.beginPath();g.moveTo(nx(v),yy+17);g.lineTo(nx(v),NY);g.stroke();g.restore();
+      g.save();g.globalAlpha=k;g.fillStyle=hi?AMB:INK;g.beginPath();g.arc(nx(v),NY,3.4,0,7);g.fill();g.restore()});
+    tank(270,230,1.6,.5,LINE)}
+  if(fx==='max'||fx==='gap'){// 60より上は霧
+    const fa=fx==='max'?sstep(.35,.55,u):.7;g.save();g.globalAlpha=fa;const gr=g.createLinearGradient(nx(60),0,nx(80),0);gr.addColorStop(0,'rgba(233,229,216,0)');gr.addColorStop(.3,'rgba(233,229,216,.08)');gr.addColorStop(1,'rgba(233,229,216,.14)');g.fillStyle=gr;g.fillRect(nx(60)+4,NY-110,nx(80)-nx(60),200);g.restore();
+    txt('？',nx(71),NY-52,{s:40,w:700,c:INK,a:fa*(.5+.3*pb)})}
+  if(fx==='gap'){const seg=[[0,19,18],[19,40,20],[40,42,1],[42,60,17]];seg.forEach((s,i)=>{const k=sstep(.08+i*.12,.16+i*.12,u);bracket(s[0],s[1],NY+52+(i===2?26:0),String(s[2]),k)});
+    const k2=sstep(.62,.75,u);txt('(18 + 20 + 1 + 17) ÷ 4',270,NY+150,{s:20,mono:1,c:DIM,a:k2,ls:0});txt('≒ 14',270,NY+200,{s:38,mono:1,w:700,c:AMB,a:sstep(.75,.85,u),ls:1})}
+  if(fx==='add'){const k=sstep(.08,.35,u);bracket(60,lerp(60,74,k),NY+52,'14',k,AMB,true);
+    const k3=sstep(.55,.7,u);if(k3>0){plate(nx(74),NY-52,1.0,74,k3*(.7+.3*pb),true);g.save();g.globalAlpha=k3;g.fillStyle=AMB;g.beginPath();g.arc(nx(74),NY,3.4,0,7);g.fill();g.restore()}
+    txt('60 + 14 ≒ 74',270,NY+160,{s:36,mono:1,w:700,c:AMB,a:sstep(.65,.8,u),ls:1});txt('最大の番号 ＋ すき間',270,NY+200,{s:16,c:DIM,a:sstep(.7,.85,u)})}
+  if(fx==='result'||fx==='truth'){// 3本の棒
+    const BX=120,SC=.36,rows=[['スパイの報告',1000,RED,0],['番号から',169,AMB,fx==='result'?0:0],['ドイツの記録',122,INK,1]];
+    txt('1940年6月　1か月の戦車の数',270,250,{s:14,c:DIM,st:0});
+    rows.forEach((r,i)=>{let k;if(i===0)k=fx==='result'?sstep(0,.2,u)*.9:1;else if(i===1)k=fx==='result'?sstep(.35,.7,u):1;else k=fx==='truth'?sstep(.45,.75,u):0;if(k<=0)return;
+      const y=330+i*110,w=r[1]*SC*k;txt(r[0],BX-12,y+6,{s:15,al:'right',c:i===0?'#c98b7c':(i===1?AMB:INK),a:Math.min(1,k*2),ls:1});
+      g.save();g.globalAlpha=i===0?.6:1;g.fillStyle=r[2];const ww=Math.min(w,W-BX-30);g.fillRect(BX,y-8,ww,16);if(w>W-BX-30){g.fillStyle=BG;g.fillRect(BX+ww-34,y-10,5,20);g.fillRect(BX+ww-24,y-10,5,20)}g.restore();
+      const val=Math.round(r[1]*k);txt(i===0?val+'+':String(val),Math.min(BX+w,W-BX-30+BX-90)+14+(i===0?-60:0),y+(i===0?-14:7),{s:i===1&&fx==='result'?30:22,mono:1,w:700,al:'left',c:i===0?'#c98b7c':(i===1?AMB:INK),ls:0})});
+    if(fx==='truth'){const k=sstep(.75,.9,u);txt('近い',270,640,{s:30,w:700,c:AMB,a:k*(.8+.2*pb),ls:6})}}
+  if(fx==='panther'){const k=sstep(0,.25,u);for(let i=0;i<2;i++)wheel(170+i*200,360,72,(t-l.t0)*.6*(i?-1:1),k*(.6+.4*i));
+    txt('1944年2月　パンサー',270,240,{s:14,c:DIM,st:0,a:k});txt('車輪の番号から',170,520,{s:14,c:DIM,a:sstep(.35,.5,u)});txt('270',170,570,{s:40,mono:1,w:700,c:AMB,a:sstep(.38,.5,u),ls:1});
+    txt('記録',370,520,{s:14,c:DIM,a:sstep(.72,.82,u)});txt('276',370,570,{s:40,mono:1,w:700,c:INK,a:sstep(.74,.84,u),ls:1})}
+  g.setTransform(D,0,0,D,0,0);
+  // 上の札
+  if(LAB.topic){g.save();g.font='400 14px JumpSans';try{g.letterSpacing='3px'}catch(e){}const w=g.measureText(LAB.topic).width+30;g.globalAlpha=.85;g.strokeStyle='rgba(216,178,106,.45)';g.lineWidth=1;g.beginPath();g.roundRect(270-w/2,44,w,30,15);g.stroke();g.restore();
+    txt(LAB.topic,271.5,64,{s:14,c:'#cdb68a',st:0,ls:3})}
+  caption(t,l);
+  const bi=Math.floor(t/BEAT)%4;for(let i=0;i<4;i++){g.fillStyle=i===bi?AMB:'#2a2f27';g.beginPath();g.arc(270+(i-1.5)*26,900,i===bi?2.6+1.2*pb:1.8,0,7);g.fill()}
+  return {t}};
+window.__info={total:DUR};
+Promise.all([400,700].map(w=>document.fonts.load(w+' 20px JumpSans','あ0'))).then(()=>{window.__fig={kind:'none'};window.__ready=true},e=>console.log('load error: '+e.message));
+</script></body></html>
