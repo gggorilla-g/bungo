@@ -959,3 +959,4 @@
 - 2026-12-04 耐久 chordwood_long2_ja LrN-gf_43WI：サムネを Codex の C 案（作業用BGM 30分／ボールが奏でるカノン）に差し替え。持ち主「ボールが奏でるカノンはCで」
 - 2026-12-04 雑学 予約：ui_tankprob_ja V4Mw8OSn9bk（ドイツ戦車問題、12/5 19:00 JST 公開予約。持ち主「あげていい」）
 - 2026-12-05 妄想科学 予約：chordwood_long3 A8pdkYADaDo（ボールの音だけ30分・アレンジなし、12/5 21:00 JST。サムネ chordwood_long2_thumb_codex_b。持ち主「30分そのまま版もアップしていい／アレンジなし」）
+- 2026-12-05 妄想科学 s_kl_oJ5l1Y のサムネを渋い版 canontalk2_thumb_shibui_a.jpg に差し替え（持ち主「よい」）
