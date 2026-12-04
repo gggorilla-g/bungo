@@ -1,0 +1,95 @@
+# thumb_canontalk2_shibui.py — 長尺「カノン進行とは」(s_kl_oJ5l1Y) のサムネを、30分版ボールのサムネのように渋くする（持ち主 12/5）
+#   暗い木の色の地、明朝の落ち着いた文字、つや消し。主役は本家の楽譜（assets/canon_img/manuscript.jpg、パブリックドメイン）を額に入れて置く
+#   A：上に文字、下に額（ボールの30分版 C と同じ組み方）　B：左に文字、右に額、右下は空ける
+#   python3 tools/thumb_canontalk2_shibui.py  → build_thumb/canon_shibui_{a,b}.jpg と見本 sheet
+import os
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageEnhance
+
+W, H = 1280, 720
+OUT = "build_thumb"; os.makedirs(OUT, exist_ok=True)
+SERIF = "/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc"
+SERIF_M = "/usr/share/fonts/opentype/noto/NotoSerifCJK-Medium.ttc"
+GOTH = "bigface/fonts/ZenKakuGothicNew-Medium.ttf"
+F = lambda p, s, i=0: ImageFont.truetype(p, s, index=i)
+JP = 0  # ttc の中の日本語の番号は下で探す
+
+
+def jp_index(path):
+    for i in range(10):
+        try:
+            f = ImageFont.truetype(path, 20, index=i)
+            if "JP" in " ".join(f.getname()):
+                return i
+        except Exception:
+            break
+    return 0
+
+
+SI, SMI = jp_index(SERIF), jp_index(SERIF_M)
+CREAM, GOLD, DIM = (240, 228, 205), (222, 186, 120), (176, 160, 138)
+
+
+def ground():
+    """暗い木の地：縦の木目をうっすら、まん中を少し明るく、つや消し"""
+    rng = np.random.default_rng(7)
+    y, x = np.mgrid[0:H, 0:W].astype(np.float32)
+    base = np.array([44, 33, 26], np.float32)
+    grain = (np.sin(x / 9.0 + np.sin(y / 140.0) * 3) * .5 + np.sin(x / 2.3) * .2) * 3.5
+    lit = 1 + .28 * np.exp(-(((x - W / 2) / 620) ** 2 + ((y - H * .55) / 420) ** 2))
+    img = base[None, None, :] * lit[..., None] + grain[..., None] + rng.normal(0, 2.2, (H, W, 1))
+    return Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
+
+
+def score_card(w, h, crop):
+    """本家の楽譜を、少し暗いセピアにして額に入れる"""
+    m = Image.open("assets/canon_img/manuscript.jpg").convert("RGB").crop(crop).resize((w, h), Image.LANCZOS)
+    m = ImageEnhance.Color(m).enhance(.55); m = ImageEnhance.Brightness(m).enhance(.86); m = ImageEnhance.Contrast(m).enhance(1.12)
+    tint = Image.new("RGB", m.size, (120, 92, 60)); m = Image.blend(m, tint, .16)
+    fr = Image.new("RGB", (w + 28, h + 28), (30, 22, 17)); ImageDraw.Draw(fr).rectangle([3, 3, w + 24, h + 24], outline=(120, 96, 66), width=2)
+    fr.paste(m, (14, 14)); return fr
+
+
+def shadow_paste(img, card, x, y):
+    sh = Image.new("RGBA", (card.width + 80, card.height + 80), (0, 0, 0, 0)); ImageDraw.Draw(sh).rectangle([40, 48, card.width + 40, card.height + 48], fill=(0, 0, 0, 150))
+    sh = sh.filter(ImageFilter.GaussianBlur(18)); img.paste(sh, (x - 40, y - 40), sh); img.paste(card, (x, y))
+
+
+def spaced(d, xy, s, font, fill, sp, anchor="la"):
+    """字の間を少しあけて書く"""
+    w = sum(d.textlength(c, font=font) for c in s) + sp * (len(s) - 1)
+    x, y = xy
+    if anchor[0] == "m": x -= w / 2
+    for c in s:
+        d.text((x, y), c, font=font, fill=fill, anchor="l" + anchor[1]); x += d.textlength(c, font=font) + sp
+    return w
+
+
+def make_a():
+    img = ground(); d = ImageDraw.Draw(img)
+    card = score_card(760, 330, (60, 300, 1860, 1080)); shadow_paste(img, card, (W - card.width) // 2, 338)
+    spaced(d, (W / 2, 70), "ポップスのゴッドファーザー", F(SERIF_M, 30, SMI), DIM, 6, "ms")
+    spaced(d, (W / 2, 210), "カノン進行", F(SERIF, 132, SI), CREAM, 10, "ms")
+    spaced(d, (W / 2, 290), "って何？", F(SERIF_M, 52, SMI), GOLD, 8, "ms")
+    return img
+
+
+def make_b():
+    img = ground(); d = ImageDraw.Draw(img)
+    card = score_card(560, 470, (80, 280, 1300, 1300)); shadow_paste(img, card, 640, 92)
+    spaced(d, (86, 110), "ポップスの", F(SERIF_M, 30, SMI), DIM, 6)
+    spaced(d, (86, 154), "ゴッドファーザー", F(SERIF_M, 30, SMI), DIM, 6)
+    spaced(d, (80, 250), "カノン", F(SERIF, 132, SI), CREAM, 10)
+    spaced(d, (80, 410), "進行", F(SERIF, 132, SI), CREAM, 10)
+    spaced(d, (88, 590), "って何？", F(SERIF_M, 52, SMI), GOLD, 8)
+    d.line([(86, 206), (380, 206)], fill=(120, 96, 66), width=2)
+    return img
+
+
+if __name__ == "__main__":
+    ims = {"a": make_a(), "b": make_b()}
+    for k, im in ims.items(): im.save(f"{OUT}/canon_shibui_{k}.jpg", quality=92)
+    sheet = Image.new("RGB", (W + 380, H * 2 + 20), (20, 20, 20))
+    for i, (k, im) in enumerate(ims.items()):
+        sheet.paste(im, (0, i * (H + 20))); sm = im.resize((360, 203), Image.LANCZOS); sheet.paste(sm, (W + 10, i * (H + 20)))
+    sheet.save(f"{OUT}/canon_shibui_sheet.jpg", quality=88); print("ok")
