@@ -950,3 +950,4 @@
 - 2026-12-04 このチャット：長尺 canontalk2_ja → s_kl_oJ5l1Y（妄想科学、9.0分、12/4 18:00 公開予約、サムネ nazo/manual/long/canontalk1_thumb.jpg「カノン進行って何？」）。中身は canontalk11（読み直し・低音・冒頭のゴッドファーザー）。持ち主 12/4「アップしていいよ」。前の版 e35pEBXp_jc は非公開のまま
 - 2026-12-05 妄想 sticks1_ja 6kDPWuOwQ60（trend の流れ。12/05 12:00 JST に公開予約、見本は 2026-12-03 に送付）
 - 2026-12-05 MIW sticks1_en 345GRf0qno0（trend の流れ。12/05 12:00 JST に公開予約、見本は 2026-12-03 に送付）
+- 2026-12-05 MIW press1_en _baQLJ3wACc（trend の流れ。12/05 15:00 JST に公開予約、見本は 2026-12-02 に送付）
