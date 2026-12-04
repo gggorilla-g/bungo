@@ -954,3 +954,4 @@
 - 2026-12-05 妄想 kennobi1_ja DBc9cTl6xgs（trend の流れ。12/05 18:00 JST に公開予約、見本は 2026-12-02 に送付）
 - 2026-12-05 MIW kennobi1_en XAoWqMbvOQU（trend の流れ。12/05 18:00 JST に公開予約、見本は 2026-12-02 に送付）
 - 2026-12-05 妄想 press1_ja H0LN8mqKWhM（trend の流れ。12/05 15:00 JST に公開予約、見本は 2026-12-02 に送付。release が「実行が見つからない」と出したが、GitHub の実行 47296342280 で上がっていた。やり直さずに手で記録）
+- 2026-12-04 このチャット：耐久 chordwood_long2_ja → LrN-gf_43WI（妄想科学、30.6分、12/4 20:30 公開予約、サムネ nazo/manual/long/chordwood_long2_thumb.jpg）。持ち主 12/4「カノン耐久も上げたら」。21:05 にカノンの板へ長尺2本のリンクを貼る予定
