@@ -41,11 +41,12 @@ def ground():
     return Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
 
 
-def score_card(w, h, crop):
+def score_card(w, h, crop, warm=False):
     """本家の楽譜を、少し暗いセピアにして額に入れる"""
     m = Image.open("assets/canon_img/manuscript.jpg").convert("RGB").crop(crop).resize((w, h), Image.LANCZOS)
     m = ImageEnhance.Color(m).enhance(.55); m = ImageEnhance.Brightness(m).enhance(.86); m = ImageEnhance.Contrast(m).enhance(1.12)
     tint = Image.new("RGB", m.size, (120, 92, 60)); m = Image.blend(m, tint, .16)
+    if warm: m = Image.blend(ImageEnhance.Brightness(m).enhance(.86), Image.new("RGB", m.size, (168, 140, 104)), .14)
     fr = Image.new("RGB", (w + 28, h + 28), (30, 22, 17)); ImageDraw.Draw(fr).rectangle([3, 3, w + 24, h + 24], outline=(120, 96, 66), width=2)
     fr.paste(m, (14, 14)); return fr
 
@@ -66,11 +67,11 @@ def spaced(d, xy, s, font, fill, sp, anchor="la"):
 
 
 def make_a():
+    # Codex の評価（12/5）で直した：上の小さい一行を外す、「って何？」を大きく明るく、額を小さくして下をあける、紙をベージュに
     img = ground(); d = ImageDraw.Draw(img)
-    card = score_card(760, 330, (60, 300, 1860, 1080)); shadow_paste(img, card, (W - card.width) // 2, 338)
-    spaced(d, (W / 2, 70), "ポップスのゴッドファーザー", F(SERIF_M, 30, SMI), DIM, 6, "ms")
-    spaced(d, (W / 2, 210), "カノン進行", F(SERIF, 132, SI), CREAM, 10, "ms")
-    spaced(d, (W / 2, 290), "って何？", F(SERIF_M, 52, SMI), GOLD, 8, "ms")
+    card = score_card(680, 296, (60, 300, 1860, 1080), warm=True); shadow_paste(img, card, (W - card.width) // 2, 356)
+    spaced(d, (W / 2, 190), "カノン進行", F(SERIF, 140, SI), CREAM, 10, "ms")
+    spaced(d, (W / 2, 290), "って何？", F(SERIF_M, 62, SMI), (225, 196, 140), 8, "ms")
     return img
 
 
