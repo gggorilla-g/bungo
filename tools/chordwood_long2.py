@@ -52,12 +52,12 @@ def melody(si):
                 st[s0:s0 + k, 0] += x[:k] * g * math.cos(pan * math.pi / 2); st[s0:s0 + k, 1] += x[:k] * g * math.sin(pan * math.pi / 2)
     return st
 
-def label(si, plain=False):
+def label(si, plain=False, ballonly=False):
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im); f = lambda s, b=True: ImageFont.truetype(CL.FONT if b else CL.FONTR, s)
     d.text((60, 90), "カノン進行を", font=f(40), fill=(255, 208, 120, 255)); d.text((60, 142), "落ちるボールで", font=f(40), fill=(244, 240, 230, 255)); d.text((60, 194), "鳴らし続ける", font=f(40), fill=(244, 240, 230, 255))
     d.text((60, 300), "作業用 30分", font=f(28, False), fill=(190, 180, 160, 255))
     if not plain: d.text((60, 790), f"{si + 1} / {len(SECS)}　旋律", font=f(30, False), fill=(190, 180, 160, 255)); None if plain else d.text((60, 836), SECS[si][0], font=f(54), fill=(255, 208, 120, 255))
-    for j, s in enumerate(("18秒で1周", "ボールが和音を鳴らして", "上で3つの旋律が追いかける")): d.text((W - 60, 860 + j * 44), s, font=f(26, False), fill=(190, 180, 160, 255), anchor="ra")
+    for j, s in enumerate(("18秒で1周", "左から 12回、13回 … 21回", "はねて、全部そろう") if ballonly else ("18秒で1周", "ボールが和音を鳴らして", "上で3つの旋律が追いかける")): d.text((W - 60, 860 + j * 44), s, font=f(26, False), fill=(190, 180, 160, 255), anchor="ra")
     return np.asarray(im, np.float32)
 
 if __name__ == "__main__":
@@ -73,6 +73,22 @@ if __name__ == "__main__":
         open(f"{BD}/list3.txt", "w").write(f"file '{os.path.abspath(clip)}'\n" * (NSEC * len(SECS)))
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{BD}/list3.txt", "-i", "output/chordwood_long2.mp4", "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest", "-movflags", "+faststart", "output/chordwood_long2_plain.mp4"], check=True)
         print("output/chordwood_long2_plain.mp4"); sys.exit()
+    if cmd == "ballonly":                                                                   # 持ち主 12/4「どんどん足される音を無くして欲しい」：上の旋律なし。ボールの木の音だけを30分（札も旋律の説明もなし）
+        clip = f"{BD}/wball.mp4"; L = label(0, True, True); a = L[..., 3:] / 255
+        if not os.path.exists(clip):
+            ff = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "slow", "-crf", "21", "-pix_fmt", "yuv420p", "-g", str(NFC), "-bf", "0", "-video_track_timescale", "15360", clip + ".tmp.mp4"], stdin=subprocess.PIPE)
+            for k in range(NFC): ff.stdin.write((B[k] * (1 - a) + L[..., :3] * a).astype(np.uint8).tobytes())
+            ff.stdin.close(); ff.wait(); os.replace(clip + ".tmp.mp4", clip)
+        NC = NSEC * len(SECS); open(f"{BD}/list4.txt", "w").write(f"file '{os.path.abspath(clip)}'\n" * NC)
+        ball = CL.cycle_audio(0); w = wave.open(f"{BD}/a4.wav", "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
+        for c in range(NC):
+            x = ball.copy()
+            if c == 0: f = int(SR * 2.5); x[:f] *= (np.linspace(0, 1, f, dtype=np.float32)[:, None]) ** .5
+            if c == NC - 1: f = int(SR * 6); x[-f:] *= np.linspace(1, 0, f, dtype=np.float32)[:, None]
+            w.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes())
+        w.close(); out = "output/chordwood_long3.mp4"
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{BD}/list4.txt", "-i", f"{BD}/a4.wav", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out], check=True)
+        print(out, round(os.path.getsize(out) / 1e6), "MB", "ピーク", round(float(np.abs(ball).max()), 2)); sys.exit()
     ball = CL.cycle_audio(0); lst = []
     w = wave.open(f"{BD}/a2.wav", "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); tail = None; total = 0
     for si in range(len(SECS)):
