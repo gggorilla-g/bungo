@@ -75,6 +75,17 @@ def make_a():
     return img
 
 
+def make_a3():
+    # 持ち主 12/5「って何？まで大きくしましょうか」：「カノン進行って何？」を同じ大きさで1行に
+    img = ground(); d = ImageDraw.Draw(img)
+    card = score_card(680, 296, (60, 300, 1860, 1080), warm=True); shadow_paste(img, card, (W - card.width) // 2, 340)
+    f = F(SERIF, 116, SI); sp = 6
+    w1 = sum(d.textlength(c, font=f) for c in "カノン進行") + sp * 5; w2 = sum(d.textlength(c, font=f) for c in "って何？") + sp * 3
+    x0 = (W - (w1 + w2)) / 2
+    spaced(d, (x0, 230), "カノン進行", f, CREAM, sp, "ls"); spaced(d, (x0 + w1, 230), "って何？", f, (225, 196, 140), sp, "ls")
+    return img
+
+
 def make_b():
     img = ground(); d = ImageDraw.Draw(img)
     card = score_card(560, 470, (80, 280, 1300, 1300)); shadow_paste(img, card, 640, 92)
@@ -88,7 +99,7 @@ def make_b():
 
 
 if __name__ == "__main__":
-    ims = {"a": make_a(), "b": make_b()}
+    ims = {"a": make_a(), "a3": make_a3(), "b": make_b()}
     for k, im in ims.items(): im.save(f"{OUT}/canon_shibui_{k}.jpg", quality=92)
     sheet = Image.new("RGB", (W + 380, H * 2 + 20), (20, 20, 20))
     for i, (k, im) in enumerate(ims.items()):
