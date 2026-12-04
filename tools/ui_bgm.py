@@ -21,13 +21,15 @@ def add(t0, s, g, pan=.5):
     i = int(t0 * SR); k = min(len(s), n - i)
     if k > 0 and i >= 0: L[i:i + k] += s[:k] * g * (1 - pan) * 1.4; R[i:i + k] += s[:k] * g * pan * 1.4
 K, Hh = kick(), hat(); b = 0; t = 0.0
+CALM = sp.get("labels", {}).get("bgm_style") == "calm"      # 持ち主 12/5「先祖のやつ音楽がやかましすぎる」：キックと刻みなし、分散和音は1拍に1音、行の頭のベルなし
 while t < total - .5:
-    add(t, K, .55 if b % 2 == 0 else .38); add(t + B / 2, Hh, .12, .6)
+    if not CALM: add(t, K, .55 if b % 2 == 0 else .38); add(t + B / 2, Hh, .12, .6)
     r, q = harmony.CANON[int(t / (2 * B * 2)) % 8]; arp = [60 + r, 64 + r if 4 in q else 63 + r, 67 + r, 72 + r]
-    for j in range(2): m = arp[(2 * b + j) % 4]; m = m - 12 if m > 79 else m; add(t + j * B / 2, stone(m), .16, .35 + .3 * ((2 * b + j) % 4) / 3)
+    for j in range(1 if CALM else 2): m = arp[(2 * b + j) % 4]; m = m - 12 if m > 79 else m; add(t + j * B / 2, stone(m, 3.2 if CALM else 2.6), .1 if CALM else .16, .35 + .3 * ((2 * b + j) % 4) / 3)
     if b % 4 == 0: add(t, stone(36 + r if r >= 4 else 48 + r, 1.2), .22)
     t += B; b += 1
-for bt in tl["beats"]: add(bt["t0"], stone(84, 4), .10, .55)
+for bt in tl["beats"]:
+    if not CALM: add(bt["t0"], stone(84, 4), .10, .55)
 fxb = {ln.get("fx"): bt for ln, bt in zip(sp["lines"], tl["beats"])}
 if "touch" in fxb:   # ギザギザを指でなぞる：1本ごとに「コッ」（上から下へ、音も下がる）
     tb = fxb["touch"]; t0 = tb["t0"] + .12 * tb["voice"]
@@ -53,7 +55,7 @@ if "odd" in fxb and "even" in fxb:     # バーコードの検算：札を1枚�
     tb = fxb["beep"]; add(tb["t0"] + .62 * tb["voice"], stone(84, 2.5), .3); add(tb["t0"] + .62 * tb["voice"] + .09, stone(88, 2.5), .3)
     tb = fxb["all"]
     for j in range(int((tb["voice"] - .1) / Q)): add(tb["t0"] + .1 + j * Q, stone(77 + (j % 4) * 2, 8), .17, .2 + .05 * (j % 12))
-if "grow" in fxb and "cousin" in fxb:   # 先祖の数：代が1つ増えるたびに上がる音（親・祖父母・その上…）、重なる所で2音がそろう
+if "grow" in fxb and "cousin" in fxb and not CALM:   # 先祖の数：代が1つ増えるたびに上がる音（親・祖父母・その上…）、重なる所で2音がそろう
     tb = fxb["parents"]; add(tb["t0"] + .3 * tb["voice"], stone(72, 3), .32, .5)
     tb = fxb["grand"]; add(tb["t0"] + .1 * tb["voice"], stone(76, 3), .3, .4); add(tb["t0"] + .55 * tb["voice"], stone(79, 3), .3, .6)
     tb = fxb["grow"]

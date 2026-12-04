@@ -68,13 +68,24 @@ function tree(G,k,opt){opt=opt||{};const top=Math.floor(G);
     if(opt.counts)txt(String(n),W-22,y-6,{s:13,mono:1,c:DIM,al:'right',a,st:0,ls:0})}
   person(W/2,BY,2,1,AMB,true)}
 
+
+// ---- 2人の家系図：上で同じ先祖にたどり着く
+function twoTrees(k,lab2,a){a=a==null?1:a;const ppl=[[165,'あなた',AMB],[375,lab2,INK]],TY=196;
+  ppl.forEach(([px,lb,col],si)=>{for(let gg=1;gg<=6;gg++){const n=2**gg,hw=16+gg*34,y=640-gg*62;const ga=a*sstep((gg-1)/7,gg/7,k*1.15);if(ga<=0)continue;
+      for(let i=0;i<n;i++){const x=px-hw+(i+.5)*2*hw/n,pn=2**(gg-1),phw=16+(gg-1)*34,cx=gg===1?px:px-phw+((i>>1)+.5)*2*phw/pn,cy=gg===1?640-58:640-(gg-1)*62;
+        g.save();g.globalAlpha=ga*.35;g.strokeStyle=BLU;g.beginPath();g.moveTo(cx,cy);g.lineTo(x,y);g.stroke();g.restore();
+        if(gg<=2)person(x,y,.6,ga,LINE);else dot(x,y-3,gg<5?2:1.4,ga*.85,INK)}}
+    person(px,640,1.5,a,col,si===0);txt(lb,px,668,{s:15,c:col,a,st:3,ls:3})});
+  const ca=a*sstep(.8,.95,k);if(ca>0){[[165,1],[375,-1]].forEach(([px,d])=>{const hw=16+6*34;for(let i=0;i<5;i++){const x=px+d*(hw-(i+.5)*2*hw/64*3);g.save();g.globalAlpha=ca*.6;g.strokeStyle=AMB;g.lineWidth=1.2;g.beginPath();g.moveTo(x,640-6*62);g.lineTo(270,TY+8);g.stroke();g.restore()}});
+    person(270,TY+6,.85,ca,AMB,true);g.save();g.globalAlpha=ca*(.5+.3*pulse(TT));g.strokeStyle=AMB;g.beginPath();g.arc(270,TY-8,24,0,7);g.stroke();g.restore();txt('同じ先祖',270,TY-42,{s:15,c:AMB,a:ca,st:3,ls:3})}}
+let TT=0;
 function key(str,a,y){txt(str,W/2,y||210,{s:78,w:700,c:AMB,a,st:7,ls:3})}
-window.renderAt=function(t){const l=lineAt(t),fx=l.fx,u=clamp((t-l.t0)/Math.max(.4,l.voice),0,1),pb=pulse(t);
+window.renderAt=function(t){TT=t;const l=lineAt(t),fx=l.fx,u=clamp((t-l.t0)/Math.max(.4,l.voice),0,1),pb=pulse(t);
   g.setTransform(1,0,0,1,0,0);g.drawImage(paper,0,0);g.setTransform(D,0,0,D,0,0);
   const z=1+.03*(fx==='end'?1-sstep(0,1,u):sstep(0,1,u))+.004*pb;g.setTransform(D*z,0,0,D*z,D*W/2*(1-z),D*H*.45*(1-z));
   const eA=sstep(T0('end',.25),T0('end',.85),t);
   if(fx==='hook')crowd(t,1);
-  if(fx==='end'){const fo=1-eA;if(fo>0){g.save();g.globalAlpha=fo;tree(5,1);g.restore()}crowd(t-DUR,eA)}
+  if(fx==='end'){const fo=1-eA;if(fo>0)twoTrees(1,'苦手な人',fo);crowd(t-DUR,eA)}
   if(fx==='doubt'){person(W/2,BY,2,1,AMB,true);txt('×2',W/2,330,{s:110,mono:1,w:700,c:AMB,a:sstep(.45,.6,u)*(.85+.15*pb),ls:0,st:6});txt('うそでしょ？',W/2,200,{s:22,c:DIM,a:1-sstep(.35,.5,u)})}
   if(fx==='parents'){tree(1,sstep(.15,.45,u),{counts:1});key('2人',sstep(.15,.4,u))}
   if(fx==='grand'){const G=u<.5?2:3;tree(G,u<.5?sstep(.02,.25,u):sstep(.52,.75,u),{counts:1});key(u<.5?'4人':'8人',1)}
@@ -113,8 +124,16 @@ window.renderAt=function(t){const l=lineAt(t),fx=l.fx,u=clamp((t-l.t0)/Math.max(
     const hx0=[60,130,180,250,290,360,410,480],hx1=[60,130,232,308,232,308,410,480];
     hx0.forEach((x0,i)=>{const x=lerp(x0,hx1[i],k);g.save();g.strokeStyle=BLU;g.globalAlpha=.45;g.beginPath();g.moveTo(gx[i>>1],yg-30);g.lineTo(x,yh);g.stroke();g.restore();person(x,yh,.7,(i>=2&&i<=5&&k>.9&&(i===4||i===5))?0:1,(i>=2&&i<=5)?AMB:LINE,i>=2&&i<=5)});
     key(k<.5?'8人':'6人',1,yh-78);txt('ひいおじいちゃん・ひいおばあちゃん',W/2,yh-36,{s:13,c:DIM,st:0})}
+
+  if(fx==='japan'){const k=sstep(.05,.5,u);for(let i=0;i<60;i++){const c=i%10,r=Math.floor(i/10);if(i/60>k)break;person(95+c*39,330+r*58,.62,1,AMB,true)}
+    txt('1人 ＝ 10万人',W/2,700,{s:13,c:DIM,st:0});key('600万人',sstep(.35,.55,u),220)}
+  if(fx==='seats'){const k=sstep(0,.6,u);let n=0;for(let r=0;r<34;r++)for(let c=0;c<30;c++){n++;if(n/1020>k)break;dot(37+c*16,180+r*14.5,1.6,.55,INK)}
+    for(let i=0;i<60;i++){const c=i%10,r=Math.floor(i/10);const x=95+c*39,y=430+r*30;g.fillStyle=BG;g.globalAlpha=.85;g.fillRect(x-12,y-26,24,30);g.globalAlpha=1;person(x,y,.45,sstep(.6,.8,u),AMB,true)}
+    txt('1つの点 ＝ 100万席',W/2,700,{s:13,c:DIM,st:0,a:k});key('10億席',sstep(.3,.5,u),130)}
+  if(fx==='share')twoTrees(sstep(.02,.85,u),'わたし');
+  if(fx==='kin'){twoTrees(1,'わたし');key('遠い親戚',sstep(.3,.5,u),120)}
   g.setTransform(D,0,0,D,0,0);
-  if(LAB.topic){g.save();g.font='400 14px JumpSans';try{g.letterSpacing='3px'}catch(e){}const w=g.measureText(LAB.topic).width+30;g.globalAlpha=.85;g.strokeStyle='rgba(216,178,106,.45)';g.lineWidth=1;g.beginPath();g.roundRect(270-w/2,44,w,30,15);g.stroke();g.restore();
+  if(LAB.topic&&!['seats','kin'].includes(fx)){g.save();g.font='400 14px JumpSans';try{g.letterSpacing='3px'}catch(e){}const w=g.measureText(LAB.topic).width+30;g.globalAlpha=.85;g.strokeStyle='rgba(216,178,106,.45)';g.lineWidth=1;g.beginPath();g.roundRect(270-w/2,44,w,30,15);g.stroke();g.restore();
     txt(LAB.topic,271.5,64,{s:14,c:'#cdb68a',st:0,ls:3})}
   caption(t,l);
   const bi=Math.floor(t/BEAT)%4;for(let i=0;i<4;i++){g.fillStyle=i===bi?AMB:'#252a36';g.beginPath();g.arc(270+(i-1.5)*26,900,i===bi?2.6+1.2*pb:1.8,0,7);g.fill()}
