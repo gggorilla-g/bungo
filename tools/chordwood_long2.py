@@ -52,11 +52,11 @@ def melody(si):
                 st[s0:s0 + k, 0] += x[:k] * g * math.cos(pan * math.pi / 2); st[s0:s0 + k, 1] += x[:k] * g * math.sin(pan * math.pi / 2)
     return st
 
-def label(si):
+def label(si, plain=False):
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im); f = lambda s, b=True: ImageFont.truetype(CL.FONT if b else CL.FONTR, s)
     d.text((60, 90), "カノン進行を", font=f(40), fill=(255, 208, 120, 255)); d.text((60, 142), "落ちるボールで", font=f(40), fill=(244, 240, 230, 255)); d.text((60, 194), "鳴らし続ける", font=f(40), fill=(244, 240, 230, 255))
     d.text((60, 300), "作業用 30分", font=f(28, False), fill=(190, 180, 160, 255))
-    d.text((60, 790), f"{si + 1} / {len(SECS)}　旋律", font=f(30, False), fill=(190, 180, 160, 255)); d.text((60, 836), SECS[si][0], font=f(54), fill=(255, 208, 120, 255))
+    if not plain: d.text((60, 790), f"{si + 1} / {len(SECS)}　旋律", font=f(30, False), fill=(190, 180, 160, 255)); None if plain else d.text((60, 836), SECS[si][0], font=f(54), fill=(255, 208, 120, 255))
     for j, s in enumerate(("18秒で1周", "ボールが和音を鳴らして", "上で3つの旋律が追いかける")): d.text((W - 60, 860 + j * 44), s, font=f(26, False), fill=(190, 180, 160, 255), anchor="ra")
     return np.asarray(im, np.float32)
 
@@ -64,6 +64,15 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; B = CL.base_frames()
     if cmd == "stills":
         L = label(5); a = L[..., 3:] / 255; Image.fromarray((B[200] * (1 - a) + L[..., :3] * a).astype(np.uint8)).save(f"{BD}/s2.jpg", quality=90); print("ok"); sys.exit()
+    if cmd == "plain":                                                                      # 持ち主 12/4「楽器出されないverも」：左下の楽器の札を出さない版。音は公開版の音をそのまま使う
+        clip = f"{BD}/wplain.mp4"; L = label(0, True); a = L[..., 3:] / 255
+        if not os.path.exists(clip):
+            ff = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "slow", "-crf", "21", "-pix_fmt", "yuv420p", "-g", str(NFC), "-bf", "0", "-video_track_timescale", "15360", clip + ".tmp.mp4"], stdin=subprocess.PIPE)
+            for k in range(NFC): ff.stdin.write((B[k] * (1 - a) + L[..., :3] * a).astype(np.uint8).tobytes())
+            ff.stdin.close(); ff.wait(); os.replace(clip + ".tmp.mp4", clip)
+        open(f"{BD}/list3.txt", "w").write(f"file '{os.path.abspath(clip)}'\n" * (NSEC * len(SECS)))
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{BD}/list3.txt", "-i", "output/chordwood_long2.mp4", "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest", "-movflags", "+faststart", "output/chordwood_long2_plain.mp4"], check=True)
+        print("output/chordwood_long2_plain.mp4"); sys.exit()
     ball = CL.cycle_audio(0); lst = []
     w = wave.open(f"{BD}/a2.wav", "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); tail = None; total = 0
     for si in range(len(SECS)):
