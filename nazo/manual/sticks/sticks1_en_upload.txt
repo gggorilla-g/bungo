@@ -1,0 +1,19 @@
+【タイトル】
+Add a Stick Across Every Open End. After 1,024 Rounds, Over 1 Million? #shorts
+
+【説明】
+It starts with one stick.
+At every open end (an end that touches no other stick), a new stick is added across it, centered on the end. That is one round.
+Repeat it 1,024 times. How many sticks?
+
+How it works:
+- The count goes 1, 3, 7, 11, 15, 23, 35, 43... This is known as the toothpick sequence.
+- Every time the round number is a power of 2 (2, 4, 8...), the shape becomes a clean square again.
+- After 1,024 rounds there are 699,051 sticks. It looks like doubling, but it never reaches 1 million.
+- At the end, the camera dives into the center, where the very first stick is still there.
+
+Sound: one marimba note per new stick, higher as the rounds go on, on the Canon chord progression (synthesized)
+Animation and sound: original (made with Python)
+
+【タグ】
+toothpick sequence, sequence, fractal, powers of 2, math, geometry, simulation, loop, shorts, canon progression, pachelbel canon
