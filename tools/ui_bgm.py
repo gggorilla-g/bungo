@@ -41,7 +41,7 @@ if "ratio" in fxb:   # QR：点が 1:1:3:1:1 の区切りを通るたびに1音
 if "open" in fxb and "mark" in fxb:   # QR：広がる（1枚ごとに小さく）
     tb = fxb["open"]; t0 = tb["t0"] + .1 * tb["voice"]
     for i in range(12): add(t0 + i * .16, stone([79, 84, 86, 88][i % 4], 6), .16, .2 + .05 * i)
-if "odd" in fxb:     # バーコードの検算：札を1枚ずつ足す音、3倍、合計、答え
+if "odd" in fxb and "even" in fxb:     # バーコードの検算：札を1枚ずつ足す音、3倍、合計、答え
     Q = B / 4
     for f, base, pan in [("odd", 72, .3), ("even", 74, .7)]:
         a0 = fxb[f]["t0"] + .12
@@ -53,6 +53,12 @@ if "odd" in fxb:     # バーコードの検算：札を1枚ずつ足す音、3�
     tb = fxb["beep"]; add(tb["t0"] + .62 * tb["voice"], stone(84, 2.5), .3); add(tb["t0"] + .62 * tb["voice"] + .09, stone(88, 2.5), .3)
     tb = fxb["all"]
     for j in range(int((tb["voice"] - .1) / Q)): add(tb["t0"] + .1 + j * Q, stone(77 + (j % 4) * 2, 8), .17, .2 + .05 * (j % 12))
+if "grow" in fxb and "cousin" in fxb:   # 先祖の数：代が1つ増えるたびに上がる音（親・祖父母・その上…）、重なる所で2音がそろう
+    tb = fxb["parents"]; add(tb["t0"] + .3 * tb["voice"], stone(72, 3), .32, .5)
+    tb = fxb["grand"]; add(tb["t0"] + .1 * tb["voice"], stone(76, 3), .3, .4); add(tb["t0"] + .55 * tb["voice"], stone(79, 3), .3, .6)
+    tb = fxb["grow"]
+    for j, m in enumerate([84, 86, 88, 91]): add(tb["t0"] + j * tb["voice"] / 4.2, stone(m, 4), .26, .3 + .13 * j)
+    tb = fxb["cousin"]; add(tb["t0"] + .6 * tb["voice"], stone(79, 2.5), .3, .45); add(tb["t0"] + .6 * tb["voice"], stone(84, 2.5), .26, .55)
 if "tilt" in fxb and "launch" in fxb:   # 改札：カードが通るたびに、合えば「ピッ」、足りなければ低い2音
     CY = {"hook": ("ok", 2.0), "goal": ("ok", 1.0), "fail": ("ng", .75), "why": ("ng", 1.0), "touch": ("ok", 1.4), "time": ("ok", 1.4), "led": ("ok", 1.0), "result": ("ok", .75), "end": ("ok", 1.0)}
     for f, (k, per) in CY.items():
