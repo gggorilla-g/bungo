@@ -960,3 +960,4 @@
 - 2026-12-04 雑学 予約：ui_tankprob_ja V4Mw8OSn9bk（ドイツ戦車問題、12/5 19:00 JST 公開予約。持ち主「あげていい」）
 - 2026-12-05 妄想科学 予約：chordwood_long3 A8pdkYADaDo（ボールの音だけ30分・アレンジなし、12/5 21:00 JST。サムネ chordwood_long2_thumb_codex_b。持ち主「30分そのまま版もアップしていい／アレンジなし」）
 - 2026-12-05 妄想科学 s_kl_oJ5l1Y のサムネを渋い版 canontalk2_thumb_shibui_a.jpg に差し替え（持ち主「よい」）
+- 2026-12-05 妄想科学 長尺5本のサムネを渋い版に差し替え（持ち主「ほい」）：MRwGyGfLtNs=moso_shibui_solar／zFmJmBpUmIA=jidai／lUn8XyniUxc=laws／qWqqaGloyHc=merge／FKqTCaDKL7Y=obs（tools/thumb_moso_shibui.py）。yt_thumb の pairs は空白区切り
