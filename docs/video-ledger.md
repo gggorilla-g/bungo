@@ -971,3 +971,4 @@
 - 2026-12-06 妄想科学 qWqqaGloyHc のサムネを moso_merge_big.jpg に差し替え（背景は動画のスクショだけ、「睡眠用・作業用」を太い明朝で大きく。tools/thumb_moso_shibui.py merge_big。持ち主「これでいい」）
 - 2026-12-06 妄想科学 LrN-gf_43WI のサムネを chordwood_long2_thumb_big.jpg に差し替え（背景は動画5分4.7秒のコマ＝ボールが波になる瞬間、板の全体。「ボールが奏でるカノン」を太い明朝で大きく、上に「作業用BGM 30分」。tools/thumb_moso_shibui.py ball30_big。持ち主「ok」）
 - 2026-12-06 妄想科学 LrN-gf_43WI のサムネを chordwood_long2_thumb_big2.jpg に差し替え（背景を動画6分56.8秒のボールがばらついたコマに。持ち主「したでok」）
+- 2026-12-06 妄想科学 GSjFNzeI0Vk（ボールの音だけ1時間）のサムネを chordwood_long4_thumb_big.jpg に差し替え（「作業用BGM」＋「1時間耐久カノンボール」、背景は1時間版の6分56.8秒のコマ。tools/thumb_moso_shibui.py ball60_big。持ち主「オッケー」）
