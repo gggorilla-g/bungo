@@ -1,0 +1,246 @@
+# canonscore4.py — canonscore3（木の版）の玉と音を、声ごとに変える（持ち主 12/5「玉も音ごとに質感変えて、卒業式のあの音楽にしたい。いろんな音色の組み合わせで」）
+#   低音＝石の玉・木の低い音／声1＝ガラスの玉・ガラスの音／声2＝木の玉・マリンバ／声3＝金属の玉・チェレスタ／声4＝陶器の玉・オルゴール
+# 元：canonscore3.py — canonscore2 の木の版（持ち主 12/5「質感と音をウッド調にしたほうがいいのかも」「玉も光らなくていい」）。紙→明るい木の板、墨→こげ茶の焼き印、光る玉→つやのない木の玉、鈴→木の音。
+# 元：canonscore2.py — 楽譜の上を光る玉が弾く版（canonscore1）の作り直し。終わらないカノン（縦のショート・約27秒の完全ループ）
+#   持ち主 12/5：canonscore1 の画面を見せて「見た目の感じはこれにしたい」「もっと球増やす、つまりメロディをもっと」。企画の関門6項目（docs/trend-pipeline.md）を通す
+#   1 からの変更：
+#     ・最初の2秒から全部鳴る（低音だけの前置きをやめる）。玉は5つ（低音＋4つの声）
+#     ・本物のカノンのしくみで、4つの声が同じ旋律の並び（A 卒業式のあの旋律 → B → C 8分 → D 8分）を、2小節ずつおくれて追いかけ続ける。
+#       4周（32拍）でちょうど一回りして、最初と同じ形に戻る＝切れ目のないループ（終わらないカノン）
+#     ・ハ長調（持ち主 12/4「ボールが奏でるカノンはCで」）。段は3つ（上：声1・2、中：声3・4、下：低音）
+#     ・当たった符頭は光ってから、ゆっくり消える（ループで最初の絵と同じになるように）
+#   python3 tools/canonscore2.py stills ／ all → output/canonscore4_ja.mp4
+import math, os, sys, wave
+import numpy as np, cv2
+from PIL import Image, ImageDraw, ImageFont
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import trendkit as T
+import kalimba as K
+
+W, H, FPS, SR = T.W, T.H, T.FPS, T.SR
+BPM = 72; BEAT = 60 / BPM; NB = 32; INTRO, OUTRO = 0.0, 0.0; DUR = NB * BEAT; NF = int(DUR * FPS); PRE = 8
+def tb(b): return INTRO + b * BEAT
+
+# ---------- 曲（拍, MIDI, 長さ） ----------
+BASS = [48, 43, 45, 40, 41, 36, 41, 43]   # C3 G2 A2 E2 F2 C2 F2 G2
+LA = [76, 74, 72, 71, 69, 67, 69, 71]      # A：ミ レ ド シ ラ ソ ラ シ（卒業式のあの旋律）
+LB = [72, 71, 69, 67, 65, 64, 65, 62]      # B：ド シ ラ ソ ファ ミ ファ レ
+LC = [72, 76, 79, 77, 76, 72, 76, 74, 72, 69, 72, 79, 77, 81, 79, 77]   # C：8分
+LD = [m for k in range(8) for m in (LA[k], LA[k] - (1 if LA[k] % 12 in (0, 5) else 2))]   # D：8分（1つ下の音をはさむ）
+LINES = [[(k, m, 1) for k, m in enumerate(LA)], [(k, m, 1) for k, m in enumerate(LB)], [(k * .5, m, .5) for k, m in enumerate(LC)], [(k * .5, m, .5) for k, m in enumerate(LD)]]
+def voice(off): return [(c * 8 + b, m, ln) for c in range(-1, 5) for b, m, ln in LINES[(c - off) % 4]]
+VOICES = {   # 名前: (色, [(拍, MIDI, 長さ)], 段, 符尾の向き)
+    "bass": ((90, 220, 205), [(c * 8 + k, BASS[k], 1) for c in range(-1, 5) for k in range(8)], 2, -1),
+    "v1": ((255, 156, 70), voice(0), 0, 1),
+    "v2": ((250, 210, 96), voice(1), 0, -1),
+    "v3": ((240, 132, 160), voice(2), 1, 1),
+    "v4": ((176, 150, 236), voice(3), 1, -1),
+}   # 4つの声は、同じ旋律の並びを2小節（8拍）ずつおくれて弾く。32拍で一回りして元に戻る
+
+# ---------- 紙の上の座標（px）。u＝五線に沿う向き、v＝上下 ----------
+BW = 190.0; U0 = 260.0 + PRE * BW; LSP = 24.0                          # 1拍の幅、最初の拍の位置、五線の間
+STAFF_V = [0.0, 250.0, 520.0]                               # ト音・ト音・ヘ音の段の、いちばん下の線
+LET = {0: 0, 2: 1, 4: 2, 5: 3, 7: 4, 9: 5, 11: 6, 1: 0, 6: 3}   # 音名の段（C=0 … B=6）。D 長調なので C#→C、F#→F
+def step(m):   # C0 からの全音階の段
+    return (m // 12 - 1) * 7 + LET[m % 12]
+def note_v(m, staff):
+    base = step(64) if staff < 2 else step(43)              # いちばん下の線：E4 ／ G2
+    return STAFF_V[staff] - (step(m) - base) * LSP / 2
+def note_u(b): return U0 + b * BW
+PW, PH, PV0 = int(U0 + (NB + 9) * BW + 1600), 1600, -650          # 紙の画像の大きさ。v=PV0 が画像の上
+SS = 2                                                      # 紙の画像は2倍の細かさで描く
+
+def ellipse_pts(u, v, a=13.5, b=9.5, ang=-22):
+    th = np.linspace(0, 2 * np.pi, 28); c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+    x, y = a * np.cos(th), b * np.sin(th); return np.stack([u + x * c - y * s, v + x * s + y * c], 1)
+
+TILE_N = 1024
+def build_tile():
+    """木の板の質感（つなぎ目なしでくり返せる 1024×1024）：五線の向き（横）に流れる木目、板の継ぎ目、ゆるいむら"""
+    rng = np.random.default_rng(5); n = TILE_N
+    def wrapblur(x, sx, sy): return cv2.GaussianBlur(np.tile(x, (3, 3)), (0, 0), sigmaX=sx, sigmaY=sy)[n:2 * n, n:2 * n]
+    g1 = wrapblur(rng.normal(0, 1, (n, n)).astype(np.float32), 90, 2.2); g1 = g1 / g1.std()
+    g2 = wrapblur(rng.normal(0, 1, (n, n)).astype(np.float32), 30, .8); g2 = g2 / g2.std()
+    m = wrapblur(rng.normal(0, 1, (n, n)).astype(np.float32), 60, 60); m = m / m.std()
+    grain = .05 * np.sin(g1 * 2.4) + .025 * g2 + .03 * m
+    yy = np.arange(n)[:, None]; seam = np.zeros((n, 1), np.float32)
+    for y0 in range(0, n, 256): seam += np.exp(-((yy - y0) / 1.6) ** 2) * .16
+    base = np.array([.66, .49, .32], np.float32); dark = np.array([.50, .35, .22], np.float32)
+    k = np.clip(.5 + grain * 4, 0, 1)[..., None]
+    img = base * (1 - k) + dark * k; img = img * (1 - seam[..., None]); img += rng.normal(0, .008, (n, n, 1)).astype(np.float32)
+    return np.clip(img, 0, 1).astype(np.float32)
+
+def build_ink():
+    """譜面（紙の帯）：墨の濃さ・影・明るいふち・光る字を、それぞれ 0..255 の1枚に"""
+    h, w = PH * SS, PW * SS
+    ink = np.zeros((h, w), np.float32)
+    def P(u, v): return int(round(u * SS)), int(round((v - PV0) * SS))
+    def line(u0, v0, u1, v1, wd): cv2.line(ink, P(u0, v0), P(u1, v1), 1.0, max(1, int(wd * SS)), cv2.LINE_AA)
+    for st in (0, 1, 2):
+        for k in range(5): line(-2000, STAFF_V[st] - k * LSP, PW, STAFF_V[st] - k * LSP, 2.2)
+    for b in range(-PRE, NB + 9, 4):   # 小節線
+        u = note_u(b) - BW * .45; line(u, STAFF_V[0] - 4 * LSP, u, STAFF_V[2], 3.2)
+    im = Image.fromarray((ink * 255).astype(np.uint8)); d = ImageDraw.Draw(im); f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", int(64 * SS))
+    ink = np.array(im).astype(np.float32) / 255
+    heads = []
+    for name, (col, notes, st, sdir) in VOICES.items():
+        for idx, (b, m, ln) in enumerate(notes):
+            u, v = note_u(b), note_v(m, st); heads.append((name, idx, u, v))
+            base_v = STAFF_V[st]
+            for lv in np.arange(base_v + LSP, v + 1, LSP): line(u - 26, lv, u + 26, lv, 2.2)
+            for lv in np.arange(base_v - 5 * LSP, v - 1, -LSP): line(u - 26, lv, u + 26, lv, 2.2)
+            q = np.array([P(*p) for p in ellipse_pts(u, v)], np.int32)
+            if ln >= 2: cv2.polylines(ink, [q], True, 1.0, int(4.5 * SS), cv2.LINE_AA)
+            else: cv2.fillPoly(ink, [q], 1.0, cv2.LINE_AA)
+            if ln < .9: continue
+            su = u + (14.5 if sdir > 0 else -14.5); line(su, v - sdir * 3, su, v - sdir * 84, 3.6)
+    for name, (col, notes, st, sdir) in VOICES.items():   # 8分音符は2つずつ連桁
+        ev = [(b, m) for b, m, ln in notes if ln == .5]
+        for k in range(0, len(ev) - 1, 2):
+            (b0, m0), (b1, m1) = ev[k], ev[k + 1]; su0, su1 = note_u(b0) + 14.5 * sdir, note_u(b1) + 14.5 * sdir
+            v0, v1 = note_v(m0, st), note_v(m1, st); vv = min(v0, v1) - 84 if sdir > 0 else max(v0, v1) + 84
+            line(su0, v0, su0, vv, 3.6); line(su1, v1, su1, vv, 3.6)
+            q = np.array([P(su0 - 1.5, vv), P(su1 + 1.5, vv), P(su1 + 1.5, vv + 11 * sdir), P(su0 - 1.5, vv + 11 * sdir)], np.int32); cv2.fillPoly(ink, [q], 1.0, cv2.LINE_AA)
+    sh = cv2.GaussianBlur(np.roll(np.roll(ink, int(9 * SS), 0), int(6 * SS), 1), (0, 0), 4.5 * SS)
+    gy, gx = np.gradient(cv2.GaussianBlur(ink, (0, 0), 1.6 * SS)); rim = np.clip(-(gx + gy) * 2.5, 0, 1) * ink
+    em = Image.new("L", (w, h), 0); d2 = ImageDraw.Draw(em)
+    for b0 in (-.3, NB - .3):                                                     # 0拍めと32拍めに同じ字（ループで同じ絵になる）
+        d2.text(P(note_u(b0), STAFF_V[0] - 4 * LSP - 150), "Pachelbel's Canon", font=ImageFont.truetype(T.FJ, int(110 * SS)), fill=255, anchor="lm")
+    em = np.array(em).astype(np.float32) / 255
+    sh = np.maximum(sh, .9 * cv2.GaussianBlur(np.roll(np.roll(em, int(8 * SS), 0), int(5 * SS), 1), (0, 0), 4 * SS))
+    U8 = lambda x: (np.clip(x, 0, 1) * 255).astype(np.uint8)
+    return U8(ink), U8(sh), U8(rim), U8(em), heads
+
+TILE = build_tile(); INK, SHD, RIM, EMI, HEADS = build_ink()
+
+# ---------- カメラ（紙の上の点 (u, v) と、紙からの高さ h。v は下向きなので、世界の座標は (u, −v, h)） ----------
+def W3(u, v, h=0.0): return np.array([u, -v, h], float)
+def cam_target(t):
+    b = t / BEAT; return W3(note_u(b) - 160, STAFF_V[1] - 30)
+YAW = math.radians(24); PITCH = math.radians(42); DIST = 1050.0; FOC = 1250.0
+def camera(t):
+    tg = cam_target(t); dirh = np.array([math.cos(YAW), math.sin(YAW), 0.0])
+    fwd = dirh * math.cos(PITCH) + np.array([0, 0, -math.sin(PITCH)]); pos = tg - fwd * DIST
+    right = np.cross(fwd, np.array([0, 0, 1.0])); right /= np.linalg.norm(right); up = np.cross(right, fwd)
+    return pos, fwd, right, up, tg
+def proj_many(c, P):
+    pos, fwd, right, up, _ = c; d = np.atleast_2d(P) - pos; z = d @ fwd
+    return np.stack([W / 2 + FOC * (d @ right) / z, H * .5 - FOC * (d @ up) / z], 1), z
+def proj(c, p): xy, z = proj_many(c, p); return xy[0, 0], xy[0, 1], z[0]
+def plane_H(c, sx, ox, oy):
+    """紙の画像の画素 (x, y) → 画面 の透視変換。紙の (u, v) = ((x − ox)/sx, (y − oy)/sx)。カメラの前の4点で決める"""
+    tg = c[4]; us = [tg[0] - 300, tg[0] + 900]; vs = [-tg[1] - 500, -tg[1] + 500]
+    src = np.float32([[u * sx + ox, v * sx + oy] for u in us for v in vs])
+    dst, _ = proj_many(c, np.array([W3(u, v) for u in us for v in vs])); return cv2.getPerspectiveTransform(src, dst.astype(np.float32))
+# 紙の上に書く文字（3Dの中の文字）は日本語版でも英語にする（持ち主 12/1「日本語だとネタバレちっく。英語だと、お？なんだ？ってなる」）。下の字幕は日本語のまま
+def warp_band(c, img):
+    return cv2.warpPerspective(img, plane_H(c, SS, 0, -PV0 * SS), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+
+# ---------- 玉の通り道 ----------
+def voice_pos(name, t):
+    col, notes, st, _ = VOICES[name]; ev = [(tb(b), note_u(b), note_v(m, st), ln) for b, m, ln in notes]
+    for k in range(len(ev)):
+        t0, u0, v0, ln = ev[k]
+        t1 = ev[k + 1][0] if k + 1 < len(ev) else t0 + ln * BEAT
+        if t < t1 or k == len(ev) - 1:
+            if k == len(ev) - 1: return np.array([u0, v0, 0.0]), k
+            _, u1, v1, _ = ev[k + 1]; s = (t - t0) / (t1 - t0); hgt = 40 + 70 * (t1 - t0) / BEAT
+            return np.array([u0 + (u1 - u0) * s, v0 + (v1 - v0) * s, 4 * hgt * s * (1 - s) + 10]), k
+    return None, -1
+# きらきらの粒：玉の通り道から、決まった乱数で出す（毎フレーム同じ結果になるように、出た時刻から位置を計算）
+PRT = {}
+for name in VOICES:
+    rng = np.random.default_rng(hash(name) % 1000); col, notes, st, _ = VOICES[name]
+    t_s, t_e = -3.0, DUR + .1; ts = np.sort(rng.uniform(t_s, t_e, int((t_e - t_s) * 130)))
+    ps = np.array([voice_pos(name, tt)[0] for tt in ts]); vel = rng.normal(0, 1, (len(ts), 3)) * np.array([14, 14, 10]) + np.array([-25, 0, 6])
+    PRT[name] = (ts, ps, vel, rng.uniform(.6, 1.6, len(ts)), rng.uniform(0, 6.3, len(ts)))
+
+GL_M, GL_B = T.glow(16), T.glow(44)
+def mat_ball(kind, col, r, ss=4):
+    """材質ごとの玉（RGBA 0..1）。石＝まだらでつやなし、ガラス＝すけて縁が明るい、木＝木目、金属＝映りこみの帯、陶器＝白くてつや"""
+    R = r * ss; n = int(2 * R + 8 * ss); yy, xx = np.mgrid[0:n, 0:n].astype(np.float32); c0 = (n - 1) / 2
+    X = (xx - c0) / R; Y = (yy - c0) / R; d2 = X * X + Y * Y; d = np.sqrt(d2); nz = np.sqrt(np.clip(1 - d2, 0, 1)); al = np.clip((1 - d) * R + .5, 0, 1)
+    lam = np.clip((-X * .5 - Y * .6 + nz * .62) , 0, 1); c = np.asarray(col, np.float32) / 255; rng = np.random.default_rng(len(kind) * 7 + r)
+    if kind == "stone":
+        sp = cv2.GaussianBlur(rng.normal(0, 1, (n, n)).astype(np.float32), (0, 0), 3 * ss); sp = sp / (sp.std() + 1e-6)
+        rgb = np.array([.56, .55, .52], np.float32) * (.45 + .6 * lam)[..., None] * (1 + .08 * sp)[..., None]
+    elif kind == "glass":
+        rim = np.clip((d - .55) / .45, 0, 1) ** 2; rgb = (c * .55 + .35) * (.35 + .65 * rim)[..., None] + (.5 * lam ** 6)[..., None]; al = al * (.45 + .55 * rim)
+    elif kind == "wood":
+        g = np.sin((Y * 9 + np.sin(X * 3) * 1.2) * 3.1) * .5 + .5; base = np.array([.78, .56, .34], np.float32) * (.75 + .25 * g)[..., None]
+        rgb = (base * .7 + c * .3) * (.4 + .65 * lam)[..., None]
+    elif kind == "metal":
+        env = .25 + .75 * np.clip(np.sin((Y - X * .3) * 4.5) * .5 + .5, 0, 1) ** 2; rgb = (np.array([.80, .80, .82], np.float32) * .6 + c * .4) * (env * (.45 + .55 * nz))[..., None]
+    else:
+        rgb = np.array([.94, .92, .88], np.float32) * (.55 + .5 * lam)[..., None]; band = np.exp(-((Y + .05) / .16) ** 2); rgb = rgb * (1 - .65 * band[..., None]) + c * (.65 * band)[..., None]
+    if kind != "stone":
+        spec = np.exp(-(((X + .35) / .16) ** 2 + ((Y + .40) / .12) ** 2)) * (.9 if kind in ("glass", "metal", "ceramic") else .25); rgb = rgb + spec[..., None]
+    img = np.dstack([np.clip(rgb, 0, 1), al]).astype(np.float32)
+    return cv2.resize(img, (n // ss, n // ss), interpolation=cv2.INTER_AREA)
+MAT = {"bass": "stone", "v1": "glass", "v2": "wood", "v3": "metal", "v4": "ceramic"}
+BALL = {n_: [mat_ball(MAT[n_], VOICES[n_][0], rr) for rr in range(6, 64)] for n_ in VOICES}
+def make_frame(fi):
+    t = fi / FPS; c = camera(t)
+    buf = cv2.warpPerspective(TILE, plane_H(c, 1.0, 0, 0), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
+    ink, sh, rim, em = [warp_band(c, x).astype(np.float32)[..., None] / 255 for x in (INK, SHD, RIM, EMI)]
+    buf = buf * (1 - .45 * sh); buf = buf * (1 - ink) + np.array([.16, .09, .05], np.float32) * ink + rim * .10
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); vig = 1 - .45 * (((xx - W / 2) / (W * .75)) ** 2 + ((yy - H * .55) / (H * .7)) ** 2)
+    buf *= np.clip(vig, .35, 1)[..., None]
+    buf = buf * (1 - .72 * em)                                                       # 字は焼き印（光らせない）
+    add = np.zeros_like(buf)
+    for name, idx, u, v in HEADS:   # 当たった符頭が光る
+        col, notes, st, _ = VOICES[name]; e = t - tb(notes[idx][0])
+        if e < 0: continue
+        a = .75 * math.exp(-e / .9)
+        if a < .02: continue
+        pts, z = proj_many(c, np.array([W3(pu, pv, 2) for pu, pv in ellipse_pts(u, v, 15, 11)]))
+        if (z < 50).any(): continue
+        cv2.fillPoly(add, [(pts * 16).round().astype(np.int32)], tuple(float(x) / 255 * a for x in col), cv2.LINE_AA, 4)
+    buf = buf + np.clip(add, 0, 1) * .55 * (1 - buf)        # 当たった符頭は、その声の色にうっすら染まる（光らせない）
+    for name in VOICES:   # 玉（つやのない木の玉。紙に落ちる影つき）
+        p, k = voice_pos(name, t)
+        if p is None: continue
+        col = VOICES[name][0]; x, y, z = proj(c, W3(*p))
+        if z < 50: continue
+        r = 15 * 1250 / z; gx, gy, _ = proj(c, W3(p[0], p[1], 0)); sa = .35 * max(.15, 1 - p[2] / 180)
+        sh_ = np.zeros((H, W), np.float32); cv2.ellipse(sh_, (int(gx + 4), int(gy + 3)), (int(r * 1.8), int(r * .9)), -20, 0, 360, 1.0, -1, cv2.LINE_AA)
+        x0, x1, y0_, y1 = max(0, int(gx - r * 3)), min(W, int(gx + r * 3)), max(0, int(gy - r * 3)), min(H, int(gy + r * 3))
+        if x1 > x0 and y1 > y0_: reg = cv2.GaussianBlur(sh_[y0_:y1, x0:x1], (0, 0), max(1, r * .35)); buf[y0_:y1, x0:x1] *= (1 - sa * reg)[..., None]
+        T.blit(buf, BALL[name][min(len(BALL[name]) - 1, max(0, int(round(r * 1.7)) - 6))], x, y)
+    tc = t - INTRO
+    def draw(d):
+        cap = ["低音が、8つの和音をくり返す", "その上で、4つの声が同じ旋律を", "2小節ずつおくれて、追いかけ続ける", "だから終わらない。これが「カノン」"][int(t // (8 * BEAT)) % 4]
+        if cap: T.fit_text(d, (W / 2, 1640), cap, 58, 840, (246, 244, 238, 255))
+    out = T.to_frame(np.clip(buf, 0, 1), draw, grain=fi); g = 1.0
+    return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
+
+def audio(path):
+    """声ごとに音色を変える。低音＝木の低い音（T.Audio の空洞の木）、声1＝ガラス、声2＝マリンバ、声3＝チェレスタ、声4＝オルゴール。卒業式の旋律を弾いている声は少し大きく"""
+    import pleasant as Pl
+    a = T.Audio(DUR + 3, mat="hollow", max_same=8, window=.012)
+    for b, m, ln in VOICES["bass"][1]:
+        t = tb(b)
+        if -.001 <= t < DUR - .001: a.note(t, m, vel=.8, pan=.5, mat="hollow")
+    under = K.pad([(r - 2, r + 10, f5 - 2) for (r, t3, f5) in K.CANON], BEAT, DUR + 3.5, .025)[: int(SR * (DUR + 3))]
+    a.write(path, room=(.14, 1.1), under=under)
+    w = wave.open(path); ch = w.getnchannels(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32).reshape(-1, ch) / 32768; w.close()
+    if ch == 1: x = np.repeat(x, 2, 1)
+    x = x * .8; INST = {"v1": "glass", "v2": "marimba", "v3": "celesta", "v4": "orgel"}; pans = {"v1": .28, "v2": .72, "v3": .4, "v4": .6}
+    for name in ("v1", "v2", "v3", "v4"):
+        for b, m, ln in VOICES[name][1]:
+            t = tb(b)
+            if not (-.001 <= t < DUR - .001): continue
+            isA = ln == 1 and (int(b) // 8 - {"v1": 0, "v2": 1, "v3": 2, "v4": 3}[name]) % 4 == 0
+            y = Pl.tone(m, INST[name], .8).astype(np.float32); L = min(len(y), int(SR * (ln * BEAT * 2.2 + .3))); y = y[:L].copy(); y[-int(.05 * SR):] *= np.linspace(1, 0, int(.05 * SR), dtype=np.float32)
+            g = (.36 if isA else .2); s0 = int(t * SR); k = min(L, len(x) - s0); p = pans[name]
+            x[s0:s0 + k, 0] += y[:k] * g * math.cos(p * math.pi / 2); x[s0:s0 + k, 1] += y[:k] * g * math.sin(p * math.pi / 2)
+    N0 = int(SR * DUR); tail = x[N0:].copy(); x = x[:N0].copy(); k = min(len(tail), N0); x[:k] += tail[:k]
+    x *= .92 / max(.92, float(np.abs(x).max()))
+    w = wave.open(path, "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes()); w.close()
+    return path
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_canonscore4", exist_ok=True)
+    print("長さ", round(DUR, 1))
+    if cmd == "stills": print(T.stills(NF, make_frame, "build_canonscore4/s", at=(0, .08, .3, .55, .8, .999))); sys.exit()
+    out = f"output/canonscore4_{T.LANG}.mp4"; audio("build_canonscore4/a.wav"); T.encode(NF, make_frame, "build_canonscore4/a.wav", out); print(out)
