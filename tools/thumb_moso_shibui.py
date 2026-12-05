@@ -85,8 +85,16 @@ def laws():
     return img
 
 
+def shot_ground():
+    """背景を動画のスクショに（持ち主 12/5「これは背景画像だけスクショに戻して」）。字と星の並びが読めるよう、暗くして少しぼかす"""
+    im = Image.open("assets/merge_bg_shot.png").convert("RGB").crop((420, 330, 1500, 938)).resize((W, H), Image.LANCZOS)
+    im = im.filter(ImageFilter.GaussianBlur(5)); im = ImageEnhance.Brightness(im).enhance(.36)
+    a = np.asarray(im).astype(np.float32); y = np.linspace(0, 1, H)[:, None, None]; a *= (.55 + .45 * np.clip((y - .1) / .5, 0, 1))   # 上の字の所はもっと暗く
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
 def merge():
-    img = S.ground(); d = ImageDraw.Draw(img)
+    img = shot_ground(); d = ImageDraw.Draw(img)
     tag(d, "睡眠用・作業用　30分"); title(d, "星が合体して", "太陽になるまで", 200, 296, 116, 62)
     seq = [("mercury", 40), ("mars", 52), ("venus_hi", 64), ("neptune", 82), ("jupiter_hi", 116)]
     x = 120
