@@ -224,3 +224,12 @@ python3 tools/<名前>.py stills                    # 出だし・真ん中・�
 | `docs/trend/<日付>.md` | その日に見た動画のメモ |
 | `nazo/trend/queue.jsonl`・`hold.txt` | 上げるのを待っている動画・見送った動画 |
 | `nazo/trend/mat_log.txt` | 動画ごとの音の材質（順番に回すための記録） |
+
+## AI音楽・量産の方針への対策（2026-12-06、持ち主「できる対策はしておいて」）
+- 背景：12/4 YouTube が「完全にAIで作った曲」を YouTube Music・Premium のサブスク配分から外すと発表（基準・開始日は未公開）。7月には「量産・くり返しの動画」は収益化しないことを明確化。
+- 音楽系の動画（カノンのボール・泡・振り子・楽譜の玉・耐久の長尺など）の説明欄には、必ず次の一文を入れる（Codex 案の3）：
+  「音はパッヘルベルのカノンの楽譜をもとに自作プログラムで1音ずつ合成していて、作曲AIは使っていません。」
+  英語チャンネルは「Music and sound: original」に加えて、合成のしかたを1行書く。
+- 12/6 に妄想科学の11本（GMPjJfwisRo／cKKivziu8AI／3_wKDmtTwmI／IPCEetDAHHo／tirGcgPWT4Y／rDlF5L0eihk／4VPVqJxpzIs／jNsCUITgA0A／LrN-gf_43WI／GSjFNzeI0Vk／qWqqaGloyHc）の説明欄に Studio で追記済み。
+- 同じ型を続けて出すときは、1本ごとに中身（楽器・見せ方・しくみ）を変え、説明欄にその違いを書く。同じ動画の長さ違いだけを並べない。
+- 投稿の鍵：雑学＝YT_REFRESH_TOKEN（接尾なし）、妄想科学＝_MOSO、Make It Work 3D＝_KAIDAN、ほほほブックス（絵本）＝_NAZO。_NAZO は up.sh で HOHOHO=1 のときだけ通る（12/6 の誤投稿のあと）。
