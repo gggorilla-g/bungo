@@ -83,13 +83,14 @@ def audio(path):
 
 BG = T.background(center=(CX, CY)); GL = T.glow(26)
 Q1 = T.tr("1本なら、1,024回で約70万本", "From 1 stick: about 700,000"); Q2 = T.tr("4本からなら、4倍の280万本？", "From 4 sticks: 4 times as many?"); ANS = T.tr("72万本。ほとんど増えない", "720,680. Barely more"); MID = T.tr("次は何本からはじめる？ コメントで", "How many sticks next? Comment")
+EXT = np.maximum.accumulate([float(np.abs(x).max()) for x in SEG])   # 回ごとの形の半幅（格子の単位、それまでの最大）
 ALLSEG = np.concatenate(SEG); ALLK = np.concatenate([np.full(len(x), k, np.int32) for k, x in enumerate(SEG)]); ALLC = ALLSEG.mean(1); QB = (np.log2(ALLK + 1) * 6).astype(np.int32)
 def make_frame(fi):
     fi = fi % NF; t = fi / FPS; mr = int(np.searchsorted(A, t, side="right")); nxt = float(A[mr]) if mr < R else T_END + .3; ud = min(.24, .9 * (nxt - float(A[mr - 1])))   # mr＝いま出てきている回
     fr = min(1, (t - float(A[mr - 1])) / ud); n = mr if fr >= 1 else mr - 1; grow = fr < 1 and ud > 2.5 / FPS; rd = ud
     if not grow or mr == 1: n = mr; fr = 1; grow = False
     u = eback(fr, 1.5) if ud > .15 else eback(fr, .8) if ud > .06 else fr                          # 開き具合（1 で直角。ゆっくりの間は少し行きすぎて戻る）
-    r = (mr - 1) + (1 - (1 - fr) ** 2); s = min(S0, 528.0 / max(1.6 + OFF, r + 1.4 + OFF)); pt = max([x for x in P2T if x <= t], default=-9); flash = math.exp(-(t - pt) / .16) if t - pt < 1 else 0
+    r = (mr - 1) + (1 - (1 - fr) ** 2); ext = EXT[max(mr - 2, 0)] + (EXT[mr - 1] - EXT[max(mr - 2, 0)]) * fr; s = min(S0, 520.0 / (ext + 1.0)); pt = max([x for x in P2T if x <= t], default=-9); flash = math.exp(-(t - pt) / .16) if t - pt < 1 else 0   # s：12/6「もっと画面いっぱいに」→ 形のじっさいの半幅（EXT）から、いつも横幅いっぱい（半幅 520px）になるように
     buf = BG.copy(); add = np.zeros((H, W, 3), np.float32); ctr = np.array([CX, CY], np.float32); dive = t >= T_DIVE; keep = 1.0
     if dive:                                                                                 # まん中へ飛びこむ
         ud_ = (t - T_DIVE) / DIVE; e = ud_ * ud_ * (3 - 2 * ud_); s = s * (S0 / s) ** e; keep = min(1, (DUR - t) / .32); flash = 0
