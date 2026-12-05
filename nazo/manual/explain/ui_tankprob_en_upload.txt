@@ -1,0 +1,21 @@
+【タイトル】
+How Tank Serial Numbers Beat WWII Spies #shorts
+
+【説明】
+In World War II, the Allies estimated how many tanks Germany was building from the serial numbers on parts of captured tanks. Statisticians call it the German tank problem.
+
+The facts:
+- Gearbox serial numbers were used most. Numbers on chassis, engines and wheels were used too, to check each other.
+- The estimate uses the highest number found (m) and how many were found (k): m + m/k - 1. In words: the highest number plus the average gap between numbers.
+- The example in the video: numbers 19, 40, 42 and 60 give 60 + 60/4 - 1 = 74.
+- June 1940, tanks built in one month: 169 from serial numbers, over 1,000 from earlier intelligence estimates, 122 in German records found after the war.
+- February 1944, Panther: 270 estimated from the wheels of two tanks, 276 in the records.
+- The tanks on screen are simple drawings, not any real model.
+Sources: Wikipedia, "German tank problem" https://en.wikipedia.org/wiki/German_tank_problem ; R. Ruggles and H. Brodie, "An Empirical Approach to Economic Intelligence in World War II" (1947)
+
+Voice: Kokoro TTS (Apache-2.0)
+Music and sound: original
+Animation: original
+
+【タグ】
+German tank problem,statistics,math,WWII,history,estimation,shorts

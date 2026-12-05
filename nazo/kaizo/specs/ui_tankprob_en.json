@@ -1,0 +1,140 @@
+{
+ "title": [
+  "",
+  ""
+ ],
+ "parts": {},
+ "labels": {
+  "topic": "Counting from serial numbers | WWII",
+  "bpm": 72,
+  "e_spy": "Spies  1,000+",
+  "e_num": "Serials  169",
+  "e_rec": "Records  122",
+  "factory": "German factory",
+  "per_month": "per month",
+  "unit": "tanks",
+  "stamp": "1,000+ A MONTH",
+  "gear_serial": "Gearbox serial number",
+  "other_serials": "Wheels, engines, chassis too",
+  "formula": "highest + average gap",
+  "bar_spy": "Spies",
+  "bar_num": "Serials",
+  "bar_rec": "Records",
+  "bar_title": "June 1940  tanks in one month",
+  "close": "CLOSE",
+  "panther": "Feb 1944  Panther",
+  "wheels": "From wheel numbers",
+  "rec": "Records"
+ },
+ "params": {},
+ "lines": [
+  {
+   "id": "b0",
+   "cap": [
+    "Tank serial numbers",
+    "How they counted enemy tanks"
+   ],
+   "fx": "hook",
+   "text": "Tank serial numbers. This trick for counting enemy tanks was genius."
+  },
+  {
+   "id": "b1",
+   "cap": [
+    "World War II",
+    "How many tanks per month?"
+   ],
+   "fx": "war",
+   "text": "In World War Two, the Allies wanted Germany's monthly tank production numbers."
+  },
+  {
+   "id": "b2",
+   "cap": [
+    "The spies' estimate",
+    "Over 1,000 tanks per month"
+   ],
+   "fx": "spy",
+   "text": "The spies said Germany was making over a thousand tanks a month."
+  },
+  {
+   "id": "b3",
+   "cap": [
+    "Captured tank parts",
+    "Stamped serial numbers"
+   ],
+   "fx": "serial",
+   "text": "So they checked serial numbers stamped on captured tank parts."
+  },
+  {
+   "id": "b4",
+   "cap": [
+    "Numbers you found",
+    "19, 40, 42, 60"
+   ],
+   "fx": "sample",
+   "text": "Say the numbers you find are nineteen, forty, forty-two, and sixty."
+  },
+  {
+   "id": "b5",
+   "cap": [
+    "Highest number found: 60",
+    "There could be more"
+   ],
+   "fx": "max",
+   "text": "Sixty's the highest you found. There could be more above it."
+  },
+  {
+   "id": "b6",
+   "cap": [
+    "Gaps between numbers",
+    "Average gap: about 14"
+   ],
+   "fx": "gap",
+   "text": "Look at the gaps between those numbers. They average about fourteen."
+  },
+  {
+   "id": "b7",
+   "cap": [
+    "Allow one more gap",
+    "60 + 14 ≈ 74 tanks"
+   ],
+   "fx": "add",
+   "text": "Allow another gap above sixty. Add fourteen, and you get about seventy-four."
+  },
+  {
+   "id": "b8",
+   "cap": [
+    "June 1940",
+    "Serial estimate: 169"
+   ],
+   "fx": "result",
+   "text": "For June nineteen forty, the serial numbers pointed to a hundred sixty-nine tanks."
+  },
+  {
+   "id": "b9",
+   "cap": [
+    "German records",
+    "June 1940: 122 tanks"
+   ],
+   "fx": "truth",
+   "text": "After the war, German records showed a hundred twenty-two."
+  },
+  {
+   "id": "b10",
+   "cap": [
+    "Panther wheels · Feb 1944",
+    "Estimated 270 · Actual 276"
+   ],
+   "fx": "panther",
+   "text": "Panther wheel numbers suggested two seventy. Records showed two seventy-six."
+  },
+  {
+   "id": "b11",
+   "cap": [
+    "Way closer than the spies",
+    "All by using…"
+   ],
+   "fx": "end",
+   "text": "So how did the Allies get way closer than the spies? By using…"
+  }
+ ]
+}

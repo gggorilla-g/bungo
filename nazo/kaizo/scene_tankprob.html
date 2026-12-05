@@ -18,6 +18,7 @@ const LINES=SPEC.lines.map((l,i)=>Object.assign({},l,TL.beats[i]));
 const L_=fx=>LINES.find(l=>l.fx===fx);
 const T0=(fx,a)=>{const l=L_(fx);return l?l.t0+(a||0)*l.voice:1e9};
 const lineAt=t=>LINES.filter(l=>l.t0<=t+.001).pop()||LINES[0];
+const L=(k,ja)=>(LAB[k]!=null?LAB[k]:ja);
 const pulse=t=>Math.exp(-((t%BEAT)/BEAT)*5);
 const cv=document.getElementById('c'),g=cv.getContext('2d'),D=2;
 const BG='#0b0e0c',INK='#e9e5d8',DIM='#7d8777',AMB='#d8b26a',RED='#b45a46',LINE='rgba(233,229,216,.55)';
@@ -92,22 +93,22 @@ window.renderAt=function(t){const l=lineAt(t),fx=l.fx,u=clamp((t-l.t0)/Math.max(
   if(fx==='hook')field(t,1);
   if(fx==='end'){field(t-DUR,eA);
     // 終わりの前半：記録の数字が消えていく
-    const fo=1-eA;if(fo>0){txt('スパイ　1000台以上',270,330,{s:18,c:DIM,a:fo});txt('番号から　169台',270,380,{s:22,w:700,c:AMB,a:fo});txt('記録　122台',270,428,{s:18,c:INK,a:fo})}}
+    const fo=1-eA;if(fo>0){txt(L('e_spy','スパイ　1000台以上'),270,330,{s:18,c:DIM,a:fo});txt(L('e_num','番号から　169台'),270,380,{s:22,w:700,c:AMB,a:fo});txt(L('e_rec','記録　122台'),270,428,{s:18,c:INK,a:fo})}}
   if(fx==='war'){// 工場から戦車が出てくる
     const gy=520;g.save();g.strokeStyle='rgba(233,229,216,.5)';g.lineWidth=1.2;g.beginPath();g.moveTo(30,gy);g.lineTo(510,gy);g.stroke();
     g.beginPath();g.moveTo(40,gy);g.lineTo(40,gy-120);for(let i=0;i<3;i++){g.lineTo(40+i*50+25,gy-150);g.lineTo(40+(i+1)*50,gy-120)}g.lineTo(190,gy);g.stroke();
     g.strokeRect(120,gy-62,56,62);g.beginPath();g.moveTo(60,gy-120);g.lineTo(60,gy-185);g.lineTo(76,gy-185);g.lineTo(76,gy-120);g.stroke();g.restore();
     for(let k=0;k<6;k++){const x=150+((t-l.t0)*55+k*118)%590-0;if(x<175||x>520)continue;tank(x,gy-20,.9,sstep(175,215,x)*(1-sstep(470,520,x)),LINE)}
-    txt('ドイツの工場',115,gy+34,{s:13,c:DIM,st:0});txt('月に',360,300,{s:20,c:DIM});txt('？',360,372,{s:70,w:700,c:AMB,a:.6+.4*pb});txt('台',430,372,{s:20,c:DIM});
+    txt(L('factory','ドイツの工場'),115,gy+34,{s:13,c:DIM,st:0});txt(L('per_month','月に'),360,300,{s:20,c:DIM});txt('？',360,372,{s:70,w:700,c:AMB,a:.6+.4*pb});txt(L('unit','台'),430,372,{s:20,c:DIM});
     txt('1939 – 1945',270,190,{s:14,mono:1,c:DIM,st:0,ls:3})}
   if(fx==='spy'){// 1000台が画面いっぱいに
     const n=1000,cols=25,sh=sstep(.05,.7,u);for(let i=0;i<n;i++){const c=i%cols,r=Math.floor(i/cols),k=i/n;if(k>sh)break;tank(28+c*20.2,150+r*13.3,.15,.75,LINE)}
-    stamp('報告　月1000台以上',270,450,30,sstep(.55,.7,u)*(1-.15*pb),RED,-.08)}
+    stamp(L('stamp','報告　月1000台以上'),270,450,30,sstep(.55,.7,u)*(1-.15*pb),RED,-.08)}
   if(fx==='serial'){// 1台に寄って、部品の番号の板が出る
     tank(270,360,2.9,1,LINE,false);const pa=sstep(.25,.5,u);
     g.save();g.globalAlpha=pa;g.strokeStyle=AMB;g.lineWidth=1;g.setLineDash([3,4]);g.beginPath();g.arc(250,372,28,0,7);g.stroke();g.beginPath();g.moveTo(262,398);g.lineTo(300,520);g.stroke();g.restore();
-    plate(300,560,2.2*(.8+.2*pa),'Nr. 40',pa,true);txt('変速機の通し番号',300,640,{s:15,c:DIM,a:pa});
-    txt('車輪・エンジン・車台にも番号',270,686,{s:13,c:DIM,a:sstep(.6,.8,u),st:0})}
+    plate(300,560,2.2*(.8+.2*pa),'Nr. 40',pa,true);txt(L('gear_serial','変速機の通し番号'),300,640,{s:15,c:DIM,a:pa});
+    txt(L('other_serials','車輪・エンジン・車台にも番号'),270,686,{s:13,c:DIM,a:sstep(.6,.8,u),st:0})}
   const inNum=['sample','max','gap','add'].includes(fx);
   if(inNum){const la=fx==='sample'?sstep(0,.2,u):1;numline(la,fx==='sample'?lerp(0,80,sstep(0,.25,u)):80);
     const tk=fx==='sample'?[.33,.47,.6,.73]:[0,0,0,0];
@@ -122,18 +123,18 @@ window.renderAt=function(t){const l=lineAt(t),fx=l.fx,u=clamp((t-l.t0)/Math.max(
     const k2=sstep(.62,.75,u);txt('(18 + 20 + 1 + 17) ÷ 4',270,NY+150,{s:20,mono:1,c:DIM,a:k2,ls:0});txt('≒ 14',270,NY+200,{s:38,mono:1,w:700,c:AMB,a:sstep(.75,.85,u),ls:1})}
   if(fx==='add'){const k=sstep(.08,.35,u);bracket(60,lerp(60,74,k),NY+52,'14',k,AMB,true);
     const k3=sstep(.55,.7,u);if(k3>0){plate(nx(74),NY-52,1.0,74,k3*(.7+.3*pb),true);g.save();g.globalAlpha=k3;g.fillStyle=AMB;g.beginPath();g.arc(nx(74),NY,3.4,0,7);g.fill();g.restore()}
-    txt('60 + 14 ≒ 74',270,NY+160,{s:36,mono:1,w:700,c:AMB,a:sstep(.65,.8,u),ls:1});txt('最大の番号 ＋ すき間',270,NY+200,{s:16,c:DIM,a:sstep(.7,.85,u)})}
+    txt('60 + 14 ≒ 74',270,NY+160,{s:36,mono:1,w:700,c:AMB,a:sstep(.65,.8,u),ls:1});txt(L('formula','最大の番号 ＋ すき間'),270,NY+200,{s:16,c:DIM,a:sstep(.7,.85,u)})}
   if(fx==='result'||fx==='truth'){// 3本の棒
-    const BX=120,SC=.36,rows=[['スパイの報告',1000,RED,0],['番号から',169,AMB,fx==='result'?0:0],['ドイツの記録',122,INK,1]];
-    txt('1940年6月　1か月の戦車の数',270,250,{s:14,c:DIM,st:0});
+    const BX=120,SC=.36,rows=[[L('bar_spy','スパイの報告'),1000,RED,0],[L('bar_num','番号から'),169,AMB,fx==='result'?0:0],[L('bar_rec','ドイツの記録'),122,INK,1]];
+    txt(L('bar_title','1940年6月　1か月の戦車の数'),270,250,{s:14,c:DIM,st:0});
     rows.forEach((r,i)=>{let k;if(i===0)k=fx==='result'?sstep(0,.2,u)*.9:1;else if(i===1)k=fx==='result'?sstep(.35,.7,u):1;else k=fx==='truth'?sstep(.45,.75,u):0;if(k<=0)return;
       const y=330+i*110,w=r[1]*SC*k;txt(r[0],BX-12,y+6,{s:15,al:'right',c:i===0?'#c98b7c':(i===1?AMB:INK),a:Math.min(1,k*2),ls:1});
       g.save();g.globalAlpha=i===0?.6:1;g.fillStyle=r[2];const ww=Math.min(w,W-BX-30);g.fillRect(BX,y-8,ww,16);if(w>W-BX-30){g.fillStyle=BG;g.fillRect(BX+ww-34,y-10,5,20);g.fillRect(BX+ww-24,y-10,5,20)}g.restore();
       const val=Math.round(r[1]*k);txt(i===0?val+'+':String(val),Math.min(BX+w,W-BX-30+BX-90)+14+(i===0?-60:0),y+(i===0?-14:7),{s:i===1&&fx==='result'?30:22,mono:1,w:700,al:'left',c:i===0?'#c98b7c':(i===1?AMB:INK),ls:0})});
-    if(fx==='truth'){const k=sstep(.75,.9,u);txt('近い',270,640,{s:30,w:700,c:AMB,a:k*(.8+.2*pb),ls:6})}}
+    if(fx==='truth'){const k=sstep(.75,.9,u);txt(L('close','近い'),270,640,{s:30,w:700,c:AMB,a:k*(.8+.2*pb),ls:6})}}
   if(fx==='panther'){const k=sstep(0,.25,u);for(let i=0;i<2;i++)wheel(170+i*200,360,72,(t-l.t0)*.6*(i?-1:1),k*(.6+.4*i));
-    txt('1944年2月　パンサー',270,240,{s:14,c:DIM,st:0,a:k});txt('車輪の番号から',170,520,{s:14,c:DIM,a:sstep(.35,.5,u)});txt('270',170,570,{s:40,mono:1,w:700,c:AMB,a:sstep(.38,.5,u),ls:1});
-    txt('記録',370,520,{s:14,c:DIM,a:sstep(.72,.82,u)});txt('276',370,570,{s:40,mono:1,w:700,c:INK,a:sstep(.74,.84,u),ls:1})}
+    txt(L('panther','1944年2月　パンサー'),270,240,{s:14,c:DIM,st:0,a:k});txt(L('wheels','車輪の番号から'),170,520,{s:14,c:DIM,a:sstep(.35,.5,u)});txt('270',170,570,{s:40,mono:1,w:700,c:AMB,a:sstep(.38,.5,u),ls:1});
+    txt(L('rec','記録'),370,520,{s:14,c:DIM,a:sstep(.72,.82,u)});txt('276',370,570,{s:40,mono:1,w:700,c:INK,a:sstep(.74,.84,u),ls:1})}
   g.setTransform(D,0,0,D,0,0);
   // 上の札
   if(LAB.topic){g.save();g.font='400 14px JumpSans';try{g.letterSpacing='3px'}catch(e){}const w=g.measureText(LAB.topic).width+30;g.globalAlpha=.85;g.strokeStyle='rgba(216,178,106,.45)';g.lineWidth=1;g.beginPath();g.roundRect(270-w/2,44,w,30,15);g.stroke();g.restore();
