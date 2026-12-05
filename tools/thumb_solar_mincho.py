@@ -1,6 +1,7 @@
 # thumb_solar_mincho.py — 長尺「太陽系の7惑星に移住してみた結果」(MRwGyGfLtNs) のサムネ moso_long_solar_thumb_A.png の「全滅。」を、
 #   カノン進行のサムネ（a10）と同じくらい大きい、黄色い太い明朝（Noto Serif CJK Black）に替える（持ち主 12/6）
 #   元の字の所（左上）を背景の色でうめて星を打ち直し、上から字を書く。惑星とずんだもんはそのまま
+#   12/6「もっと大きく太く」：336 にして、同じ黄色のふちで線を太らせる（Black より太い明朝がないため）
 #   python3 tools/thumb_solar_mincho.py → build_thumb/solar_mincho.jpg と見本
 import os, sys
 import numpy as np
@@ -12,9 +13,9 @@ SRC = "nazo/manual/moso_science/moso_long_solar_thumb_A.png"
 BG = (6, 8, 26); YEL = (255, 222, 0)
 
 
-def make(size=284, base=(44, 352), gaps=(-14, -30)):
+def make(size=330, base=(28, 388), gaps=(-4, -60), stroke=3):
     img = Image.open(SRC).convert("RGB"); d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, 748, 436], fill=BG)
+    d.rectangle([0, 0, 748, 440], fill=BG)
     rng = np.random.default_rng(5)
     for _ in range(95):
         x, y = rng.uniform(0, 748), rng.uniform(0, 436); r = rng.choice([1, 1, 1.5, 2]); c = int(rng.uniform(190, 255))
@@ -26,7 +27,7 @@ def make(size=284, base=(44, 352), gaps=(-14, -30)):
     def put(dd, ox, oy, fill):
         x = base[0] + ox
         for i, c in enumerate(s):
-            dd.text((x, base[1] + oy), c, font=f, fill=fill, anchor="ls"); x += dd.textlength(c, font=f) + (gaps[i] if i < len(gaps) else 0)
+            dd.text((x, base[1] + oy), c, font=f, fill=fill, anchor="ls", stroke_width=stroke, stroke_fill=fill); x += dd.textlength(c, font=f) + (gaps[i] if i < len(gaps) else 0)
     put(sd, 9, 9, 255)
     img.paste((0, 0, 0), (0, 0), sh); d = ImageDraw.Draw(img)
     put(d, 0, 0, YEL)
