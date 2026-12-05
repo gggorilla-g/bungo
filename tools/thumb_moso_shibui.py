@@ -126,12 +126,12 @@ def merge_big():
     return img
 
 
-def ball30_big():
+def ball30_big(src="assets/chordwood_long2_shot.png", lines_=None):
     """12/6 持ち主「これも同じようにしてみて」（LrN-gf_43WI、ボールの30分）：merge_big と同じ組み方。背景は動画の5分のコマ（assets/chordwood_long2_shot.png）だけ
     12/6「ボールの全貌は見せたい」：板の左右と下の台まで入るよう広く切り出す。字の所の暗さは弱め、字にやわらかい影
     12/6「カノンと30分の間はもうちょい詰めて」"""
     # 板の全体（上の柱の先から下の音名まで）が入るよう、コマをそのまま使う。ボールがばらついて2つの谷になる瞬間（6分56.8秒。12/6「もう少しばらつきのあるスクショがいい」。12/6「少しボールがずれてる感じの描写がいい」）。左右の説明の字だけ、となりの無地の列でうめる
-    a = np.asarray(Image.open("assets/chordwood_long2_shot.png").convert("RGB")).astype(np.float32).copy()
+    a = np.asarray(Image.open(src).convert("RGB")).astype(np.float32).copy()
     fill = a.copy(); fill[:, 0:470] = a[:, 12:13]; fill[:, 1480:] = a[:, 1906:1907]
     m = Image.new("L", (1920, 1080), 0); md = ImageDraw.Draw(m)
     for r in ((30, 70, 470, 370), (30, 770, 470, 930), (1470, 840, 1900, 1010)): md.rectangle(r, fill=255)
@@ -145,6 +145,7 @@ def ball30_big():
     # 12/6「ボールが奏でるカノンの方を大きくしたい」：題を大きく、「作業用BGM 30分」は上に小さく
     lines = [((W / 2, 98), "作業用BGM 30分", fk(78), GOLD, [-8, -8, -2, 0, 0, -6, -4, -4]),
              ((W / 2, 244), "ボールが奏でるカノン", fk(132), CREAM, [-26, -16, -10, -8, -8, -8, -6, -30, -30])]
+    lines = lines_(fk) if lines_ else lines
 
     def draw(d, ox, oy, col=None):
         for xy, s, f, fill, gaps in lines:
@@ -154,6 +155,13 @@ def ball30_big():
     sh = Image.new("RGBA", img.size, (0, 0, 0, 0)); draw(ImageDraw.Draw(sh), 0, 4, (0, 0, 0, 200)); sh = sh.filter(ImageFilter.GaussianBlur(10))
     img = Image.alpha_composite(img, sh); draw(ImageDraw.Draw(img), 0, 0)
     return img.convert("RGB")
+
+
+def ball60_big():
+    """12/6 持ち主「1時間の方は1時間耐久カノンボールにしておいて」（GSjFNzeI0Vk、ボールの音だけ1時間）：ball30_big と同じ組み方、同じ瞬間（6分56.8秒）"""
+    return ball30_big("assets/chordwood_long4_shot.png", lambda fk: [
+        ((W / 2, 98), "作業用BGM", fk(78), GOLD, [-8, -8, -2, 0]),
+        ((W / 2, 244), "1時間耐久カノンボール", fk(126), CREAM, [2, -6, -6, -8, -22, -30, -30, -16, -8, -12])])
 
 
 def obs():
