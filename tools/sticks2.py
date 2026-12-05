@@ -94,14 +94,14 @@ def make_frame(fi):
     if dive:                                                                                 # まん中へ飛びこむ
         ud_ = (t - T_DIVE) / DIVE; e = ud_ * ud_ * (3 - 2 * ud_); s = s * (S0 / s) ** e; keep = min(1, (DUR - t) / .32); flash = 0
     if dive and s >= MS:
-        hx = W / 2 / s + 1.5; hy = 1150 / s + 1.5; sel = np.nonzero((np.abs(ALLC[:, 0]) < hx) & (np.abs(ALLC[:, 1]) < hy))[0]; th = max(1, int(round(s * .075))); qs = QB[sel]
+        hx = W / 2 / s + 1.5; hy = 1150 / s + 1.5; sel = np.nonzero((np.abs(ALLC[:, 0]) < hx) & (np.abs(ALLC[:, 1]) < hy))[0]; th = max(2, int(round(s * .09))); qs = QB[sel]
         for q in np.unique(qs):
             ii = sel[qs == q]; kk = int(ALLK[ii[0]]); col = COL[kk] * (1.0 if kk == 0 else keep)
             pts = np.round((ALLSEG[ii] * s + ctr) * 16).astype(np.int32); cv2.polylines(add, list(pts), False, tuple(float(v) for v in col), th, cv2.LINE_AA, 4)
         if s > 30:
             for pp in SEG[0].reshape(-1, 2): T.add_glow(buf, GL, CX + pp[0] * s, CY + pp[1] * s, tuple(int(v * 255) for v in COL[0]), .35 * (1 - keep)); cv2.circle(add, (int((CX + pp[0] * s) * 16), int((CY + pp[1] * s) * 16)), int(max(4, s * .09) * 16), tuple(float(v * (1 - keep)) for v in (1, 1, .96)), -1, cv2.LINE_AA, 4)
     elif s >= MS:                                                                              # 寄り：線で描く
-        th = max(1, int(round(s * .075)))
+        th = max(2, int(round(s * .09)))
         for k in range(n):
             col = COL[k] + (1 - COL[k]) * .6 * flash
             pts = np.round((SEG[k] * s + ctr) * 16).astype(np.int32); cv2.polylines(add, list(pts), False, tuple(float(v) for v in col), th, cv2.LINE_AA, 4)
@@ -116,12 +116,12 @@ def make_frame(fi):
         m = master(n); hw = int(math.ceil(W / 2 / s * MS)) + 2; hh = int(math.ceil(700 / s * MS)) + 2; x0, x1 = max(0, MO - hw), min(MG, MO + hw + 1); y0, y1 = max(0, MO - hh), min(MG, MO + hh + 1)
         crop = m[y0:y1, x0:x1]; k = s / MS; ow, oh = max(1, int(round(crop.shape[1] * k))), max(1, int(round(crop.shape[0] * k)))
         sm = cv2.resize(crop, (ow, oh), interpolation=cv2.INTER_AREA).astype(np.float32) / 255; cov = cv2.resize((crop.max(2) > 0).astype(np.float32), (ow, oh), interpolation=cv2.INTER_AREA)[..., None]
-        sm = sm / np.maximum(cov, 1e-3) * np.clip(cov * min(2.4, (MS / s) ** .9), 0, 1) ** .85 * .92            # 色は回の色のまま、明るさだけ「棒のこみ具合」で決める（白く飛ばさない）
+        sm = sm / np.maximum(cov, 1e-3) * np.clip(cov * max(2.6, 1.6 * (MS / s) ** .9), 0, 1) ** .6 * .95   # 持ち主 12/5「途中から明らかに暗くなるのが残念」：引いた所も寄りと同じ明るさに            # 色は回の色のまま、明るさだけ「棒のこみ具合」で決める（白く飛ばさない）
         px = int(round(CX - (MO - x0) * k)); py = int(round(CY - (MO - y0) * k)); xa, ya = max(0, px), max(0, py); xb, yb = min(W, px + ow), min(H, py + oh); add[ya:yb, xa:xb] = sm[ya - py:yb - py, xa - px:xb - px]
     if s < MS: add *= 1 + .6 * flash
     if dive:                                                                                 # 字の後ろを暗くする（絵が画面いっぱいになるので）
         yy = np.arange(H, dtype=np.float32); sh = np.clip((600 - yy) / 110, 0, 1) + np.clip((yy - 1560) / 90, 0, 1) * np.clip((1760 - yy) / 60, 0, 1); add *= (1 - .88 * np.clip(sh, 0, 1) * min(1, (t - T_DIVE) / .3) * min(1, keep * 2 + .0))[:, None, None]
-    add = np.clip(add, 0, 1); gq = 1.0 if s >= MS else .3; gl = (cv2.GaussianBlur(add, (0, 0), 5) * .45 + cv2.GaussianBlur(add, (0, 0), 18) * .25) * gq; buf = 1 - (1 - buf) * (1 - np.clip(add + gl, 0, 1))
+    add = np.clip(add, 0, 1); gq = 1.0 if s >= MS else .75; gl = (cv2.GaussianBlur(add, (0, 0), 5) * .45 + cv2.GaussianBlur(add, (0, 0), 18) * .25) * gq; buf = 1 - (1 - buf) * (1 - np.clip(add + gl, 0, 1))
     done = t >= T_END; shown = mr; cnt = int(CNT[shown - 1]) if shown >= 1 else 0; lv = 0 if shown < 2 else int(math.log2(shown)); pop = int(12 * flash); fade = 1; cnt = cnt if (not dive or keep > .5) else 1; lv = lv if (not dive or keep > .5) else 0; shown = shown if (not dive or keep > .5) else 1
     def draw(d):
         T.fit_text(d, (W / 2, 168), Q1, 46, 840, (244, 244, 250, 255)); T.fit_text(d, (W / 2, 240), Q2, 58, 840, (255, 226, 122, 255))
