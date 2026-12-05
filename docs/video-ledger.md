@@ -969,3 +969,4 @@
 - 2026-12-05 妄想科学 s_kl_oJ5l1Y のサムネを canontalk2_thumb_shibui_a10.jpg に差し替え（「カノン進行」「って何？」を Noto Serif CJK Black で大きく、カ・ノ・ンの間をつめた。持ち主「したのやつでok」）
 - 2026-12-06 妄想科学 MRwGyGfLtNs のサムネを moso_long_solar_thumb_mincho.jpg に差し替え（「全滅。」を黄色い太い明朝で大きく、惑星を大きく2段・バツは右上に小さく、ずんだもん1.36倍。tools/thumb_solar_mincho.py。持ち主「いいねこれで」）
 - 2026-12-06 妄想科学 qWqqaGloyHc のサムネを moso_merge_big.jpg に差し替え（背景は動画のスクショだけ、「睡眠用・作業用」を太い明朝で大きく。tools/thumb_moso_shibui.py merge_big。持ち主「これでいい」）
+- 2026-12-06 妄想科学 LrN-gf_43WI のサムネを chordwood_long2_thumb_big.jpg に差し替え（背景は動画5分4.7秒のコマ＝ボールが波になる瞬間、板の全体。「ボールが奏でるカノン」を太い明朝で大きく、上に「作業用BGM 30分」。tools/thumb_moso_shibui.py ball30_big。持ち主「ok」）
