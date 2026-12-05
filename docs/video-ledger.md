@@ -972,3 +972,4 @@
 - 2026-12-06 妄想科学 LrN-gf_43WI のサムネを chordwood_long2_thumb_big.jpg に差し替え（背景は動画5分4.7秒のコマ＝ボールが波になる瞬間、板の全体。「ボールが奏でるカノン」を太い明朝で大きく、上に「作業用BGM 30分」。tools/thumb_moso_shibui.py ball30_big。持ち主「ok」）
 - 2026-12-06 妄想科学 LrN-gf_43WI のサムネを chordwood_long2_thumb_big2.jpg に差し替え（背景を動画6分56.8秒のボールがばらついたコマに。持ち主「したでok」）
 - 2026-12-06 妄想科学 GSjFNzeI0Vk（ボールの音だけ1時間）のサムネを chordwood_long4_thumb_big.jpg に差し替え（「作業用BGM」＋「1時間耐久カノンボール」、背景は1時間版の6分56.8秒のコマ。tools/thumb_moso_shibui.py ball60_big。持ち主「オッケー」）
+- 2026-12-06 事故：ui_tankprob_ja（ドイツ戦車問題）を 12/4 に YT_REFRESH_TOKEN_NAZO で上げていた＝ホー博士の鍵で、いまの「ほほほブックス」に V4Mw8OSn9bk として出ていた（雑学の鍵は YT_REFRESH_TOKEN）。持ち主の指摘で発覚。雑学へ上げ直し：dVq93i7Qo94（12/6 19:00 JST 予約）。ほほほブックスの V4Mw8OSn9bk は持ち主「ほほほは削除して」→ 削除の確認待ち
