@@ -160,7 +160,7 @@ def ball30_big(src="assets/chordwood_long2_shot.png", lines_=None):
 def ball60_big():
     """12/6 持ち主「1時間の方は1時間耐久カノンボールにしておいて」（GSjFNzeI0Vk、ボールの音だけ1時間）：ball30_big と同じ組み方、同じ瞬間（6分56.8秒）"""
     return ball30_big("assets/chordwood_long4_shot.png", lambda fk: [
-        ((W / 2, 98), "作業用BGM", fk(78), GOLD, [-8, -8, -2, 0]),
+        ((W / 2, 98), "睡眠用・作業用", fk(78), GOLD, [-6, -6, -22, -22, -6, -6]),
         ((W / 2, 244), "1時間耐久カノンボール", fk(126), CREAM, [2, -6, -6, -8, -22, -30, -30, -16, -8, -12])])
 
 
