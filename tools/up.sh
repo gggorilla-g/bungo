@@ -9,6 +9,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"; URL="$(git -C "$ROOT" remote get-url o
 # 同じチャンネルに同じ題名がもう公開されていたら上げない（11/25 持ち主「同じのあげてんじゃん」）。台帳は nazo/ballsim/published_<チャンネル>.txt
 #   わざと同じ題名で出し直すときだけ ALLOW_DUP=1。終了コード3 = 重複で止めた
 case "$KIT" in /*) KP="$KIT";; *) KP="$ROOT/$KIT";; esac
+# _NAZO はホー博士の鍵＝いまの「ほほほブックス」（絵本）。雑学は YT_REFRESH_TOKEN（接尾なし）。12/6 戦車問題を誤ってほほほブックスへ上げた事故のあと、絵本以外で _NAZO を使うときは止める
+if [ "$TOKEN" = "YT_REFRESH_TOKEN_NAZO" ] && [ -z "$HOHOHO" ]; then echo "止めた：YT_REFRESH_TOKEN_NAZO はほほほブックス（絵本）。雑学なら YT_REFRESH_TOKEN。絵本を上げるときだけ HOHOHO=1"; exit 4; fi
 TAG="${TOKEN#YT_REFRESH_TOKEN}"; TAG="${TAG#_}"; [ -z "$TAG" ] && TAG=ZATSU
 if [ -z "$ALLOW_DUP" ] && [ -f "$KP" ]; then python3 "$ROOT/tools/dupcheck.py" check "$KP" "$TAG" || exit 3; fi
 T="$(mktemp -d)"; cp "$ROOT/output/$ID.mp4" "$T/"
