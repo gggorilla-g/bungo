@@ -105,6 +105,15 @@ def make_a5():
     return img
 
 
+def make_a6():
+    # 持ち主 12/5「トラッキング詰めてもっとおっきく」：「カノン進行」を Black・262、字の間を -30 に。額はさらに小さく
+    img = ground(); d = ImageDraw.Draw(img)
+    card = score_card(540, 200, (60, 300, 1860, 1080), warm=True); shadow_paste(img, card, (W - card.width) // 2, 446)
+    spaced(d, (W / 2, 290), "カノン進行", F(SERIF_K, 262, SKI), CREAM, -30, "ms")
+    spaced(d, (W / 2, 384), "って何？", F(SERIF_M, 62, SMI), (225, 196, 140), 8, "ms")
+    return img
+
+
 def make_b():
     img = ground(); d = ImageDraw.Draw(img)
     card = score_card(560, 470, (80, 280, 1300, 1300)); shadow_paste(img, card, 640, 92)
@@ -118,7 +127,7 @@ def make_b():
 
 
 if __name__ == "__main__":
-    ims = {"a": make_a(), "a3": make_a3(), "a4": make_a4(), "a5": make_a5(), "b": make_b()}
+    ims = {"a": make_a(), "a3": make_a3(), "a4": make_a4(), "a5": make_a5(), "a6": make_a6(), "b": make_b()}
     for k, im in ims.items(): im.save(f"{OUT}/canon_shibui_{k}.jpg", quality=92)
     sheet = Image.new("RGB", (W + 380, H * len(ims) + 20 * len(ims)), (20, 20, 20))
     for i, (k, im) in enumerate(ims.items()):
