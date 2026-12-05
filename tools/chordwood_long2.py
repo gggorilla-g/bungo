@@ -79,14 +79,14 @@ if __name__ == "__main__":
             ff = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "slow", "-crf", "21", "-pix_fmt", "yuv420p", "-g", str(NFC), "-bf", "0", "-video_track_timescale", "15360", clip + ".tmp.mp4"], stdin=subprocess.PIPE)
             for k in range(NFC): ff.stdin.write((B[k] * (1 - a) + L[..., :3] * a).astype(np.uint8).tobytes())
             ff.stdin.close(); ff.wait(); os.replace(clip + ".tmp.mp4", clip)
-        NC = NSEC * len(SECS); open(f"{BD}/list4.txt", "w").write(f"file '{os.path.abspath(clip)}'\n" * NC)
+        NC = int(os.environ.get("NCYC", NSEC * len(SECS))); open(f"{BD}/list4.txt", "w").write(f"file '{os.path.abspath(clip)}'\n" * NC)
         ball = CL.cycle_audio(0); w = wave.open(f"{BD}/a4.wav", "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
         for c in range(NC):
             x = ball.copy()
             if c == 0: f = int(SR * 2.5); x[:f] *= (np.linspace(0, 1, f, dtype=np.float32)[:, None]) ** .5
             if c == NC - 1: f = int(SR * 6); x[-f:] *= np.linspace(1, 0, f, dtype=np.float32)[:, None]
             w.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes())
-        w.close(); out = "output/chordwood_long3.mp4"
+        w.close(); out = os.environ.get("OUTF", "output/chordwood_long3.mp4")
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{BD}/list4.txt", "-i", f"{BD}/a4.wav", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out], check=True)
         print(out, round(os.path.getsize(out) / 1e6), "MB", "ピーク", round(float(np.abs(ball).max()), 2)); sys.exit()
     ball = CL.cycle_audio(0); lst = []

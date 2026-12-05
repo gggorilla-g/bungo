@@ -111,7 +111,20 @@ def obs():
     return img
 
 
+def ball60():
+    """ボールの音だけ1時間（持ち主 12/5「オリジナルカノンは1時間にしときますか」）。主役は板の1コマを額に"""
+    img = S.ground(); d = ImageDraw.Draw(img)
+    tag(d, "作業用・勉強用　1時間"); title(d, "落ちるボールのカノン", "アレンジなし", 196, 290, 96)
+    B = np.load("build_chordwood_long/base.npy", mmap_mode="r"); fr = Image.fromarray(np.asarray(B[150])).crop((300, 300, 1620, 1027)).resize((600, 330), Image.LANCZOS)
+    fr = ImageEnhance.Color(fr).enhance(.9)
+    card = Image.new("RGB", (fr.width + 28, fr.height + 28), (30, 22, 17)); ImageDraw.Draw(card).rectangle([3, 3, fr.width + 24, fr.height + 24], outline=(120, 96, 66), width=2); card.paste(fr, (14, 14))
+    S.shadow_paste(img, card, (W - card.width) // 2, 342)
+    return img
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        im = globals()[sys.argv[1]](); im.save(f"{OUT}/moso_shibui_{sys.argv[1]}.jpg", quality=92); print("ok"); sys.exit()
     ims = {"solar": solar(), "jidai": jidai(), "laws": laws(), "merge": merge(), "obs": obs()}
     for k, im in ims.items(): im.save(f"{OUT}/moso_shibui_{k}.jpg", quality=92)
     sheet = Image.new("RGB", (W + 380, (H // 2 + 10) * len(ims)), (20, 20, 20))
