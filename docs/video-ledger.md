@@ -967,3 +967,4 @@
 - 2026-12-05 妄想科学 投稿（コミュニティ）：テキストアンケート「カノンの板、次は何の音で鳴らすのだ？」竹／ガラス／水滴／鉄琴（持ち主「1やってみて」→下書きに「ほい」）
 - 2026-12-05 妄想科学 再生リスト作成：「カノン進行を鳴らしてみた」（公開、追加日の古い順、12本：GMPjJfwisRo／cKKivziu8AI／s_kl_oJ5l1Y／3_wKDmtTwmI／IPCEetDAHHo／tirGcgPWT4Y／rDlF5L0eihk／4VPVqJxpzIs／jNsCUITgA0A／LrN-gf_43WI／GSjFNzeI0Vk／qWqqaGloyHc）。名前と説明は Codex 案（持ち主「カノン系の再生リスト作って」）。Studio の URL は studio.youtube.com/playlist/PLCMl4dshIJfA
 - 2026-12-05 妄想科学 s_kl_oJ5l1Y のサムネを canontalk2_thumb_shibui_a10.jpg に差し替え（「カノン進行」「って何？」を Noto Serif CJK Black で大きく、カ・ノ・ンの間をつめた。持ち主「したのやつでok」）
+- 2026-12-06 妄想科学 MRwGyGfLtNs のサムネを moso_long_solar_thumb_mincho.jpg に差し替え（「全滅。」を黄色い太い明朝で大きく、惑星を大きく2段・バツは右上に小さく、ずんだもん1.36倍。tools/thumb_solar_mincho.py。持ち主「いいねこれで」）
