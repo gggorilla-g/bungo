@@ -108,6 +108,24 @@ def merge():
     return img
 
 
+def merge_big():
+    """12/6 持ち主「睡眠用とかそっちをこれまでの感じで大きくして。実際のスクショのみでいいです」：
+    背景は動画のスクショだけ（ぼかしを弱く、暗さは字の所だけ）。描き足した星の列と太陽はやめる。「睡眠用・作業用」を太い明朝で大きく、字間を詰める"""
+    im = Image.open("assets/merge_bg_shot.png").convert("RGB").crop((436, 262, 1484, 852)).resize((W, H), Image.LANCZOS)
+    im = im.filter(ImageFilter.GaussianBlur(1.2)); a = np.asarray(im).astype(np.float32)
+    y = np.linspace(0, 1, H)[:, None, None]; a *= (.26 + .74 * np.clip((y - .42) / .40, 0, 1)) * .92
+    img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(img)
+    fk = lambda sz: S.F(S.SERIF_K, sz, S.SKI)
+
+    def kern(xy, s, f, fill, gaps):
+        w = sum(d.textlength(c, font=f) for c in s) + sum(gaps); x = xy[0] - w / 2
+        for i, c in enumerate(s):
+            d.text((x, xy[1]), c, font=f, fill=fill, anchor="ls"); x += d.textlength(c, font=f) + (gaps[i] if i < len(gaps) else 0)
+    kern((W / 2, 238), "睡眠用・作業用", fk(176), CREAM, [-14, -14, -40, -40, -14, -14])
+    kern((W / 2, 350), "星が合体して太陽になるまで　30分", fk(70), GOLD, [-4] * 15)
+    return img
+
+
 def obs():
     img = S.ground(); d = ImageDraw.Draw(img)
     tag(d, "睡眠用・ささやき"); title(d, "今夜の観測", "第1夜", 200, 294)
