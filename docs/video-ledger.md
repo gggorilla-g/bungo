@@ -962,3 +962,4 @@
 - 2026-12-05 妄想科学 s_kl_oJ5l1Y のサムネを渋い版 canontalk2_thumb_shibui_a.jpg に差し替え（持ち主「よい」）
 - 2026-12-05 妄想科学 長尺5本のサムネを渋い版に差し替え（持ち主「ほい」）：MRwGyGfLtNs=moso_shibui_solar／zFmJmBpUmIA=jidai／lUn8XyniUxc=laws／qWqqaGloyHc=merge／FKqTCaDKL7Y=obs（tools/thumb_moso_shibui.py）。yt_thumb の pairs は空白区切り
 - 2026-12-05 妄想科学 予約：chordwood_long4 GSjFNzeI0Vk（ボールの音だけ1時間・アレンジなし、12/5 21:00 JST、サムネ moso_shibui_ball60。持ち主「オリジナルカノンは1時間にしときますか」）。30分版 A8pdkYADaDo は予約を取り消して非公開に（削除はしない）
+- 2026-12-05 妄想科学 予約：cw_explain_ja cKKivziu8AI（コメント「途中式込みで説明して」への返しショート＋クイズ、12/5 19:30 JST。持ち主「アップしていいよ」。API で上げたので『コメントに動画で返信』のシールは付いていない）
