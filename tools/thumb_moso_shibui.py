@@ -126,6 +126,22 @@ def merge_big():
     return img
 
 
+def ball30_big():
+    """12/6 持ち主「これも同じようにしてみて」（LrN-gf_43WI、ボールの30分）：merge_big と同じ組み方。背景は動画の5分のコマ（assets/chordwood_long2_shot.png）だけ"""
+    im = Image.open("assets/chordwood_long2_shot.png").convert("RGB").crop((400, 262, 1520, 892)).resize((W, H), Image.LANCZOS)
+    a = np.asarray(im).astype(np.float32); y = np.linspace(0, 1, H)[:, None, None]; a *= (.34 + .66 * np.clip((y - .40) / .36, 0, 1))
+    img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(img)
+    fk = lambda sz: S.F(S.SERIF_K, sz, S.SKI)
+
+    def kern(xy, s, f, fill, gaps):
+        w = sum(d.textlength(c, font=f) for c in s) + sum(gaps); x = xy[0] - w / 2
+        for i, c in enumerate(s):
+            d.text((x, xy[1]), c, font=f, fill=fill, anchor="ls"); x += d.textlength(c, font=f) + (gaps[i] if i < len(gaps) else 0)
+    kern((W / 2, 236), "作業用BGM", fk(196), CREAM, [-16, -16, -4, 0, 0])
+    kern((W / 2, 346), "ボールが奏でるカノン　30分", fk(76), GOLD, [-14, -6, -6, -4, -4, -4, -4, -14, -14, 0, 0, -4])
+    return img
+
+
 def obs():
     img = S.ground(); d = ImageDraw.Draw(img)
     tag(d, "睡眠用・ささやき"); title(d, "今夜の観測", "第1夜", 200, 294)
