@@ -26,7 +26,8 @@ def jp_index(path):
     return 0
 
 
-SI, SMI = jp_index(SERIF), jp_index(SERIF_M)
+SERIF_K = "/usr/share/fonts/opentype/noto/NotoSerifCJK-Black.ttc"
+SI, SMI, SKI = jp_index(SERIF), jp_index(SERIF_M), jp_index(SERIF_K)
 CREAM, GOLD, DIM = (240, 228, 205), (222, 186, 120), (176, 160, 138)
 
 
@@ -86,6 +87,15 @@ def make_a3():
     return img
 
 
+def make_a4():
+    # 持ち主 12/5「カノン進行の部分をもっと大きく太い明朝体にして」：A のまま、「カノン進行」だけ Noto Serif CJK Black・168 に
+    img = ground(); d = ImageDraw.Draw(img)
+    card = score_card(640, 270, (60, 300, 1860, 1080), warm=True); shadow_paste(img, card, (W - card.width) // 2, 384)
+    spaced(d, (W / 2, 222), "カノン進行", F(SERIF_K, 168, SKI), CREAM, 10, "ms")
+    spaced(d, (W / 2, 318), "って何？", F(SERIF_M, 62, SMI), (225, 196, 140), 8, "ms")
+    return img
+
+
 def make_b():
     img = ground(); d = ImageDraw.Draw(img)
     card = score_card(560, 470, (80, 280, 1300, 1300)); shadow_paste(img, card, 640, 92)
@@ -99,9 +109,9 @@ def make_b():
 
 
 if __name__ == "__main__":
-    ims = {"a": make_a(), "a3": make_a3(), "b": make_b()}
+    ims = {"a": make_a(), "a3": make_a3(), "a4": make_a4(), "b": make_b()}
     for k, im in ims.items(): im.save(f"{OUT}/canon_shibui_{k}.jpg", quality=92)
-    sheet = Image.new("RGB", (W + 380, H * 2 + 20), (20, 20, 20))
+    sheet = Image.new("RGB", (W + 380, H * len(ims) + 20 * len(ims)), (20, 20, 20))
     for i, (k, im) in enumerate(ims.items()):
         sheet.paste(im, (0, i * (H + 20))); sm = im.resize((360, 203), Image.LANCZOS); sheet.paste(sm, (W + 10, i * (H + 20)))
     sheet.save(f"{OUT}/canon_shibui_sheet.jpg", quality=88); print("ok")
