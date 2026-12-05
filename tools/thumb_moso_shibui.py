@@ -127,19 +127,31 @@ def merge_big():
 
 
 def ball30_big():
-    """12/6 持ち主「これも同じようにしてみて」（LrN-gf_43WI、ボールの30分）：merge_big と同じ組み方。背景は動画の5分のコマ（assets/chordwood_long2_shot.png）だけ"""
-    im = Image.open("assets/chordwood_long2_shot.png").convert("RGB").crop((400, 262, 1520, 892)).resize((W, H), Image.LANCZOS)
-    a = np.asarray(im).astype(np.float32); y = np.linspace(0, 1, H)[:, None, None]; a *= (.34 + .66 * np.clip((y - .40) / .36, 0, 1))
-    img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(img)
+    """12/6 持ち主「これも同じようにしてみて」（LrN-gf_43WI、ボールの30分）：merge_big と同じ組み方。背景は動画の5分のコマ（assets/chordwood_long2_shot.png）だけ
+    12/6「ボールの全貌は見せたい」：板の左右と下の台まで入るよう広く切り出す。字の所の暗さは弱め、字にやわらかい影
+    12/6「カノンと30分の間はもうちょい詰めて」"""
+    # 板の全体（上の柱の先から下の音名まで）が入るよう、コマをそのまま使う。ボールが横一列にならぶ瞬間（5分5.9秒）。左右の説明の字だけ、となりの無地の列でうめる
+    a = np.asarray(Image.open("assets/chordwood_long2_shot.png").convert("RGB")).astype(np.float32).copy()
+    fill = a.copy(); fill[:, 0:470] = a[:, 12:13]; fill[:, 1480:] = a[:, 1906:1907]
+    m = Image.new("L", (1920, 1080), 0); md = ImageDraw.Draw(m)
+    for r in ((30, 70, 470, 370), (30, 770, 470, 930), (1470, 840, 1900, 1010)): md.rectangle(r, fill=255)
+    m = np.asarray(m.filter(ImageFilter.GaussianBlur(14))).astype(np.float32)[..., None] / 255
+    a = a * (1 - m) + fill * m
+    im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).resize((W, H), Image.LANCZOS)
+    a = np.asarray(im).astype(np.float32); y = np.linspace(0, 1, H)[:, None, None]; a *= (.62 + .38 * np.clip((y - .30) / .30, 0, 1))
+    img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert("RGBA")
     fk = lambda sz: S.F(S.SERIF_K, sz, S.SKI)
+    lines = [((W / 2, 220), "作業用BGM", fk(192), CREAM, [-16, -16, -4, 0, 0]),
+             ((W / 2, 326), "ボールが奏でるカノン 30分", fk(76), GOLD, [-14, -6, -6, -4, -4, -4, -4, -14, -14, -6, -6, -4])]
 
-    def kern(xy, s, f, fill, gaps):
-        w = sum(d.textlength(c, font=f) for c in s) + sum(gaps); x = xy[0] - w / 2
-        for i, c in enumerate(s):
-            d.text((x, xy[1]), c, font=f, fill=fill, anchor="ls"); x += d.textlength(c, font=f) + (gaps[i] if i < len(gaps) else 0)
-    kern((W / 2, 236), "作業用BGM", fk(196), CREAM, [-16, -16, -4, 0, 0])
-    kern((W / 2, 346), "ボールが奏でるカノン　30分", fk(76), GOLD, [-14, -6, -6, -4, -4, -4, -4, -14, -14, 0, 0, -4])
-    return img
+    def draw(d, ox, oy, col=None):
+        for xy, s, f, fill, gaps in lines:
+            w = sum(d.textlength(c, font=f) for c in s) + sum(gaps); x = xy[0] - w / 2 + ox
+            for i, c in enumerate(s):
+                d.text((x, xy[1] + oy), c, font=f, fill=col or fill, anchor="ls"); x += d.textlength(c, font=f) + (gaps[i] if i < len(gaps) else 0)
+    sh = Image.new("RGBA", img.size, (0, 0, 0, 0)); draw(ImageDraw.Draw(sh), 0, 4, (0, 0, 0, 200)); sh = sh.filter(ImageFilter.GaussianBlur(10))
+    img = Image.alpha_composite(img, sh); draw(ImageDraw.Draw(img), 0, 0)
+    return img.convert("RGB")
 
 
 def obs():
