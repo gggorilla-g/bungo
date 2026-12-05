@@ -94,14 +94,14 @@ def make_frame(fi):
     if dive:                                                                                 # まん中へ飛びこむ
         ud_ = (t - T_DIVE) / DIVE; e = ud_ * ud_ * (3 - 2 * ud_); s = s * (S0 / s) ** e; keep = min(1, (DUR - t) / .32); flash = 0
     if dive and s >= MS:
-        hx = W / 2 / s + 1.5; hy = 1150 / s + 1.5; sel = np.nonzero((np.abs(ALLC[:, 0]) < hx) & (np.abs(ALLC[:, 1]) < hy))[0]; th = max(2, int(round(s * .09))); qs = QB[sel]
+        hx = W / 2 / s + 1.5; hy = 1150 / s + 1.5; sel = np.nonzero((np.abs(ALLC[:, 0]) < hx) & (np.abs(ALLC[:, 1]) < hy))[0]; th = max(3, int(round(s * .11))); qs = QB[sel]
         for q in np.unique(qs):
             ii = sel[qs == q]; kk = int(ALLK[ii[0]]); col = COL[kk] * (1.0 if kk == 0 else keep)
             pts = np.round((ALLSEG[ii] * s + ctr) * 16).astype(np.int32); cv2.polylines(add, list(pts), False, tuple(float(v) for v in col), th, cv2.LINE_AA, 4)
         if s > 30:
             for pp in SEG[0].reshape(-1, 2): T.add_glow(buf, GL, CX + pp[0] * s, CY + pp[1] * s, tuple(int(v * 255) for v in COL[0]), .35 * (1 - keep)); cv2.circle(add, (int((CX + pp[0] * s) * 16), int((CY + pp[1] * s) * 16)), int(max(4, s * .09) * 16), tuple(float(v * (1 - keep)) for v in (1, 1, .96)), -1, cv2.LINE_AA, 4)
     elif s >= MS:                                                                              # 寄り：線で描く
-        th = max(2, int(round(s * .09)))
+        th = max(3, int(round(s * .11)))
         for k in range(n):
             col = COL[k] + (1 - COL[k]) * .6 * flash
             pts = np.round((SEG[k] * s + ctr) * 16).astype(np.int32); cv2.polylines(add, list(pts), False, tuple(float(v) for v in col), th, cv2.LINE_AA, 4)
