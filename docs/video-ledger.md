@@ -965,3 +965,4 @@
 - 2026-12-05 妄想科学 予約：cw_explain_ja cKKivziu8AI（コメント「途中式込みで説明して」への返しショート＋クイズ、12/5 19:30 JST。持ち主「アップしていいよ」。API で上げたので『コメントに動画で返信』のシールは付いていない）
 - 2026-12-05 サムネを戻す（持ち主）：qWqqaGloyHc=moso_shibui_merge_shot.jpg（背景だけ動画のスクショ）／MRwGyGfLtNs=moso_long_solar_thumb_A.png（渋くする前に戻す）。yt_thumb run 47484937760 成功
 - 2026-12-05 妄想科学 投稿（コミュニティ）：テキストアンケート「カノンの板、次は何の音で鳴らすのだ？」竹／ガラス／水滴／鉄琴（持ち主「1やってみて」→下書きに「ほい」）
+- 2026-12-05 妄想科学 再生リスト作成：「カノン進行を鳴らしてみた」（公開、追加日の古い順、12本：GMPjJfwisRo／cKKivziu8AI／s_kl_oJ5l1Y／3_wKDmtTwmI／IPCEetDAHHo／tirGcgPWT4Y／rDlF5L0eihk／4VPVqJxpzIs／jNsCUITgA0A／LrN-gf_43WI／GSjFNzeI0Vk／qWqqaGloyHc）。名前と説明は Codex 案（持ち主「カノン系の再生リスト作って」）。Studio の URL は studio.youtube.com/playlist/PLCMl4dshIJfA
