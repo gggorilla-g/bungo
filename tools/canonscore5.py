@@ -182,23 +182,30 @@ def mat_ball(kind, col, r, ss=4):
     R = r * ss; n = int(2 * R + 8 * ss); yy, xx = np.mgrid[0:n, 0:n].astype(np.float32); c0 = (n - 1) / 2
     X = (xx - c0) / R; Y = (yy - c0) / R; d2 = X * X + Y * Y; d = np.sqrt(d2); nz = np.sqrt(np.clip(1 - d2, 0, 1)); al = np.clip((1 - d) * R + .5, 0, 1)
     lam = np.clip((-X * .5 - Y * .6 + nz * .62) , 0, 1); c = np.asarray(col, np.float32) / 255; rng = np.random.default_rng(len(kind) * 7 + r)
-    if kind == "stone":
-        sp = cv2.GaussianBlur(rng.normal(0, 1, (n, n)).astype(np.float32), (0, 0), 3 * ss); sp = sp / (sp.std() + 1e-6)
-        rgb = np.array([.56, .55, .52], np.float32) * (.45 + .6 * lam)[..., None] * (1 + .08 * sp)[..., None]
+    # 持ち主 12/6「1の玉は音色にあったテクスチャで」：音色と同じ素材にする
+    #   低音＝空洞の木の音 → 黒っぽい木（つやなし）、声1＝マリンバ → ローズウッド（赤茶の木目、少しつや）、声2＝ガラス → ガラス
+    #   声3＝チェレスタ（鋼の板）→ 銀の金属、声4＝オルゴール（真ちゅうの櫛）→ 金色の真ちゅう
+    def grain(base, freq, amp):
+        g = np.sin((Y * freq + np.sin(X * 2.6 + Y * 1.3) * 1.4) * 3.1) * .5 + .5
+        fine = cv2.GaussianBlur(rng.normal(0, 1, (n, n)).astype(np.float32), (0, 0), .8 * ss); fine = fine / (fine.std() + 1e-6)
+        return np.asarray(base, np.float32) * (1 - amp + amp * g)[..., None] * (1 + .05 * fine)[..., None]
+    if kind == "darkwood":
+        rgb = grain([.42, .30, .21], 7, .30) * (.40 + .65 * lam)[..., None]
+    elif kind == "rosewood":
+        rgb = grain([.62, .33, .22], 9, .32) * (.42 + .62 * lam)[..., None]
     elif kind == "glass":
         rim = np.clip((d - .55) / .45, 0, 1) ** 2; rgb = (c * .55 + .35) * (.35 + .65 * rim)[..., None] + (.5 * lam ** 6)[..., None]; al = al * (.45 + .55 * rim)
-    elif kind == "wood":
-        g = np.sin((Y * 9 + np.sin(X * 3) * 1.2) * 3.1) * .5 + .5; base = np.array([.78, .56, .34], np.float32) * (.75 + .25 * g)[..., None]
-        rgb = (base * .7 + c * .3) * (.4 + .65 * lam)[..., None]
-    elif kind == "metal":
-        env = .25 + .75 * np.clip(np.sin((Y - X * .3) * 4.5) * .5 + .5, 0, 1) ** 2; rgb = (np.array([.80, .80, .82], np.float32) * .6 + c * .4) * (env * (.45 + .55 * nz))[..., None]
+    elif kind == "steel":
+        env = .30 + .70 * np.clip(np.sin((Y - X * .3) * 4.5) * .5 + .5, 0, 1) ** 2; rgb = np.array([.84, .85, .88], np.float32) * (env * (.45 + .55 * nz))[..., None]
+    elif kind == "brass":
+        env = .30 + .70 * np.clip(np.sin((Y - X * .3) * 4.5) * .5 + .5, 0, 1) ** 2; rgb = np.array([.90, .72, .38], np.float32) * (env * (.45 + .55 * nz))[..., None]
     else:
-        rgb = np.array([.94, .92, .88], np.float32) * (.55 + .5 * lam)[..., None]; band = np.exp(-((Y + .05) / .16) ** 2); rgb = rgb * (1 - .65 * band[..., None]) + c * (.65 * band)[..., None]
-    if kind != "stone":
-        spec = np.exp(-(((X + .35) / .16) ** 2 + ((Y + .40) / .12) ** 2)) * (.9 if kind in ("glass", "metal", "ceramic") else .25); rgb = rgb + spec[..., None]
+        rgb = np.array([.94, .92, .88], np.float32) * (.55 + .5 * lam)[..., None]
+    if kind != "darkwood":
+        spec = np.exp(-(((X + .35) / .16) ** 2 + ((Y + .40) / .12) ** 2)) * {"glass": .9, "steel": .95, "brass": .85, "rosewood": .30}.get(kind, .25); rgb = rgb + spec[..., None]
     img = np.dstack([np.clip(rgb, 0, 1), al]).astype(np.float32)
     return cv2.resize(img, (n // ss, n // ss), interpolation=cv2.INTER_AREA)
-MAT = {"bass": "stone", "v1": "wood", "v2": "glass", "v3": "metal", "v4": "ceramic"}
+MAT = {"bass": "darkwood", "v1": "rosewood", "v2": "glass", "v3": "steel", "v4": "brass"}
 BALL = {n_: [mat_ball(MAT[n_], VOICES[n_][0], rr) for rr in range(6, 64)] for n_ in VOICES}
 def make_frame(fi):
     t = fi / FPS; c = camera(t)

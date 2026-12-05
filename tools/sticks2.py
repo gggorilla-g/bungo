@@ -16,9 +16,9 @@ import trendkit as T, kalimba as K
 
 W, H, FPS, SR = T.W, T.H, T.FPS, T.SR
 R = 1024; SLOW, DBL = .6, 1.9; T_FAST = 4 * SLOW; T_END = T_FAST + 8 * DBL; HOLD = 3.2; DUR = T_END + HOLD; NF = int(DUR * FPS)
-CX, CY = 540.0, 1040.0
+CX, CY = 540.0, 1086.0
 
-SEEDS = [(-3, -3), (3, -3), (-3, 3), (3, 3)]; OFF = 3; S0 = 440.0 / (1.6 + OFF)
+SEEDS = [(-3, -3), (3, -3), (-3, 3), (3, 3)]; OFF = 3; S0 = 528.0 / (1.6 + OFF)   # 12/6「もっと画面いっぱいにおっきくなっていい」：440→528（横幅いっぱい）
 def simulate():
     """回ごとの棒（まん中の点・向き・親の棒から見て外向きの符号）。格子の点ごとに「さわっている棒の数」を数え、1 のはしだけが空いている"""
     G = 2 * (R + 12) + 1; O = R + 12; cnt = np.zeros((G, G), np.int16); rounds = []
@@ -89,7 +89,7 @@ def make_frame(fi):
     fr = min(1, (t - float(A[mr - 1])) / ud); n = mr if fr >= 1 else mr - 1; grow = fr < 1 and ud > 2.5 / FPS; rd = ud
     if not grow or mr == 1: n = mr; fr = 1; grow = False
     u = eback(fr, 1.5) if ud > .15 else eback(fr, .8) if ud > .06 else fr                          # 開き具合（1 で直角。ゆっくりの間は少し行きすぎて戻る）
-    r = (mr - 1) + (1 - (1 - fr) ** 2); s = min(S0, 440.0 / max(1.6 + OFF, r + 1.4 + OFF)); pt = max([x for x in P2T if x <= t], default=-9); flash = math.exp(-(t - pt) / .16) if t - pt < 1 else 0
+    r = (mr - 1) + (1 - (1 - fr) ** 2); s = min(S0, 528.0 / max(1.6 + OFF, r + 1.4 + OFF)); pt = max([x for x in P2T if x <= t], default=-9); flash = math.exp(-(t - pt) / .16) if t - pt < 1 else 0
     buf = BG.copy(); add = np.zeros((H, W, 3), np.float32); ctr = np.array([CX, CY], np.float32); dive = t >= T_DIVE; keep = 1.0
     if dive:                                                                                 # まん中へ飛びこむ
         ud_ = (t - T_DIVE) / DIVE; e = ud_ * ud_ * (3 - 2 * ud_); s = s * (S0 / s) ** e; keep = min(1, (DUR - t) / .32); flash = 0

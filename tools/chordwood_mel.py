@@ -97,7 +97,7 @@ def audio(path):
     for t, m in NOTES:
         i = PITCH.index(m); a.note(t, m, vel=.78 if t > 0 else .66, pan=.18 + .64 * i / (NB - 1), mat=MATS[i % 4])
     under = K.pad([(r + 10 - 12, r + 22 - 12, f5 + 10 - 12) for (r, t3, f5) in K.CANON], CHL, DUR + 2.5, .04)[: int(SR * (DUR + 2))]
-    a.write(path, room=(.14, 1.1), under=under)
+    a.write(path, room=(.06, .8), under=under)   # 12/6「リバーブもうすこしさげて」：.14,1.1 → .06,.8
     w = wave.open(path); ch = w.getnchannels(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32).reshape(-1, ch) / 32768; w.close()
     if ch == 1: x = np.repeat(x, 2, 1)
     N = int(DUR * SR); tail = x[N:].copy(); x = x[:N].copy(); k = min(len(tail), N); x[:k] += tail[:k]     # 終わりの響きを頭に重ねる（ループのつなぎ目）
@@ -108,5 +108,7 @@ def audio(path):
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_chordwood_mel", exist_ok=True)
     print("長さ", DUR, "音", len(NOTES), "ボールごとの着地", [len(l) for l in LAND])
+    if cmd == "audio":   # 音だけ作り直して、今の映像に入れなおす
+        audio("build_chordwood_mel/a.wav"); os.system("ffmpeg -loglevel error -y -i output/chordwood_mel_ja.mp4 -i build_chordwood_mel/a.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -shortest output/chordwood_mel_ja_v2.mp4 && mv output/chordwood_mel_ja_v2.mp4 output/chordwood_mel_ja.mp4"); print("ok"); sys.exit()
     if cmd == "stills": print(T.stills(NF, make_frame, "build_chordwood_mel/s", at=(.0, 2.0 / DUR, 7.0 / DUR, 12.5 / DUR, 19.5 / DUR, 26.0 / DUR, 31.0 / DUR))); sys.exit()
     out = "output/chordwood_mel_ja.mp4"; audio("build_chordwood_mel/a.wav"); T.encode(NF, make_frame, "build_chordwood_mel/a.wav", out); print(out)
