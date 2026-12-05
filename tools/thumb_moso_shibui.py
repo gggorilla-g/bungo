@@ -130,7 +130,7 @@ def ball30_big():
     """12/6 持ち主「これも同じようにしてみて」（LrN-gf_43WI、ボールの30分）：merge_big と同じ組み方。背景は動画の5分のコマ（assets/chordwood_long2_shot.png）だけ
     12/6「ボールの全貌は見せたい」：板の左右と下の台まで入るよう広く切り出す。字の所の暗さは弱め、字にやわらかい影
     12/6「カノンと30分の間はもうちょい詰めて」"""
-    # 板の全体（上の柱の先から下の音名まで）が入るよう、コマをそのまま使う。ボールが少しずつずれて波になる瞬間（5分4.7秒。12/6「少しボールがずれてる感じの描写がいい」）。左右の説明の字だけ、となりの無地の列でうめる
+    # 板の全体（上の柱の先から下の音名まで）が入るよう、コマをそのまま使う。ボールがばらついて2つの谷になる瞬間（6分56.8秒。12/6「もう少しばらつきのあるスクショがいい」。12/6「少しボールがずれてる感じの描写がいい」）。左右の説明の字だけ、となりの無地の列でうめる
     a = np.asarray(Image.open("assets/chordwood_long2_shot.png").convert("RGB")).astype(np.float32).copy()
     fill = a.copy(); fill[:, 0:470] = a[:, 12:13]; fill[:, 1480:] = a[:, 1906:1907]
     m = Image.new("L", (1920, 1080), 0); md = ImageDraw.Draw(m)
@@ -138,6 +138,7 @@ def ball30_big():
     m = np.asarray(m.filter(ImageFilter.GaussianBlur(14))).astype(np.float32)[..., None] / 255
     a = a * (1 - m) + fill * m
     im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).resize((W, H), Image.LANCZOS)
+    im2 = Image.new("RGB", (W, H)); im2.paste(im.crop((0, 0, W, H - 60)), (0, 60)); im2.paste(im.crop((0, 0, W, 60)), (0, 0)); im = im2   # 高いボールが字にかからないよう、絵を少し下へ（下の「いまの和音」は切れる）
     a = np.asarray(im).astype(np.float32); y = np.linspace(0, 1, H)[:, None, None]; a *= (.62 + .38 * np.clip((y - .30) / .30, 0, 1))
     img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert("RGBA")
     fk = lambda sz: S.F(S.SERIF_K, sz, S.SKI)
