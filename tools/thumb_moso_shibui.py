@@ -141,8 +141,9 @@ def ball30_big():
     a = np.asarray(im).astype(np.float32); y = np.linspace(0, 1, H)[:, None, None]; a *= (.62 + .38 * np.clip((y - .30) / .30, 0, 1))
     img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert("RGBA")
     fk = lambda sz: S.F(S.SERIF_K, sz, S.SKI)
-    lines = [((W / 2, 220), "作業用BGM", fk(192), CREAM, [-16, -16, -4, 0, 0]),
-             ((W / 2, 326), "ボールが奏でるカノン 30分", fk(76), GOLD, [-14, -6, -6, -4, -4, -4, -4, -14, -14, -6, -6, -4])]
+    # 12/6「ボールが奏でるカノンの方を大きくしたい」：題を大きく、「作業用BGM 30分」は上に小さく
+    lines = [((W / 2, 112), "作業用BGM 30分", fk(78), GOLD, [-8, -8, -2, 0, 0, -6, -4, -4]),
+             ((W / 2, 290), "ボールが奏でるカノン", fk(132), CREAM, [-26, -16, -10, -8, -8, -8, -6, -30, -30])]
 
     def draw(d, ox, oy, col=None):
         for xy, s, f, fill, gaps in lines:
