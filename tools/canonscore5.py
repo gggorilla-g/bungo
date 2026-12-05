@@ -125,6 +125,8 @@ def build_ink():
     em = Image.new("L", (w, h), 0); d2 = ImageDraw.Draw(em)
     for b0 in (-.3, NB - .3):                                                     # 0拍めと32拍めに同じ字（ループで同じ絵になる）
         d2.text(P(note_u(b0), STAFF_V[0] - 4 * LSP - 150), "Pachelbel's Canon", font=ImageFont.truetype(T.FJ, int(110 * SS)), fill=255, anchor="lm")
+    CH8 = ["C", "G", "Am", "Em", "F", "C", "F", "G"]                                  # 持ち主 12/5「カノン進行のコードがわかるようなアピールがほしい」：和音の名前を楽譜の上に焼き印で
+    for b in range(-PRE, NB + 9): d2.text(P(note_u(b) - 10, STAFF_V[0] - 4 * LSP - 70), CH8[b % 8], font=ImageFont.truetype(T.FJ, int(64 * SS)), fill=200, anchor="lm")
     em = np.array(em).astype(np.float32) / 255
     sh = np.maximum(sh, .9 * cv2.GaussianBlur(np.roll(np.roll(em, int(8 * SS), 0), int(5 * SS), 1), (0, 0), 4 * SS))
     U8 = lambda x: (np.clip(x, 0, 1) * 255).astype(np.uint8)
@@ -229,6 +231,12 @@ def make_frame(fi):
         T.blit(buf, BALL[name][min(len(BALL[name]) - 1, max(0, int(round(r)) - 6))], x, y)
     tc = t - INTRO
     def draw(d):
+        CH8 = ["C", "G", "Am", "Em", "F", "C", "F", "G"]; ci = int(math.floor(t / BEAT + 1e-6)) % 8; x0 = W / 2 - 3.5 * 112   # 上に、カノン進行の8つの和音（いまの和音が色づく）
+        d.text((W / 2, 128), "カノン進行", font=T.fnt(34), fill=(110, 84, 60, 255), anchor="mm", stroke_width=4, stroke_fill=(250, 246, 238, 220))
+        for k, nm in enumerate(CH8):
+            x = x0 + k * 112; on = k == ci
+            d.rounded_rectangle([x - 50, 160, x + 50, 236], 16, fill=(232, 170, 96, 235) if on else (250, 246, 238, 190), outline=(150, 118, 86, 200), width=2)
+            d.text((x, 198), nm, font=T.fnt(44 if on else 38), fill=(70, 46, 28, 255) if on else (140, 116, 92, 255), anchor="mm")
         cap = ["カノンでいちばん有名なところ", "2小節おくれて、同じ旋律が追いかける"][int(t // (8 * BEAT)) % 2]
         if cap:                                                                         # 白っぽい木の上なので、こげ茶の字に白いふち
             f = T.fnt(56); d.text((W / 2, 1640), cap, font=f, fill=(70, 46, 28, 255), anchor="mm", stroke_width=6, stroke_fill=(250, 246, 238, 235))
