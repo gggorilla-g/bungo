@@ -1,5 +1,5 @@
 # canonscore4.py — canonscore3（木の版）の玉と音を、声ごとに変える（持ち主 12/5「玉も音ごとに質感変えて、卒業式のあの音楽にしたい。いろんな音色の組み合わせで」）
-#   低音＝石の玉・木の低い音／声1＝ガラスの玉・ガラスの音／声2＝木の玉・マリンバ／声3＝金属の玉・チェレスタ／声4＝陶器の玉・オルゴール
+#   低音＝石の玉・木の低い音／声1（旋律）＝木の玉・マリンバ（大きく）／声2＝ガラスの玉・ガラスの音／声3＝金属の玉・チェレスタ／声4＝陶器の玉・オルゴール
 # 元：canonscore3.py — canonscore2 の木の版（持ち主 12/5「質感と音をウッド調にしたほうがいいのかも」「玉も光らなくていい」）。紙→明るい木の板、墨→こげ茶の焼き印、光る玉→つやのない木の玉、鈴→木の音。
 # 元：canonscore2.py — 楽譜の上を光る玉が弾く版（canonscore1）の作り直し。終わらないカノン（縦のショート・約27秒の完全ループ）
 #   持ち主 12/5：canonscore1 の画面を見せて「見た目の感じはこれにしたい」「もっと球増やす、つまりメロディをもっと」。企画の関門6項目（docs/trend-pipeline.md）を通す
@@ -177,7 +177,7 @@ def mat_ball(kind, col, r, ss=4):
         spec = np.exp(-(((X + .35) / .16) ** 2 + ((Y + .40) / .12) ** 2)) * (.9 if kind in ("glass", "metal", "ceramic") else .25); rgb = rgb + spec[..., None]
     img = np.dstack([np.clip(rgb, 0, 1), al]).astype(np.float32)
     return cv2.resize(img, (n // ss, n // ss), interpolation=cv2.INTER_AREA)
-MAT = {"bass": "stone", "v1": "glass", "v2": "wood", "v3": "metal", "v4": "ceramic"}
+MAT = {"bass": "stone", "v1": "wood", "v2": "glass", "v3": "metal", "v4": "ceramic"}
 BALL = {n_: [mat_ball(MAT[n_], VOICES[n_][0], rr) for rr in range(6, 64)] for n_ in VOICES}
 def make_frame(fi):
     t = fi / FPS; c = camera(t)
@@ -202,11 +202,11 @@ def make_frame(fi):
         if p is None: continue
         col = VOICES[name][0]; x, y, z = proj(c, W3(*p))
         if z < 50: continue
-        r = 15 * 1250 / z; gx, gy, _ = proj(c, W3(p[0], p[1], 0)); sa = .35 * max(.15, 1 - p[2] / 180)
+        r = 11.5 * FOC / z; gx, gy, _ = proj(c, W3(p[0], p[1], 0)); sa = .35 * max(.15, 1 - p[2] / 180)   # 持ち主 12/5「音符のサイズと玉のサイズ合わせて」：符頭（13.5×9.5）と同じ大きさ
         sh_ = np.zeros((H, W), np.float32); cv2.ellipse(sh_, (int(gx + 4), int(gy + 3)), (int(r * 1.8), int(r * .9)), -20, 0, 360, 1.0, -1, cv2.LINE_AA)
         x0, x1, y0_, y1 = max(0, int(gx - r * 3)), min(W, int(gx + r * 3)), max(0, int(gy - r * 3)), min(H, int(gy + r * 3))
         if x1 > x0 and y1 > y0_: reg = cv2.GaussianBlur(sh_[y0_:y1, x0:x1], (0, 0), max(1, r * .35)); buf[y0_:y1, x0:x1] *= (1 - sa * reg)[..., None]
-        T.blit(buf, BALL[name][min(len(BALL[name]) - 1, max(0, int(round(r * 1.7)) - 6))], x, y)
+        T.blit(buf, BALL[name][min(len(BALL[name]) - 1, max(0, int(round(r)) - 6))], x, y)
     tc = t - INTRO
     def draw(d):
         cap = ["低音が、8つの和音をくり返す", "その上で、4つの声が同じ旋律を", "2小節ずつおくれて、追いかけ続ける", "だから終わらない。これが「カノン」"][int(t // (8 * BEAT)) % 4]
@@ -220,19 +220,20 @@ def audio(path):
     a = T.Audio(DUR + 3, mat="hollow", max_same=8, window=.012)
     for b, m, ln in VOICES["bass"][1]:
         t = tb(b)
-        if -.001 <= t < DUR - .001: a.note(t, m, vel=.8, pan=.5, mat="hollow")
+        if -.001 <= t < DUR - .001: a.note(t, m, vel=.62, pan=.5, mat="hollow")
     under = K.pad([(r - 2, r + 10, f5 - 2) for (r, t3, f5) in K.CANON], BEAT, DUR + 3.5, .025)[: int(SR * (DUR + 3))]
     a.write(path, room=(.14, 1.1), under=under)
     w = wave.open(path); ch = w.getnchannels(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32).reshape(-1, ch) / 32768; w.close()
     if ch == 1: x = np.repeat(x, 2, 1)
-    x = x * .8; INST = {"v1": "glass", "v2": "marimba", "v3": "celesta", "v4": "orgel"}; pans = {"v1": .28, "v2": .72, "v3": .4, "v4": .6}
+    x = x * .55; INST = {"v1": "marimba", "v2": "glass", "v3": "celesta", "v4": "orgel"}; pans = {"v1": .28, "v2": .72, "v3": .4, "v4": .6}
     for name in ("v1", "v2", "v3", "v4"):
         for b, m, ln in VOICES[name][1]:
             t = tb(b)
             if not (-.001 <= t < DUR - .001): continue
-            isA = ln == 1 and (int(b) // 8 - {"v1": 0, "v2": 1, "v3": 2, "v4": 3}[name]) % 4 == 0
-            y = Pl.tone(m, INST[name], .8).astype(np.float32); L = min(len(y), int(SR * (ln * BEAT * 2.2 + .3))); y = y[:L].copy(); y[-int(.05 * SR):] *= np.linspace(1, 0, int(.05 * SR), dtype=np.float32)
-            g = (.36 if isA else .2); s0 = int(t * SR); k = min(L, len(x) - s0); p = pans[name]
+            # 持ち主 12/5「なんで頑なにメロディ弾かないんだ」：声1＝旋律（A→B→C→D の順に本物のカノンの旋律を弾く）をはっきり前に。ほかの声は、おくれて追いかける伴奏として小さく
+            ph = ((b % 8) / 8); swell = .78 + .22 * math.sin(math.pi * ph)            # 2小節ごとの音量の山（まん中で大きく、和音の変わり目で少し引く）
+            y = Pl.tone(m, INST[name], (.6 + .35 * swell) if name == "v1" else .55).astype(np.float32); L = min(len(y), int(SR * (ln * BEAT * 2.2 + .3))); y = y[:L].copy(); y[-int(.05 * SR):] *= np.linspace(1, 0, int(.05 * SR), dtype=np.float32)
+            g = (.62 * swell if name == "v1" else .11 * swell); s0 = int(t * SR); k = min(L, len(x) - s0); p = pans[name]
             x[s0:s0 + k, 0] += y[:k] * g * math.cos(p * math.pi / 2); x[s0:s0 + k, 1] += y[:k] * g * math.sin(p * math.pi / 2)
     N0 = int(SR * DUR); tail = x[N0:].copy(); x = x[:N0].copy(); k = min(len(tail), N0); x[:k] += tail[:k]
     x *= .92 / max(.92, float(np.abs(x).max()))
