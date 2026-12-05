@@ -14,14 +14,14 @@ SRC = "nazo/manual/moso_science/moso_long_solar_thumb_A.png"
 BG = (6, 8, 26); YEL = (255, 222, 0)
 
 
-def make(size=318, base=(18, 384), gaps=(-14, -26), stroke=3):
+def make(size=318, base=(12, 384), gaps=(-14, 14), stroke=3):
     img = Image.open(SRC).convert("RGB"); d = ImageDraw.Draw(img)
     d.rectangle([0, 0, 748, 440], fill=BG)
     rng = np.random.default_rng(5)
     for _ in range(95):
         x, y = rng.uniform(0, 748), rng.uniform(0, 436); r = rng.choice([1, 1, 1.5, 2]); c = int(rng.uniform(190, 255))
         d.ellipse([x - r, y - r, x + r, y + r], fill=(c, c, min(255, c + 10)))
-    planets(img); d = ImageDraw.Draw(img)
+    clean_neptune(img); zunda(img); planets(img); d = ImageDraw.Draw(img)
     f = S.F(S.SERIF_K, size, S.SKI); s = "全滅。"
     # 影：黒い字を右下に少しずらして置く（元のサムネの影と同じ考え。太らせると明朝の細い線の間が黒くつぶれるので太らせない）
     sh = Image.new("L", img.size, 0); sd = ImageDraw.Draw(sh)
@@ -36,13 +36,16 @@ def make(size=318, base=(18, 384), gaps=(-14, -26), stroke=3):
     return img
 
 
-def planets(img):
-    """12/6「惑星がバツで見えないのでもっと大きくして詰めて」：惑星の列を描き直す。大きく、2段の互い違いに詰め、バツは細く小さく右上に"""
+def clean_neptune(img):
     a = np.asarray(img).astype(np.int32).copy()
-    reg = a[440:575, 735:810]; r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
-    blue = (b > g + 25) & (b > r + 45); white = (r > 190) & (g > 190) & (b > 190) & (abs(r - b) < 25)
+    reg = a[430:580, 735:830]; r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
+    blue = (b > g + 12) & (b > r + 22) & (b > 40); white = (r > 190) & (g > 190) & (b > 190) & (abs(r - b) < 25)
     reg[blue | white] = BG                                    # ずんだもんの髪の向こうにあった海王星とバツを消す
     img.paste(Image.fromarray(a.clip(0, 255).astype(np.uint8)))
+
+
+def planets(img):
+    """12/6「惑星がバツで見えないのでもっと大きくして詰めて」：惑星の列を描き直す。大きく、2段の互い違いに詰め、バツは細く小さく右上に"""
     d = ImageDraw.Draw(img); d.rectangle([0, 432, 742, 720], fill=BG)
     rng = np.random.default_rng(9)
     for _ in range(60):
@@ -60,6 +63,28 @@ def planets(img):
         d = ImageDraw.Draw(img); k = dd * .2; bx, by = cx + dd * .3, cy - dd * .3   # バツ：右上に小さく、黒いふちつきの白
         for col, wd in (((0, 0, 0), 11), ((255, 255, 255), 5)):
             d.line([(bx - k, by - k), (bx + k, by + k)], fill=col, width=wd); d.line([(bx - k, by + k), (bx + k, by - k)], fill=col, width=wd)
+
+
+def zunda(img, k=1.36, x0=770):
+    """12/6「ずんだもんも空いたスペースでおおきくして」：元のサムネの中のずんだもんを切り抜き（背景の色と違う所の、いちばん大きいかたまり）、
+    大きくして右下に置き直す。立ち絵のファイルは使わない（元のサムネの絵だけ）"""
+    from scipy import ndimage as nd
+    a = np.asarray(img).astype(np.int32); X0, Y0 = 740, 300; sub = a[Y0:720, X0:1130]
+    bgm = np.abs(sub - np.array(BG)).sum(2) < 40
+    lab, n = nd.label(~bgm); sz = nd.sum(np.ones_like(lab), lab, range(1, n + 1)); m = nd.binary_fill_holes(lab == (np.argmax(sz) + 1))
+    ys, xs = np.where(m); bx0, bx1, by0 = xs.min(), xs.max() + 1, ys.min()
+    cut = Image.fromarray(sub[by0:, bx0:bx1].astype(np.uint8)); mk = Image.fromarray((m[by0:, bx0:bx1] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.5))
+    d = ImageDraw.Draw(img); d.rectangle([X0, Y0, 1130, 720], fill=BG)
+    rng = np.random.default_rng(13)
+    for _ in range(40):
+        x, y = rng.uniform(X0, 1130), rng.uniform(Y0, 720); rr = rng.choice([1, 1, 1.5, 2]); c = int(rng.uniform(190, 255))
+        d.ellipse([x - rr, y - rr, x + rr, y + rr], fill=(c, c, min(255, c + 10)))
+    W2, H2 = int(cut.width * k), int(cut.height * k); cut = cut.resize((W2, H2), Image.LANCZOS); mk = mk.resize((W2, H2), Image.LANCZOS)
+    img.paste(cut, (x0, 720 - H2 + int(6 * k)), mk)   # 元も下が切れているので、下をそろえて上へのばす
+    a = np.asarray(img).astype(np.int32).copy(); reg = a[396:470, 772:828]; r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
+    gray = (reg.max(2) - reg.min(2) < 40) & (b >= r - 5) & (reg.mean(2) > 34)
+    reg[gray] = BG                                            # 髪のすき間に残った、海王星とバツのふちを消す
+    img.paste(Image.fromarray(a.clip(0, 255).astype(np.uint8)))
 
 
 if __name__ == "__main__":
