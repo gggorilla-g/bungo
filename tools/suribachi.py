@@ -15,7 +15,11 @@ import kalimba as K
 
 W, H, FPS = T.W, T.H, T.FPS
 N, PER = 8, 2.4; OM = 2 * math.pi / PER                      # 玉の数、1往復の秒
-CX, CY, RIM, A = 540.0, 1010.0, 488.0, 392.0; RB = 28; SQ = .78   # 12/7 試作1回めより鉢を大きく、見下ろしを深く
+CX, CY, RIM, A = 540.0, 1100.0, 488.0, 392.0; RB = 28; SQ = .78   # 12/7 試作1回めより鉢を大きく、見下ろしを深く
+DEP = 150.0                                                  # 12/7「窪み感でるといい」：ふちは底より DEP px 上に見える（放物面の深さを斜めから見る）
+def proj(px, py):
+    """鉢の中の平面の位置（中心から px, py）→ 画面の位置。ふちに近いほど高い所にあるので、上にずれて見える"""
+    return CX + px, CY + py * SQ - DEP * (px * px + py * py) / (RIM * RIM)
 T_Q = 2.0                                                    # 問いだけの時間
 T_ADD = [T_Q + i * PER for i in range(N)]                    # 玉 i を入れる時刻（1往復ごと）
 T_FULL = T_ADD[-1] + PER                                     # 8個そろった
@@ -29,7 +33,7 @@ SLOT = {b: k for k, b in enumerate(ORDER)}                   # 玉 b は k 番�
 def t_in(b): return T_ADD[SLOT[b]]
 def t_out(b): return T_OUT[N - 1 - SLOT[b]]                  # あとから入れた玉から取りだす
 def pos(b, t):
-    u = A * math.cos(OM * t - TH[b]); return CX + u * math.cos(TH[b]), CY + u * math.sin(TH[b]) * SQ   # 少し上から見下ろす（縦を 0.62 倍）
+    u = A * math.cos(OM * t - TH[b]); return proj(u * math.cos(TH[b]), u * math.sin(TH[b]))
 def present(b, t):
     """0〜1：入ってくる・出ていくときのやわらかい出入り"""
     return T.sstep(t_in(b), t_in(b) + .35, t) * (1 - T.sstep(t_out(b), t_out(b) + .35, t))
@@ -57,24 +61,35 @@ def make_bg():
     panel = T.wood_stack(W, 170, 12, seed=91, gap=3, tones=(np.array([.30, .20, .13], np.float32), np.array([.22, .14, .09], np.float32)))
     b = np.zeros((H, W, 3), np.float32); ph = min(H, panel.shape[0]); b[:ph] = panel[:ph, :, :3]; b[ph:] = panel[ph - 1:ph, :, :3]
     b *= .55
-    ex, ey = (xx - CX) / RIM, (yy - CY) / (RIM * SQ); r = np.hypot(ex, ey); ang = np.arctan2(ey, ex)
-    # 外のふち（釉の茶色）
-    rim = (r < 1.10) & (r >= 1.0)
-    glaze = np.array([.42, .24, .14], np.float32); b[rim] = glaze * (.75 + .25 * np.cos(ang[rim] + 2.2))[..., None]
-    # 内側：素焼きの赤土色。ふちほど明るく、底へ向かって暗い。左上から光
-    inner = r < 1.0
-    base = np.array([.70, .46, .30], np.float32)
-    shade = (.55 + .45 * r) * (1 + .10 * np.cos(ang + 2.4) * r)
-    b[inner] = base * shade[inner][..., None]
-    # 櫛目：12の扇に分けて、それぞれ平行な細い溝（すり鉢の目）
-    sec = np.floor((ang + math.pi) / (2 * math.pi / 12)); mid = (sec + .5) * (2 * math.pi / 12) - math.pi
-    off = r * np.sin(ang - mid) * RIM                          # 扇のまん中の線からの距離（px）
-    comb = (np.abs(((off / 7.0) % 1) - .5) < .12) & (r > .16) & inner
-    b[comb] *= .78
-    edge = (np.abs(np.sin((ang + math.pi) * 6)) < .02) & inner & (r > .16); b[edge] *= .93   # 扇のさかいは薄く（玉の溝と見まちがえないように）   # 扇のさかい
+    RCY = CY - DEP                                             # ふちの楕円の中心（画面）
+    ex, ey = (xx - CX) / RIM, (yy - RCY) / (RIM * SQ); re = np.hypot(ex, ey); ang = np.arctan2(ey, ex)
+    # 鉢の落ち影（机の上）
+    sh = ((re >= 1.0) & (re < 1.24) & (ey > 0)).astype(np.float32); sh = cv2.GaussianBlur(sh, (0, 0), 16); b *= (1 - .5 * sh)[..., None]
+    # 外のふち（釉の茶色、上面）
+    rim = (re < 1.10) & (re >= 1.0)
+    glaze = np.array([.44, .26, .15], np.float32); b[rim] = glaze * (.72 + .28 * np.cos(ang[rim] + 2.2))[..., None]
+    # 手前のふちの外側の面（厚み）：ふちの楕円の下側を、下へ少し延ばして暗く
+    lip = (re >= 1.10) & (np.hypot(ex / 1.10, (yy - RCY - 26) / (RIM * SQ * 1.10)) < 1.0) & (ey > 0)
+    b[lip] = glaze * .55
+    # 内側：画面の点から、鉢の平面の位置（px, py）を逆算（py の2次式）
+    aa = DEP / RIM ** 2; px = xx - CX; c0 = (yy - CY) + aa * px * px
+    disc = SQ * SQ - 4 * aa * c0; ok = disc >= 0
+    py = np.where(ok, (SQ - np.sqrt(np.maximum(disc, 0))) / (2 * aa), 9e9); rr = np.hypot(px, py) / RIM
+    inner = ok & (rr < 1.0) & (re < 1.0)
+    # 面の向き：z = h(r/R)^2（h は深さ）。法線 (-2h x/R^2, -2h y/R^2, 1)。光は左奥の上から
+    hh = .55 * RIM; nx, ny = -2 * hh * px / RIM ** 2, -2 * hh * py / RIM ** 2; nz = np.ones_like(nx); nn = np.sqrt(nx * nx + ny * ny + nz * nz)
+    L = np.array([-.42, -.50, .76]); lam = np.clip((nx * L[0] + ny * L[1] + nz * L[2]) / nn, 0, 1)
+    base = np.array([.74, .49, .32], np.float32)
+    shade = .30 + .78 * lam
+    occ = 1 - .35 * np.clip((rr - .80) / .2, 0, 1) ** 2 * np.clip(-np.sin(np.arctan2(py, px)) * .8 + .5, 0, 1)   # 奥のふちぎわは、ふちの陰で少し暗い
+    b[inner] = base * (shade * occ)[inner][..., None]
+    # 櫛目：12の扇に分けて、それぞれ平行な細い溝（平面の座標で）
+    pang = np.arctan2(py, px); sec = np.floor((pang + math.pi) / (2 * math.pi / 12)); mid = (sec + .5) * (2 * math.pi / 12) - math.pi
+    off = rr * np.sin(pang - mid) * RIM
+    comb = (np.abs(((off / 7.0) % 1) - .5) < .12) & (rr > .16) & inner
+    b[comb] *= .80
+    edge = (np.abs(np.sin((pang + math.pi) * 6)) < .02) & inner & (rr > .16); b[edge] *= .93   # 扇のさかいは薄く（玉の溝と見まちがえないように）
     b += rng.normal(0, .012, b.shape).astype(np.float32)
-    # 鉢の落ち影
-    sh = ((r >= 1.10) & (r < 1.22) & (ey > 0)).astype(np.float32); sh = cv2.GaussianBlur(sh, (0, 0), 14); b *= (1 - .45 * sh)[..., None]
     return np.clip(b, 0, 1).astype(np.float32)
 BG = make_bg()
 SPR = [T.sprite(COL[b], RB) for b in range(N)]; GL = T.glow(30)
@@ -82,11 +97,11 @@ SHD = np.zeros((RB * 4, RB * 4), np.float32); cv2.ellipse(SHD, (RB * 2, RB * 2),
 f_big = T.fnt(66)
 
 def groove(buf, b, a):
-    """玉 b の溝（まん中を通る1本の線）を、少し濃く見せる"""
+    """玉 b の溝（まん中を通る1本の線）を、少し濃く見せる。鉢の面にそって描くので、画面では弓なりに見える"""
     if a <= 0: return
-    m = np.zeros((H, W), np.uint8); x0, y0 = CX - RIM * .98 * math.cos(TH[b]), CY - RIM * .98 * math.sin(TH[b]) * SQ
-    x1, y1 = CX + RIM * .98 * math.cos(TH[b]), CY + RIM * .98 * math.sin(TH[b]) * SQ
-    cv2.line(m, (int(x0 * 8), int(y0 * 8)), (int(x1 * 8), int(y1 * 8)), 255, 5 * 8 // 8, cv2.LINE_AA, 3)
+    m = np.zeros((H, W), np.uint8)
+    pts = np.array([proj(u * math.cos(TH[b]), u * math.sin(TH[b])) for u in np.linspace(-RIM * .98, RIM * .98, 60)]) * 8
+    cv2.polylines(m, [pts.round().astype(np.int32)], False, 255, 5, cv2.LINE_AA, 3)
     f = cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), 1.2) * a; buf *= (1 - .32 * f)[..., None]
 
 def make_frame(fi):
@@ -95,8 +110,9 @@ def make_frame(fi):
     # 答え：隠れていた転がる円（半径 A/2）。中心は (A/2)(cosωt, sinωt)
     rv = T.sstep(T_REV, T_REV + .6, t) * (1 - T.sstep(T_OUT0 - .3, T_OUT0 + .3, t))
     if rv > 0:
-        m = np.zeros((H, W), np.uint8); cx, cy = CX + A / 2 * math.cos(OM * t), CY + A / 2 * math.sin(OM * t) * SQ
-        cv2.ellipse(m, (int(cx * 8), int(cy * 8)), (int(A / 2 * 8), int(A / 2 * SQ * 8)), 0, 0, 360, 255, 3 * 8 // 4, cv2.LINE_AA, 3)
+        m = np.zeros((H, W), np.uint8); c0x, c0y = A / 2 * math.cos(OM * t), A / 2 * math.sin(OM * t)
+        pts = np.array([proj(c0x + A / 2 * math.cos(q), c0y + A / 2 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 120)]) * 8
+        cv2.polylines(m, [pts.round().astype(np.int32)], True, 255, 6, cv2.LINE_AA, 3)
         f = cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), 1.0) * rv; buf[:] = buf * (1 - .85 * f[..., None]) + np.array([1, .93, .78], np.float32) * (.85 * f[..., None])
     land = {}
     for (te, b) in EV:
