@@ -26,6 +26,8 @@ if [ -z "$ALLOW_REUP" ]; then
   for c in $(gh run list --workflow upload_file.yml -L 30 --json databaseId,createdAt -q ".[] | select(.createdAt > \"$SINCE\") | .databaseId"); do
     if gh run view "$c" --log 2>/dev/null | grep -q "/tmp/$ID.mp4"; then
       V0="$(gh run view "$c" --log 2>/dev/null | grep -oE '"id": "[^"]+"' | head -1 | sed 's/"id": "//; s/"//')"
+      # 12/6：キットが無くて投稿の前に失敗した実行（動画IDなし・失敗）は数えない
+      if [ -z "$V0" ] && [ "$(gh run view "$c" --json conclusion -q .conclusion)" = "failure" ]; then continue; fi
       echo "$ID はもう上がっている（run $c、動画ID ${V0:-不明}）。上げ直さない"; exit 4
     fi
   done
