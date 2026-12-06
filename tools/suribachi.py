@@ -4,7 +4,7 @@
 #     溝を半周ぶん等間かくに N 本（角度 θi = iπ/N）。玉 i の位置は A·cos(ωt − θi)·(cosθi, sinθi)。
 #     このとき全部の玉は、半径 A/2 の円の上にいて、その円がすり鉢の中を転がる（中心が (A/2)(cosωt, sinωt) を回る）
 #   流れ：問い → 玉を1個ずつ（1往復ごとに）足す → 8個そろうと円が転がって見える → 隠れていた「転がる円」を出して答え → 玉を1個ずつ取りだして、空のすり鉢に戻る（ループ）
-#   音：玉が溝のはし（折り返し）に着くたび、いまの和音（カノン進行）の音を1つ。玉ごとに受け持つ音を変える。下じきの音は入れない（ボールの音だけ）
+#   音：玉が鉢の底のまん中（鳴る点）を通るたび、いまの和音（カノン進行）の音を1つ（12/7 折り返しから変更）。玉ごとに受け持つ音を変える。下じきの音は入れない（ボールの音だけ）
 #   python3 tools/suribachi.py stills ／ all → output/suribachi1_ja.mp4
 import math, os, sys
 import numpy as np, cv2
@@ -43,12 +43,14 @@ def tone(b, t):
 COL = [(238, 128, 150), (244, 150, 126), (246, 170, 104), (244, 192, 100), (240, 214, 112), (196, 212, 124), (150, 196, 170), (150, 170, 214)]
 
 def turns():
-    """折り返し（溝のはし）に着く時刻：ωt − θ = kπ"""
+    """鉢の底（まん中）を通る時刻：ωt − θ = π/2 + kπ。12/7「弾の動きに合わせて音鳴らせない？バウンドのときみたいに」→
+    折り返しは速さ0でぶつからないので、音と動きが結びつかない。底のまん中に小さな木の「鳴る点」を置き、玉が通るたびに鳴らす。
+    転がる円はいつも鉢のまん中を通るので、玉が1つずつ順番に鳴る点をふんでいく形になる"""
     ev = []
     for b in range(N):
-        k = math.ceil((OM * t_in(b) - TH[b]) / math.pi)
+        k = math.ceil((OM * (t_in(b) + .3) - TH[b] - math.pi / 2) / math.pi)
         while True:
-            t = (k * math.pi + TH[b]) / OM
+            t = (k * math.pi + TH[b] + math.pi / 2) / OM
             if t > t_out(b): break
             ev.append((t, b)); k += 1
     return sorted(ev)
@@ -114,9 +116,18 @@ def make_frame(fi):
         pts = np.array([proj(c0x + A / 2 * math.cos(q), c0y + A / 2 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 120)]) * 8
         cv2.polylines(m, [pts.round().astype(np.int32)], True, 255, 6, cv2.LINE_AA, 3)
         f = cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), 1.0) * rv; buf[:] = buf * (1 - .85 * f[..., None]) + np.array([1, .93, .78], np.float32) * (.85 * f[..., None])
-    land = {}
+    land = {}; last = (-9, 0)
     for (te, b) in EV:
-        if te <= t: land[b] = te
+        if te <= t: land[b] = te; last = (te, b)
+    # 底のまん中の「鳴る点」：小さな木の丸。玉が通るとその玉の色で光り、輪が広がる
+    mx, my = proj(0, 0); e0 = t - last[0]
+    cv2.ellipse(buf, (int(mx), int(my)), (22, int(22 * SQ)), 0, 0, 360, (.86, .66, .44), -1, cv2.LINE_AA)
+    cv2.ellipse(buf, (int(mx), int(my)), (22, int(22 * SQ)), 0, 0, 360, (.40, .26, .16), 2, cv2.LINE_AA)
+    if e0 < .6:
+        c = np.array(COL[last[1]], np.float32) / 255; rr_ = 22 + 120 * e0; aa_ = (1 - e0 / .6) ** 2 * .55
+        ring = np.zeros((H, W), np.float32); cv2.ellipse(ring, (int(mx), int(my)), (int(rr_), int(rr_ * SQ)), 0, 0, 360, 1.0, 3, cv2.LINE_AA)
+        ring = cv2.GaussianBlur(ring, (0, 0), 2) * aa_; buf[:] = buf * (1 - ring[..., None]) + c * ring[..., None]
+        T.add_glow(buf, GL, mx, my, COL[last[1]], .9 * math.exp(-e0 / .12))
     for b in sorted(range(N), key=lambda b: pos(b, t)[1]):     # 奥から描く
         a = present(b, t)
         if a <= 0: continue
