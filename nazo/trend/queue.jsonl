@@ -10,3 +10,4 @@
 {"id": "yukawari1_en", "kit": "nazo/manual/yukawari/yukawari1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/yukawari.py all", "shown": "2026-12-02"}
 {"id": "uzukurabe1_ja", "kit": "nazo/manual/uzukurabe/uzukurabe1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/uzukurabe.py all", "shown": "2026-12-02"}
 {"id": "uzukurabe1_en", "kit": "nazo/manual/uzukurabe/uzukurabe1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/uzukurabe.py all", "shown": "2026-12-02"}
+{"id": "canonswap1_ja", "kit": "nazo/manual/canonswap/canonswap1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/canonswap1.py all", "shown": "2026-12-06"}
