@@ -987,3 +987,4 @@
 - 2026-12-07 妄想科学 suribachi1_glass_ja RmQzlclyTys（ガラスの鉢・グラスハープ。12/10 19:30 JST 予約。持ち主「すり鉢いいよ」）
 - 2026-12-07 妄想科学 suribachi1_brass_ja dHYNc-WrNCo（真ちゅうの鉢・ビブラフォン。12/12 19:30 JST 予約）
 - 2026-12-07 妄想科学 suribachi1_stone_ja XFTIxO4cgUM（黒い石の鉢・オルゴール。12/14 19:30 JST 予約）
+- 2026-12-07 MIW：楕円の鏡の英語版についた、ユダヤ人を侮辱するコメント（@drive3-ダーク）を Studio で削除（持ち主「はい」）
