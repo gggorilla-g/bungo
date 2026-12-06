@@ -20,3 +20,4 @@ kennobi1_ja
 kennobi1_en
 sticks1_ja
 sticks1_en
+canonswap1_ja
