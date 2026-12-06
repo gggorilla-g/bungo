@@ -96,7 +96,7 @@ def make_frame(fi):
         T.fit_text(d, (W / 2, 1800), "放物線の鏡。まっすぐ入った玉は、はね返ると全部が焦点へ向かう", 30, 960, (190, 178, 160, 255), bold=False)
     return T.to_frame(buf, draw, grain=fi)
 
-def audio(path):
+def audio(wav):
     a = T.Audio(DUR + 1, mat="wood", max_same=6, window=.012)
     for si in range(NS):
         t0 = si * CYC; ds = STAGE[si]; tt = K.canon_tones(si % 8, 52, 100); g = 1 / math.sqrt(max(1, len(ds) / 3))
@@ -107,7 +107,7 @@ def audio(path):
             a.note(t0 + s[3] / V, m, vel=.40 * g, pan=.5 + .4 * d / M, mat="bamboo")          # 鏡に当たる（帰り）
         for m in K.CANON[si % 8]: a.note(t0 + LF / V, m + 12, vel=.55, pan=.5, mat="hollow")   # 焦点にそろって着く：和音
         a.note(t0 + 1e-3, K.CANON[si % 8][0] - 12, vel=.5, pan=.5, mat="wood")                  # 下の線（床）
-    return a.write(path, room=(.05, .7))
+    return a.write(wav, room=(.05, .7))
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_fate", exist_ok=True)
