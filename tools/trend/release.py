@@ -31,6 +31,17 @@ def default_at():
     now = datetime.datetime.now(ZoneInfo("Asia/Tokyo")); t = datetime.datetime.combine(now.date(), datetime.time(21, 0), ZoneInfo("Asia/Tokyo"))
     return "" if now > t - datetime.timedelta(minutes=5) else t.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
+def en_slot():
+    """英語版（KAIDAN）は、アメリカの夕方＝日本時間 10:00 に、1日1本だけ（持ち主 12/7「はい」：日本語版と同じ出来でも回らない→時間帯と本数を変える）。
+    使った日は nazo/trend/kaidan_slots.txt に1行ずつ。まだ使っていないいちばん早い日の 10:00 JST を返す"""
+    sp = os.path.join(ROOT, "nazo", "trend", "kaidan_slots.txt")
+    used = {l.strip() for l in open(sp, encoding="utf-8") if l.strip()} if os.path.exists(sp) else set()
+    now = datetime.datetime.now(ZoneInfo("Asia/Tokyo")); d = now.date()
+    if now > datetime.datetime.combine(d, datetime.time(9, 30), ZoneInfo("Asia/Tokyo")): d += datetime.timedelta(days=1)
+    while d.isoformat() in used: d += datetime.timedelta(days=1)
+    t = datetime.datetime.combine(d, datetime.time(10, 0), ZoneInfo("Asia/Tokyo"))
+    return t.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), d.isoformat(), sp
+
 def stale(mp4, build):
     """音や絵の道具を直したあとに、前の版の動画を上げてしまわないための確認"""
     src = [os.path.join(ROOT, "tools", "trendkit.py"), os.path.join(ROOT, "tools", "kalimba.py")] + [os.path.join(ROOT, w) for w in build.split() if w.startswith("tools/") and w.endswith(".py")]
@@ -51,7 +62,7 @@ def main():
     keep = []; full = set(); done = []; hold = held(); okset = approved(); only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else ""
     jst = datetime.datetime.strptime(at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc).astimezone(ZoneInfo("Asia/Tokyo")) if at else datetime.datetime.now(ZoneInfo("Asia/Tokyo"))
     when = f"{jst:%m/%d %H:%M} JST に公開予約" if at else "すぐ公開"
-    print(f"公開：{when} 順番待ち {len(rows)} 本")
+    print(f"公開：{when} 順番待ち {len(rows)} 本（英語版は 10:00 JST に1日1本）"); when0 = when
     for r in rows:
         vid, ch = r["id"], r["ch"]; mp4 = os.path.join(ROOT, "output", vid + ".mp4")
         if vid in hold: print(f"外す：{vid}（hold.txt にある＝持ち主が止めた）"); continue
@@ -66,10 +77,15 @@ def main():
         c = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "trend", "check.py"), mp4] + (["--echo"] if r.get("echo") else []) + (["--light"] if r.get("light") else []), cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True)
         if c.returncode != 0: keep.append(r); print(f"残す：{vid}（検査で NG）\n" + "\n".join(l for l in c.stdout.splitlines() if l.startswith("NG"))); continue
         if dry: keep.append(r); print(f"（試し）上げる：{vid} → {ch}"); continue
-        u = subprocess.run([os.path.join(ROOT, "tools", "up.sh"), vid, r["kit"], "YT_REFRESH_TOKEN_" + ch, r.get("lang", "ja"), "1", at], cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        when = when0; at_r, when_r, slot = at, when, None
+        if ch == "KAIDAN" and "--at" not in sys.argv and "--now" not in sys.argv:
+            at_r, slot, sp = en_slot(); jr = datetime.datetime.strptime(at_r, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc).astimezone(ZoneInfo("Asia/Tokyo")); when_r = f"{jr:%m/%d %H:%M} JST に公開予約"
+        u = subprocess.run([os.path.join(ROOT, "tools", "up.sh"), vid, r["kit"], "YT_REFRESH_TOKEN_" + ch, r.get("lang", "ja"), "1", at_r], cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True)
         out = (u.stdout + u.stderr); ok = [l for l in out.splitlines() if " success " in l]
         if ok:
-            yt = ok[-1].split(" success ")[1].split()[0]; done.append((vid, ch, yt)); print(f"上げた：{vid} → {ch} {yt}（{when}）")
+            yt = ok[-1].split(" success ")[1].split()[0]; done.append((vid, ch, yt)); when = when_r; print(f"上げた：{vid} → {ch} {yt}（{when}）")
+            if slot:
+                with open(sp, "a", encoding="utf-8") as f: f.write(slot + "\n")
             with open(os.path.join(ROOT, "nazo", "ballsim", "upload_done.txt"), "a", encoding="utf-8") as f: f.write(f"{datetime.datetime.now(datetime.timezone.utc):%Y-%m-%dT%H:%M:%SZ} {vid} success {yt} (trend、{when})\n")
             with open(os.path.join(ROOT, "docs", "video-ledger.md"), "a", encoding="utf-8") as f: f.write(f"- {jst:%Y-%m-%d} {'妄想' if ch == 'MOSO' else 'MIW'} {vid} {yt}（trend の流れ。{when}、見本は {r.get('shown', '?')} に送付）\n")
         else:
