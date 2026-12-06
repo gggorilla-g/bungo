@@ -40,7 +40,18 @@ def present(b, t):
 def chord_at(t): return int(max(0, t - T_Q) // PER) % 8
 def tone(b, t):
     tt = K.canon_tones(chord_at(t), 55, 96); return tt[[0, 3, 1, 4, 2, 5, 6, 7][b] % len(tt)]
-COL = [(238, 128, 150), (244, 150, 126), (246, 170, 104), (244, 192, 100), (240, 214, 112), (196, 212, 124), (150, 196, 170), (150, 170, 214)]
+# 12/7「他の綺麗な音と質感のやつも見たい」：STYLE で鉢・玉・音をまとめて変える
+#   clay ：素焼きのすり鉢＋木の音（最初の版）
+#   glass：青みのガラスの鉢、ろくろ目の細い同心円＋ガラスの玉、音はグラスハープ
+#   brass：真ちゅうの鉢（おりんのような金色）、ろくろ目＋銀の玉、音はビブラフォン
+#   stone：黒い石の鉢（磨いた御影石）＋白い玉、音はオルゴール
+STYLE = os.environ.get("STYLE", "clay")
+SK = {"clay":  dict(base=(.74, .49, .32), glaze=(.44, .26, .15), comb=True,  rings=0,   spec=0.0, amb=.30, col=None, inst=None),
+      "glass": dict(base=(.30, .44, .52), glaze=(.52, .66, .72), comb=False, rings=.05, spec=.22, amb=.34, col=[(206, 234, 244), (184, 222, 240), (200, 226, 214), (224, 236, 206), (236, 226, 200), (240, 214, 214), (226, 206, 236), (204, 210, 240)], inst="glass"),
+      "brass": dict(base=(.78, .58, .26), glaze=(.62, .44, .18), comb=False, rings=.08, spec=.28, amb=.26, col=[(226, 228, 232)] * 8, inst="vibes"),
+      "stone": dict(base=(.20, .20, .22), glaze=(.13, .13, .14), comb=False, rings=0,   spec=.20, amb=.30, col=[(244, 240, 232)] * 8, inst="orgel")}[STYLE]
+BOWL = "すり鉢" if STYLE == "clay" else "鉢"
+COL = SK["col"] or [(238, 128, 150), (244, 150, 126), (246, 170, 104), (244, 192, 100), (240, 214, 112), (196, 212, 124), (150, 196, 170), (150, 170, 214)]
 
 def turns():
     """鉢の底（まん中）を通る時刻：ωt − θ = π/2 + kπ。12/7「弾の動きに合わせて音鳴らせない？バウンドのときみたいに」→
@@ -69,7 +80,7 @@ def make_bg():
     sh = ((re >= 1.0) & (re < 1.24) & (ey > 0)).astype(np.float32); sh = cv2.GaussianBlur(sh, (0, 0), 16); b *= (1 - .5 * sh)[..., None]
     # 外のふち（釉の茶色、上面）
     rim = (re < 1.10) & (re >= 1.0)
-    glaze = np.array([.44, .26, .15], np.float32); b[rim] = glaze * (.72 + .28 * np.cos(ang[rim] + 2.2))[..., None]
+    glaze = np.array(SK["glaze"], np.float32); b[rim] = glaze * (.72 + .28 * np.cos(ang[rim] + 2.2))[..., None]
     # 手前のふちの外側の面（厚み）：ふちの楕円の下側を、下へ少し延ばして暗く
     lip = (re >= 1.10) & (np.hypot(ex / 1.10, (yy - RCY - 26) / (RIM * SQ * 1.10)) < 1.0) & (ey > 0)
     b[lip] = glaze * .55
@@ -81,16 +92,22 @@ def make_bg():
     # 面の向き：z = h(r/R)^2（h は深さ）。法線 (-2h x/R^2, -2h y/R^2, 1)。光は左奥の上から
     hh = .55 * RIM; nx, ny = -2 * hh * px / RIM ** 2, -2 * hh * py / RIM ** 2; nz = np.ones_like(nx); nn = np.sqrt(nx * nx + ny * ny + nz * nz)
     L = np.array([-.42, -.50, .76]); lam = np.clip((nx * L[0] + ny * L[1] + nz * L[2]) / nn, 0, 1)
-    base = np.array([.74, .49, .32], np.float32)
-    shade = .30 + .78 * lam
+    base = np.array(SK["base"], np.float32)
+    shade = SK["amb"] + .78 * lam
+    if SK["spec"] > 0:                                        # 光の映りこみ（つやのある鉢）：反射の向きが目に近いほど明るい
+        hv = np.array([-.25, -.55, .80]); hv = hv / np.linalg.norm(hv); sp = np.clip((nx * hv[0] + ny * hv[1] + nz * hv[2]) / nn, 0, 1) ** 40
+        shade = shade + SK["spec"] * sp / np.maximum(base.mean(), .2)
     occ = 1 - .35 * np.clip((rr - .80) / .2, 0, 1) ** 2 * np.clip(-np.sin(np.arctan2(py, px)) * .8 + .5, 0, 1)   # 奥のふちぎわは、ふちの陰で少し暗い
     b[inner] = base * (shade * occ)[inner][..., None]
     # 櫛目：12の扇に分けて、それぞれ平行な細い溝（平面の座標で）
     pang = np.arctan2(py, px); sec = np.floor((pang + math.pi) / (2 * math.pi / 12)); mid = (sec + .5) * (2 * math.pi / 12) - math.pi
     off = rr * np.sin(pang - mid) * RIM
-    comb = (np.abs(((off / 7.0) % 1) - .5) < .12) & (rr > .16) & inner
-    b[comb] *= .80
-    edge = (np.abs(np.sin((pang + math.pi) * 6)) < .02) & inner & (rr > .16); b[edge] *= .93   # 扇のさかいは薄く（玉の溝と見まちがえないように）
+    if SK["comb"]:
+        comb = (np.abs(((off / 7.0) % 1) - .5) < .12) & (rr > .16) & inner
+        b[comb] *= .80
+        edge = (np.abs(np.sin((pang + math.pi) * 6)) < .02) & inner & (rr > .16); b[edge] *= .93
+    if SK["rings"] > 0:                                       # ろくろ目：細い同心円
+        lathe = (np.abs(((rr * RIM / 5.0) % 1) - .5) < .18) & inner; b[lathe] *= (1 - SK["rings"])   # 扇のさかいは薄く（玉の溝と見まちがえないように）
     b += rng.normal(0, .012, b.shape).astype(np.float32)
     return np.clip(b, 0, 1).astype(np.float32)
 BG = make_bg()
@@ -146,15 +163,22 @@ def make_frame(fi):
         d.text((W / 2, 340), f"玉 {nb} 個", font=T.fnt(46), fill=(232, 224, 210, 255), anchor="mm")
         cap, sub, a0 = None, None, 0
         if T_FULL <= t < T_REV: cap, a0 = "円が、転がっている…？", T_FULL
-        elif T_REV <= t < T_OUT0: cap, sub, a0 = "答え：玉は全部、転がる円の上にいる", "半分の大きさの円が、すり鉢の中を転がる（トゥースィーの対円）", T_REV
+        elif T_REV <= t < T_OUT0: cap, sub, a0 = "答え：玉は全部、転がる円の上にいる", f"半分の大きさの円が、{BOWL}の中を転がる（トゥースィーの対円）", T_REV
         if cap:
             al = int(255 * min(1, (t - a0) / .3)); T.fit_text(d, (W / 2, 1560), cap, 52, 960, (255, 226, 150, al))
             if sub: T.fit_text(d, (W / 2, 1640), sub, 32, 960, (220, 208, 190, al), bold=False)
-        T.fit_text(d, (W / 2, 1780), "まさつのない、なめらかなすり鉢。玉は1本の溝の上を往復しつづける", 30, 960, (190, 178, 160, 255), bold=False)
+        T.fit_text(d, (W / 2, 1780), f"まさつのない、なめらかな{BOWL}。玉は1本の溝の上を往復しつづける", 30, 960, (190, 178, 160, 255), bold=False)
     out = T.to_frame(buf, draw, grain=fi); g = min(T.sstep(0, .3, t), 1 - T.sstep(DUR - .4, DUR, t))
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
 def audio(path):
+    if SK["inst"]:
+        import pleasant as P
+        mx = P.Mix(DUR + 2)
+        for (t, b) in EV:
+            fade = present(b, t)
+            if fade > .05: mx.add(t, tone(b, t), SK["inst"], vel=.62 * fade, pan=.5 + .38 * math.cos(OM * t - TH[b]) * math.cos(TH[b]), human=False)
+        return mx.write(path, reverb=.10, dur=DUR)
     a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
     for (t, b) in EV:
         fade = present(b, t)
@@ -162,7 +186,7 @@ def audio(path):
     return a.write(path, room=(.06, .7))
 
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_suribachi", exist_ok=True)
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_suribachi", exist_ok=True); SFX = "" if STYLE == "clay" else "_" + STYLE
     print("長さ", round(DUR, 1), "折り返し", len(EV))
-    if cmd == "stills": print(T.stills(NF, make_frame, "build_suribachi/s", at=(.03, T_ADD[2] / DUR, T_ADD[5] / DUR, (T_FULL + 1) / DUR, (T_REV + 1.5) / DUR, (T_OUT0 + 2) / DUR))); sys.exit()
-    out = "output/suribachi1_ja.mp4"; audio("build_suribachi/a.wav"); T.encode(NF, make_frame, "build_suribachi/a.wav", out); print(out)
+    if cmd == "stills": print(T.stills(NF, make_frame, f"build_suribachi/s{SFX}", at=(.03, T_ADD[2] / DUR, T_ADD[5] / DUR, (T_FULL + 1) / DUR, (T_REV + 1.5) / DUR, (T_OUT0 + 2) / DUR))); sys.exit()
+    out = f"output/suribachi1{SFX}_ja.mp4"; audio(f"build_suribachi/a{SFX}.wav"); T.encode(NF, make_frame, f"build_suribachi/a{SFX}.wav", out); print(out)
