@@ -1,7 +1,7 @@
 # suribachi_long.py — すり鉢の玉の睡眠用・作業用（横 1920×1080・30コマ）
 #   持ち主 12/7「すり鉢睡眠用行きますか」「ショートよりゆっくりでいいかもですね」
 #   ショート（suribachi.py）との違い：
-#     ・1往復を 2.4秒 → 7.2秒（3倍ゆっくり）
+#     ・1往復を 2.4秒 → 3.6秒（12/7 7.2秒は「ゆっくりしすぎてると加速度を感じないからダメ」）
 #     ・12/7「増えていく感じはやっていい」：鉢ごとに、1個から1往復おきに玉を足して8個に → しばらくそのまま → 1個ずつ減らして1個に → 次の鉢へ
 #     ・12/7「もっとよっていい」：鉢を大きく（ふちは画面の上で切れる）
 #     ・鉢を4つの質感で順に替える（素焼き → ガラス → 真ちゅう → 黒い石）。替わり目は1往復かけて重ねて移す。音も鉢ごとに替える
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import trendkit as T
 T.W, T.H, T.FPS = 1920, 1080, 30                             # suribachi を読む前に横の大きさにする
 W, H, FPS, SR = T.W, T.H, T.FPS, T.SR
-PER = 7.2; OM = 2 * math.pi / PER; NFC = int(round(PER * FPS))
+PER = 3.6; OM = 2 * math.pi / PER; NFC = int(round(PER * FPS))
 STYLES = ["clay", "glass", "brass", "stone"]
 BD = "build_suribachi_long"
 
@@ -118,7 +118,7 @@ def sequence(hold, per_n=2, first=2):
         seq += [(st, 8, 0, -1)] * hold
         for n in range(8, 1, -1): seq += [(st, n, -1, -1)] + [(st, n - 1, 0, -1)] * (per_n - 1)
         if si < len(STYLES) - 1: seq.append(("x", st, STYLES[si + 1]))
-    for i in range(2): seq[i] = (seq[i][0], seq[i][1], seq[i][2], i)
+    for i in range(min(len(seq), int(math.ceil(12.5 / PER)))): seq[i] = (seq[i][0], seq[i][1], seq[i][2], i)   # 題は約12秒
     return seq
 
 def notes_in(kind):
