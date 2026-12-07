@@ -291,6 +291,6 @@ if __name__ == "__main__":
         sh = Image.new("RGB", (270 * len(ims), 480))
         for k, im in enumerate(ims): sh.paste(im, (k * 270, 0))
         sh.save(f"{BD}/s_sheet.jpg", quality=85); print(f"{BD}/s_sheet.jpg"); sys.exit()
-    out = "output/zcomment1_ja.mp4"; audio(TL, DUR, V, f"{BD}/a.wav")
+    os.makedirs("output", exist_ok=True); out = "output/zcomment1_ja.mp4"; audio(TL, DUR, V, f"{BD}/a.wav")
     T.encode(NF, lambda i: make_frame(i, S), f"{BD}/a.wav", out); print(out)
     with open(f"{BD}/credit.txt", "w") as f: f.write(f"声: VOICEVOX:ずんだもん\n立ち絵: 坂本アヒル\nBGM: {BGM_CREDIT if os.path.exists(BGM) else 'なし'}\n")
