@@ -1,0 +1,43 @@
+name: ショート ずんだもんのコメント返し
+on:
+  workflow_dispatch:
+    inputs:
+      ref: { description: "作るブランチ", default: "kaizo3d-fridge" }
+permissions:
+  contents: write
+concurrency:
+  group: zcomment
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.ref }}" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Cache VOICEVOX assets
+        uses: actions/cache@v4
+        with: { path: vv_assets, key: vv-assets-0.16.4 }
+      - env:
+          ASSET_KEY: ${{ secrets.ASSET_KEY }}   # 立ち絵と BGM は再配布できないので、暗号化して置き、制作時だけ復号する
+        run: |
+          for i in 1 2 3; do
+            timeout 300 sudo apt-get update -q && timeout 600 sudo apt-get install -y -q ffmpeg fonts-noto-cjk && break
+            sleep 10
+          done
+          pip install -q -r requirements.txt
+          pip install -q opencv-python-headless pillow scipy
+          python src/setup_voicevox.py
+          if [ -n "$ASSET_KEY" ]; then for f in assets/enc/*.enc; do [ -e "$f" ] && openssl enc -d -aes-256-cbc -pbkdf2 -in "$f" -out "${f%.enc}" -pass env:ASSET_KEY; done; for t in assets/enc/*.tar; do [ -e "$t" ] && tar xf "$t" -C assets/enc; done; fi
+          ls assets/enc assets/enc/parts | head -20
+          test -f assets/enc/bgm_trivia_mood2.mp3 || { echo "::error::BGM が復号できない"; exit 1; }
+          python tools/zcomment.py all 2> >(tee err.txt >&2) || { tail -n 8 err.txt | sed "s/^/::error::/"; exit 1; }
+      - name: 暗号化して受け渡し用の枝に置く（公開の場所に、開けられる形では置かない）
+        run: |
+          openssl rand -hex 32 > k.txt
+          openssl enc -aes-256-cbc -pbkdf2 -in output/zcomment1_ja.mp4 -out /tmp/v.enc -pass file:k.txt
+          openssl pkeyutl -encrypt -pubin -inkey tools/zcom_out_pub.pem -in k.txt -out /tmp/k.enc
+          mkdir /tmp/o && cd /tmp/o && git init -q && cp /tmp/v.enc /tmp/k.enc . && git add . && git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm out
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/out-zcomment
