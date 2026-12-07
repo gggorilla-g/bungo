@@ -221,6 +221,7 @@ def make_frame(fi, S):
     ln = it[1] if say else None; mouth, blink = 0, 0
     if ln:
         e = env[ln]; k = int((t - cur["t0"]) * FPS); a = e[k] if 0 <= k < len(e) else 0; mouth = 2 if a > .55 else (1 if a > .18 else 0)
+        if ln in VO and k > .40 * len(e) and a > .05: mouth = (2, 1, 0, 1)[(fi // 2) % 4]   # 12/7 持ち主「もろもろ言ってる時はくちぱくぱく」：「もろ」が続く後半は口を開け閉めし続ける
     if (fi // 7) % 23 == 0: blink = 1
     face = it[2] if say else ("驚き" if it[0] in ("cm", "rp") else "通常")
     if not say:                                                  # 直前に言った顔を引きつぐ（コメントのときは驚き）
