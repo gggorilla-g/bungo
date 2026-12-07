@@ -199,7 +199,7 @@ def card_layer(card, t):
 def telop(d, s, y0=300):
     lines = BR.get(s, s).split("\n"); size = 84
     while size > 40 and max(fnt(size).getlength(l) for l in lines) > 900: size -= 2
-    f = fnt(size); lh = int(size * 1.22); y = y0 - (len(lines) - 1) * lh / 2
+    f = fnt(size); lh = int(size * 1.22); y0 += 40 if len(lines) >= 3 else 0; y = y0 - (len(lines) - 1) * lh / 2   # 3行は見出しに重ならないよう下げる
     for l in lines:
         d.text((W / 2, y), l, font=f, fill=(255, 255, 255, 255), anchor="mm", stroke_width=10, stroke_fill=(40, 92, 30, 255)); y += lh
 
