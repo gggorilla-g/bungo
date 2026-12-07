@@ -168,6 +168,56 @@ def build(seq, out):
                     "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-af", "loudnorm=I=-18:TP=-2:LRA=11", "-shortest", "-movflags", "+faststart", out], check=True)
     print(out, round(len(seq) * PER / 60, 1), "分")
 
+# ---- 1つの鉢だけで1本（12/8 持ち主「すり鉢耐久行きますか マリンバならマリンバ、木なら木で一本作っていいです」）----
+#   鉢は替えない。1個 → 1往復おきに足して8個 → しばらく8個 → 1個ずつ減らす、をくり返す
+#   1回のくり返しを8往復の倍数にすると、和音（8往復で1周）もぴったりくり返すので、音は1回ぶんだけ作って並べる（1時間ぶんを一度に作るとメモリが足りない）
+def sequence_one(style, cycles, hold, per_n=2, first=2):
+    one = [(style, 1, 0, -1)] * first
+    for n in range(2, 9): one += [(style, n, 1, -1)] + [(style, n, 0, -1)] * (per_n - 1)
+    one += [(style, 8, 0, -1)] * hold
+    for n in range(8, 1, -1): one += [(style, n, -1, -1)] + [(style, n - 1, 0, -1)] * (per_n - 1)
+    assert len(one) % 8 == 0, len(one)
+    seq = one * cycles
+    for i in range(int(math.ceil(12.5 / PER))): seq[i] = (seq[i][0], seq[i][1], seq[i][2], i)
+    return seq, len(one)
+
+def audio_one(seq, clen, inst, wav):
+    """1回ぶん（clen 往復）の音を作り、残響ごと重ねて並べる"""
+    import kalimba as K, pleasant as P
+    S0 = get(seq[0][0]); cd = clen * PER; mx = P.Mix(cd + 4); wood = None if inst else T.Audio(cd + 4, mat="wood", max_same=6, window=.012)
+    for i in range(clen):
+        kd = seq[i]; t0 = i * PER; tt = K.canon_tones(i % 8, 55, 96); n, mv = kd[1], kd[2]; full = list(S0.ORDER[:n])
+        for b in full:
+            for kk in range(4):
+                lt = (kk * math.pi + S0.TH[b] + math.pi / 2) / OM; tc = t0 + lt
+                if lt >= PER: continue
+                g = 1.0
+                if mv and b == full[-1]: g = T.sstep(.3, 1.8, lt) if mv > 0 else 1 - T.sstep(.3, 1.8, lt)
+                if g < .05: continue
+                m = tt[[0, 3, 1, 4, 2, 5, 6, 7][b] % len(tt)]; pan = .5 + .30 * math.cos(OM * tc - S0.TH[b]) * math.cos(S0.TH[b])
+                if inst: mx.add(tc, m, inst, vel=.50 * g, pan=pan, human=False)
+                else: wood.note(tc, m, vel=.55 * g, pan=pan, mat=("wood", "bamboo", "hollow")[b % 3])
+    if inst: mx.write(f"{BD}/ac.wav", reverb=.14, dur=cd + 4)
+    else: wood.write(f"{BD}/ac.wav", room=(.08, .9))
+    with wave.open(f"{BD}/ac.wav") as w: c = np.frombuffer(w.readframes(w.getnframes()), np.int16).reshape(-1, w.getnchannels()).astype(np.float32) / 32768
+    if c.shape[1] == 1: c = np.repeat(c, 2, 1)
+    cycles = len(seq) // clen; N = int(len(seq) * PER * SR); C = int(round(cd * SR)); y = np.zeros((N + len(c), 2), np.float32)
+    for k in range(cycles): y[k * C:k * C + len(c)] += c
+    y = y[:N]; tt = np.arange(N) / SR; y *= np.minimum(1, np.minimum(tt / 3.0, (N / SR - tt) / 5.0))[:, None]   # 頭3秒・終わり5秒はふわっと
+    y *= .5 / max(1e-6, np.abs(y).max())
+    with wave.open(wav, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((y * 32767).astype(np.int16).tobytes())
+    return wav
+
+def build_one(style, inst, cycles, hold, out):
+    seq, clen = sequence_one(style, cycles, hold)
+    clips = [render_clip(kd) for kd in seq]
+    with open(f"{BD}/list.txt", "w") as f:
+        for c in clips: f.write(f"file '{os.path.abspath(c)}'\n")
+    audio_one(seq, clen, inst, f"{BD}/a.wav")
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{BD}/list.txt", "-i", f"{BD}/a.wav", "-map", "0:v", "-map", "1:a",
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-af", "loudnorm=I=-18:TP=-2:LRA=11", "-shortest", "-movflags", "+faststart", out], check=True)
+    print(out, round(len(seq) * PER / 60, 1), "分", "1回", round(clen * PER, 1), "秒")
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs(BD, exist_ok=True)
     if cmd == "stills":
@@ -179,6 +229,9 @@ if __name__ == "__main__":
     if cmd == "test":
         STYLES[:] = ["clay", "glass"]; seq = sequence(1, 1, 1)[:-0 or None]
         seq = seq[:seq.index(("x", "clay", "glass")) + 3]; build(seq, "output/suribachi_long_test_ja.mp4"); sys.exit()
+    if cmd == "one":                                            # python3 tools/suribachi_long.py one clay marimba 12 → 木のすり鉢・マリンバ・約63分
+        st, inst, cyc = sys.argv[2], sys.argv[3], int(sys.argv[4]); STYLES[:] = [st]
+        build_one(st, None if inst == "wood" else inst, cyc, 58, f"output/suribachi_long_{st}_{inst}_ja.mp4"); sys.exit()
     mins = float(sys.argv[2]) if len(sys.argv) > 2 else 30.0
     n_total = int(round(mins * 60 / PER)); base = len(sequence(0))
     build(sequence(max(4, (n_total - base) // 4)), "output/suribachi_long_ja.mp4")
