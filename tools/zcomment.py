@@ -51,6 +51,7 @@ SCRIPT = [
     ("clip", "suri"),
     ("cm", "寝るのにちょうどいいのだ", 0),
     ("say", "寝てほしいのだ。でも今はボクがうるさいのだ！", "焦り", True),
+    ("clear",),
     ("say", "チャンネル登録高評価そのたもろもろの愛を僕に送るのだ！", "指差し", True),   # 12/7 持ち主の文のまま
     ("say", "来週もコメント待ってるのだ！", "笑顔", False),
 ]
@@ -97,6 +98,7 @@ def timeline(V):
     t = .15; out = []; clip = None; card = None
     for it in SCRIPT:
         if it[0] == "clip": clip = it[1]; continue
+        if it[0] == "clear": card = None; continue                 # 呼びかけの行はカードを消す（3行のテロップと重なるので）
         if it[0] == "cm": card = dict(text=it[1], likes=it[2], t0=t, rp=[]); d = CM_SEC
         elif it[0] == "rp": card = dict(card, rp=card["rp"] + [(it[1], t)]); d = RP_SEC
         else: d = len(V[it[1]]) / SR + GAP
