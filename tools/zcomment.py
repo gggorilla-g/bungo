@@ -52,10 +52,10 @@ SCRIPT = [
     ("cm", "寝るのにちょうどいいのだ", 0),
     ("say", "寝てほしいのだ。でも今はボクがうるさいのだ！", "焦り", True),
     ("clear",),
-    ("say", "チャンネル登録高評価そのたもろもろの愛を僕に送るのだ！", "指差し", True),   # 12/7 持ち主の文のまま
-    ("say", "来週もコメント待ってるのだ！", "笑顔", False),
+    ("say", "チャンネル登録・高評価　その他もろもろの愛を僕に送るのだ！", "指差し", True),   # 12/7 持ち主：テロップはこの文、読みは「そのたもろもろもろ…」で終わる
 ]
 READ = {"1000人": "せんにん", "僕": "ボク", "年内": "ねんない", "高評価": "こうひょうか", "いいね272": "いいねにひゃくななじゅうに", "4つ": "よっつ", "18秒": "じゅうハチびょう", "1000": "せん", "天の川": "あまのがわ", "1週間": "いっしゅうかん", "来週": "らいしゅう", "算数": "さんすう"}
+VO = {"チャンネル登録・高評価　その他もろもろの愛を僕に送るのだ！": "チャンネルとうろく、こうひょうか、そのた" + "もろ" * 12}   # 声だけ別の文（12/7 持ち主「よみはそのたもろもろもろ…で終わろう」）
 SPEED, PITCH, INTON = 1.42, .05, 1.55                         # ハイテンション：少し速く、少し高く、抑揚を大きく
 STYLE = 3
 BR = {"いいね272！？みんな算数好きすぎなのだ！": "いいね272！？\nみんな算数好きすぎなのだ！",
@@ -68,7 +68,7 @@ BR = {"いいね272！？みんな算数好きすぎなのだ！": "いいね272
       "答えは18秒、そこはみんな同じなのだ！": "答えは18秒、\nそこはみんな同じなのだ！",
       "それボクも知りたいのだ！": "それボクも\n知りたいのだ！",
       "年内登録者1000人目指してるのだ！": "年内登録者\n1000人目指してるのだ！",
-      "チャンネル登録高評価そのたもろもろの愛を僕に送るのだ！": "チャンネル登録高評価\nそのたもろもろの愛を\n僕に送るのだ！",
+      "チャンネル登録・高評価　その他もろもろの愛を僕に送るのだ！": "チャンネル登録・高評価\nその他もろもろの愛を\n僕に送るのだ！",
       "寝てほしいのだ。でも今はボクがうるさいのだ！": "寝てほしいのだ。\nでも今はボクがうるさいのだ！",
       "来週もコメント待ってるのだ！": "来週も\nコメント待ってるのだ！"}   # テロップの改行（語の途中で切らない）
 CM_SEC, RP_SEC, GAP = 1.05, .80, .05
@@ -80,12 +80,12 @@ def voices():
     rd = sorted(READ.items(), key=lambda kv: -len(kv[0]))
     for it in SCRIPT:
         if it[0] != "say": continue
-        key = hashlib.md5(repr((it[1], SPEED, PITCH, INTON, STYLE, rd)).encode()).hexdigest()[:12]; p = f"{BD}/v_{key}.npy"
+        key = hashlib.md5(repr((VO.get(it[1], it[1]), SPEED, PITCH, INTON, STYLE, rd)).encode()).hexdigest()[:12]; p = f"{BD}/v_{key}.npy"
         if not os.path.exists(p):
             if syn is None:
                 syn = Synthesizer(Onnxruntime.load_once(filename=lib), OpenJtalk(f"{A}/open_jtalk_dic_utf_8-1.11"))
                 with VoiceModelFile.open(f"{A}/0.vvm") as m: syn.load_voice_model(m)
-            r = it[1]
+            r = VO.get(it[1], it[1])
             for a, b in rd: r = r.replace(a, b)
             q = syn.create_audio_query(r, STYLE); q.speed_scale = SPEED; q.pitch_scale = PITCH; q.intonation_scale = INTON; q.pre_phoneme_length = .03; q.post_phoneme_length = .06
             w = wave.open(io.BytesIO(syn.synthesis(q, STYLE))); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
