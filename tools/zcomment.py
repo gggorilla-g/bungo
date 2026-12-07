@@ -45,18 +45,20 @@ SCRIPT = [
     ("rp", "どちらかというと最大公約数"),
     ("say", "コメント欄で算数バトルが始まってるのだ！ボクもまぜてほしいのだ！", "焦り", True),
     ("say", "答えは18秒、そこはみんな同じなのだ！", "笑顔", False),
-    ("cm", "謎に登録者1000超えてないのなんで？良い動画しかないのに", 0),
-    ("say", "それボクも知りたいのだ！", "泣き", True),
-    ("say", "年内登録者1000人目指してるのだ！", "ドヤ", False),   # 12/7 持ち主の文のまま
     ("clip", "suri"),
     ("cm", "寝るのにちょうどいいのだ", 0),
     ("say", "寝てほしいのだ。でも今はボクがうるさいのだ！", "焦り", True),
-    ("clear",),
+    ("cm", "謎に登録者1000超えてないのなんで？良い動画しかないのに", 0),
+    ("say", "それボクも知りたいのだ！", "泣き", True),
+    ("say", "年内登録者1000人目指してるのだ！", "ドヤ", False),   # 12/7 持ち主の文のまま
+    ("clear",),   # 12/7 持ち主「最後は1000人の下からチャンネル高評価〜につなげれば」
     ("say", "チャンネル登録・高評価　その他もろもろの愛を僕に送るのだ！", "指差し", True),   # 12/7 持ち主：テロップはこの文、読みは「そのたもろもろもろ…」で終わる
 ]
 READ = {"1000人": "せんにん", "僕": "ボク", "年内": "ねんない", "高評価": "こうひょうか", "いいね272": "いいねにひゃくななじゅうに", "4つ": "よっつ", "18秒": "じゅうハチびょう", "1000": "せん", "天の川": "あまのがわ", "1週間": "いっしゅうかん", "来週": "らいしゅう", "算数": "さんすう"}
 VO = {"チャンネル登録・高評価　その他もろもろの愛を僕に送るのだ！": "チャンネルとうろく、こうひょうか、そのた" + "もろ" * 12}   # 声だけ別の文（12/7 持ち主「よみはそのたもろもろもろ…で終わろう」）
-SPEED, PITCH, INTON = 1.42, .05, 1.55                         # ハイテンション：少し速く、少し高く、抑揚を大きく
+SPEED, PITCH, INTON = 1.42, .05, 1.55
+FAST = {"この1週間のコメント、返していくのだ！": 1.62, "この1週間でいちばんコメントが来たのは、三角形が4つに割れる動画なのだ！": 1.62, "天の川！？それもう宇宙なのだ！ありがとうなのだ！": 1.55}   # 12/7「序盤はかなりテンポ良く」
+END_CUT = 4.2                                                   # 12/7「最後ずっともろもろ言いながら動画終わりたい」：言い終わる前に、この秒で切って終わる                         # ハイテンション：少し速く、少し高く、抑揚を大きく
 STYLE = 3
 BR = {"いいね272！？みんな算数好きすぎなのだ！": "いいね272！？\nみんな算数好きすぎなのだ！",
       "この1週間のコメント、返していくのだ！": "この1週間のコメント、\n返していくのだ！",
@@ -80,14 +82,14 @@ def voices():
     rd = sorted(READ.items(), key=lambda kv: -len(kv[0]))
     for it in SCRIPT:
         if it[0] != "say": continue
-        key = hashlib.md5(repr((VO.get(it[1], it[1]), SPEED, PITCH, INTON, STYLE, rd)).encode()).hexdigest()[:12]; p = f"{BD}/v_{key}.npy"
+        key = hashlib.md5(repr((VO.get(it[1], it[1]), FAST.get(it[1], SPEED), PITCH, INTON, STYLE, rd)).encode()).hexdigest()[:12]; p = f"{BD}/v_{key}.npy"
         if not os.path.exists(p):
             if syn is None:
                 syn = Synthesizer(Onnxruntime.load_once(filename=lib), OpenJtalk(f"{A}/open_jtalk_dic_utf_8-1.11"))
                 with VoiceModelFile.open(f"{A}/0.vvm") as m: syn.load_voice_model(m)
             r = VO.get(it[1], it[1])
             for a, b in rd: r = r.replace(a, b)
-            q = syn.create_audio_query(r, STYLE); q.speed_scale = SPEED; q.pitch_scale = PITCH; q.intonation_scale = INTON; q.pre_phoneme_length = .03; q.post_phoneme_length = .06
+            q = syn.create_audio_query(r, STYLE); q.speed_scale = FAST.get(it[1], SPEED); q.pitch_scale = PITCH; q.intonation_scale = INTON; q.pre_phoneme_length = .03; q.post_phoneme_length = .06
             w = wave.open(io.BytesIO(syn.synthesis(q, STYLE))); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
             x = resample_poly(x, SR, w.getframerate()).astype(np.float32); x *= .12 / (np.sqrt((x ** 2).mean()) + 1e-9); np.save(p, x)
         res[it[1]] = np.load(p)
@@ -95,15 +97,16 @@ def voices():
 
 def timeline(V):
     """[(始まり, 終わり, 項目)] と、その時のクリップ・カード（コメントと返信）"""
-    t = .15; out = []; clip = None; card = None
+    t = .0; out = []; clip = None; card = None; first_cm = True
     for it in SCRIPT:
         if it[0] == "clip": clip = it[1]; continue
         if it[0] == "clear": card = None; continue                 # 呼びかけの行はカードを消す（3行のテロップと重なるので）
-        if it[0] == "cm": card = dict(text=it[1], likes=it[2], t0=t, rp=[]); d = CM_SEC
+        if it[0] == "cm": card = dict(text=it[1], likes=it[2], t0=t, rp=[]); d = .80 if first_cm else CM_SEC; first_cm = False   # 最初のカードは短く
         elif it[0] == "rp": card = dict(card, rp=card["rp"] + [(it[1], t)]); d = RP_SEC
-        else: d = len(V[it[1]]) / SR + GAP
+        elif it[1] in VO: d = END_CUT                            # 最後の行：言い終わる前に動画が終わる
+        else: d = len(V[it[1]]) / SR + (0 if it[1] in FAST else GAP)
         out.append(dict(t0=t, t1=t + d, it=it, clip=clip, card=card)); t += d
-    return out, t + .25
+    return out, t
 
 # ---------- 絵の部品 ----------
 def make_bg():
