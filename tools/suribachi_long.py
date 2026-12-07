@@ -201,11 +201,16 @@ def audio_one(seq, clen, inst, wav):
     else: wood.write(f"{BD}/ac.wav", room=(.08, .9))
     with wave.open(f"{BD}/ac.wav") as w: c = np.frombuffer(w.readframes(w.getnframes()), np.int16).reshape(-1, w.getnchannels()).astype(np.float32) / 32768
     if c.shape[1] == 1: c = np.repeat(c, 2, 1)
-    cycles = len(seq) // clen; N = int(len(seq) * PER * SR); C = int(round(cd * SR)); y = np.zeros((N + len(c), 2), np.float32)
-    for k in range(cycles): y[k * C:k * C + len(c)] += c
-    y = y[:N]; tt = np.arange(N) / SR; y *= np.minimum(1, np.minimum(tt / 3.0, (N / SR - tt) / 5.0))[:, None]   # 頭3秒・終わり5秒はふわっと
-    y *= .5 / max(1e-6, np.abs(y).max())
-    with wave.open(wav, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((y * 32767).astype(np.int16).tobytes())
+    # 1回ぶんを、残響のしっぽを次の頭に足した「つなぎ目なしの1回」にして、それを並べて少しずつ書く（1時間ぶんを一度にメモリに置かない）
+    cycles = len(seq) // clen; C = int(round(cd * SR)); loop = c[:C].copy(); loop[:len(c) - C] += c[C:]
+    head = c[:C]; g = .5 / max(1e-6, np.abs(loop).max(), np.abs(head).max()); N = cycles * C; fi, fo = int(3 * SR), int(5 * SR)
+    with wave.open(wav, "wb") as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
+        for k in range(cycles):
+            y = (head if k == 0 else loop) * g
+            if k == 0: y = y.copy(); y[:fi] *= (np.arange(fi) / fi)[:, None]                     # 頭3秒はふわっと
+            if k == cycles - 1: y = y.copy(); y[-fo:] *= (1 - np.arange(fo) / fo)[:, None]       # 終わり5秒もふわっと
+            w.writeframes((np.clip(y, -1, 1) * 32767).astype(np.int16).tobytes())
     return wav
 
 def build_one(style, inst, cycles, hold, out):
