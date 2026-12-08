@@ -44,7 +44,7 @@ def lead(prev, pcs, root, n):
     cand_b = [m for m in range(36, 56) if m % 12 == root]; bass = min(cand_b, key=lambda m: abs(m - prev[0]))
     nu = n - 1; up = sorted(prev[1:])
     while len(up) < nu: up.append(up[-1])
-    up = up[:nu]
+    if len(up) > nu: up = [up[i] for i in np.round(np.linspace(0, len(up) - 1, nu)).astype(int)]   # 声部が減るときは、上下にまんべんなく残す（いちばん上の線が大きく飛ばないように）
     lo, hi = max(bass + 3, min(up) - 8), min(88, max(up) + 12 + 2 * max(0, nu - len(prev) + 1))
     pool = [m for m in range(lo, hi + 1) if m % 12 in pcs]
     need = set(pcs) - {bass % 12}
@@ -57,17 +57,19 @@ def lead(prev, pcs, root, n):
     return [bass] + list(best)
 
 # ---- 曲の段取り
-CH = 3.0                                                        # 和音1つの秒（企画・作業用で変える）
-ROUNDS = 4
+SLEEP = os.environ.get("VL_MODE") == "sleep"                     # 12/9「完成したら睡眠用として即アップしていい」
+CH = 6.0 if SLEEP else 3.0                                      # 和音1つの秒
+RSEQ = [0, 1, 2, 3, 3, 2, 1, 0] if SLEEP else [0, 1, 2, 3]       # 睡眠用：声部を増やして、また減らし、最後は1つのドにもどる（そこから次の1回へ）
 def plan():
     ev = []; prev = [60]
-    for rd in range(ROUNDS):
+    for ri, rd in enumerate(RSEQ):
         for k in range(8):
             label, pcs, r = chord(rd, k); n = NVOICE[min(rd, 3)]
-            v = lead(prev, pcs, r, n) if not (rd == 0 and k == 0) else lead([48, 60, 60, 60], pcs, r, n)
-            ev.append(dict(t=(rd * 8 + k) * CH, rd=rd, k=k, label=label, deg=DEG[k], v=v, pcs=pcs)); prev = v
+            v = lead(prev, pcs, r, n) if ev else lead([48, 60, 60, 60], pcs, r, n)
+            ev.append(dict(t=len(ev) * CH, rd=rd, k=k, label=label, deg=DEG[k], v=v, pcs=pcs)); prev = v
+    if SLEEP: ev.append(dict(t=len(ev) * CH, rd=0, k=0, label="C", deg="I", v=[60] * len(prev), pcs=[0], merge=True))   # 全部の声部が1つのドに集まる
     return ev
-EV = plan(); DUR = len(EV) * CH + 4
+EV = plan(); CYC = len(EV) * CH; DUR = CYC if SLEEP else CYC + 4
 
 # ---- 絵
 PX0 = 640                                                       # 「いま」の縦線の x
@@ -89,19 +91,25 @@ F_TINY = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf", 
 
 def voice_at(t):
     """時刻 t の各声部の高さ（なめらかに移る）と、本数"""
+    if SLEEP: t = t % CYC                                         # 睡眠用は1回ぶんをくり返すので、前後もつながった形で描く
     i = max(0, min(len(EV) - 1, int(t // CH))); a = EV[i]; u = (t - a["t"]) / CH
     if i == 0:                                                   # 1つの音（ド）から分かれる
         k = T.sstep(.15, .75, u); return [60 + (m - 60) * k for m in a["v"]], len(a["v"])
-    b = EV[i - 1]; k = T.sstep(0, .22, u)                        # 和音が替わってすぐ、0.22 往復ぶんでなめらかに移る
-    pv = b["v"][:];
-    while len(pv) < len(a["v"]): pv.append(pv[-1])
-    return [p + (m - p) * k for p, m in zip(pv, a["v"])], len(a["v"])
+    b = EV[i - 1]; k = T.sstep(0, .65 if a.get("merge") else .22, u)                        # 和音が替わってすぐ、0.22 往復ぶんでなめらかに移る
+    pv = b["v"][:]; tv = a["v"][:]
+    while len(pv) < len(tv): pv.append(pv[-1])
+    if len(pv) > len(tv):                                         # 声部が減るとき：あまった声部は、いちばん近い声部へ寄って重なる
+        tv = tv + [min(tv[1:] or tv, key=lambda m: abs(m - p)) for p in pv[len(tv):]]
+    return [p + (m - p) * k for p, m in zip(pv, tv)], len(tv)
 
+def ev_x(t):
+    offs = (-CYC, 0, CYC) if SLEEP else (0,)
+    return [(e, PX0 + (e["t"] + o - t) * SPX) for o in offs for e in EV]
 XS = np.arange(W, dtype=np.float32); FADE = np.repeat(np.where(XS < PX0, .95, .95 - .70 * np.clip((XS - PX0) / 900, 0, 1))[None, :], H, 0).astype(np.float32)
 def draw_lines(buf, t):
     lay = np.zeros((H, W), np.float32); col = np.zeros((H, W, 3), np.float32)
     x0t = t - PX0 / SPX; x1t = t + (W - PX0) / SPX
-    ts = np.arange(max(0, x0t), min(DUR, x1t), 1 / 30)
+    ts = np.arange(x0t, x1t, 1 / 30) if SLEEP else np.arange(max(0, x0t), min(DUR, x1t), 1 / 30)
     if len(ts) < 2: return
     vs = [voice_at(tt) for tt in ts]; nmax = max(n for _, n in vs)
     for j in range(nmax):
@@ -118,12 +126,11 @@ def draw_lines(buf, t):
     sm = cv2.resize(col, (W // 4, H // 4), interpolation=cv2.INTER_AREA); g = cv2.resize(cv2.GaussianBlur(sm, (0, 0), 2.0), (W, H)) * .55   # にじみは1回だけ（縮めてぼかす）
     buf[:] += g * fade[..., None]
     # 和音の替わり目の細い縦線（時間の目盛り）
-    for e in EV:
-        x = PX0 + (e["t"] - t) * SPX
+    for e, x in ev_x(t):
         if -10 < x < W + 10: cv2.line(buf, (int(x), 285), (int(x), 900), (.16, .17, .22), 1, cv2.LINE_AA)
     cv2.line(buf, (PX0, 270), (PX0, 920), (.42, .40, .36), 1, cv2.LINE_AA)
     # いまの点
-    v, n = voice_at(t); i = max(0, min(len(EV) - 1, int(t // CH))); e = t - EV[i]["t"]
+    v, n = voice_at(t); tc = t % CYC if SLEEP else t; i = max(0, min(len(EV) - 1, int(tc // CH))); e = tc - EV[i]["t"]
     for j in range(n):
         c = VCOL[j % len(VCOL)]; y = py(v[j]); g = .55 * math.exp(-e / .6) + .18
         T.add_glow(buf, T.glow(14), PX0, y, tuple(int(255 * x) for x in c), g)
@@ -132,7 +139,7 @@ def draw_lines(buf, t):
 KEYS_Y, KEY_W = 960, 1600 / 52
 def draw_keys(buf, t):
     v, n = voice_at(t); on = {}
-    i = max(0, min(len(EV) - 1, int(t // CH)))
+    tc = t % CYC if SLEEP else t; i = max(0, min(len(EV) - 1, int(tc // CH)))
     for j, m in enumerate(EV[i]["v"]): on[m] = VCOL[j % len(VCOL)]
     x0 = (W - 1600) / 2; wi = 0; whites = []
     for m in range(36, 89):
@@ -148,9 +155,10 @@ def draw_keys(buf, t):
 
 def frame(fi):
     t = fi / FPS; buf = BG.copy(); draw_lines(buf, t); draw_keys(buf, t)
-    i = max(0, min(len(EV) - 1, int(t // CH))); a = EV[i]; u = t - a["t"]
+    tc = t % CYC if SLEEP else t
+    i = max(0, min(len(EV) - 1, int(tc // CH))); a = EV[i]; u = tc - a["t"]
     def draw(d):
-        al = int(255 * min(1, u / .35)) if i else int(255 * T.sstep(.2, .8, u / CH))
+        al = int(150 + 105 * min(1, u / .3)) if (i or SLEEP) else int(255 * T.sstep(.2, .8, u / CH))   # 名前が一瞬消えないように、うすい所から出す
         lab = a["label"]; m = 0
         while m < len(lab) and (lab[m].isupper() or lab[m] in "♯♭"): m += 1
         head, tail = lab[:m], lab[m:]
@@ -160,8 +168,7 @@ def frame(fi):
         notes = "  ".join(NOTE[p] for p in sorted(set(a["pcs"]), key=lambda p: (p - ROOT[a["k"]]) % 12))
         d.text((W / 2, 206), a["deg"], font=F_SM, fill=(170, 164, 150, al), anchor="mm")
         d.text((W / 2, 236), notes, font=F_TINY, fill=(150, 146, 136, al), anchor="mm")
-        for e in EV:                                             # 時間の目盛りの上に、小さく和音名
-            x = PX0 + (e["t"] - t) * SPX
+        for e, x in ev_x(t):                                     # 時間の目盛りの上に、小さく和音名
             if 0 < x < W - 40 and e is not a: d.text((x + 6, 262), e["label"], font=F_TINY, fill=(120, 118, 112, 160))
         d.text((60, 1046), "ONE NOTE, EIGHT CHORDS", font=F_TINY, fill=(120, 118, 112, 200))
     return T.to_frame(buf, draw, grain=fi)
@@ -173,9 +180,46 @@ def audio(wav):
             vel = (.40 if j == 0 else .26) * (1.0 if e["rd"] else 1.0); mx.add(e["t"] + .01 * j, m, "felt", vel=vel, pan=.5 + .32 * ((j / max(1, len(e["v"]) - 1)) - .5), human=False)
     return mx.write(wav, reverb=.20, dur=DUR)
 
+def audio_cycle():
+    """睡眠用：1回ぶん。残響のしっぽは頭に足して、つなぎ目なしでくり返せる形に"""
+    import wave
+    mx = P.Mix(CYC + 8)
+    for e in EV:
+        vs = sorted(set(e["v"]))
+        for j, m in enumerate(vs):
+            mx.add(e["t"] + .045 * j, m, "felt", vel=(.30 if j == 0 else .17), pan=.5 + .30 * ((j / max(1, len(vs) - 1)) - .5), human=False)   # 下から上へ、そっと分けて鳴らす
+    mx.write(f"{BD}/ac.wav", reverb=.24, dur=CYC + 8)
+    with wave.open(f"{BD}/ac.wav") as w: c = np.frombuffer(w.readframes(w.getnframes()), np.int16).reshape(-1, w.getnchannels()).astype(np.float32) / 32768
+    C = int(round(CYC * 48000)); lp = c[:C].copy(); lp[:len(c) - C] += c[C:]
+    return lp
+
+def build_sleep(reps, out):
+    import subprocess, wave
+    NF = int(round(CYC * FPS)); cyc = f"{BD}/cycle.mp4"
+    if not os.path.exists(cyc):
+        p = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+                              "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-pix_fmt", "yuv420p", "-g", "300", cyc + ".tmp.mp4"], stdin=subprocess.PIPE)
+        for k in range(NF): p.stdin.write(np.ascontiguousarray(frame(k)).tobytes())
+        p.stdin.close(); p.wait(); os.replace(cyc + ".tmp.mp4", cyc)
+    lp = audio_cycle(); g = .5 / max(1e-6, np.abs(lp).max()); fi, fo = 3 * 48000, 6 * 48000
+    with wave.open(f"{BD}/a_sleep.wav", "wb") as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(48000)
+        for k in range(reps):
+            y = lp * g
+            if k == 0: y = y.copy(); y[:fi] *= (np.arange(fi) / fi)[:, None]
+            if k == reps - 1: y = y.copy(); y[-fo:] *= (1 - np.arange(fo) / fo)[:, None]
+            w.writeframes((np.clip(y, -1, 1) * 32767).astype(np.int16).tobytes())
+    with open(f"{BD}/list.txt", "w") as f:
+        for _ in range(reps): f.write(f"file '{os.path.abspath(cyc)}'\n")
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{BD}/list.txt", "-i", f"{BD}/a_sleep.wav", "-map", "0:v", "-map", "1:a",
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-af", "loudnorm=I=-18:TP=-2:LRA=11", "-shortest", "-movflags", "+faststart", out], check=True)
+    print(out, round(reps * CYC / 60, 1), "分")
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "test"; NF = int(DUR * FPS)
     for e in EV[:8] + EV[24:32]: print(e["label"], e["v"])
+    if cmd == "sleep":                                             # VL_MODE=sleep python3 tools/voicelead.py sleep 10 → 約64分
+        build_sleep(int(sys.argv[2]) if len(sys.argv) > 2 else 10, "output/voicelead_sleep_ja.mp4"); sys.exit()
     if cmd == "stills":
         ims = [Image.fromarray(frame(int(s * FPS))).resize((960, 540)) for s in (1.0, 2.6, 3.5, 25.0, 52.0, 80.0)]
         sh = Image.new("RGB", (960 * 3, 540 * 2))
