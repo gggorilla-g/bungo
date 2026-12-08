@@ -13,6 +13,7 @@ const getJ=u=>{const x=new XMLHttpRequest();x.open('GET',u,false);x.send();if(x.
 const ID=(new URLSearchParams(location.search).get('spec')||'ui_senzo_ja').replace(/^.*\//,'').replace(/\.json$/,'');
 const SPEC=getJ('specs/'+ID+'.json'),TL=getJ('specs/'+ID+'_timeline.json');
 const W=540,H=960,DUR=TL.total,LAB=SPEC.labels||{},BEAT=60/(LAB.bpm||72);
+const L=ja=>(LAB.tr&&LAB.tr[ja]!=null?LAB.tr[ja]:ja);   // 英語版などは labels.tr で差しかえ
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),lerp=(a,b,k)=>a+(b-a)*k,sstep=(a,b,x)=>{const k=clamp((x-a)/(b-a),0,1);return k*k*(3-2*k)};
 const LINES=SPEC.lines.map((l,i)=>Object.assign({},l,TL.beats[i]));
 const L_=fx=>LINES.find(l=>l.fx===fx);
@@ -54,8 +55,8 @@ function crowd(tt,a){if(a<=0)return;const HZ=250,DZ=.3,off=md(tt*.11,DZ);
   for(let r=46;r>=0;r--){const z=.75+r*DZ-off;if(z<.75)continue;const y=HZ+330/z,sc=1.05/z,sp=46/z;const n=Math.ceil(W/sp)+2;const sh=(r%2)*sp/2;
     const fa=a*Math.min(1,(z-.75)/.3)*Math.max(.15,1-z/16);
     for(let i=0;i<n;i++){const x=md(i*sp+sh,n*sp)-sp;if(Math.abs(x-W/2)<46&&z<1.7)continue;if(sc>.12)person(x,y,sc,fa*.8,LINE);else dot(x,y-2,Math.max(.6,sc*7),fa*.7)}}
-  person(W/2,700,2.4,a,AMB,true);txt('あなた',W/2,738,{s:15,c:AMB,a,st:3,ls:4});
-  txt('10億人',W/2,200,{s:84,w:700,c:AMB,a,st:8,ls:4});txt('1,073,741,824',W/2,236,{s:16,mono:1,c:INK,a,st:4,ls:2})}
+  person(W/2,700,2.4,a,AMB,true);txt(L('あなた'),W/2,738,{s:15,c:AMB,a,st:3,ls:4});
+  txt(L('10億人'),W/2,200,{s:84,w:700,c:AMB,a,st:8,ls:4});txt('1,073,741,824',W/2,236,{s:16,mono:1,c:INK,a,st:4,ls:2})}
 
 // ---- 家系図：あなた（下）から上へ g 代ぶん。nmax 代めまで出す。k は今いちばん上の代が出ている割合
 const BY=650,RH=64;
@@ -70,43 +71,43 @@ function tree(G,k,opt){opt=opt||{};const top=Math.floor(G);
 
 
 // ---- 2人の家系図：上で同じ先祖にたどり着く
-function twoTrees(k,lab2,a){a=a==null?1:a;const ppl=[[165,'あなた',AMB],[375,lab2,INK]],TY=196;
+function twoTrees(k,lab2,a){a=a==null?1:a;const ppl=[[165,L('あなた'),AMB],[375,lab2,INK]],TY=196;
   ppl.forEach(([px,lb,col],si)=>{for(let gg=1;gg<=6;gg++){const n=2**gg,hw=16+gg*34,y=640-gg*62;const ga=a*sstep((gg-1)/7,gg/7,k*1.15);if(ga<=0)continue;
       for(let i=0;i<n;i++){const x=px-hw+(i+.5)*2*hw/n,pn=2**(gg-1),phw=16+(gg-1)*34,cx=gg===1?px:px-phw+((i>>1)+.5)*2*phw/pn,cy=gg===1?640-58:640-(gg-1)*62;
         g.save();g.globalAlpha=ga*.35;g.strokeStyle=BLU;g.beginPath();g.moveTo(cx,cy);g.lineTo(x,y);g.stroke();g.restore();
         if(gg<=2)person(x,y,.6,ga,LINE);else dot(x,y-3,gg<5?2:1.4,ga*.85,INK)}}
     person(px,640,1.5,a,col,si===0);txt(lb,px,668,{s:15,c:col,a,st:3,ls:3})});
   const ca=a*sstep(.8,.95,k);if(ca>0){[[165,1],[375,-1]].forEach(([px,d])=>{const hw=16+6*34;for(let i=0;i<5;i++){const x=px+d*(hw-(i+.5)*2*hw/64*3);g.save();g.globalAlpha=ca*.6;g.strokeStyle=AMB;g.lineWidth=1.2;g.beginPath();g.moveTo(x,640-6*62);g.lineTo(270,TY+8);g.stroke();g.restore()}});
-    person(270,TY+6,.85,ca,AMB,true);g.save();g.globalAlpha=ca*(.5+.3*pulse(TT));g.strokeStyle=AMB;g.beginPath();g.arc(270,TY-8,24,0,7);g.stroke();g.restore();txt('同じ先祖',270,TY-42,{s:15,c:AMB,a:ca,st:3,ls:3})}}
+    person(270,TY+6,.85,ca,AMB,true);g.save();g.globalAlpha=ca*(.5+.3*pulse(TT));g.strokeStyle=AMB;g.beginPath();g.arc(270,TY-8,24,0,7);g.stroke();g.restore();txt(L('同じ先祖'),270,TY-42,{s:15,c:AMB,a:ca,st:3,ls:3})}}
 let TT=0;
-function key(str,a,y){txt(str,W/2,y||210,{s:78,w:700,c:AMB,a,st:7,ls:3})}
+function key(str,a,y){str=L(str);txt(str,W/2,y||210,{s:Math.min(78,470/(.62*Math.max(1,str.length))),w:700,c:AMB,a,st:7,ls:3})}
 window.renderAt=function(t){TT=t;const l=lineAt(t),fx=l.fx,u=clamp((t-l.t0)/Math.max(.4,l.voice),0,1),pb=pulse(t);
   g.setTransform(1,0,0,1,0,0);g.drawImage(paper,0,0);g.setTransform(D,0,0,D,0,0);
   const z=1+.03*(fx==='end'?1-sstep(0,1,u):sstep(0,1,u))+.004*pb;g.setTransform(D*z,0,0,D*z,D*W/2*(1-z),D*H*.45*(1-z));
   const eA=sstep(T0('end',.25),T0('end',.85),t);
   if(fx==='hook')crowd(t,1);
-  if(fx==='end'){const fo=1-eA;if(fo>0)twoTrees(1,'苦手な人',fo);crowd(t-DUR,eA)}
-  if(fx==='doubt'){person(W/2,BY,2,1,AMB,true);txt('×2',W/2,330,{s:110,mono:1,w:700,c:AMB,a:sstep(.45,.6,u)*(.85+.15*pb),ls:0,st:6});txt('うそでしょ？',W/2,200,{s:22,c:DIM,a:1-sstep(.35,.5,u)})}
-  if(fx==='parents'){tree(1,sstep(.15,.45,u),{counts:1});key('2人',sstep(.15,.4,u))}
-  if(fx==='grand'){const G=u<.5?2:3;tree(G,u<.5?sstep(.02,.25,u):sstep(.52,.75,u),{counts:1});key(u<.5?'4人':'8人',1)}
+  if(fx==='end'){const fo=1-eA;if(fo>0)twoTrees(1,L('苦手な人'),fo);crowd(t-DUR,eA)}
+  if(fx==='doubt'){person(W/2,BY,2,1,AMB,true);txt('×2',W/2,330,{s:110,mono:1,w:700,c:AMB,a:sstep(.45,.6,u)*(.85+.15*pb),ls:0,st:6});txt(L('うそでしょ？'),W/2,200,{s:22,c:DIM,a:1-sstep(.35,.5,u)})}
+  if(fx==='parents'){tree(1,sstep(.15,.45,u),{counts:1});key(L('2人'),sstep(.15,.4,u))}
+  if(fx==='grand'){const G=u<.5?2:3;tree(G,u<.5?sstep(.02,.25,u):sstep(.52,.75,u),{counts:1});key(u<.5?L('4人'):L('8人'),1)}
   if(fx==='grow'){const G=4+Math.min(3,Math.floor(u*4.2));const k=sstep(0,.18,md(u*4.2,1));tree(G,k,{counts:1});
-    txt(fmt(2**G)+'人',W/2,150,{s:60,w:700,c:AMB,ls:2,st:6});txt(`2の${G}乗`,W/2,186,{s:16,mono:1,c:INK,ls:1})}
+    txt(fmt(2**G)+L('人'),W/2,150,{s:60,w:700,c:AMB,ls:2,st:6});txt(L('2の#乗').replace('#',G),W/2,186,{s:16,mono:1,c:INK,ls:1})}
   if(fx==='thirty'){// 30代：列がつまって霧になる。数が回る
     const k=sstep(0,.85,u),G=7+Math.floor(23*k);
     for(let gg=1;gg<=G;gg++){const y=BY-40-(gg/30)*470,n=Math.min(2**gg,160),a=Math.min(1,.25+gg/30);
       for(let i=0;i<n;i++){const x=40+(i+.5)*(W-80)/n;dot(x+(gg>7?Math.sin(i*12.9+gg)*1.5:0),y,gg<8?1.6:1,a*.8,gg>20?AMB:INK)}
-      if(gg%5===0||gg===G)txt(gg+'代',18,y+4,{s:11,mono:1,c:DIM,al:'left',st:0,ls:0})}
-    person(W/2,BY+40,1.4,1,AMB,true);txt(fmt(2**G),W/2,140,{s:44,mono:1,w:700,c:AMB,ls:0,st:6});txt('人',W/2,176,{s:18,c:INK,st:0})}
+      if(gg%5===0||gg===G)txt(gg+L('代'),18,y+4,{s:11,mono:1,c:DIM,al:'left',st:0,ls:0})}
+    person(W/2,BY+40,1.4,1,AMB,true);txt(fmt(2**G),W/2,140,{s:44,mono:1,w:700,c:AMB,ls:0,st:6});txt(L('人'),W/2,176,{s:18,c:INK,st:0})}
   if(fx==='era'){// 年表：いまから 800年前へ。1代＝およそ27年の点
     const X0=470,X1=70,yr=v=>lerp(X0,X1,(2026-v)/900),y=440;g.save();g.strokeStyle='rgba(232,230,222,.6)';g.lineWidth=1.2;g.beginPath();g.moveTo(X1-10,y);g.lineTo(X0+10,y);g.stroke();
     for(let v=1200;v<=2000;v+=200){g.beginPath();g.moveTo(yr(v),y-6);g.lineTo(yr(v),y+6);g.stroke();txt(String(v),yr(v),y+30,{s:14,mono:1,c:DIM,st:0,ls:0})}g.restore();
     const k=sstep(.05,.7,u);for(let i=0;i<=30;i++){if(i/30>k)break;dot(yr(2026-i*27),y-22,i===30?4:2,1,i===30?AMB:INK)}
-    txt('いま',yr(2026),y-48,{s:14,c:INK});txt('30代前',yr(2026-810),y-48,{s:14,c:AMB,a:sstep(.65,.75,u)});
-    txt('鎌倉時代ごろ',yr(1215),y+70,{s:18,w:700,c:AMB,a:sstep(.72,.85,u)});txt('1代 ≒ 27年 として',W/2,y+130,{s:13,c:DIM,a:sstep(.3,.45,u),st:0});key('800年前',sstep(.6,.75,u),250)}
+    txt(L('いま'),yr(2026),y-48,{s:14,c:INK});txt(L('30代前'),yr(2026-810),y-48,{s:14,c:AMB,a:sstep(.65,.75,u)});
+    txt(L('鎌倉時代ごろ'),yr(1215),y+70,{s:18,w:700,c:AMB,a:sstep(.72,.85,u)});txt(L('1代 ≒ 27年 として'),W/2,y+130,{s:13,c:DIM,a:sstep(.3,.45,u),st:0});key(L('800年前'),sstep(.6,.75,u),250)}
   if(fx==='paradox'||fx==='odd'){const BX=150,SC=330/10.7,y1=360,y2=470;const k1=fx==='paradox'?sstep(0,.25,u):1,k2=fx==='paradox'?sstep(.4,.7,u):1;
-    txt('計算上の先祖',BX-12,y1+6,{s:15,al:'right',c:AMB,a:k1});g.fillStyle=AMB;g.fillRect(BX,y1-8,10.7*SC*k1,16);txt('約10.7億',BX+10.7*SC*k1-6,y1-18,{s:16,mono:1,w:700,c:AMB,al:'right',a:k1,ls:0});
-    txt('世界の人口',BX-12,y2+6,{s:15,al:'right',c:INK,a:k2});if(k2>0){const gr=g.createLinearGradient(BX,0,BX+5*SC,0);gr.addColorStop(0,'rgba(232,230,222,.9)');gr.addColorStop(.6,'rgba(232,230,222,.9)');gr.addColorStop(1,'rgba(232,230,222,0)');g.globalAlpha=k2;g.fillStyle=gr;g.fillRect(BX,y2-8,5*SC*k2,16);g.globalAlpha=1}
-    txt('数億',BX+3.6*SC,y2-18,{s:16,mono:1,w:700,c:INK,a:k2,ls:0});txt('1200年ごろ',W/2,270,{s:16,c:DIM,st:0,a:k1});if(fx==='paradox')key('数億人',k2,210);
+    txt(L('計算上の先祖'),BX-12,y1+6,{s:15,al:'right',c:AMB,a:k1});g.fillStyle=AMB;g.fillRect(BX,y1-8,10.7*SC*k1,16);txt(L('約10.7億'),BX+10.7*SC*k1-6,y1-18,{s:16,mono:1,w:700,c:AMB,al:'right',a:k1,ls:0});
+    txt(L('世界の人口'),BX-12,y2+6,{s:15,al:'right',c:INK,a:k2});if(k2>0){const gr=g.createLinearGradient(BX,0,BX+5*SC,0);gr.addColorStop(0,'rgba(232,230,222,.9)');gr.addColorStop(.6,'rgba(232,230,222,.9)');gr.addColorStop(1,'rgba(232,230,222,0)');g.globalAlpha=k2;g.fillStyle=gr;g.fillRect(BX,y2-8,5*SC*k2,16);g.globalAlpha=1}
+    txt(L('数億'),BX+3.6*SC,y2-18,{s:16,mono:1,w:700,c:INK,a:k2,ls:0});txt(L('1200年ごろ'),W/2,270,{s:16,c:DIM,st:0,a:k1});if(fx==='paradox')key(L('数億人'),k2,210);
     if(fx==='odd'){txt('？',W/2,620,{s:80,w:700,c:AMB,a:sstep(.3,.45,u)*(.8+.2*pb)})}}
   if(fx==='answer'){// 上の代ほど、同じ人に重なって数がつまる
     const k=sstep(.25,.85,u);for(let gg=1;gg<=6;gg++){const n=2**gg,cap=Math.max(2,Math.round(lerp(n,Math.min(n,2+gg*2),k))),y=BY-gg*RH;
@@ -114,24 +115,24 @@ window.renderAt=function(t){TT=t;const l=lineAt(t),fx=l.fx,u=clamp((t-l.t0)/Math
       for(let i=0;i<n;i++){const x=pos(i),cx=gg===1?W/2:40+((Math.floor((i>>1)*Math.max(2,Math.round(lerp(n/2,Math.min(n/2,2+(gg-1)*2),k)))/(n/2)))+.5)*(W-80)/Math.max(2,Math.round(lerp(n/2,Math.min(n/2,2+(gg-1)*2),k)));
         g.save();g.globalAlpha=.3;g.strokeStyle=BLU;g.beginPath();g.moveTo(cx,BY-(gg-1)*RH-(gg===1?70:6));g.lineTo(x,y);g.stroke();g.restore();
         if(gg<=3)person(x,y,Math.max(.32,1-gg*.17),.9,LINE);else dot(x,y-4,2.4,.9,k>.5?AMB:INK)}}
-    person(W/2,BY,2,1,AMB,true);key('重なる',sstep(.5,.7,u),170)}
+    person(W/2,BY,2,1,AMB,true);key(L('重なる'),sstep(.5,.7,u),170)}
   if(fx==='cousin'){// いとこどうしの子：ひい祖父母の席8つのうち、まん中の4つが2人にまとまる
     const yc=640,yp=540,yg=430,yh=300,k=sstep(.45,.75,u);const px=[180,360],gx=[95,215,325,445];
     person(W/2,yc,1.5,1,AMB,true);
     px.forEach((x,i)=>{g.save();g.strokeStyle=BLU;g.globalAlpha=.45;g.beginPath();g.moveTo(W/2,yc-55);g.lineTo(x,yp);g.stroke();g.restore();person(x,yp,.95,1,LINE)});
     gx.forEach((x,i)=>{g.save();g.strokeStyle=BLU;g.globalAlpha=.45;g.beginPath();g.moveTo(px[i>>1],yp-34);g.lineTo(x,yg);g.stroke();g.restore();person(x,yg,.8,1,LINE,i===1||i===2)});
-    txt('きょうだい',270,yg+24,{s:12,c:AMB,st:3,a:sstep(.1,.25,u)});
+    txt(L('きょうだい'),270,yg+24,{s:12,c:AMB,st:3,a:sstep(.1,.25,u)});
     const hx0=[60,130,180,250,290,360,410,480],hx1=[60,130,232,308,232,308,410,480];
     hx0.forEach((x0,i)=>{const x=lerp(x0,hx1[i],k);g.save();g.strokeStyle=BLU;g.globalAlpha=.45;g.beginPath();g.moveTo(gx[i>>1],yg-30);g.lineTo(x,yh);g.stroke();g.restore();person(x,yh,.7,(i>=2&&i<=5&&k>.9&&(i===4||i===5))?0:1,(i>=2&&i<=5)?AMB:LINE,i>=2&&i<=5)});
-    key(k<.5?'8人':'6人',1,yh-78);txt('ひいおじいちゃん・ひいおばあちゃん',W/2,yh-36,{s:13,c:DIM,st:0})}
+    key(k<.5?L('8人'):L('6人'),1,yh-78);txt(L('ひいおじいちゃん・ひいおばあちゃん'),W/2,yh-36,{s:13,c:DIM,st:0})}
 
   if(fx==='japan'){const k=sstep(.05,.5,u);for(let i=0;i<60;i++){const c=i%10,r=Math.floor(i/10);if(i/60>k)break;person(95+c*39,330+r*58,.62,1,AMB,true)}
-    txt('1人 ＝ 10万人',W/2,700,{s:13,c:DIM,st:0});key('600万人',sstep(.35,.55,u),220)}
+    txt(L('1人 ＝ 10万人'),W/2,700,{s:13,c:DIM,st:0});key(L('600万人'),sstep(.35,.55,u),220)}
   if(fx==='seats'){const k=sstep(0,.6,u);let n=0;for(let r=0;r<34;r++)for(let c=0;c<30;c++){n++;if(n/1020>k)break;dot(37+c*16,180+r*14.5,1.6,.55,INK)}
     for(let i=0;i<60;i++){const c=i%10,r=Math.floor(i/10);const x=95+c*39,y=430+r*30;g.fillStyle=BG;g.globalAlpha=.85;g.fillRect(x-12,y-26,24,30);g.globalAlpha=1;person(x,y,.45,sstep(.6,.8,u),AMB,true)}
-    txt('1つの点 ＝ 100万席',W/2,700,{s:13,c:DIM,st:0,a:k});key('10億席',sstep(.3,.5,u),130)}
-  if(fx==='share')twoTrees(sstep(.02,.85,u),'わたし');
-  if(fx==='kin'){twoTrees(1,'わたし');key('遠い親戚',sstep(.3,.5,u),120)}
+    txt(L('1つの点 ＝ 100万席'),W/2,700,{s:13,c:DIM,st:0,a:k});key(L('10億席'),sstep(.3,.5,u),130)}
+  if(fx==='share')twoTrees(sstep(.02,.85,u),L('わたし'));
+  if(fx==='kin'){twoTrees(1,L('わたし'));key(L('遠い親戚'),sstep(.3,.5,u),120)}
   g.setTransform(D,0,0,D,0,0);
   if(LAB.topic&&!['seats','kin'].includes(fx)){g.save();g.font='400 14px JumpSans';try{g.letterSpacing='3px'}catch(e){}const w=g.measureText(LAB.topic).width+30;g.globalAlpha=.85;g.strokeStyle='rgba(216,178,106,.45)';g.lineWidth=1;g.beginPath();g.roundRect(270-w/2,44,w,30,15);g.stroke();g.restore();
     txt(LAB.topic,271.5,64,{s:14,c:'#cdb68a',st:0,ls:3})}

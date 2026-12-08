@@ -991,3 +991,4 @@
 - 2026-12-07 fate1_ja（放物線の鏡・どの道を選んでも）：持ち主「全然ダメですね。ペンディングで」→ 上げない。保留
 - 2026-12-07 妄想科学 zcomment1_ja を作成（ずんだもんが今週12/1〜12/7のコメントにハイテンションで返すショート、46.5秒。tools/zcomment.py、立ち絵のアップ、BGM ムード２。CI zcomment.yml で書き出し、出力は out-zcomment 枝に暗号化。復号の鍵は作業環境の /home/claude/zcom_out_key.pem）。持ち主の確認待ち。12/7 持ち主「全部は読んでない」→ 冒頭「ぜんぶ読むのだ」を「返していくのだ」、見出しを「今週のコメント返し」に直した版で作り直し
 - 2026-12-07 妄想科学 zcomment1_ja → LQ3QgAhZLsk（ずんだもんのコメント返し、43.4秒、すぐ公開。持ち主「今すぐアップしていいよ」。キット nazo/manual/zcomment/zcomment1_ja_upload.txt。中身は CI zcomment.yml の出力＝作業環境の output/zcomment12_ja_bgm.mp4）
+- 2026-12-08 雑学 ui_senzo_ja → 00sC9OXv9IQ（先祖の数、12/9 19:00 JST 公開予約。持ち主「雑学と英語でであげてみて先祖」）

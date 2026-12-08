@@ -1,0 +1,198 @@
+{
+ "builder": "nazo/kaizo3d.py",
+ "gap": 0.22,
+ "tail": 0.3,
+ "scene_title": [
+  "",
+  ""
+ ],
+ "parts": {},
+ "scene_page": "scene_senzo.html",
+ "bgm_vol": 0.3,
+ "main": "make_it_work_3d",
+ "label": "Make It Work 3D",
+ "voice": {
+  "engine": "kokoro",
+  "speaker": "af_heart",
+  "speed": 1.08
+ },
+ "voice_name": "Kokoro af_heart",
+ "title": "You Have Over a Billion Ancestors. That Math Breaks #shorts",
+ "labels": {
+  "topic": "Counting ancestors | just ×2",
+  "bpm": 72,
+  "bgm_style": "calm",
+  "tr": {
+   "あなた": "YOU",
+   "10億人": "1 BILLION",
+   "同じ先祖": "SAME ANCESTOR",
+   "苦手な人": "THAT PERSON",
+   "うそでしょ？": "No way?",
+   "2人": "2",
+   "4人": "4",
+   "8人": "8",
+   "6人": "6",
+   "人": "",
+   "2の#乗": "2^#",
+   "代": "",
+   "いま": "NOW",
+   "30代前": "30 gen. ago",
+   "鎌倉時代ごろ": "around 1200",
+   "1代 ≒ 27年 として": "1 generation ≈ 27 years",
+   "800年前": "800 YEARS AGO",
+   "計算上の先祖": "Ancestors",
+   "約10.7億": "1.07 bn",
+   "世界の人口": "World",
+   "数億": "100s of M",
+   "1200年ごろ": "around 1200",
+   "数億人": "FEW 100 MILLION",
+   "重なる": "REPEATS",
+   "きょうだい": "siblings",
+   "ひいおじいちゃん・ひいおばあちゃん": "great-grandparents",
+   "1人 ＝ 10万人": "1 figure = 100,000 people",
+   "600万人": "6 MILLION",
+   "1つの点 ＝ 100万席": "1 dot = 1 million seats",
+   "10億席": "1 BILLION SEATS",
+   "わたし": "ME",
+   "遠い親戚": "RELATIVES",
+   "1200年ごろ ": "around 1200"
+  }
+ },
+ "lines": [
+  {
+   "id": "b0",
+   "fx": "hook",
+   "say": "Go back far enough, and you have over a billion ancestors.",
+   "cap": [
+    "Your ancestors",
+    "Over 1 billion"
+   ]
+  },
+  {
+   "id": "b1",
+   "fx": "doubt",
+   "say": "Sounds fake, right? But the math is just times two.",
+   "cap": [
+    "No way?",
+    "Just ×2"
+   ]
+  },
+  {
+   "id": "b2",
+   "fx": "parents",
+   "say": "You have two parents.",
+   "cap": [
+    "Parents",
+    "2"
+   ]
+  },
+  {
+   "id": "b3",
+   "fx": "grand",
+   "say": "They had four. Above them, eight.",
+   "cap": [
+    "Grandparents: 4",
+    "Then 8"
+   ]
+  },
+  {
+   "id": "b4",
+   "fx": "grow",
+   "say": "Every generation back, the number doubles.",
+   "cap": [
+    "Every generation back",
+    "×2"
+   ]
+  },
+  {
+   "id": "b5",
+   "fx": "thirty",
+   "say": "Thirty generations back, that's two to the thirtieth. About 1.07 billion.",
+   "cap": [
+    "30 generations back",
+    "2^30 ≈ 1.07 billion"
+   ]
+  },
+  {
+   "id": "b6",
+   "fx": "era",
+   "say": "Thirty generations is roughly 800 years. Around the year 1200.",
+   "cap": [
+    "30 generations",
+    "about 800 years ago"
+   ]
+  },
+  {
+   "id": "b7",
+   "fx": "paradox",
+   "say": "But back then, the whole world had only a few hundred million people.",
+   "cap": [
+    "World population then",
+    "a few hundred million"
+   ]
+  },
+  {
+   "id": "b8",
+   "fx": "odd",
+   "say": "More ancestors than people alive. That can't be right.",
+   "cap": [
+    "More ancestors than people?",
+    "Impossible"
+   ]
+  },
+  {
+   "id": "b9",
+   "fx": "answer",
+   "say": "The answer: the same people show up as your ancestors again and again.",
+   "cap": [
+    "The answer",
+    "The same people repeat"
+   ]
+  },
+  {
+   "id": "b10",
+   "fx": "japan",
+   "say": "Take Japan. Back then, it had about six million people.",
+   "cap": [
+    "Japan back then",
+    "about 6 million"
+   ]
+  },
+  {
+   "id": "b11",
+   "fx": "seats",
+   "say": "And a billion ancestor seats to fill.",
+   "cap": [
+    "6 million people",
+    "a billion seats"
+   ]
+  },
+  {
+   "id": "b12",
+   "fx": "share",
+   "say": "So any two people from Japan almost certainly share an ancestor somewhere. At least on paper.",
+   "cap": [
+    "Any two people from Japan",
+    "share an ancestor"
+   ]
+  },
+  {
+   "id": "b13",
+   "fx": "kin",
+   "say": "Which means you and I are distant relatives.",
+   "cap": [
+    "You and me",
+    "distant relatives"
+   ]
+  },
+  {
+   "id": "b14",
+   "fx": "end",
+   "say": "Even that person you can't stand. Same ancestor somewhere. Because...",
+   "cap": [
+    "Even that person you can't stand",
+    "same ancestor"
+   ]
+  }
+ ]
+}

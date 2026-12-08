@@ -1,0 +1,22 @@
+【タイトル】
+You Have Over a Billion Ancestors. That Math Breaks #shorts
+
+【説明】
+Two parents, four grandparents, eight above them. Every generation back, the number doubles. Thirty generations back, that is 2 to the 30th power: about 1.07 billion ancestors. But around the year 1200, the whole world had only a few hundred million people. The answer: the same people appear in your family tree again and again.
+
+The facts:
+- 2 to the 30th power is 1,073,741,824.
+- With about 27 years per generation, 30 generations is about 800 years (around 1200).
+- World population around 1200 is estimated at a few hundred million (estimates vary).
+- Having fewer real ancestors than slots in the tree is called pedigree collapse.
+- Japan's population is estimated at around 6 million from about 700 to 1150 (W. W. Farris).
+- "Almost certainly" comes from filling a billion slots with a few million people. It is not a measured probability. Model studies suggest that everyone alive today shares a common ancestor who lived a few thousand years ago (Rohde et al., Nature 2004).
+
+Sources: Wikipedia, "Pedigree collapse" https://en.wikipedia.org/wiki/Pedigree_collapse ; Rohde, Olson, Chang, "Modelling the recent common ancestry of all living humans", Nature 431 (2004) https://www.nature.com/articles/nature02842 ; W. W. Farris, "Japan's Medieval Population" https://muse.jhu.edu/book/77805
+
+Voice: Kokoro TTS (Apache-2.0)
+Music and sound: original
+Animation: original
+
+【タグ】
+ancestors,family tree,pedigree collapse,math,exponential,history,shorts

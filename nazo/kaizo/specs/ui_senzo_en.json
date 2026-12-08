@@ -1,0 +1,185 @@
+{
+ "title": [
+  "",
+  ""
+ ],
+ "parts": {},
+ "labels": {
+  "topic": "Counting ancestors | just ×2",
+  "bpm": 72,
+  "bgm_style": "calm",
+  "tr": {
+   "あなた": "YOU",
+   "10億人": "1 BILLION",
+   "同じ先祖": "SAME ANCESTOR",
+   "苦手な人": "THAT PERSON",
+   "うそでしょ？": "No way?",
+   "2人": "2",
+   "4人": "4",
+   "8人": "8",
+   "6人": "6",
+   "人": "",
+   "2の#乗": "2^#",
+   "代": "",
+   "いま": "NOW",
+   "30代前": "30 gen. ago",
+   "鎌倉時代ごろ": "around 1200",
+   "1代 ≒ 27年 として": "1 generation ≈ 27 years",
+   "800年前": "800 YEARS AGO",
+   "計算上の先祖": "Ancestors",
+   "約10.7億": "1.07 bn",
+   "世界の人口": "World",
+   "数億": "100s of M",
+   "1200年ごろ": "around 1200",
+   "数億人": "FEW 100 MILLION",
+   "重なる": "REPEATS",
+   "きょうだい": "siblings",
+   "ひいおじいちゃん・ひいおばあちゃん": "great-grandparents",
+   "1人 ＝ 10万人": "1 figure = 100,000 people",
+   "600万人": "6 MILLION",
+   "1つの点 ＝ 100万席": "1 dot = 1 million seats",
+   "10億席": "1 BILLION SEATS",
+   "わたし": "ME",
+   "遠い親戚": "RELATIVES",
+   "1200年ごろ ": "around 1200"
+  }
+ },
+ "params": {},
+ "lines": [
+  {
+   "id": "b0",
+   "cap": [
+    "Your ancestors",
+    "Over 1 billion"
+   ],
+   "fx": "hook",
+   "text": "Go back far enough, and you have over a billion ancestors."
+  },
+  {
+   "id": "b1",
+   "cap": [
+    "No way?",
+    "Just ×2"
+   ],
+   "fx": "doubt",
+   "text": "Sounds fake, right? But the math is just times two."
+  },
+  {
+   "id": "b2",
+   "cap": [
+    "Parents",
+    "2"
+   ],
+   "fx": "parents",
+   "text": "You have two parents."
+  },
+  {
+   "id": "b3",
+   "cap": [
+    "Grandparents: 4",
+    "Then 8"
+   ],
+   "fx": "grand",
+   "text": "They had four. Above them, eight."
+  },
+  {
+   "id": "b4",
+   "cap": [
+    "Every generation back",
+    "×2"
+   ],
+   "fx": "grow",
+   "text": "Every generation back, the number doubles."
+  },
+  {
+   "id": "b5",
+   "cap": [
+    "30 generations back",
+    "2^30 ≈ 1.07 billion"
+   ],
+   "fx": "thirty",
+   "text": "Thirty generations back, that's two to the thirtieth. About 1.07 billion."
+  },
+  {
+   "id": "b6",
+   "cap": [
+    "30 generations",
+    "about 800 years ago"
+   ],
+   "fx": "era",
+   "text": "Thirty generations is roughly 800 years. Around the year 1200."
+  },
+  {
+   "id": "b7",
+   "cap": [
+    "World population then",
+    "a few hundred million"
+   ],
+   "fx": "paradox",
+   "text": "But back then, the whole world had only a few hundred million people."
+  },
+  {
+   "id": "b8",
+   "cap": [
+    "More ancestors than people?",
+    "Impossible"
+   ],
+   "fx": "odd",
+   "text": "More ancestors than people alive. That can't be right."
+  },
+  {
+   "id": "b9",
+   "cap": [
+    "The answer",
+    "The same people repeat"
+   ],
+   "fx": "answer",
+   "text": "The answer: the same people show up as your ancestors again and again."
+  },
+  {
+   "id": "b10",
+   "cap": [
+    "Japan back then",
+    "about 6 million"
+   ],
+   "fx": "japan",
+   "text": "Take Japan. Back then, it had about six million people."
+  },
+  {
+   "id": "b11",
+   "cap": [
+    "6 million people",
+    "a billion seats"
+   ],
+   "fx": "seats",
+   "text": "And a billion ancestor seats to fill."
+  },
+  {
+   "id": "b12",
+   "cap": [
+    "Any two people from Japan",
+    "share an ancestor"
+   ],
+   "fx": "share",
+   "text": "So any two people from Japan almost certainly share an ancestor somewhere. At least on paper."
+  },
+  {
+   "id": "b13",
+   "cap": [
+    "You and me",
+    "distant relatives"
+   ],
+   "fx": "kin",
+   "text": "Which means you and I are distant relatives."
+  },
+  {
+   "id": "b14",
+   "cap": [
+    "Even that person you can't stand",
+    "same ancestor"
+   ],
+   "fx": "end",
+   "text": "Even that person you can't stand. Same ancestor somewhere. Because..."
+  }
+ ]
+}
