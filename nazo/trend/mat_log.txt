@@ -40,3 +40,5 @@ yukawari1 wood
 uzukurabe1 bamboo
 kennobi1 hollow
 canonswap1 wood
+long_bin bamboo
+long_michi hollow
