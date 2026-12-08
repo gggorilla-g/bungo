@@ -993,3 +993,4 @@
 - 2026-12-07 妄想科学 zcomment1_ja → LQ3QgAhZLsk（ずんだもんのコメント返し、43.4秒、すぐ公開。持ち主「今すぐアップしていいよ」。キット nazo/manual/zcomment/zcomment1_ja_upload.txt。中身は CI zcomment.yml の出力＝作業環境の output/zcomment12_ja_bgm.mp4）
 - 2026-12-08 雑学 ui_senzo_ja → 00sC9OXv9IQ（先祖の数、12/9 19:00 JST 公開予約。持ち主「雑学と英語でであげてみて先祖」）
 - 2026-12-08 MIW ui_senzo_en → LCHNlRF-zWc（先祖の数の英語版、12/9 10:00 JST 公開予約。台本は Codex が使えないため Claude が書いた。Kokoro af_heart）
+- 2026-12-09 妄想科学 voicelead_sleep_ja → 5H2ceSjpIJ8（睡眠用・作業用「1つの音から、11の声へ」65分、すぐ公開。持ち主「完成したら睡眠用として即アップしていい」。tools/voicelead.py sleep、サムネ nazo/manual/long/voicelead_sleep_thumb.jpg）
