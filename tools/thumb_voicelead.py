@@ -18,7 +18,8 @@ def make(out):
     im = Image.composite(Image.new("RGB", im.size, (10, 11, 16)), im, g)
     d = ImageDraw.Draw(im)
     kern(d, (640, 92), "睡眠用・作業用", ImageFont.truetype(SERIF_K, 46), (214, 204, 186), [-2] * 6)
-    kern(d, (640, 222), "1つの音から、11の声へ", ImageFont.truetype(SERIF_K, 112), (240, 228, 204), [-10, -8, -8, -8, -8, -26, -14, -6, -10, -10])
+    # 12/9 持ち主「サムネとタイトル変えて。声とか意味わからん」→「声（声部）」をやめて「1音からはじまるカノン」に。カタカナどうしは大きく詰める
+    kern(d, (640, 222), "1音からはじまるカノン", ImageFont.truetype(SERIF_K, 108), (240, 228, 204), [-6, -8, -8, -6, -6, -6, -6, -6, -30, -28])
     im.save(out, quality=92); print(out)
 if __name__ == "__main__":
     make("nazo/manual/long/voicelead_sleep_thumb.jpg")
