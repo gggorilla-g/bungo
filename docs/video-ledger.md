@@ -994,3 +994,4 @@
 - 2026-12-08 雑学 ui_senzo_ja → 00sC9OXv9IQ（先祖の数、12/9 19:00 JST 公開予約。持ち主「雑学と英語でであげてみて先祖」）
 - 2026-12-08 MIW ui_senzo_en → LCHNlRF-zWc（先祖の数の英語版、12/9 10:00 JST 公開予約。台本は Codex が使えないため Claude が書いた。Kokoro af_heart）
 - 2026-12-09 妄想科学 voicelead_sleep_ja → 5H2ceSjpIJ8（睡眠用・作業用「1つの音から、11の声へ」65分、すぐ公開。持ち主「完成したら睡眠用として即アップしていい」。tools/voicelead.py sleep、サムネ nazo/manual/long/voicelead_sleep_thumb.jpg）
+- 2026-12-10 5H2ceSjpIJ8 のタイトルとサムネを差しかえ（持ち主「サムネとタイトル変えて。声とか意味わからん」）。新タイトル「【睡眠用・作業用】1音からはじまるカノン　ゆっくり広がるピアノ 1時間」、サムネ「1音からはじまるカノン」。タイトルは Studio で保存、サムネは yt_thumb で thumb set を確認
