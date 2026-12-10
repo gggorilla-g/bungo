@@ -176,3 +176,9 @@ _baQLJ3wACc|公開|2026/12/04|Every Time the Lid Lands, the Top Layer Doubles. H
 XAoWqMbvOQU|公開|2026/12/04|Land a Hit, Grow Your Sword. Red or Blue: Who Reaches 0 First?
 FSAFEPUu-UA|公開|2026/12/06|How Tank Serial Numbers Beat WWII Spies
 LCHNlRF-zWc|公開|2026/12/09|You Have Over a Billion Ancestors. That Math Breaks
+-8rDhGqMR5Y|公開|2026/12/11|A Beam Splits in Two at Every Hit on the Center Bead. Will the Mirror Hexagon Reach 100%?
+_G77tRMdEck|公開|2026/12/11|Roll One Square on Its Corners and Leave a Copy Each Time. What Pattern Appears? 262,144
+YP0tojje9Ic|公開|2026/12/11|Fold a chain of squares 10 times: 1, 1, 2, 3, 5 ... 89 becomes a spiral, then a staircase of cubes
+q6ylA9n8Zvo|公開|2026/12/11|One ball, 14 floors, 40 seconds on the clock. Does it make it?
+DS3miErqca8|公開|2026/12/11|Which shape can reach the center of the spiral? 6 shapes, same speed
+4h-EsxsvCNQ|公開|2026/12/11|Every Crossing Cuts One Strand. Which Color Stays Lit to the End?

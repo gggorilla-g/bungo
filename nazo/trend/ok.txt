@@ -21,3 +21,15 @@ kennobi1_en
 sticks1_ja
 sticks1_en
 canonswap1_ja
+hexfill1_ja
+hexfill1_en
+rollcarpet1_ja
+rollcarpet1_en
+itokiri1_ja
+itokiri1_en
+fibfold1_ja
+fibfold1_en
+yukawari1_ja
+yukawari1_en
+uzukurabe1_ja
+uzukurabe1_en
