@@ -42,3 +42,4 @@ kennobi1 hollow
 canonswap1 wood
 long_bin bamboo
 long_michi hollow
+long_taisuu wood
