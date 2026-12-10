@@ -996,3 +996,4 @@
 - 2026-12-09 妄想科学 voicelead_sleep_ja → 5H2ceSjpIJ8（睡眠用・作業用「1つの音から、11の声へ」65分、すぐ公開。持ち主「完成したら睡眠用として即アップしていい」。tools/voicelead.py sleep、サムネ nazo/manual/long/voicelead_sleep_thumb.jpg）
 - 2026-12-10 5H2ceSjpIJ8 のタイトルとサムネを差しかえ（持ち主「サムネとタイトル変えて。声とか意味わからん」）。新タイトル「【睡眠用・作業用】1音からはじまるカノン　ゆっくり広がるピアノ 1時間」、サムネ「1音からはじまるカノン」。タイトルは Studio で保存、サムネは yt_thumb で thumb set を確認
 - 2026-12-10 妄想科学 chordwood_q_hundred_ja → hFSb9Sp_su0（ボール100個、すぐ公開。持ち主「たたみかけよう」「あげていいよ」）
+- 2026-12-10 妄想科学 chordwood_q_oudou_ja → IpIQMJ5sBT4（王道進行の版、40個、すぐ公開。持ち主「いけいけ」）
