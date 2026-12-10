@@ -12,7 +12,8 @@
 #   1番伸びた chordwood1 の絵に、2番手（1.4万再生前後）に共通する「最初に予想できる問い」と「最後にはっきり出る答え」を足す
 #   Q=odd ：10個のうち1個だけ 18秒でそろわないボールがいる。どれ？（7番が 18.5回。18秒の瞬間、そのボールだけ空中のてっぺん）
 #   Q=many：ボールを40個にしたら、全部そろうのは何秒後？（答え：同じ18秒。左から12回…51回）
-#   Q=odd|many python3 tools/chordwood_q.py stills ／ all → output/chordwood_q_<odd|many>_ja.mp4
+#   Q=hundred：12/10 40個の版が初日2.8万回 →「100個にしたら？」（答え：また18秒。左から12回…111回）。持ち主「なんでもいい」
+#   Q=odd|many|hundred python3 tools/chordwood_q.py stills ／ all → output/chordwood_q_<odd|many>_ja.mp4
 import math, os, sys
 import numpy as np, cv2
 from PIL import Image, ImageDraw
@@ -22,11 +23,11 @@ import kalimba as K
 
 W, H, FPS = T.W, T.H, T.FPS
 Q = os.environ.get("Q", "odd"); ODD = 6
-NB, CYC, INTRO, OUTRO = (40 if Q == "many" else 10), 18.0, .9, 3.4
+NB, CYC, INTRO, OUTRO = (100 if Q == "hundred" else 40 if Q == "many" else 10), 18.0, .9, 3.4
 DUR = INTRO + CYC + OUTRO; NF = int(DUR * FPS)
 CNT = [12 + i + (.5 if (Q == "odd" and i == ODD) else 0) for i in range(NB)]
 PER = [CYC / c for c in CNT]; HMAX = 760.0; G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
-XL, XR, PADY = 72, 1008, 1330; DX = (XR - XL) / NB; RB = 25 if NB <= 10 else 10; MATS3 = ("wood", "bamboo", "hollow")
+XL, XR, PADY = 72, 1008, 1330; DX = (XR - XL) / NB; RB = 25 if NB <= 10 else (10 if NB <= 40 else 4); MATS3 = ("wood", "bamboo", "hollow")
 CHL = CYC / 8                                                          # 和音1つの長さ（18秒で8つ＝1周）
 NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 def chord_at(t): return int(math.floor((t - INTRO + 1e-6) / CHL)) % 8 if t >= INTRO - 1e-6 else 0
@@ -65,7 +66,7 @@ def make_bg():
 BG = make_bg()
 PILLAR = [board(max(4, int(DX) - (30 if NB <= 10 else 6)), int(HT[i]), 40 + i, (np.array([.80, .62, .42], np.float32), np.array([.64, .45, .28], np.float32)), vertical=True) for i in range(NB)]
 PAD = [board(max(6, int(DX) - (14 if NB <= 10 else 3)), 34 if NB <= 10 else 18, 60 + i) for i in range(NB)]
-SPR = [T.sprite(col(i), RB) for i in range(NB)]; GL = T.glow(46 if NB <= 10 else 18); GLS = T.glow(22 if NB <= 10 else 10)
+SPR = [T.sprite(col(i), RB) for i in range(NB)]; GL = T.glow(46 if NB <= 10 else 18 if NB <= 40 else 9); GLS = T.glow(22 if NB <= 10 else 10 if NB <= 40 else 6)
 f_note = T.fnt(40); f_cnt = T.fnt(64); LCOL = np.array([1.0, .93, .80], np.float32)          # 線の色（生成りの糸）
 def squash(sp, k):
     """ボールを縦に k 倍（面積はそのまま）。下はしをそろえる"""
@@ -100,7 +101,7 @@ def make_frame(fi):
             T.fit_text(d, (W / 2, 168), "1個だけ、18秒でそろわない", 66, 980, AC)
             T.fit_text(d, (W / 2, 252), "ボールがいる。どれ？", 66, 980, INK)
         else:
-            T.fit_text(d, (W / 2, 168), "ボールを40個にしたら", 66, 980, AC)
+            T.fit_text(d, (W / 2, 168), f"ボールを{NB}個にしたら", 66, 980, AC)
             T.fit_text(d, (W / 2, 252), "全部そろうのは何秒後？", 66, 980, INK)
         d.text((W / 2, 344), f"{max(0.0, min(tc, CYC)):4.1f} 秒", font=T.fnt(48), fill=(232, 224, 210, 255), anchor="mm")
         if NB <= 10:
@@ -115,19 +116,19 @@ def make_frame(fi):
             else: cap, sub = "答え：7番。18秒で18.5回はねる", "ほかは整数回なので、そろう"; a0 = INTRO + CYC - .15
         else:
             if 8.7 <= tc < 10.4: cap, sub, a0 = "9秒で、1つおきにそろう", None, INTRO + 8.7
-            elif tc >= CYC - .15: cap, sub, a0 = "答え：同じ18秒", "左から12回…51回。どれも18秒でちょうど整数回", INTRO + CYC - .15
+            elif tc >= CYC - .15: cap, sub, a0 = "答え：同じ18秒", f"左から12回…{11 + NB}回。どれも18秒でちょうど整数回", INTRO + CYC - .15
             else: sub = None
         if cap:
             a = int(255 * min(1, max(0, (t - a0) / .25))); T.fit_text(d, (W / 2, 1640), cap, 54, 980, (255, 226, 150, a))
             if sub: T.fit_text(d, (W / 2, 1720), sub, 36, 980, (220, 208, 190, a), bold=False)
-        T.fit_text(d, (W / 2, 1800), ("左から 12回、13回 … 21回 はねる…はず" if Q == "odd" else "10個のときは 12回…21回で 18秒"), 32, 980, (190, 178, 160, 255), bold=False)
+        T.fit_text(d, (W / 2, 1800), ("左から 12回、13回 … 21回 はねる…はず" if Q == "odd" else "40個のときも 12回…51回で 18秒" if Q == "hundred" else "10個のときは 12回…21回で 18秒"), 32, 980, (190, 178, 160, 255), bold=False)
     out = T.to_frame(buf, draw, grain=fi); g = min(T.sstep(0, .3, t), 1 - T.sstep(DUR - .5, DUR, t))
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
 def audio(path):
     a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
     for (t, i) in EV:
-        m = tones(chord_at(t))[i]; a.note(t, m, vel=(.62 + .25 * (1 - i / NB)) * (1 if NB <= 10 else .38), pan=.15 + .7 * i / (NB - 1), mat=MATS3[i % 3])
+        m = tones(chord_at(t))[i]; a.note(t, m, vel=(.62 + .25 * (1 - i / NB)) * (1 if NB <= 10 else .38 * math.sqrt(40 / NB)), pan=.15 + .7 * i / (NB - 1), mat=MATS3[i % 3])
     under = K.pad([(r, r + 12, f5 + 12) for (r, t3, f5) in K.CANON], CHL, DUR + .5, .035)
     under = np.concatenate([np.zeros(int(T.SR * INTRO), np.float32), under])[: int(T.SR * DUR)]
     return a.write(path, room=(.14, 1.1), under=under)
