@@ -156,9 +156,8 @@ def trails(buf, t, n=40, dt=.016):
 
 def make_frame(fi):
     t = fi / FPS; buf = BG.copy()
-    if not REAL:
-        for b in range(N): groove(buf, b, present(b, t))
-    else: trails(buf, t)
+    for b in range(N): groove(buf, b, present(b, t) * (.6 if REAL else 1))   # 12/12「ルート線あったほうがいい」→ リアル版も溝を戻す（少し薄く）
+    if REAL: trails(buf, t)
     # 答え：隠れていた転がる円（半径 A/2）。中心は (A/2)(cosωt, sinωt)
     rv = T.sstep(T_REV, T_REV + .6, t) * (1 - T.sstep(T_OUT0 - .3, T_OUT0 + .3, t))
     if rv > 0:
@@ -191,7 +190,14 @@ def make_frame(fi):
         if REAL and a > .3: T.add_glow(buf, GL, x + RB * .9, y + RB * .8, COL[b % len(COL)], .22 * a)   # ガラスが集めた光が、鉢に落ちる
         e = t - land.get(b, -9)
         if e < .5 and not REAL: T.add_glow(buf, GL, x, y, COL[b % len(COL)], .5 * math.exp(-e / .14) * a)
-        if e < .3 and REAL: T.add_glow(buf, GL, x, y, COL[b % len(COL)], .35 * math.exp(-e / .08) * a)   # 鳴った玉だけ、一瞬ふわっと光る（音と玉を結びつける）
+        if e < .45 and REAL:                                     # 12/12「どのタイミングで鳴ってるのかもうちょいわかりやすく」→ 鳴った玉が光り、玉のまわりに輪が1つ広がる
+            T.add_glow(buf, GL, x, y, COL[b % len(COL)], .75 * math.exp(-e / .10) * a)
+            rr_ = RB * (1.2 + 3.2 * e / .45); al_ = (1 - e / .45) ** 2 * .6 * a
+            y0r, y1r, x0r, x1r = int(y - rr_ - 4), int(y + rr_ + 4), int(x - rr_ - 4), int(x + rr_ + 4)
+            if 0 <= x0r and x1r < W and 0 <= y0r and y1r < H:
+                ring = np.zeros((y1r - y0r, x1r - x0r), np.float32); cv2.ellipse(ring, (int((x - x0r) * 8), int((y - y0r) * 8)), (int(rr_ * 8), int(rr_ * SQ * 8)), 0, 0, 360, 1.0, 1, cv2.LINE_AA, 3)
+                ring = cv2.GaussianBlur(ring, (0, 0), .8) * al_; c_ = np.asarray(COL[b % len(COL)], np.float32) / 255
+                buf[y0r:y1r, x0r:x1r] = buf[y0r:y1r, x0r:x1r] * (1 - ring[..., None]) + (c_ * .5 + .5) * ring[..., None]
         T.blit(buf, SPR[b], x, y - lift, al=a)
     nb = sum(1 for b in range(N) if present(b, t) > .5)
 
