@@ -135,7 +135,7 @@ def audio(path):
     a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
     for (t, i) in EV:
         m = tones(chord_at(t))[i]; a.note(t, m, vel=(.62 + .25 * (1 - i / NB)) * (1 if NB <= 10 else .38 * math.sqrt(40 / NB)), pan=.15 + .7 * i / (NB - 1), mat=MATS3[i % 3])
-    under = K.pad([(r, r + 12, f5 + 12) for (r, t3, f5) in K.CANON], CHL, DUR + .5, .035)
+    under = K.pad([(c[0], c[0] + 12, c[2] + 12) for c in K.CANON], CHL, DUR + .5, .035)
     under = np.concatenate([np.zeros(int(T.SR * INTRO), np.float32), under])[: int(T.SR * DUR)]
     return a.write(path, room=(.14, 1.1), under=under)
 
