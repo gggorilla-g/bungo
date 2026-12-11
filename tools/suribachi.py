@@ -66,7 +66,7 @@ def turns():
         while True:
             t = (k * math.pi + PH[b] + math.pi / 2) / OM
             if t > t_out(b): break
-            if not REAL or k % 2 == 0: ev.append((t, b))   # リアル版は1往復に1回だけ鳴らす（音が重なりすぎて割れて聞こえたため）
+            if not REAL or k % 2 == 0: ev.append((t, b))   # リアル版は1往復に1回だけ鳴らす（音が重なりすぎて割れて聞こえたため）。音はマリンバ（立ち上がりがはっきり、0.9秒で消える）
             k += 1
     return sorted(ev)
 EV = turns(); TE = np.array([e[0] for e in EV])
@@ -191,6 +191,7 @@ def make_frame(fi):
         if REAL and a > .3: T.add_glow(buf, GL, x + RB * .9, y + RB * .8, COL[b % len(COL)], .22 * a)   # ガラスが集めた光が、鉢に落ちる
         e = t - land.get(b, -9)
         if e < .5 and not REAL: T.add_glow(buf, GL, x, y, COL[b % len(COL)], .5 * math.exp(-e / .14) * a)
+        if e < .3 and REAL: T.add_glow(buf, GL, x, y, COL[b % len(COL)], .35 * math.exp(-e / .08) * a)   # 鳴った玉だけ、一瞬ふわっと光る（音と玉を結びつける）
         T.blit(buf, SPR[b], x, y - lift, al=a)
     nb = sum(1 for b in range(N) if present(b, t) > .5)
 
@@ -218,8 +219,8 @@ def audio(path):
         mx = P.Mix(DUR + 2)
         for (t, b) in EV:
             fade = present(b, t)
-            if fade > .05: mx.add(t, tone(b, t), SK["inst"], vel=.62 * fade * min(1, math.sqrt(8 / N)), pan=.5 + .38 * math.cos(OM * t - PH[b]) * math.cos(TH[b]), human=False)
-        return mx.write(path, reverb=.10, dur=DUR, texture=not REAL)
+            if fade > .05: mx.add(t, tone(b, t), ("marimba" if REAL else SK["inst"]), vel=.62 * fade * min(1, math.sqrt(8 / N)), pan=.5 + .38 * math.cos(OM * t - PH[b]) * math.cos(TH[b]), human=False)
+        return mx.write(path, reverb=(.05 if REAL else .10), dur=DUR, texture=not REAL)
     a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
     for (t, b) in EV:
         fade = present(b, t)
