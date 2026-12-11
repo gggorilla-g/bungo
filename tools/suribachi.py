@@ -143,17 +143,16 @@ def groove(buf, b, a):
 
 def trails(buf, t, n=40, dt=.016):
     """通ったあとが、光の尾になって残る（半分の大きさで描いてぼかし、足し算でのせる）"""
-    lay = np.zeros((H // 2, W // 2, 3), np.float32)
+    lay = np.zeros((H, W, 3), np.float32)                         # 12/12「軌跡が強すぎる。極細でいい」→ 等倍で1画素の線、にじみはごく少し
     for b in range(N):
         c = np.asarray(COL[b % len(COL)], np.float32) / 255; prev = None
         for k in range(n, -1, -1):                                 # 古い点から新しい点へ、線でつなぐ（点々に見えないように）
             tk = t - k * dt; a = present(b, tk) * present(b, t)
-            x, y = pos(b, tk); p_ = (int(x * 4), int(y * 4))           # 半分の画面の、さらに8分の1画素まで（shift=3）
+            x, y = pos(b, tk); p_ = (int(x * 8), int(y * 8))           # 8分の1画素まで（shift=3）
             if prev is not None and a > 0:
-                g = (1 - k / n) ** 1.6 * a; cv2.line(lay, prev, p_, tuple(float(v) for v in c * g), max(1, int(RB * .45)), cv2.LINE_AA, 3)
+                g = (1 - k / n) ** 1.6 * a; cv2.line(lay, prev, p_, tuple(float(v) for v in c * g), 1, cv2.LINE_AA, 3)
             prev = p_
-    lay = cv2.GaussianBlur(lay, (0, 0), 1.6) * .55 + cv2.GaussianBlur(lay, (0, 0), 6) * .45
-    buf += cv2.resize(lay, (W, H), interpolation=cv2.INTER_LINEAR) * .9
+    buf += (lay * .55 + cv2.GaussianBlur(lay, (0, 0), 2.5) * .35) * .8
 
 def make_frame(fi):
     t = fi / FPS; buf = BG.copy()
