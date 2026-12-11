@@ -14,7 +14,8 @@
 #   Q=many：ボールを40個にしたら、全部そろうのは何秒後？（答え：同じ18秒。左から12回…51回）
 #   Q=hundred：12/10 40個の版が初日2.8万回 →「100個にしたら？」（答え：また18秒。左から12回…111回）。持ち主「なんでもいい」
 #   Q=oudou：40個のまま、和音だけ王道進行（G A F#m Bm）。答えは同じ18秒
-#   Q=odd|many|hundred|oudou python3 tools/chordwood_q.py stills ／ all → output/chordwood_q_<odd|many>_ja.mp4
+#   Q=oudou2：コメントでもらった進行（IV V iii vi IV V I I7）
+#   Q=odd|many|hundred|oudou|oudou2 python3 tools/chordwood_q.py stills ／ all → output/chordwood_q_<odd|many>_ja.mp4
 import math, os, sys
 import numpy as np, cv2
 from PIL import Image, ImageDraw
@@ -24,7 +25,7 @@ import kalimba as K
 
 W, H, FPS = T.W, T.H, T.FPS
 Q = os.environ.get("Q", "odd"); ODD = 6
-NB, CYC, INTRO, OUTRO = (100 if Q == "hundred" else 40 if Q in ("many", "oudou") else 10), 18.0, .9, 3.4
+NB, CYC, INTRO, OUTRO = (100 if Q == "hundred" else 40 if Q in ("many", "oudou", "oudou2") else 10), 18.0, .9, 3.4
 DUR = INTRO + CYC + OUTRO; NF = int(DUR * FPS)
 CNT = [12 + i + (.5 if (Q == "odd" and i == ODD) else 0) for i in range(NB)]
 PER = [CYC / c for c in CNT]; HMAX = 760.0; G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
@@ -33,6 +34,8 @@ CHL = CYC / 8                                                          # 和音1
 NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 if Q == "oudou":                                                       # 12/10「たたみかけよう」：同じ40個の板で、和音だけ王道進行（IV V iii vi、ニ長調で G A F#m Bm）に
     K.CANON = [(43, 47, 50), (45, 49, 52), (42, 45, 49), (47, 50, 54)] * 2
+if Q == "oudou2":                                                      # 12/11 コメント「4→5→3→6→4→5→1→1₇みたいに繋げたらもっと綺麗」→ G A F#m Bm G A D D7（D7 から次の G へ戻る）
+    K.CANON = [(43, 47, 50), (45, 49, 52), (42, 45, 49), (47, 50, 54), (43, 47, 50), (45, 49, 52), (50, 54, 57), (50, 54, 57, 60)]
 def chord_at(t): return int(math.floor((t - INTRO + 1e-6) / CHL)) % 8 if t >= INTRO - 1e-6 else 0
 def tones(ci): tt = K.canon_tones(ci, 52, 110); return [tt[i * len(tt[:10]) // NB] if NB > 10 else tt[i] for i in range(NB)] if NB > 10 else tt[:NB]          # 低い方から10音（およそ E3〜F#6）
 def col(i):                                                            # やわらかい色：桃 → 橙 → 黄
@@ -104,14 +107,14 @@ def make_frame(fi):
             T.fit_text(d, (W / 2, 168), "1個だけ、18秒でそろわない", 66, 980, AC)
             T.fit_text(d, (W / 2, 252), "ボールがいる。どれ？", 66, 980, INK)
         else:
-            T.fit_text(d, (W / 2, 168), ("王道進行で鳴らしたら" if Q == "oudou" else f"ボールを{NB}個にしたら"), 66, 980, AC)
+            T.fit_text(d, (W / 2, 168), ("王道進行を、1に帰したら" if Q == "oudou2" else "王道進行で鳴らしたら" if Q == "oudou" else f"ボールを{NB}個にしたら"), 66, 980, AC)
             T.fit_text(d, (W / 2, 252), "全部そろうのは何秒後？", 66, 980, INK)
         d.text((W / 2, 344), f"{max(0.0, min(tc, CYC)):4.1f} 秒", font=T.fnt(48), fill=(232, 224, 210, 255), anchor="mm")
         if NB <= 10:
             for i in range(NB):
                 x = XL + (i + .5) * DX; hit = Q == "odd" and i == ODD and tc >= CYC - .15
                 d.text((x, PADY + 80), str(i + 1), font=f_note, fill=((255, 226, 150, 255) if hit else (236, 226, 210, 255)), anchor="mm")
-        names = ["G", "A", "F#m", "Bm"] * 2 if Q == "oudou" else ["D", "A", "Bm", "F#m", "G", "D", "G", "A"]
+        names = ["G", "A", "F#m", "Bm", "G", "A", "D", "D7"] if Q == "oudou2" else ["G", "A", "F#m", "Bm"] * 2 if Q == "oudou" else ["D", "A", "Bm", "F#m", "G", "D", "G", "A"]
         if t >= INTRO: d.text((W / 2, PADY + 156), f"いまの和音  {names[ci]}", font=T.fnt(38, False), fill=(214, 200, 180, 255), anchor="mm")
         cap = None; a0 = 0
         if Q == "odd":
@@ -119,12 +122,12 @@ def make_frame(fi):
             else: cap, sub = "答え：7番。18秒で18.5回はねる", "ほかは整数回なので、そろう"; a0 = INTRO + CYC - .15
         else:
             if 8.7 <= tc < 10.4: cap, sub, a0 = "9秒で、1つおきにそろう", None, INTRO + 8.7
-            elif tc >= CYC - .15: cap, sub, a0 = "答え：同じ18秒", ("和音を変えても、はねる回数は同じ" if Q == "oudou" else f"左から12回…{11 + NB}回。どれも18秒でちょうど整数回"), INTRO + CYC - .15
+            elif tc >= CYC - .15: cap, sub, a0 = "答え：同じ18秒", ("和音を変えても、はねる回数は同じ" if Q in ("oudou", "oudou2") else f"左から12回…{11 + NB}回。どれも18秒でちょうど整数回"), INTRO + CYC - .15
             else: sub = None
         if cap:
             a = int(255 * min(1, max(0, (t - a0) / .25))); T.fit_text(d, (W / 2, 1640), cap, 54, 980, (255, 226, 150, a))
             if sub: T.fit_text(d, (W / 2, 1720), sub, 36, 980, (220, 208, 190, a), bold=False)
-        T.fit_text(d, (W / 2, 1800), ("左から 12回、13回 … 21回 はねる…はず" if Q == "odd" else "カノン進行の40個は 18秒でそろった" if Q == "oudou" else "40個のときも 12回…51回で 18秒" if Q == "hundred" else "10個のときは 12回…21回で 18秒"), 32, 980, (190, 178, 160, 255), bold=False)
+        T.fit_text(d, (W / 2, 1800), ("左から 12回、13回 … 21回 はねる…はず" if Q == "odd" else "コメントでもらった進行  IV V iii vi IV V I I7" if Q == "oudou2" else "カノン進行の40個は 18秒でそろった" if Q == "oudou" else "40個のときも 12回…51回で 18秒" if Q == "hundred" else "10個のときは 12回…21回で 18秒"), 32, 980, (190, 178, 160, 255), bold=False)
     out = T.to_frame(buf, draw, grain=fi); g = min(T.sstep(0, .3, t), 1 - T.sstep(DUR - .5, DUR, t))
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
