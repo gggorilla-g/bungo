@@ -109,6 +109,14 @@ def make_frame(fi):
         else:
             T.fit_text(d, (W / 2, 168), ("王道進行を、1に帰したら" if Q == "oudou2" else "王道進行で鳴らしたら" if Q == "oudou" else f"ボールを{NB}個にしたら"), 66, 980, AC)
             T.fit_text(d, (W / 2, 252), "全部そろうのは何秒後？", 66, 980, INK)
+        if Q == "oudou2":                                              # 12/11 持ち主「コメントも出したら」：もらったコメントを、名前なしでそのまま出す
+            d.rounded_rectangle((110, 392, 970, 604), 22, fill=(248, 242, 230, 236), outline=(200, 170, 120, 255), width=3)
+            d.text((140, 404), "視聴者のコメント", font=T.fnt(26, False), fill=(140, 110, 70, 255))
+            fc = T.fnt(36); ink = (50, 40, 32, 255)
+            d.text((140, 440), "4536繰り返すのもいいけど", font=fc, fill=ink)
+            l2 = "4→5→3→6→4→5→1→1"; d.text((140, 490), l2, font=fc, fill=ink)
+            d.text((140 + d.textlength(l2, font=fc) + 2, 508), "7", font=T.fnt(24), fill=ink)       # 「1₇」の小さい7（下付きの字がフォントに無いので、小さく下げて書く）
+            d.text((140, 540), "みたいに繋げたらもっと綺麗だと思う", font=fc, fill=ink)
         d.text((W / 2, 344), f"{max(0.0, min(tc, CYC)):4.1f} 秒", font=T.fnt(48), fill=(232, 224, 210, 255), anchor="mm")
         if NB <= 10:
             for i in range(NB):
