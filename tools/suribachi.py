@@ -28,12 +28,14 @@ T_OUT0 = T_REV + PER * 2.5                                   # 取りだし始�
 T_OUT = [T_OUT0 + i * .5 * min(1, 8 / N) for i in range(N)]                  # 玉 i を取りだす時刻（あとから入れたものから）
 DUR = T_OUT[-1] + 1.4; NF = int(DUR * FPS)
 TH = [i * math.pi / N for i in range(N)]
+KPH = int(os.environ.get("SHAPE", "1"))                     # 12/12「円タイミングじゃないやつもできそう」：玉 b の出だしのずれを KPH×θ にする。1＝転がる円、3・5・7＝その枚数の花びら（バラ曲線）。偶数は花が欠けるので使わない
+PH = [KPH * th for th in TH]
 ORDER = [0, 4, 2, 6, 1, 5, 3, 7] if N == 8 else [int(format(i, f"0{int(math.log2(N))}b")[::-1], 2) for i in range(N)]   # 入れる順（向きがばらけるように。ビットを逆に並べた順）
 SLOT = {b: k for k, b in enumerate(ORDER)}                   # 玉 b は k 番めに入る
 def t_in(b): return T_ADD[SLOT[b]]
 def t_out(b): return T_OUT[N - 1 - SLOT[b]]                  # あとから入れた玉から取りだす
 def pos(b, t):
-    u = A * math.cos(OM * t - TH[b]); return proj(u * math.cos(TH[b]), u * math.sin(TH[b]))
+    u = A * math.cos(OM * t - PH[b]); return proj(u * math.cos(TH[b]), u * math.sin(TH[b]))
 def present(b, t):
     """0〜1：入ってくる・出ていくときのやわらかい出入り"""
     return T.sstep(t_in(b), t_in(b) + .35, t) * (1 - T.sstep(t_out(b), t_out(b) + .35, t))
@@ -59,9 +61,9 @@ def turns():
     転がる円はいつも鉢のまん中を通るので、玉が1つずつ順番に鳴る点をふんでいく形になる"""
     ev = []
     for b in range(N):
-        k = math.ceil((OM * (t_in(b) + .3) - TH[b] - math.pi / 2) / math.pi)
+        k = math.ceil((OM * (t_in(b) + .3) - PH[b] - math.pi / 2) / math.pi)
         while True:
-            t = (k * math.pi + TH[b] + math.pi / 2) / OM
+            t = (k * math.pi + PH[b] + math.pi / 2) / OM
             if t > t_out(b): break
             ev.append((t, b)); k += 1
     return sorted(ev)
@@ -130,8 +132,11 @@ def make_frame(fi):
     rv = T.sstep(T_REV, T_REV + .6, t) * (1 - T.sstep(T_OUT0 - .3, T_OUT0 + .3, t))
     if rv > 0:
         m = np.zeros((H, W), np.uint8); c0x, c0y = A / 2 * math.cos(OM * t), A / 2 * math.sin(OM * t)
-        pts = np.array([proj(c0x + A / 2 * math.cos(q), c0y + A / 2 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 120)]) * 8
-        cv2.polylines(m, [pts.round().astype(np.int32)], True, 255, 6, cv2.LINE_AA, 3)
+        if KPH == 1:
+            pts = np.array([proj(c0x + A / 2 * math.cos(q), c0y + A / 2 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 120)]) * 8; closed = True
+        else:                                                   # バラ曲線：溝の角度 q ごとに、玉がいる位置を結ぶ
+            pts = np.array([proj(A * math.cos(OM * t - KPH * q) * math.cos(q), A * math.cos(OM * t - KPH * q) * math.sin(q)) for q in np.linspace(0, math.pi, 360)]) * 8; closed = KPH % 2 == 1
+        cv2.polylines(m, [pts.round().astype(np.int32)], closed, 255, 6, cv2.LINE_AA, 3)
         f = cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), 1.0) * rv; buf[:] = buf * (1 - .85 * f[..., None]) + np.array([1, .93, .78], np.float32) * (.85 * f[..., None])
     land = {}; last = (-9, 0)
     for (te, b) in EV:
@@ -162,8 +167,11 @@ def make_frame(fi):
         T.fit_text(d, (W / 2, 248), ("1個ずつ足すと、何に見える？" if N <= 8 else "1、2、4…と倍に足すと、何に見える？"), 66, 960, INK)
         d.text((W / 2, 340), f"玉 {nb} 個", font=T.fnt(46), fill=(232, 224, 210, 255), anchor="mm")
         cap, sub, a0 = None, None, 0
-        if T_FULL <= t < T_REV: cap, a0 = "円が、転がっている…？", T_FULL
-        elif T_REV <= t < T_OUT0: cap, sub, a0 = "答え：玉は全部、転がる円の上にいる", f"半分の大きさの円が、{BOWL}の中を転がる（トゥースィーの対円）", T_REV
+        petals = {3: 3, 5: 5, 7: 7}.get(KPH)                     # 奇数だけ。偶数は溝が半周ぶんしか無いので、花の半分しかできない（12/12 試して確認）
+        if KPH == 1 and T_FULL <= t < T_REV: cap, a0 = "円が、転がっている…？", T_FULL
+        elif KPH == 1 and T_REV <= t < T_OUT0: cap, sub, a0 = "答え：玉は全部、転がる円の上にいる", f"半分の大きさの円が、{BOWL}の中を転がる（トゥースィーの対円）", T_REV
+        elif petals and T_FULL <= t < T_REV: cap, a0 = "花が、回っている…？", T_FULL
+        elif petals and T_REV <= t < T_OUT0: cap, sub, a0 = f"答え：花びら{petals}枚のバラ曲線", f"出だしのずれを、溝の角度の{KPH}倍にしただけ", T_REV
         if cap:
             al = int(255 * min(1, (t - a0) / .3)); T.fit_text(d, (W / 2, 1560), cap, 52, 960, (255, 226, 150, al))
             if sub: T.fit_text(d, (W / 2, 1640), sub, 32, 960, (220, 208, 190, al), bold=False)
@@ -177,16 +185,16 @@ def audio(path):
         mx = P.Mix(DUR + 2)
         for (t, b) in EV:
             fade = present(b, t)
-            if fade > .05: mx.add(t, tone(b, t), SK["inst"], vel=.62 * fade * min(1, math.sqrt(8 / N)), pan=.5 + .38 * math.cos(OM * t - TH[b]) * math.cos(TH[b]), human=False)
+            if fade > .05: mx.add(t, tone(b, t), SK["inst"], vel=.62 * fade * min(1, math.sqrt(8 / N)), pan=.5 + .38 * math.cos(OM * t - PH[b]) * math.cos(TH[b]), human=False)
         return mx.write(path, reverb=.10, dur=DUR)
     a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
     for (t, b) in EV:
         fade = present(b, t)
-        if fade > .05: a.note(t, tone(b, t), vel=.62 * fade * min(1, math.sqrt(8 / N)), pan=.5 + .38 * math.cos(OM * t - TH[b]) * math.cos(TH[b]), mat=("wood", "bamboo", "hollow")[b % 3])
+        if fade > .05: a.note(t, tone(b, t), vel=.62 * fade * min(1, math.sqrt(8 / N)), pan=.5 + .38 * math.cos(OM * t - PH[b]) * math.cos(TH[b]), mat=("wood", "bamboo", "hollow")[b % 3])
     return a.write(path, room=(.06, .7))
 
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_suribachi", exist_ok=True); SFX = ("" if STYLE == "clay" else "_" + STYLE) + ("" if N == 8 else f"_n{N}")
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_suribachi", exist_ok=True); SFX = ("" if STYLE == "clay" else "_" + STYLE) + ("" if N == 8 else f"_n{N}") + ("" if KPH == 1 else f"_k{KPH}")
     print("長さ", round(DUR, 1), "折り返し", len(EV))
     if cmd == "stills": print(T.stills(NF, make_frame, f"build_suribachi/s{SFX}", at=(.03, T_ADD[2] / DUR, T_ADD[5] / DUR, (T_FULL + 1) / DUR, (T_REV + 1.5) / DUR, (T_OUT0 + 2) / DUR))); sys.exit()
     out = f"output/suribachi1{SFX}_ja.mp4"; audio(f"build_suribachi/a{SFX}.wav"); T.encode(NF, make_frame, f"build_suribachi/a{SFX}.wav", out); print(out)
