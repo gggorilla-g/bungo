@@ -14,21 +14,21 @@ import trendkit as T
 import kalimba as K
 
 W, H, FPS = T.W, T.H, T.FPS
-N, PER = 8, 2.4; OM = 2 * math.pi / PER                      # 玉の数、1往復の秒
-CX, CY, RIM, A = 540.0, 1100.0, 488.0, 392.0; RB = 28; SQ = .78   # 12/7 試作1回めより鉢を大きく、見下ろしを深く
+N, PER = int(os.environ.get("MANY", "8")), 2.4; OM = 2 * math.pi / PER   # 玉の数、1往復の秒（12/12「球増やして小さくしよう」→ MANY=32 など）
+CX, CY, RIM, A = 540.0, 1100.0, 488.0, 392.0; RB = 28 if N <= 8 else max(9, round(28 * math.sqrt(8 / N))); SQ = .78   # 12/7 試作1回めより鉢を大きく、見下ろしを深く
 DEP = 150.0                                                  # 12/7「窪み感でるといい」：ふちは底より DEP px 上に見える（放物面の深さを斜めから見る）
 def proj(px, py):
     """鉢の中の平面の位置（中心から px, py）→ 画面の位置。ふちに近いほど高い所にあるので、上にずれて見える"""
     return CX + px, CY + py * SQ - DEP * (px * px + py * py) / (RIM * RIM)
 T_Q = 2.0                                                    # 問いだけの時間
-T_ADD = [T_Q + i * PER for i in range(N)]                    # 玉 i を入れる時刻（1往復ごと）
+T_ADD = [T_Q + i * PER for i in range(N)] if N <= 8 else [T_Q + (0 if i == 0 else int(math.log2(i)) + 1) * PER for i in range(N)]   # 玉 i を入れる時刻（8個までは1往復ごと。それより多いときは 1, 1, 2, 4, 8…と倍に足す）
 T_FULL = T_ADD[-1] + PER                                     # 8個そろった
 T_REV = T_FULL + PER * 1.5                                   # 答え（転がる円）を出す
 T_OUT0 = T_REV + PER * 2.5                                   # 取りだし始め
-T_OUT = [T_OUT0 + i * .5 for i in range(N)]                  # 玉 i を取りだす時刻（あとから入れたものから）
+T_OUT = [T_OUT0 + i * .5 * min(1, 8 / N) for i in range(N)]                  # 玉 i を取りだす時刻（あとから入れたものから）
 DUR = T_OUT[-1] + 1.4; NF = int(DUR * FPS)
 TH = [i * math.pi / N for i in range(N)]
-ORDER = [0, 4, 2, 6, 1, 5, 3, 7]                             # 入れる順（向きがばらけるように）
+ORDER = [0, 4, 2, 6, 1, 5, 3, 7] if N == 8 else [int(format(i, f"0{int(math.log2(N))}b")[::-1], 2) for i in range(N)]   # 入れる順（向きがばらけるように。ビットを逆に並べた順）
 SLOT = {b: k for k, b in enumerate(ORDER)}                   # 玉 b は k 番めに入る
 def t_in(b): return T_ADD[SLOT[b]]
 def t_out(b): return T_OUT[N - 1 - SLOT[b]]                  # あとから入れた玉から取りだす
@@ -39,7 +39,7 @@ def present(b, t):
     return T.sstep(t_in(b), t_in(b) + .35, t) * (1 - T.sstep(t_out(b), t_out(b) + .35, t))
 def chord_at(t): return int(max(0, t - T_Q) // PER) % 8
 def tone(b, t):
-    tt = K.canon_tones(chord_at(t), 55, 96); return tt[[0, 3, 1, 4, 2, 5, 6, 7][b] % len(tt)]
+    tt = K.canon_tones(chord_at(t), 55, 96); return tt[[0, 3, 1, 4, 2, 5, 6, 7][b % 8] % len(tt)] if N <= 8 else tt[(b * len(tt)) // N]
 # 12/7「他の綺麗な音と質感のやつも見たい」：STYLE で鉢・玉・音をまとめて変える
 #   clay ：素焼きのすり鉢＋木の音（最初の版）
 #   glass：青みのガラスの鉢、ろくろ目の細い同心円＋ガラスの玉、音はグラスハープ
@@ -111,7 +111,7 @@ def make_bg():
     b += rng.normal(0, .012, b.shape).astype(np.float32)
     return np.clip(b, 0, 1).astype(np.float32)
 BG = make_bg()
-SPR = [T.sprite(COL[b], RB) for b in range(N)]; GL = T.glow(30)
+SPR = [T.sprite(COL[b % len(COL)], RB) for b in range(N)]; GL = T.glow(30 if N <= 8 else 18)
 SHD = np.zeros((RB * 4, RB * 4), np.float32); cv2.ellipse(SHD, (RB * 2, RB * 2), (RB, int(RB * .55)), 0, 0, 360, 1.0, -1); SHD = cv2.GaussianBlur(SHD, (0, 0), 5)
 f_big = T.fnt(66)
 
@@ -141,10 +141,10 @@ def make_frame(fi):
     cv2.ellipse(buf, (int(mx), int(my)), (22, int(22 * SQ)), 0, 0, 360, (.86, .66, .44), -1, cv2.LINE_AA)
     cv2.ellipse(buf, (int(mx), int(my)), (22, int(22 * SQ)), 0, 0, 360, (.40, .26, .16), 2, cv2.LINE_AA)
     if e0 < .6:
-        c = np.array(COL[last[1]], np.float32) / 255; rr_ = 22 + 120 * e0; aa_ = (1 - e0 / .6) ** 2 * .55
+        c = np.array(COL[last[1] % len(COL)], np.float32) / 255; rr_ = 22 + 120 * e0; aa_ = (1 - e0 / .6) ** 2 * .55
         ring = np.zeros((H, W), np.float32); cv2.ellipse(ring, (int(mx), int(my)), (int(rr_), int(rr_ * SQ)), 0, 0, 360, 1.0, 3, cv2.LINE_AA)
         ring = cv2.GaussianBlur(ring, (0, 0), 2) * aa_; buf[:] = buf * (1 - ring[..., None]) + c * ring[..., None]
-        T.add_glow(buf, GL, mx, my, COL[last[1]], .9 * math.exp(-e0 / .12))
+        T.add_glow(buf, GL, mx, my, COL[last[1] % len(COL)], .9 * math.exp(-e0 / .12))
     for b in sorted(range(N), key=lambda b: pos(b, t)[1]):     # 奥から描く
         a = present(b, t)
         if a <= 0: continue
@@ -152,14 +152,14 @@ def make_frame(fi):
         sh = SHD * a * .55; x0, y0 = int(x - RB * 2), int(y - RB * 2 + 10)
         if 0 <= x0 and x0 + sh.shape[1] < W: buf[y0:y0 + sh.shape[0], x0:x0 + sh.shape[1]] *= (1 - sh)[..., None]
         e = t - land.get(b, -9)
-        if e < .5: T.add_glow(buf, GL, x, y, COL[b], .5 * math.exp(-e / .14) * a)
+        if e < .5: T.add_glow(buf, GL, x, y, COL[b % len(COL)], .5 * math.exp(-e / .14) * a)
         T.blit(buf, SPR[b], x, y - lift, al=a)
     nb = sum(1 for b in range(N) if present(b, t) > .5)
 
     def draw(d):
         INK = (246, 238, 226, 255); AC = (255, 214, 128, 255)
         T.fit_text(d, (W / 2, 168), "どの玉も、まっすぐ往復するだけ", 60, 960, AC)
-        T.fit_text(d, (W / 2, 248), "1個ずつ足すと、何に見える？", 66, 960, INK)
+        T.fit_text(d, (W / 2, 248), ("1個ずつ足すと、何に見える？" if N <= 8 else "1、2、4…と倍に足すと、何に見える？"), 66, 960, INK)
         d.text((W / 2, 340), f"玉 {nb} 個", font=T.fnt(46), fill=(232, 224, 210, 255), anchor="mm")
         cap, sub, a0 = None, None, 0
         if T_FULL <= t < T_REV: cap, a0 = "円が、転がっている…？", T_FULL
@@ -177,16 +177,16 @@ def audio(path):
         mx = P.Mix(DUR + 2)
         for (t, b) in EV:
             fade = present(b, t)
-            if fade > .05: mx.add(t, tone(b, t), SK["inst"], vel=.62 * fade, pan=.5 + .38 * math.cos(OM * t - TH[b]) * math.cos(TH[b]), human=False)
+            if fade > .05: mx.add(t, tone(b, t), SK["inst"], vel=.62 * fade * min(1, math.sqrt(8 / N)), pan=.5 + .38 * math.cos(OM * t - TH[b]) * math.cos(TH[b]), human=False)
         return mx.write(path, reverb=.10, dur=DUR)
     a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
     for (t, b) in EV:
         fade = present(b, t)
-        if fade > .05: a.note(t, tone(b, t), vel=.62 * fade, pan=.5 + .38 * math.cos(OM * t - TH[b]) * math.cos(TH[b]), mat=("wood", "bamboo", "hollow")[b % 3])
+        if fade > .05: a.note(t, tone(b, t), vel=.62 * fade * min(1, math.sqrt(8 / N)), pan=.5 + .38 * math.cos(OM * t - TH[b]) * math.cos(TH[b]), mat=("wood", "bamboo", "hollow")[b % 3])
     return a.write(path, room=(.06, .7))
 
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_suribachi", exist_ok=True); SFX = "" if STYLE == "clay" else "_" + STYLE
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_suribachi", exist_ok=True); SFX = ("" if STYLE == "clay" else "_" + STYLE) + ("" if N == 8 else f"_n{N}")
     print("長さ", round(DUR, 1), "折り返し", len(EV))
     if cmd == "stills": print(T.stills(NF, make_frame, f"build_suribachi/s{SFX}", at=(.03, T_ADD[2] / DUR, T_ADD[5] / DUR, (T_FULL + 1) / DUR, (T_REV + 1.5) / DUR, (T_OUT0 + 2) / DUR))); sys.exit()
     out = f"output/suribachi1{SFX}_ja.mp4"; audio(f"build_suribachi/a{SFX}.wav"); T.encode(NF, make_frame, f"build_suribachi/a{SFX}.wav", out); print(out)
