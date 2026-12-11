@@ -14,14 +14,15 @@ import trendkit as T
 import kalimba as K
 
 W, H, FPS = T.W, T.H, T.FPS
-N, PER = int(os.environ.get("MANY", "8")), 2.4; OM = 2 * math.pi / PER   # 玉の数、1往復の秒（12/12「球増やして小さくしよう」→ MANY=32 など）
+REAL = os.environ.get("REAL") == "1"                          # 12/12「質感リアルにして軌跡は尾を引く感じで発光。ルートの線は要らなくて中央の発光点が安っぽい。スピードも落としていい」「弾は一つずつ追加」「音割れ」
+N, PER = int(os.environ.get("MANY", "8")), (3.6 if os.environ.get("REAL") == "1" else 2.4); OM = 2 * math.pi / PER   # 玉の数、1往復の秒（12/12「球増やして小さくしよう」→ MANY=32 など）
 CX, CY, RIM, A = 540.0, 1100.0, 488.0, 392.0; RB = 28 if N <= 8 else max(9, round(28 * math.sqrt(8 / N))); SQ = .78   # 12/7 試作1回めより鉢を大きく、見下ろしを深く
 DEP = 150.0                                                  # 12/7「窪み感でるといい」：ふちは底より DEP px 上に見える（放物面の深さを斜めから見る）
 def proj(px, py):
     """鉢の中の平面の位置（中心から px, py）→ 画面の位置。ふちに近いほど高い所にあるので、上にずれて見える"""
     return CX + px, CY + py * SQ - DEP * (px * px + py * py) / (RIM * RIM)
 T_Q = 2.0                                                    # 問いだけの時間
-T_ADD = [T_Q + i * PER for i in range(N)] if N <= 8 else [T_Q + (0 if i == 0 else int(math.log2(i)) + 1) * PER for i in range(N)]   # 玉 i を入れる時刻（8個までは1往復ごと。それより多いときは 1, 1, 2, 4, 8…と倍に足す）
+T_ADD = [T_Q + i * PER for i in range(N)] if N <= 8 else [T_Q + i * .9 for i in range(N)] if REAL else [T_Q + (0 if i == 0 else int(math.log2(i)) + 1) * PER for i in range(N)]   # 玉 i を入れる時刻（8個までは1往復ごと。それより多いときは 1, 1, 2, 4, 8…と倍に足す）
 T_FULL = T_ADD[-1] + PER                                     # 8個そろった
 T_REV = T_FULL + PER * 1.5                                   # 答え（転がる円）を出す
 T_OUT0 = T_REV + PER * 2.5                                   # 取りだし始め
@@ -65,7 +66,8 @@ def turns():
         while True:
             t = (k * math.pi + PH[b] + math.pi / 2) / OM
             if t > t_out(b): break
-            ev.append((t, b)); k += 1
+            if not REAL or k % 2 == 0: ev.append((t, b))   # リアル版は1往復に1回だけ鳴らす（音が重なりすぎて割れて聞こえたため）
+            k += 1
     return sorted(ev)
 EV = turns(); TE = np.array([e[0] for e in EV])
 
@@ -113,7 +115,21 @@ def make_bg():
     b += rng.normal(0, .012, b.shape).astype(np.float32)
     return np.clip(b, 0, 1).astype(np.float32)
 BG = make_bg()
-SPR = [T.sprite(COL[b % len(COL)], RB) for b in range(N)]; GL = T.glow(30 if N <= 8 else 18)
+def marble(col, r, ss=4):
+    """本物らしいガラス玉（RGBA）：ふちほど濃い（フレネル）、中は透けて、光の反対側の内側が明るい。左上に小さく鋭い映りこみと、窓のような四角い映りこみ"""
+    R = r * ss; s_ = int(2 * R + 6 * ss); yy, xx = np.mgrid[0:s_, 0:s_].astype(np.float32); c0 = (s_ - 1) / 2
+    X = (xx - c0) / R; Y = (yy - c0) / R; d2 = X * X + Y * Y; d = np.sqrt(d2); nz = np.sqrt(np.clip(1 - d2, 0, 1)); edge = np.clip((1 - d) * R + .5, 0, 1)
+    c = np.asarray(col, np.float32) / 255
+    fres = (1 - nz) ** 2.2                                         # ふちほど映りこみが強い
+    inner = np.exp(-(((X - .30) ** 2) + ((Y - .38) ** 2)) / .16)  # 中を通った光が、右下の内側に集まる
+    rgb = c[None, None, :] * (.50 + .55 * inner[..., None]) + (.45 * fres)[..., None] * np.array([.80, .86, .92], np.float32)
+    spot = np.exp(-(((X + .36) ** 2) + ((Y + .40) ** 2)) / .0035)   # 小さく鋭い光
+    win = ((np.abs(X + .22) < .16) & (np.abs(Y + .46) < .07)).astype(np.float32) * np.clip(nz * 2, 0, 1) * .35   # 窓の映りこみ
+    rgb = rgb + (spot * 1.1 + win)[..., None]
+    a = np.clip(.62 + .38 * fres + .25 * inner + spot, 0, 1) * edge   # 中は少し透ける
+    img = np.dstack([np.clip(rgb, 0, 1), a]).astype(np.float32)
+    return cv2.resize(img, (s_ // ss, s_ // ss), interpolation=cv2.INTER_AREA)
+SPR = [(marble if REAL else T.sprite)(COL[b % len(COL)], RB) for b in range(N)]; GL = T.glow(30 if N <= 8 else 18)
 SHD = np.zeros((RB * 4, RB * 4), np.float32); cv2.ellipse(SHD, (RB * 2, RB * 2), (RB, int(RB * .55)), 0, 0, 360, 1.0, -1); SHD = cv2.GaussianBlur(SHD, (0, 0), 5)
 f_big = T.fnt(66)
 
@@ -125,9 +141,25 @@ def groove(buf, b, a):
     cv2.polylines(m, [pts.round().astype(np.int32)], False, 255, 5, cv2.LINE_AA, 3)
     f = cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), 1.2) * a; buf *= (1 - .32 * f)[..., None]
 
+def trails(buf, t, n=40, dt=.016):
+    """通ったあとが、光の尾になって残る（半分の大きさで描いてぼかし、足し算でのせる）"""
+    lay = np.zeros((H // 2, W // 2, 3), np.float32)
+    for b in range(N):
+        c = np.asarray(COL[b % len(COL)], np.float32) / 255; prev = None
+        for k in range(n, -1, -1):                                 # 古い点から新しい点へ、線でつなぐ（点々に見えないように）
+            tk = t - k * dt; a = present(b, tk) * present(b, t)
+            x, y = pos(b, tk); p_ = (int(x * 4), int(y * 4))           # 半分の画面の、さらに8分の1画素まで（shift=3）
+            if prev is not None and a > 0:
+                g = (1 - k / n) ** 1.6 * a; cv2.line(lay, prev, p_, tuple(float(v) for v in c * g), max(1, int(RB * .45)), cv2.LINE_AA, 3)
+            prev = p_
+    lay = cv2.GaussianBlur(lay, (0, 0), 1.6) * .55 + cv2.GaussianBlur(lay, (0, 0), 6) * .45
+    buf += cv2.resize(lay, (W, H), interpolation=cv2.INTER_LINEAR) * .9
+
 def make_frame(fi):
     t = fi / FPS; buf = BG.copy()
-    for b in range(N): groove(buf, b, present(b, t))
+    if not REAL:
+        for b in range(N): groove(buf, b, present(b, t))
+    else: trails(buf, t)
     # 答え：隠れていた転がる円（半径 A/2）。中心は (A/2)(cosωt, sinωt)
     rv = T.sstep(T_REV, T_REV + .6, t) * (1 - T.sstep(T_OUT0 - .3, T_OUT0 + .3, t))
     if rv > 0:
@@ -143,8 +175,9 @@ def make_frame(fi):
         if te <= t: land[b] = te; last = (te, b)
     # 底のまん中の「鳴る点」：小さな木の丸。玉が通るとその玉の色で光り、輪が広がる
     mx, my = proj(0, 0); e0 = t - last[0]
-    cv2.ellipse(buf, (int(mx), int(my)), (22, int(22 * SQ)), 0, 0, 360, (.86, .66, .44), -1, cv2.LINE_AA)
-    cv2.ellipse(buf, (int(mx), int(my)), (22, int(22 * SQ)), 0, 0, 360, (.40, .26, .16), 2, cv2.LINE_AA)
+    if REAL: e0 = 9                                             # リアル版は、まん中の鳴る点を描かない
+    if not REAL: cv2.ellipse(buf, (int(mx), int(my)), (22, int(22 * SQ)), 0, 0, 360, (.86, .66, .44), -1, cv2.LINE_AA)
+    if not REAL: cv2.ellipse(buf, (int(mx), int(my)), (22, int(22 * SQ)), 0, 0, 360, (.40, .26, .16), 2, cv2.LINE_AA)
     if e0 < .6:
         c = np.array(COL[last[1] % len(COL)], np.float32) / 255; rr_ = 22 + 120 * e0; aa_ = (1 - e0 / .6) ** 2 * .55
         ring = np.zeros((H, W), np.float32); cv2.ellipse(ring, (int(mx), int(my)), (int(rr_), int(rr_ * SQ)), 0, 0, 360, 1.0, 3, cv2.LINE_AA)
@@ -156,15 +189,16 @@ def make_frame(fi):
         x, y = pos(b, t); lift = (1 - a) * 220                  # 入るときは上から落ちてくる・出るときは上へ
         sh = SHD * a * .55; x0, y0 = int(x - RB * 2), int(y - RB * 2 + 10)
         if 0 <= x0 and x0 + sh.shape[1] < W: buf[y0:y0 + sh.shape[0], x0:x0 + sh.shape[1]] *= (1 - sh)[..., None]
+        if REAL and a > .3: T.add_glow(buf, GL, x + RB * .9, y + RB * .8, COL[b % len(COL)], .22 * a)   # ガラスが集めた光が、鉢に落ちる
         e = t - land.get(b, -9)
-        if e < .5: T.add_glow(buf, GL, x, y, COL[b % len(COL)], .5 * math.exp(-e / .14) * a)
+        if e < .5 and not REAL: T.add_glow(buf, GL, x, y, COL[b % len(COL)], .5 * math.exp(-e / .14) * a)
         T.blit(buf, SPR[b], x, y - lift, al=a)
     nb = sum(1 for b in range(N) if present(b, t) > .5)
 
     def draw(d):
         INK = (246, 238, 226, 255); AC = (255, 214, 128, 255)
         T.fit_text(d, (W / 2, 168), "どの玉も、まっすぐ往復するだけ", 60, 960, AC)
-        T.fit_text(d, (W / 2, 248), ("1個ずつ足すと、何に見える？" if N <= 8 else "1、2、4…と倍に足すと、何に見える？"), 66, 960, INK)
+        T.fit_text(d, (W / 2, 248), ("1個ずつ足すと、何に見える？" if (N <= 8 or REAL) else "1、2、4…と倍に足すと、何に見える？"), 66, 960, INK)
         d.text((W / 2, 340), f"玉 {nb} 個", font=T.fnt(46), fill=(232, 224, 210, 255), anchor="mm")
         cap, sub, a0 = None, None, 0
         petals = {3: 3, 5: 5, 7: 7}.get(KPH)                     # 奇数だけ。偶数は溝が半周ぶんしか無いので、花の半分しかできない（12/12 試して確認）
@@ -186,7 +220,7 @@ def audio(path):
         for (t, b) in EV:
             fade = present(b, t)
             if fade > .05: mx.add(t, tone(b, t), SK["inst"], vel=.62 * fade * min(1, math.sqrt(8 / N)), pan=.5 + .38 * math.cos(OM * t - PH[b]) * math.cos(TH[b]), human=False)
-        return mx.write(path, reverb=.10, dur=DUR)
+        return mx.write(path, reverb=.10, dur=DUR, texture=not REAL)
     a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
     for (t, b) in EV:
         fade = present(b, t)
