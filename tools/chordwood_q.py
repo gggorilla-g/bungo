@@ -163,15 +163,14 @@ def make_frame(fi):
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
 def audio(path):
-    if Q == "glass":                                                   # 12/12「カリンバでいいよ。音はもっとドライでいい」：カリンバの1音を 0.45秒で消し、響きはかけない
+    if Q == "glass":                                                   # 12/12「カリンバでいいよ。音はもっとドライでいい」→「これ作ったカリンバの音じゃなくね」：tools/kalimba.py の note() をそのまま使う（短く切る・tanh で潰すのはやめた）。部屋の響き room() はかけない
         import wave
         x = np.zeros((int(K.SR * (DUR + 1)), 2), np.float32)
         for (t, i) in EV:
-            y = K.note(tones(chord_at(t))[i], .8).copy(); n = min(len(y), int(K.SR * .6)); y = y[:n]
-            tt = np.arange(n) / K.SR; y *= np.exp(-tt / .16) * np.clip((.6 - tt) / .15, 0, 1)   # 速く消す（最後は 0.15秒でゼロへ）
+            y = K.note(tones(chord_at(t))[i], .8); n = len(y)
             v = (.55 + .2 * (1 - i / NB)); pan = .15 + .7 * i / (NB - 1); j = int(t * K.SR); k = min(len(x), j + n)
             x[j:k, 0] += y[:k - j] * v * math.sqrt(1 - pan); x[j:k, 1] += y[:k - j] * v * math.sqrt(pan)
-        x = x[:int(K.SR * DUR)]; x *= .5 / max(1e-6, np.abs(x).max()); x = np.tanh(x * 2.6) * .93   # 音が短く間があくので小さく聞こえる → 頭だけやわらかく抑えて全体を上げる
+        x = x[:int(K.SR * DUR)]; x *= .68 / max(1e-6, np.abs(x).max())   # ほかのショートと同じくらい（約 -14 LUFS）
         with wave.open(path, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(K.SR); w.writeframes((x * 32767).astype(np.int16).tobytes())
         return path
     a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
