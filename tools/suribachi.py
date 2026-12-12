@@ -22,7 +22,7 @@ def proj(px, py):
     """鉢の中の平面の位置（中心から px, py）→ 画面の位置。ふちに近いほど高い所にあるので、上にずれて見える"""
     return CX + px, CY + py * SQ - DEP * (px * px + py * py) / (RIM * RIM)
 T_Q = 2.0                                                    # 問いだけの時間
-T_ADD = [T_Q + i * PER for i in range(N)] if N <= 8 else [T_Q + i * .9 for i in range(N)] if REAL else [T_Q + (0 if i == 0 else int(math.log2(i)) + 1) * PER for i in range(N)]   # 玉 i を入れる時刻（8個までは1往復ごと。それより多いときは 1, 1, 2, 4, 8…と倍に足す）
+T_ADD = [T_Q + i * PER for i in range(N)] if N <= 8 else [T_Q + i * min(.9, 28 / N) for i in range(N)] if REAL else [T_Q + (0 if i == 0 else int(math.log2(i)) + 1) * PER for i in range(N)]   # 玉 i を入れる時刻（8個までは1往復ごと。それより多いときは 1, 1, 2, 4, 8…と倍に足す）
 T_FULL = T_ADD[-1] + PER                                     # 8個そろった
 T_REV = T_FULL + PER * 1.5                                   # 答え（転がる円）を出す
 T_OUT0 = T_REV + PER * 2.5                                   # 取りだし始め
@@ -31,7 +31,10 @@ DUR = T_OUT[-1] + 1.4; NF = int(DUR * FPS)
 TH = [i * math.pi / N for i in range(N)]
 KPH = int(os.environ.get("SHAPE", "1"))                     # 12/12「円タイミングじゃないやつもできそう」：玉 b の出だしのずれを KPH×θ にする。1＝転がる円、3・5・7＝その枚数の花びら（バラ曲線）。偶数は花が欠けるので使わない
 PH = [KPH * th for th in TH]
-ORDER = [0, 4, 2, 6, 1, 5, 3, 7] if N == 8 else [int(format(i, f"0{int(math.log2(N))}b")[::-1], 2) for i in range(N)]   # 入れる順（向きがばらけるように。ビットを逆に並べた順）
+def _spread(n):
+    """向きがばらけるように入れる順：2の累乗まで広げてビットを逆に並べ、n 未満だけ残す（100個など2の累乗でなくても使える）"""
+    k = max(1, math.ceil(math.log2(n))); return [j for j in (int(format(i, f"0{k}b")[::-1], 2) for i in range(2 ** k)) if j < n]
+ORDER = [0, 4, 2, 6, 1, 5, 3, 7] if N == 8 else _spread(N)   # 入れる順（向きがばらけるように。ビットを逆に並べた順）
 SLOT = {b: k for k, b in enumerate(ORDER)}                   # 玉 b は k 番めに入る
 def t_in(b): return T_ADD[SLOT[b]]
 def t_out(b): return T_OUT[N - 1 - SLOT[b]]                  # あとから入れた玉から取りだす
@@ -56,6 +59,7 @@ SK = {"clay":  dict(base=(.74, .49, .32), glaze=(.44, .26, .15), comb=True,  rin
 BOWL = "すり鉢" if STYLE == "clay" else "鉢"
 COL = SK["col"] or [(238, 128, 150), (244, 150, 126), (246, 170, 104), (244, 192, 100), (240, 214, 112), (196, 212, 124), (150, 196, 170), (150, 170, 214)]
 
+SND = set(range(0, N, max(1, N // 32)))                     # 鳴らす玉（多いときは間引いて、1秒に約9音までにする。12/12「どのタイミングで鳴ってるか」）
 def turns():
     """鉢の底（まん中）を通る時刻：ωt − θ = π/2 + kπ。12/7「弾の動きに合わせて音鳴らせない？バウンドのときみたいに」→
     折り返しは速さ0でぶつからないので、音と動きが結びつかない。底のまん中に小さな木の「鳴る点」を置き、玉が通るたびに鳴らす。
@@ -66,7 +70,7 @@ def turns():
         while True:
             t = (k * math.pi + PH[b] + math.pi / 2) / OM
             if t > t_out(b): break
-            if not REAL or k % 2 == 0: ev.append((t, b))   # リアル版は1往復に1回だけ鳴らす（音が重なりすぎて割れて聞こえたため）。音はマリンバ（立ち上がりがはっきり、0.9秒で消える）
+            if (not REAL or k % 2 == 0) and b in SND: ev.append((t, b))   # リアル版は1往復に1回だけ鳴らす（音が重なりすぎて割れて聞こえたため）。音はマリンバ（立ち上がりがはっきり、0.9秒で消える）
             k += 1
     return sorted(ev)
 EV = turns(); TE = np.array([e[0] for e in EV])
@@ -152,11 +156,11 @@ def trails(buf, t, n=40, dt=.016):
             if prev is not None and a > 0:
                 g = (1 - k / n) ** 1.6 * a; cv2.line(lay, prev, p_, tuple(float(v) for v in c * g), 1, cv2.LINE_AA, 3)
             prev = p_
-    buf += (lay * .55 + cv2.GaussianBlur(lay, (0, 0), 2.5) * .35) * .8
+    buf += (lay * .55 + (cv2.GaussianBlur(lay, (0, 0), 2.5) * .35 if N <= 32 else 0)) * .8 * min(1, math.sqrt(24 / N))   # 玉が多いときは尾も弱く（重なって太く見えないように）
 
 def make_frame(fi):
     t = fi / FPS; buf = BG.copy()
-    for b in range(N): groove(buf, b, present(b, t) * (.6 if REAL else 1))   # 12/12「ルート線あったほうがいい」→ リアル版も溝を戻す（少し薄く）
+    for b in range(N): groove(buf, b, present(b, t) * (.6 * min(1, 24 / N) if REAL else 1))   # 玉が多いときは溝を薄く（まん中が黒くつぶれないように）   # 12/12「ルート線あったほうがいい」→ リアル版も溝を戻す（少し薄く）
     if REAL: trails(buf, t)
     # 答え：隠れていた転がる円（半径 A/2）。中心は (A/2)(cosωt, sinωt)
     rv = T.sstep(T_REV, T_REV + .6, t) * (1 - T.sstep(T_OUT0 - .3, T_OUT0 + .3, t))
