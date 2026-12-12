@@ -173,8 +173,11 @@ def audio(path):
             while m > 81: m -= 12
             same = int(np.sum(np.abs(TE - t) < .03))                  # そろう瞬間は、重なる数で割って大きくなりすぎないように
             y = P.sampled(m, inst, .5 + .15 * (1 - i / NB), hold=.08) / math.sqrt(same); tt = np.arange(len(y)) / P.SR; y = y * np.exp(-np.maximum(0, tt - .03) / .25); y = y[:int(P.SR * 1.0)]
+            y = y * (.5 - .5 * np.cos(np.pi * np.minimum(1, tt[:len(y)] / .009)))   # 12/12「もうちょいアタック感減らして、角を取れば」：立ち上がりを 9ms でやわらかく
             pan = .15 + .7 * i / (NB - 1); j = int(t * P.SR); k = min(len(st), j + len(y))
             st[j:k, 0] += y[:k - j] * math.sqrt(1 - pan); st[j:k, 1] += y[:k - j] * math.sqrt(pan)
+        from scipy.signal import butter, lfilter
+        bl, al = butter(2, 3800 / (P.SR / 2)); st = lfilter(bl, al, st, axis=0)   # 角を取る：3.8kHz から上をなだらかに落とす
         st = P.loud(st[:int(P.SR * DUR)], -17.0)
         import wave
         with wave.open(path, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(P.SR); w.writeframes((np.clip(st, -1, 1) * 32767).astype(np.int16).tobytes())
