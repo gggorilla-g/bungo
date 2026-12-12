@@ -259,6 +259,7 @@ def make_frame(fi):
         T.fit_text(d, (W / 2, 168), "どの玉も、まっすぐ往復するだけ", 60, 960, AC)
         T.fit_text(d, (W / 2, 248), ("1個ずつ足すと、何の形になる？" if MOTIF else "1個ずつ足すと、何に見える？" if (N <= 8 or REAL) else "1、2、4…と倍に足すと、何に見える？"), 66, 960, INK)
         d.text((W / 2, 340), f"玉 {nb} 個", font=T.fnt(46), fill=(232, 224, 210, 255), anchor="mm")
+        if os.environ.get("SPEC"): d.text((W / 2, 392), os.environ["SPEC"], font=T.fnt(28), fill=(200, 192, 178, 255), anchor="mm")   # 12/13「-14LUFS とか -2.2dB は入れてていい。画面内にも」
         cap, sub, a0 = None, None, 0
         petals = {3: 3, 5: 5, 7: 7}.get(KPH)                     # 奇数だけ。偶数は溝が半周ぶんしか無いので、花の半分しかできない（12/12 試して確認）
         if MOTIF == "star" and T_FULL <= t < T_REV: cap, a0 = "ときどき、何かの形が見える…？", T_FULL
