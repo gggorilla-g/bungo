@@ -163,16 +163,10 @@ def make_frame(fi):
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
 def audio(path):
-    if Q == "glass":                                                   # 12/12「カリンバでいいよ。音はもっとドライでいい」→「これ作ったカリンバの音じゃなくね」：tools/kalimba.py の note() をそのまま使う（短く切る・tanh で潰すのはやめた）。部屋の響き room() はかけない
-        import wave
-        x = np.zeros((int(K.SR * (DUR + 1)), 2), np.float32)
-        for (t, i) in EV:
-            y = K.note(tones(chord_at(t))[i], .8); n = len(y)
-            v = (.55 + .2 * (1 - i / NB)); pan = .15 + .7 * i / (NB - 1); j = int(t * K.SR); k = min(len(x), j + n)
-            x[j:k, 0] += y[:k - j] * v * math.sqrt(1 - pan); x[j:k, 1] += y[:k - j] * v * math.sqrt(pan)
-        x = x[:int(K.SR * DUR)]; x *= .68 / max(1e-6, np.abs(x).max())   # ほかのショートと同じくらい（約 -14 LUFS）
-        with wave.open(path, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(K.SR); w.writeframes((x * 32767).astype(np.int16).tobytes())
-        return path
+    if Q == "glass":                                                   # 12/12「もっと全然ドライだった気がする」→ カリンバ（1音が2秒ほど伸びる）をやめ、木の板の版と同じ「乾いたカロッ」の打つ音（木・竹・空洞）に。響きはさらに少なく、下の和音も敷かない
+        a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
+        for (t, i) in EV: a.note(t, tones(chord_at(t))[i], vel=.62 + .25 * (1 - i / NB), pan=.15 + .7 * i / (NB - 1), mat=MATS3[i % 3])
+        return a.write(path, room=(.04, .5))
     a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
     for (t, i) in EV:
         m = tones(chord_at(t))[i]; a.note(t, m, vel=(.62 + .25 * (1 - i / NB)) * (1 if NB <= 10 else .38 * math.sqrt(40 / NB)), pan=.15 + .7 * i / (NB - 1), mat=MATS3[i % 3])
