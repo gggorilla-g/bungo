@@ -15,14 +15,14 @@ import kalimba as K
 
 W, H, FPS = T.W, T.H, T.FPS
 REAL = os.environ.get("REAL") == "1"                          # 12/12「質感リアルにして軌跡は尾を引く感じで発光。ルートの線は要らなくて中央の発光点が安っぽい。スピードも落としていい」「弾は一つずつ追加」「音割れ」
-N, PER = int(os.environ.get("MANY", "8")), (3.6 if os.environ.get("REAL") == "1" else 2.4); OM = 2 * math.pi / PER   # 玉の数、1往復の秒（12/12「球増やして小さくしよう」→ MANY=32 など）
-CX, CY, RIM, A = 540.0, 1100.0, 488.0, 392.0; RB = 28 if N <= 8 else max(9, round(28 * math.sqrt(8 * int(os.environ.get("CIRCLES", "1")) ** .5 / N))); SQ = .78   # 12/7 試作1回めより鉢を大きく、見下ろしを深く
+N, PER = int(os.environ.get("MANY", "8")), float(os.environ.get("PER", 3.6 if os.environ.get("REAL") == "1" else 2.4)); OM = 2 * math.pi / PER   # 玉の数、1往復の秒（12/12「球増やして小さくしよう」→ MANY=32 など）
+CX, CY, RIM, A = 540.0, 1100.0, 488.0, 392.0; RB = int(os.environ["BALL"]) if "BALL" in os.environ else 28 if N <= 8 else max(9, round(28 * math.sqrt(8 * int(os.environ.get("CIRCLES", "1")) ** .5 / N))); SQ = .78   # 12/7 試作1回めより鉢を大きく、見下ろしを深く
 DEP = 150.0                                                  # 12/7「窪み感でるといい」：ふちは底より DEP px 上に見える（放物面の深さを斜めから見る）
 def proj(px, py):
     """鉢の中の平面の位置（中心から px, py）→ 画面の位置。ふちに近いほど高い所にあるので、上にずれて見える"""
     return CX + px, CY + py * SQ - DEP * (px * px + py * py) / (RIM * RIM)
 T_Q = 2.0                                                    # 問いだけの時間
-T_ADD = [T_Q + i * PER for i in range(N)] if N <= 8 else [T_Q + i * min(.9, 28 / N) for i in range(N)] if REAL else [T_Q + (0 if i == 0 else int(math.log2(i)) + 1) * PER for i in range(N)]   # 玉 i を入れる時刻（8個までは1往復ごと。それより多いときは 1, 1, 2, 4, 8…と倍に足す）
+T_ADD = [T_Q + i * PER for i in range(N)] if N <= 8 else [T_Q + i * float(os.environ.get("GAP", min(.9, 28 / N))) for i in range(N)] if REAL else [T_Q + (0 if i == 0 else int(math.log2(i)) + 1) * PER for i in range(N)]   # 玉 i を入れる時刻（8個までは1往復ごと。それより多いときは 1, 1, 2, 4, 8…と倍に足す）
 T_FULL = T_ADD[-1] + PER                                     # 8個そろった
 T_REV = T_FULL + PER * 1.5                                   # 答え（転がる円）を出す
 T_OUT0 = T_REV + PER * 2.5                                   # 取りだし始め

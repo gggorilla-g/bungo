@@ -112,28 +112,43 @@ _yy, _xx = np.mgrid[0:H, 0:W].astype(np.float32)
 BGW = (np.hypot((_xx - CX) / RR, (_yy - CY) / (RR * SQ)) < .985).astype(np.float32)
 BGW = cv2.GaussianBlur(BGW, (0, 0), 2)
 
-def drip(sr=SR):
-    """「ぽつ」：水面に落ちる短い音（高い音から下がる）"""
-    n = int(.06 * sr); tt = np.arange(n) / sr; f = 1700 * np.exp(-tt / .02) + 700
-    return (np.sin(2 * np.pi * np.cumsum(f) / sr) * np.exp(-tt / .012) * .25).astype(np.float32)
+def kin(m, sr=SR):
+    """12/12「ぽちゃんが終わってる。インベーダーのビームみたい」→ 下がる音程の電子音をやめた。
+    かめの中で鳴る「きん…」：基音＋少しずれた倍音（鐘のような比）が、ゆっくり消える。立ち上がりは 4ms でやわらかく"""
+    f0 = 440 * 2 ** ((m - 69) / 12)
+    n = int(3.2 * sr); tt = np.arange(n) / sr; y = np.zeros(n, np.float32)
+    for r, a, tau in ((1, 1, 1.0), (2.01, .30, .6), (2.76, .16, .5), (5.40, .05, .25)):
+        if f0 * r < 7000: y += (a * np.sin(2 * np.pi * f0 * r * tt + r) * np.exp(-tt / tau)).astype(np.float32)
+    y *= np.minimum(1, tt / .004).astype(np.float32); return y
+def jar(x, sr=SR):
+    """かめの中の響き：短い反射（3〜7ms）を重ねたあと、長めの残響。高い所は少し丸める"""
+    from scipy.signal import lfilter, butter, fftconvolve
+    y = x.copy()
+    for d, g in ((.0031, .42), (.0047, .36), (.0063, .30)):
+        k = int(d * sr); a = np.zeros(k + 1); a[0], a[k] = 1, -g; y = y + .5 * lfilter([1], a, x, axis=0)
+    rng = np.random.default_rng(3); L = int(2.6 * sr); ir = rng.normal(0, 1, L) * np.exp(-np.arange(L) / sr / .55)
+    bl, al = butter(2, 3200 / (sr / 2)); ir = lfilter(bl, al, ir); ir /= np.sqrt((ir ** 2).sum())
+    wet = np.stack([fftconvolve(y[:, c], ir if c == 0 else np.roll(ir, 97))[:len(y)] for c in range(2)], 1)
+    out = y * .8 + wet * .55; bl, al = butter(2, 5200 / (sr / 2)); return lfilter(bl, al, out, axis=0).astype(np.float32)
 def audio(path):
-    mx = P.Mix(DUR + 4)
-    for (t, i) in EV:
-        m = tone(i, t); same = sum(1 for (t2, _) in EV if abs(t2 - t) < 1e-3)
-        mx.add(t, m, "celesta", vel=.55 / math.sqrt(same), pan=.5 + (.0 if i < 0 else .36 * SPOUT[i][0] / RR), human=False)   # かめの中の澄んだ音（そろうときは数で割る）
-    mx.write(path, reverb=.16, dur=DUR, texture=False)
     import wave
-    with wave.open(path) as w: x = np.frombuffer(w.readframes(w.getnframes()), np.int16).reshape(-1, 2).astype(np.float32) / 32768
-    dr = drip(); x = x.copy()
+    x = np.zeros((int((DUR + 3.5) * SR), 2), np.float32)
     for (t, i) in EV:
-        j = int(t * SR); k = min(len(x), j + len(dr)); same = sum(1 for (t2, _) in EV if abs(t2 - t) < 1e-3)
-        x[j:k] += (dr[:k - j] / math.sqrt(same))[:, None] * .5
-    x *= .89 / max(1e-6, np.abs(x).max())
+        m = tone(i, t)
+        while m > 86: m -= 12                                    # 高すぎる音はきつくなるので、1オクターブ下げる
+        same = sum(1 for (t2, _) in EV if abs(t2 - t) < 1e-3)
+        y = kin(m) * (.5 / math.sqrt(same)); pan = .5 + (.0 if i < 0 else .36 * SPOUT[i][0] / RR)
+        j = int(t * SR); k = min(len(x), j + len(y)); x[j:k, 0] += y[:k - j] * math.sqrt(1 - pan); x[j:k, 1] += y[:k - j] * math.sqrt(pan)
+    x = jar(x)
+    # ループ：最後の響きを頭に重ねる（つなぎ目で音が切れないように）
+    n = int(DUR * SR); tail = x[n:]; x = x[:n].copy(); x[:len(tail)] += tail
+    x *= .60 / max(1e-6, np.abs(x).max())                      # 癒し向けに少し小さめ（約 -16 LUFS）
     with wave.open(path, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((x * 32767).astype(np.int16).tobytes())
     return path
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_suikin", exist_ok=True)
     print("長さ", round(DUR, 2), "滴", len(EV))
+    if cmd == "audio": print(audio("build_suikin/a.wav")); sys.exit()
     if cmd == "stills": print(T.stills(NF, make_frame, "build_suikin/s", at=(.02, (INTRO + .6) / DUR, (INTRO + 5.3) / DUR, (INTRO + 9.2) / DUR, (INTRO + CYC + .5) / DUR, .98))); sys.exit()
     out = f"output/suikin1_{T.LANG}.mp4"; audio("build_suikin/a.wav"); T.encode(NF, make_frame, "build_suikin/a.wav", out); print(out)
