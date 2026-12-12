@@ -15,6 +15,7 @@
 #   Q=hundred：12/10 40個の版が初日2.8万回 →「100個にしたら？」（答え：また18秒。左から12回…111回）。持ち主「なんでもいい」
 #   Q=oudou：40個のまま、和音だけ王道進行（G A F#m Bm）。答えは同じ18秒
 #   Q=oudou2：コメントでもらった進行（IV V iii vi IV V I I7）
+#   Q=glass：12/12 持ち主「ガラス板作らないとカノン板の」「15個ショート」→ 15個、板と柱をガラスに、音はグラス（P.Mix の glass）
 #   Q=odd|many|hundred|oudou|oudou2 python3 tools/chordwood_q.py stills ／ all → output/chordwood_q_<odd|many>_ja.mp4
 import math, os, sys
 import numpy as np, cv2
@@ -25,11 +26,11 @@ import kalimba as K
 
 W, H, FPS = T.W, T.H, T.FPS
 Q = os.environ.get("Q", "odd"); ODD = 6
-NB, CYC, INTRO, OUTRO = (100 if Q == "hundred" else 40 if Q in ("many", "oudou", "oudou2") else 10), 18.0, .9, 3.4
+NB, CYC, INTRO, OUTRO = (15 if Q == "glass" else 100 if Q == "hundred" else 40 if Q in ("many", "oudou", "oudou2") else 10), 18.0, .9, 3.4
 DUR = INTRO + CYC + OUTRO; NF = int(DUR * FPS)
 CNT = [12 + i + (.5 if (Q == "odd" and i == ODD) else 0) for i in range(NB)]
 PER = [CYC / c for c in CNT]; HMAX = 760.0; G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
-XL, XR, PADY = 72, 1008, 1330; DX = (XR - XL) / NB; RB = 25 if NB <= 10 else (10 if NB <= 40 else 4); MATS3 = ("wood", "bamboo", "hollow")
+XL, XR, PADY = 72, 1008, 1330; DX = (XR - XL) / NB; RB = 25 if NB <= 10 else 18 if NB <= 15 else (10 if NB <= 40 else 4); MATS3 = ("wood", "bamboo", "hollow")
 CHL = CYC / 8                                                          # 和音1つの長さ（18秒で8つ＝1周）
 NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 if Q == "oudou":                                                       # 12/10「たたみかけよう」：同じ40個の板で、和音だけ王道進行（IV V iii vi、ニ長調で G A F#m Bm）に
@@ -72,6 +73,18 @@ def make_bg():
 BG = make_bg()
 PILLAR = [board(max(4, int(DX) - (30 if NB <= 10 else 6)), int(HT[i]), 40 + i, (np.array([.80, .62, .42], np.float32), np.array([.64, .45, .28], np.float32)), vertical=True) for i in range(NB)]
 PAD = [board(max(6, int(DX) - (14 if NB <= 10 else 3)), 34 if NB <= 10 else 18, 60 + i) for i in range(NB)]
+def glass(w, h, a=.30, edge=.85):
+    """ガラスの板（RGBA）：うすい青みの透明な面＋上のふちの光る線、下のふちは少し暗く"""
+    g = np.zeros((h, w, 4), np.float32); g[..., :3] = (.72, .86, .90); g[..., 3] = a
+    yy = np.linspace(0, 1, h)[:, None]; g[..., 3] *= (.75 + .5 * np.exp(-((yy - .15) / .2) ** 2)) if h < 60 else 1           # 上のほうが少し明るい（反射）
+    et = 3 if h < 60 else 2; eb = 2                                       # ふちは数pxの細い線（柱は高いので、割合で決めると太い帯になる）
+    g[:et, :, :3] = (.96, .99, 1.0); g[:et, :, 3] = edge                                                     # 上のふち
+    g[-eb:, :, :3] = (.40, .55, .60); g[-eb:, :, 3] = .6                                                      # 下のふち
+    g[:, :2, 3] = np.maximum(g[:, :2, 3], .55); g[:, -2:, 3] = np.maximum(g[:, -2:, 3], .45); g[:, :2, :3] = .9; g[:, -2:, :3] = .8   # 左右のふち
+    return g
+if Q == "glass":
+    PILLAR = [glass(max(4, int(DX) - 18), int(HT[i]), .07, .35) for i in range(NB)]
+    PAD = [glass(max(6, int(DX) - 8), 26, .34, .95) for i in range(NB)]
 SPR = [T.sprite(col(i), RB) for i in range(NB)]; GL = T.glow(46 if NB <= 10 else 18 if NB <= 40 else 9); GLS = T.glow(22 if NB <= 10 else 10 if NB <= 40 else 6)
 f_note = T.fnt(40); f_cnt = T.fnt(64); LCOL = np.array([1.0, .93, .80], np.float32)          # 線の色（生成りの糸）
 def squash(sp, k):
@@ -82,7 +95,7 @@ def squash(sp, k):
 def make_frame(fi):
     t = fi / FPS; buf = BG.copy(); ci = chord_at(t); tn = tones(ci)
     for i in range(NB):                                                # 柱（はねる高さ）
-        x = XL + (i + .5) * DX; pl = PILLAR[i]; T.paste(buf, pl, int(x - pl.shape[1] / 2), int(PADY - pl.shape[0]), .26)
+        x = XL + (i + .5) * DX; pl = PILLAR[i]; T.paste(buf, pl, int(x - pl.shape[1] / 2), int(PADY - pl.shape[0]), (1.0 if Q == "glass" else .26))
     nland = int(np.searchsorted(TE, t, "right")); ST = []
     for i in range(NB):                                                # 先に、ボールの位置を全部出す（線を引くため）
         ks = [e[0] for e in EV if e[1] == i and e[0] <= t]; e_ = t - ks[-1] if ks else 9.0
@@ -107,7 +120,7 @@ def make_frame(fi):
             T.fit_text(d, (W / 2, 168), "1個だけ、18秒でそろわない", 66, 980, AC)
             T.fit_text(d, (W / 2, 252), "ボールがいる。どれ？", 66, 980, INK)
         else:
-            T.fit_text(d, (W / 2, 168), ("王道進行を、1に帰したら" if Q == "oudou2" else "王道進行で鳴らしたら" if Q == "oudou" else f"ボールを{NB}個にしたら"), 66, 980, AC)
+            T.fit_text(d, (W / 2, 168), ("ガラスの板で、ボール15個" if Q == "glass" else "王道進行を、1に帰したら" if Q == "oudou2" else "王道進行で鳴らしたら" if Q == "oudou" else f"ボールを{NB}個にしたら"), 66, 980, AC)
             T.fit_text(d, (W / 2, 252), "全部そろうのは何秒後？", 66, 980, INK)
         if Q == "oudou2":                                              # 12/11 持ち主「コメントも出したら」：もらったコメントを、名前なしでそのまま出す
             d.rounded_rectangle((110, 392, 970, 604), 22, fill=(248, 242, 230, 236), outline=(200, 170, 120, 255), width=3)
@@ -135,11 +148,16 @@ def make_frame(fi):
         if cap:
             a = int(255 * min(1, max(0, (t - a0) / .25))); T.fit_text(d, (W / 2, 1640), cap, 54, 980, (255, 226, 150, a))
             if sub: T.fit_text(d, (W / 2, 1720), sub, 36, 980, (220, 208, 190, a), bold=False)
-        T.fit_text(d, (W / 2, 1800), ("左から 12回、13回 … 21回 はねる…はず" if Q == "odd" else "コメントでもらった進行  IV V iii vi IV V I I7" if Q == "oudou2" else "カノン進行の40個は 18秒でそろった" if Q == "oudou" else "40個のときも 12回…51回で 18秒" if Q == "hundred" else "10個のときは 12回…21回で 18秒"), 32, 980, (190, 178, 160, 255), bold=False)
+        T.fit_text(d, (W / 2, 1800), ("10個のときも 40個のときも 18秒でそろった" if Q == "glass" else "左から 12回、13回 … 21回 はねる…はず" if Q == "odd" else "コメントでもらった進行  IV V iii vi IV V I I7" if Q == "oudou2" else "カノン進行の40個は 18秒でそろった" if Q == "oudou" else "40個のときも 12回…51回で 18秒" if Q == "hundred" else "10個のときは 12回…21回で 18秒"), 32, 980, (190, 178, 160, 255), bold=False)
     out = T.to_frame(buf, draw, grain=fi); g = min(T.sstep(0, .3, t), 1 - T.sstep(DUR - .5, DUR, t))
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
 def audio(path):
+    if Q == "glass":                                                   # ガラスの板：グラスの音（立ち上がりが澄んでいて、長めに残る）。重なるので1音は小さめ
+        import pleasant as P
+        mx = P.Mix(DUR + 3)
+        for (t, i) in EV: mx.add(t, tones(chord_at(t))[i], "glass", vel=(.5 + .2 * (1 - i / NB)) * .7, pan=.15 + .7 * i / (NB - 1), human=False)
+        return mx.write(path, reverb=.12, dur=DUR, texture=False)
     a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
     for (t, i) in EV:
         m = tones(chord_at(t))[i]; a.note(t, m, vel=(.62 + .25 * (1 - i / NB)) * (1 if NB <= 10 else .38 * math.sqrt(40 / NB)), pan=.15 + .7 * i / (NB - 1), mat=MATS3[i % 3])
