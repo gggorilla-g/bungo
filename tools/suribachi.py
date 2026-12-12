@@ -16,7 +16,7 @@ import kalimba as K
 W, H, FPS = T.W, T.H, T.FPS
 REAL = os.environ.get("REAL") == "1"                          # 12/12「質感リアルにして軌跡は尾を引く感じで発光。ルートの線は要らなくて中央の発光点が安っぽい。スピードも落としていい」「弾は一つずつ追加」「音割れ」
 N, PER = int(os.environ.get("MANY", "8")), (3.6 if os.environ.get("REAL") == "1" else 2.4); OM = 2 * math.pi / PER   # 玉の数、1往復の秒（12/12「球増やして小さくしよう」→ MANY=32 など）
-CX, CY, RIM, A = 540.0, 1100.0, 488.0, 392.0; RB = 28 if N <= 8 else max(9, round(28 * math.sqrt(8 / N))); SQ = .78   # 12/7 試作1回めより鉢を大きく、見下ろしを深く
+CX, CY, RIM, A = 540.0, 1100.0, 488.0, 392.0; RB = 28 if N <= 8 else max(9, round(28 * math.sqrt(8 * int(os.environ.get("CIRCLES", "1")) ** .5 / N))); SQ = .78   # 12/7 試作1回めより鉢を大きく、見下ろしを深く
 DEP = 150.0                                                  # 12/7「窪み感でるといい」：ふちは底より DEP px 上に見える（放物面の深さを斜めから見る）
 def proj(px, py):
     """鉢の中の平面の位置（中心から px, py）→ 画面の位置。ふちに近いほど高い所にあるので、上にずれて見える"""
@@ -30,7 +30,8 @@ T_OUT = [T_OUT0 + i * .5 * min(1, 8 / N) for i in range(N)]                  # �
 DUR = T_OUT[-1] + 1.4; NF = int(DUR * FPS)
 TH = [i * math.pi / N for i in range(N)]
 KPH = int(os.environ.get("SHAPE", "1"))                     # 12/12「円タイミングじゃないやつもできそう」：玉 b の出だしのずれを KPH×θ にする。1＝転がる円、3・5・7＝その枚数の花びら（バラ曲線）。偶数は花が欠けるので使わない
-PH = [KPH * th for th in TH]
+GRP = int(os.environ.get("CIRCLES", "1"))                    # 12/12「増やしてタイミングずらせば円がなんこかできる」：玉 b を b%GRP 組に分け、組ごとに出だしを 1/GRP 周ずらす → 転がる円が GRP 個（GROUPS は bash の予約変数で渡らないので CIRCLES）
+PH = [KPH * th + 2 * math.pi * (b % GRP) / GRP for b, th in enumerate(TH)]
 def _spread(n):
     """向きがばらけるように入れる順：2の累乗まで広げてビットを逆に並べ、n 未満だけ残す（100個など2の累乗でなくても使える）"""
     k = max(1, math.ceil(math.log2(n))); return [j for j in (int(format(i, f"0{k}b")[::-1], 2) for i in range(2 ** k)) if j < n]
@@ -167,10 +168,10 @@ def make_frame(fi):
     if rv > 0:
         m = np.zeros((H, W), np.uint8); c0x, c0y = A / 2 * math.cos(OM * t), A / 2 * math.sin(OM * t)
         if KPH == 1:
-            pts = np.array([proj(c0x + A / 2 * math.cos(q), c0y + A / 2 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 120)]) * 8; closed = True
+            pts = [np.array([proj(A / 2 * math.cos(OM * t - 2 * math.pi * g / GRP) + A / 2 * math.cos(q), A / 2 * math.sin(OM * t - 2 * math.pi * g / GRP) + A / 2 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 120)]) * 8 for g in range(GRP)]; closed = True
         else:                                                   # バラ曲線：溝の角度 q ごとに、玉がいる位置を結ぶ
-            pts = np.array([proj(A * math.cos(OM * t - KPH * q) * math.cos(q), A * math.cos(OM * t - KPH * q) * math.sin(q)) for q in np.linspace(0, math.pi, 360)]) * 8; closed = KPH % 2 == 1
-        cv2.polylines(m, [pts.round().astype(np.int32)], closed, 255, 6, cv2.LINE_AA, 3)
+            pts = [np.array([proj(A * math.cos(OM * t - KPH * q) * math.cos(q), A * math.cos(OM * t - KPH * q) * math.sin(q)) for q in np.linspace(0, math.pi, 360)]) * 8]; closed = KPH % 2 == 1
+        cv2.polylines(m, [p.round().astype(np.int32) for p in pts], closed, 255, 6, cv2.LINE_AA, 3)
         f = cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), 1.0) * rv; buf[:] = buf * (1 - .85 * f[..., None]) + np.array([1, .93, .78], np.float32) * (.85 * f[..., None])
     land = {}; last = (-9, 0)
     for (te, b) in EV:
@@ -212,7 +213,9 @@ def make_frame(fi):
         d.text((W / 2, 340), f"玉 {nb} 個", font=T.fnt(46), fill=(232, 224, 210, 255), anchor="mm")
         cap, sub, a0 = None, None, 0
         petals = {3: 3, 5: 5, 7: 7}.get(KPH)                     # 奇数だけ。偶数は溝が半周ぶんしか無いので、花の半分しかできない（12/12 試して確認）
-        if KPH == 1 and T_FULL <= t < T_REV: cap, a0 = "円が、転がっている…？", T_FULL
+        if KPH == 1 and GRP > 1 and T_FULL <= t < T_REV: cap, a0 = f"円が{GRP}つ、転がっている…？", T_FULL
+        elif KPH == 1 and GRP > 1 and T_REV <= t < T_OUT0: cap, sub, a0 = f"答え：転がる円が{GRP}つ", f"玉を{GRP}組に分けて、組ごとに出だしを1/{GRP}周ずらしただけ", T_REV
+        elif KPH == 1 and T_FULL <= t < T_REV: cap, a0 = "円が、転がっている…？", T_FULL
         elif KPH == 1 and T_REV <= t < T_OUT0: cap, sub, a0 = "答え：玉は全部、転がる円の上にいる", f"半分の大きさの円が、{BOWL}の中を転がる（トゥースィーの対円）", T_REV
         elif petals and T_FULL <= t < T_REV: cap, a0 = "花が、回っている…？", T_FULL
         elif petals and T_REV <= t < T_OUT0: cap, sub, a0 = f"答え：花びら{petals}枚のバラ曲線", f"出だしのずれを、溝の角度の{KPH}倍にしただけ", T_REV
@@ -238,7 +241,7 @@ def audio(path):
     return a.write(path, room=(.06, .7))
 
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_suribachi", exist_ok=True); SFX = ("" if STYLE == "clay" else "_" + STYLE) + ("" if N == 8 else f"_n{N}") + ("" if KPH == 1 else f"_k{KPH}")
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_suribachi", exist_ok=True); SFX = ("" if STYLE == "clay" else "_" + STYLE) + ("" if N == 8 else f"_n{N}") + ("" if KPH == 1 else f"_k{KPH}") + ("" if GRP == 1 else f"_g{GRP}")
     print("長さ", round(DUR, 1), "折り返し", len(EV))
     if cmd == "stills": print(T.stills(NF, make_frame, f"build_suribachi/s{SFX}", at=(.03, T_ADD[2] / DUR, T_ADD[5] / DUR, (T_FULL + 1) / DUR, (T_REV + 1.5) / DUR, (T_OUT0 + 2) / DUR))); sys.exit()
     out = f"output/suribachi1{SFX}_ja.mp4"; audio(f"build_suribachi/a{SFX}.wav"); T.encode(NF, make_frame, f"build_suribachi/a{SFX}.wav", out); print(out)
