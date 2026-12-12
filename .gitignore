@@ -147,3 +147,4 @@ build_stock/
 build_voicelead/
 build_suikin/
 build_snd/
+build_*.log
