@@ -165,6 +165,7 @@ def make_frame(fi):
     if REAL: trails(buf, t)
     # 答え：隠れていた転がる円（半径 A/2）。中心は (A/2)(cosωt, sinωt)
     rv = T.sstep(T_REV, T_REV + .6, t) * (1 - T.sstep(T_OUT0 - .3, T_OUT0 + .3, t))
+    if os.environ.get("LINE", "1") == "0": rv = 0                # 12/12「見ればわかるので最後円を線で繋がなくていい」→ LINE=0 で線を出さない
     if rv > 0:
         m = np.zeros((H, W), np.uint8); c0x, c0y = A / 2 * math.cos(OM * t), A / 2 * math.sin(OM * t)
         if KPH == 1:
