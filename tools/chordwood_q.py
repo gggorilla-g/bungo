@@ -163,10 +163,11 @@ def make_frame(fi):
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
 def audio(path):
-    if Q == "glass":                                                   # 12/12「もっと全然ドライだった気がする」→ カリンバ（1音が2秒ほど伸びる）をやめ、木の板の版と同じ「乾いたカロッ」の打つ音（木・竹・空洞）に。響きはさらに少なく、下の和音も敷かない
-        a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
-        for (t, i) in EV: a.note(t, tones(chord_at(t))[i], vel=.62 + .25 * (1 - i / NB), pan=.15 + .7 * i / (NB - 1), mat=MATS3[i % 3])
-        return a.write(path, room=(.04, .5))
+    if Q == "glass":                                                   # 12/12 聞き比べ「2.4がいいかもガラス的なやつは」→ 録音の音のマリンバ（marimba_s）かカリンバ（kalimba_s）。SND で選ぶ。響きなし
+        import pleasant as P
+        inst = os.environ.get("SND", "marimba_s"); mx = P.Mix(DUR + 3)
+        for (t, i) in EV: mx.add(t, tones(chord_at(t))[i], inst, vel=.55 + .2 * (1 - i / NB), pan=.15 + .7 * i / (NB - 1), human=False)
+        return mx.write(path, reverb=0, dur=DUR, texture=False)
     a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
     for (t, i) in EV:
         m = tones(chord_at(t))[i]; a.note(t, m, vel=(.62 + .25 * (1 - i / NB)) * (1 if NB <= 10 else .38 * math.sqrt(40 / NB)), pan=.15 + .7 * i / (NB - 1), mat=MATS3[i % 3])
@@ -178,4 +179,4 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_chordwood_q", exist_ok=True)
     print("長さ", round(DUR, 2), "着地", len(EV))
     if cmd == "stills": print(T.stills(NF, make_frame, f"build_chordwood_q/{Q}", at=(.03, .2, (INTRO + 9.0) / DUR, .6, (INTRO + CYC + .2) / DUR))); sys.exit()
-    out = f"output/chordwood_q_{Q}_{T.LANG}.mp4"; audio(f"build_chordwood_q/{Q}.wav"); T.encode(NF, make_frame, f"build_chordwood_q/{Q}.wav", out); print(out)
+    out = f"output/chordwood_q_{Q}" + ("_" + os.environ.get("SND", "marimba_s").replace("_s", "") if Q == "glass" else "") + f"_{T.LANG}.mp4"; audio(f"build_chordwood_q/{Q}.wav"); T.encode(NF, make_frame, f"build_chordwood_q/{Q}.wav", out); print(out)
