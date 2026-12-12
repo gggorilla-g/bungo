@@ -191,7 +191,7 @@ def make_frame(fi):
         x, y = pos(b, t); lift = (1 - a) * 220                  # 入るときは上から落ちてくる・出るときは上へ
         sh = SHD * a * .55; x0, y0 = int(x - RB * 2), int(y - RB * 2 + 10)
         if 0 <= x0 and x0 + sh.shape[1] < W: buf[y0:y0 + sh.shape[0], x0:x0 + sh.shape[1]] *= (1 - sh)[..., None]
-        if REAL and a > .3: T.add_glow(buf, GL, x + RB * .9, y + RB * .8, COL[b % len(COL)], .22 * a)   # ガラスが集めた光が、鉢に落ちる
+        if REAL and a > .3: T.add_glow(buf, GL, x + RB * .9, y + RB * .8, COL[b % len(COL)], .22 * a * min(1, 12 / N))   # ガラスが集めた光が、鉢に落ちる（玉が多いと重なって白いもやになるので弱く）
         e = t - land.get(b, -9)
         if e < .5 and not REAL: T.add_glow(buf, GL, x, y, COL[b % len(COL)], .5 * math.exp(-e / .14) * a)
         if e < .45 and REAL:                                     # 12/12「どのタイミングで鳴ってるのかもうちょいわかりやすく」→ 鳴った玉が光り、玉のまわりに輪が1つ広がる
