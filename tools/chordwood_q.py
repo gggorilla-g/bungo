@@ -26,7 +26,7 @@ import kalimba as K
 
 W, H, FPS = T.W, T.H, T.FPS
 Q = os.environ.get("Q", "odd"); ODD = 6
-NB, CYC, INTRO, OUTRO = (15 if Q == "glass" else 100 if Q == "hundred" else 40 if Q in ("many", "oudou", "oudou2") else 10), 18.0, .9, 3.4
+NB, CYC, INTRO, OUTRO = (10 if Q == "glass" else 100 if Q == "hundred" else 40 if Q in ("many", "oudou", "oudou2") else 10), 18.0, .9, 3.4
 DUR = INTRO + CYC + OUTRO; NF = int(DUR * FPS)
 CNT = [12 + i + (.5 if (Q == "odd" and i == ODD) else 0) for i in range(NB)]
 PER = [CYC / c for c in CNT]; HMAX = 760.0; G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
@@ -85,7 +85,17 @@ def glass(w, h, a=.30, edge=.85):
 if Q == "glass":
     PILLAR = [glass(max(4, int(DX) - 18), int(HT[i]), .07, .35) for i in range(NB)]
     PAD = [glass(max(6, int(DX) - 8), 26, .34, .95) for i in range(NB)]
-SPR = [T.sprite(col(i), RB) for i in range(NB)]; GL = T.glow(46 if NB <= 10 else 18 if NB <= 40 else 9); GLS = T.glow(22 if NB <= 10 else 10 if NB <= 40 else 6)
+def marble(col, r, ss=4):
+    """ガラス玉（RGBA、tools/suribachi.py と同じ描き方）：ふちほど濃い、中は透けて光の反対側の内側が明るい、左上に鋭い映りこみ"""
+    R = r * ss; s_ = int(2 * R + 6 * ss); yy, xx = np.mgrid[0:s_, 0:s_].astype(np.float32); c0 = (s_ - 1) / 2
+    X = (xx - c0) / R; Y = (yy - c0) / R; d2 = X * X + Y * Y; d = np.sqrt(d2); nz = np.sqrt(np.clip(1 - d2, 0, 1)); edge = np.clip((1 - d) * R + .5, 0, 1)
+    c = np.asarray(col, np.float32) / 255; fres = (1 - nz) ** 2.2; inner = np.exp(-(((X - .30) ** 2) + ((Y - .38) ** 2)) / .16)
+    rgb = c[None, None, :] * (.50 + .55 * inner[..., None]) + (.45 * fres)[..., None] * np.array([.80, .86, .92], np.float32)
+    spot = np.exp(-(((X + .36) ** 2) + ((Y + .40) ** 2)) / .0035); win = ((np.abs(X + .22) < .16) & (np.abs(Y + .46) < .07)).astype(np.float32) * np.clip(nz * 2, 0, 1) * .35
+    rgb = rgb + (spot * 1.1 + win)[..., None]; a = np.clip(.62 + .38 * fres + .25 * inner + spot, 0, 1) * edge
+    return cv2.resize(np.dstack([np.clip(rgb, 0, 1), a]).astype(np.float32), (s_ // ss, s_ // ss), interpolation=cv2.INTER_AREA)
+def pale(c): return tuple(int(v * .45 + w * .55) for v, w in zip(c, (214, 232, 240)))             # ガラス玉の色：もとの色を、うすい水色に寄せる
+SPR = [marble(pale(col(i)), RB) for i in range(NB)] if Q == "glass" else [T.sprite(col(i), RB) for i in range(NB)]; GL = T.glow(46 if NB <= 10 else 18 if NB <= 40 else 9); GLS = T.glow(22 if NB <= 10 else 10 if NB <= 40 else 6)
 f_note = T.fnt(40); f_cnt = T.fnt(64); LCOL = np.array([1.0, .93, .80], np.float32)          # 線の色（生成りの糸）
 def squash(sp, k):
     """ボールを縦に k 倍（面積はそのまま）。下はしをそろえる"""
@@ -120,7 +130,7 @@ def make_frame(fi):
             T.fit_text(d, (W / 2, 168), "1個だけ、18秒でそろわない", 66, 980, AC)
             T.fit_text(d, (W / 2, 252), "ボールがいる。どれ？", 66, 980, INK)
         else:
-            T.fit_text(d, (W / 2, 168), ("ガラスの板で、ボール15個" if Q == "glass" else "王道進行を、1に帰したら" if Q == "oudou2" else "王道進行で鳴らしたら" if Q == "oudou" else f"ボールを{NB}個にしたら"), 66, 980, AC)
+            T.fit_text(d, (W / 2, 168), ("ガラスの板で、ボール10個" if Q == "glass" else "王道進行を、1に帰したら" if Q == "oudou2" else "王道進行で鳴らしたら" if Q == "oudou" else f"ボールを{NB}個にしたら"), 66, 980, AC)
             T.fit_text(d, (W / 2, 252), "全部そろうのは何秒後？", 66, 980, INK)
         if Q == "oudou2":                                              # 12/11 持ち主「コメントも出したら」：もらったコメントを、名前なしでそのまま出す
             d.rounded_rectangle((110, 392, 970, 604), 22, fill=(248, 242, 230, 236), outline=(200, 170, 120, 255), width=3)
@@ -148,7 +158,7 @@ def make_frame(fi):
         if cap:
             a = int(255 * min(1, max(0, (t - a0) / .25))); T.fit_text(d, (W / 2, 1640), cap, 54, 980, (255, 226, 150, a))
             if sub: T.fit_text(d, (W / 2, 1720), sub, 36, 980, (220, 208, 190, a), bold=False)
-        T.fit_text(d, (W / 2, 1800), ("10個のときも 40個のときも 18秒でそろった" if Q == "glass" else "左から 12回、13回 … 21回 はねる…はず" if Q == "odd" else "コメントでもらった進行  IV V iii vi IV V I I7" if Q == "oudou2" else "カノン進行の40個は 18秒でそろった" if Q == "oudou" else "40個のときも 12回…51回で 18秒" if Q == "hundred" else "10個のときは 12回…21回で 18秒"), 32, 980, (190, 178, 160, 255), bold=False)
+        T.fit_text(d, (W / 2, 1800), ("木の板の10個は 18秒でそろった" if Q == "glass" else "左から 12回、13回 … 21回 はねる…はず" if Q == "odd" else "コメントでもらった進行  IV V iii vi IV V I I7" if Q == "oudou2" else "カノン進行の40個は 18秒でそろった" if Q == "oudou" else "40個のときも 12回…51回で 18秒" if Q == "hundred" else "10個のときは 12回…21回で 18秒"), 32, 980, (190, 178, 160, 255), bold=False)
     out = T.to_frame(buf, draw, grain=fi); g = min(T.sstep(0, .3, t), 1 - T.sstep(DUR - .5, DUR, t))
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
@@ -156,8 +166,8 @@ def audio(path):
     if Q == "glass":                                                   # ガラスの板：グラスの音（立ち上がりが澄んでいて、長めに残る）。重なるので1音は小さめ
         import pleasant as P
         mx = P.Mix(DUR + 3)
-        for (t, i) in EV: mx.add(t, tones(chord_at(t))[i], "glass", vel=(.5 + .2 * (1 - i / NB)) * .7, pan=.15 + .7 * i / (NB - 1), human=False)
-        return mx.write(path, reverb=.12, dur=DUR, texture=False)
+        for (t, i) in EV: mx.add(t, tones(chord_at(t))[i], "glass_dry", vel=(.5 + .2 * (1 - i / NB)), pan=.15 + .7 * i / (NB - 1), human=False)
+        return mx.write(path, reverb=.03, dur=DUR, texture=False)
     a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
     for (t, i) in EV:
         m = tones(chord_at(t))[i]; a.note(t, m, vel=(.62 + .25 * (1 - i / NB)) * (1 if NB <= 10 else .38 * math.sqrt(40 / NB)), pan=.15 + .7 * i / (NB - 1), mat=MATS3[i % 3])
