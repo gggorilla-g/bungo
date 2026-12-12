@@ -79,7 +79,7 @@ def chord_at(t): return int(max(0, t - T_Q) // PER) % 8
 # 12/12「恣意的に対応音符変えてる？」→ 円が複数のときは、音を「まん中を通る順」に割り当てる（通るたびに1段ずつ上がるアルペジオ）。前は溝の向きの順で、鳴る順に聞くと跳び回っていた
 PASS = {b: r for r, b in enumerate(sorted(range(N), key=lambda b: (PH[b] + math.pi / 2) % math.pi))}   # 星などのモチーフでも使う
 def tone(b, t):
-    tt = K.canon_tones(chord_at(t), 55, 96); return tt[[0, 3, 1, 4, 2, 5, 6, 7][b % 8] % len(tt)] if N <= 8 else (tt[PASS[b] % len(tt)] if (GRP > 1 or MOTIF) else tt[(b * len(tt)) // N])   # 同じ音の連打にならないよう、和音の音を下から順に上がって、上まで行ったら下に戻る
+    tt = K.canon_tones(chord_at(t), 55, 96); return tt[[0, 3, 1, 4, 2, 5, 6, 7][b % 8] % len(tt)] if N <= 8 else (tt[PASS[b] % len(tt)] if (GRP > 1 or MOTIF or REAL) else tt[(b * len(tt)) // N])   # 同じ音の連打にならないよう、和音の音を下から順に上がって、上まで行ったら下に戻る
 # 12/7「他の綺麗な音と質感のやつも見たい」：STYLE で鉢・玉・音をまとめて変える
 #   clay ：素焼きのすり鉢＋木の音（最初の版）
 #   glass：青みのガラスの鉢、ろくろ目の細い同心円＋ガラスの玉、音はグラスハープ
