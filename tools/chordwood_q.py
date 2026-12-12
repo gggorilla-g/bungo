@@ -164,10 +164,21 @@ def make_frame(fi):
 
 def audio(path):
     if Q == "glass":                                                   # 12/12 聞き比べ「2.4がいいかもガラス的なやつは」→ 録音の音のマリンバ（marimba_s）かカリンバ（kalimba_s）。SND で選ぶ。響きなし
+        # 12/12「やかましい」：1秒に約9回鳴るのに、1音が1秒以上のびて重なり、高い音（F#6 まで）も強かった →
+        #   鍵を押す時間を短く（0.08秒）して 0.25秒でしぼむように、A5 より上は1オクターブ下げ、全体も -17 LUFS に下げる
         import pleasant as P
-        inst = os.environ.get("SND", "marimba_s"); mx = P.Mix(DUR + 3)
-        for (t, i) in EV: mx.add(t, tones(chord_at(t))[i], inst, vel=.55 + .2 * (1 - i / NB), pan=.15 + .7 * i / (NB - 1), human=False)
-        return mx.write(path, reverb=0, dur=DUR, texture=False)
+        inst = os.environ.get("SND", "marimba_s"); st = np.zeros((int(P.SR * (DUR + 2)), 2))
+        for (t, i) in EV:
+            m = tones(chord_at(t))[i]
+            while m > 81: m -= 12
+            same = int(np.sum(np.abs(TE - t) < .03))                  # そろう瞬間は、重なる数で割って大きくなりすぎないように
+            y = P.sampled(m, inst, .5 + .15 * (1 - i / NB), hold=.08) / math.sqrt(same); tt = np.arange(len(y)) / P.SR; y = y * np.exp(-np.maximum(0, tt - .03) / .25); y = y[:int(P.SR * 1.0)]
+            pan = .15 + .7 * i / (NB - 1); j = int(t * P.SR); k = min(len(st), j + len(y))
+            st[j:k, 0] += y[:k - j] * math.sqrt(1 - pan); st[j:k, 1] += y[:k - j] * math.sqrt(pan)
+        st = P.loud(st[:int(P.SR * DUR)], -17.0)
+        import wave
+        with wave.open(path, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(P.SR); w.writeframes((np.clip(st, -1, 1) * 32767).astype(np.int16).tobytes())
+        return path
     a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
     for (t, i) in EV:
         m = tones(chord_at(t))[i]; a.note(t, m, vel=(.62 + .25 * (1 - i / NB)) * (1 if NB <= 10 else .38 * math.sqrt(40 / NB)), pan=.15 + .7 * i / (NB - 1), mat=MATS3[i % 3])
