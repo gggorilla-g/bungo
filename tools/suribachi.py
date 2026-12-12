@@ -32,6 +32,37 @@ TH = [i * math.pi / N for i in range(N)]
 KPH = int(os.environ.get("SHAPE", "1"))                     # 12/12「円タイミングじゃないやつもできそう」：玉 b の出だしのずれを KPH×θ にする。1＝転がる円、3・5・7＝その枚数の花びら（バラ曲線）。偶数は花が欠けるので使わない
 GRP = int(os.environ.get("CIRCLES", "1"))                    # 12/12「増やしてタイミングずらせば円がなんこかできる」：玉 b を b%GRP 組に分け、組ごとに出だしを 1/GRP 周ずらす → 転がる円が GRP 個（GROUPS は bash の予約変数で渡らないので CIRCLES）
 PH = [KPH * th + 2 * math.pi * (b % GRP) / GRP for b, th in enumerate(TH)]
+MOTIF = os.environ.get("MOTIF", "")                          # 12/12「モチーフ一つにして何の形になる？みたいなのもできそう。例えば星形」
+def star_r(th, k=5, ro=.96, ri=.40):
+    """星（k 角）の輪郭までの距離（A を 1 とする）：中心から角度 th の向きに伸ばした線が、星の辺とぶつかる所"""
+    pts = [((ro if j % 2 == 0 else ri) * math.cos(math.pi / 2 + j * math.pi / k), (ro if j % 2 == 0 else ri) * math.sin(math.pi / 2 + j * math.pi / k)) for j in range(2 * k)]
+    dx, dy = math.cos(th), -math.sin(th)                     # 画面は y が下向きなので、上向きの星になるように
+    best = ro
+    for j in range(2 * k):
+        (x1, y1), (x2, y2) = pts[j], pts[(j + 1) % (2 * k)]; ex, ey = x2 - x1, y2 - y1; den = dx * ey - dy * ex
+        if abs(den) < 1e-12: continue
+        r = (x1 * ey - y1 * ex) / den; q = (x1 * dy - y1 * dx) / den
+        if r > 0 and -1e-9 <= q <= 1 + 1e-9: best = r
+    return best
+if MOTIF == "star":
+    # 玉はやっぱりまっすぐ往復するだけ。玉 i の溝の向きを 0〜360°にばらし（N は奇数なので溝は全部ちがう）、
+    #   ある時刻 t0 に、ちょうど星の輪郭の上に来るように出だしをずらす：u = A·cos(OM·t0 − PH) = A·r(θ) → PH = OM·t0 − arccos(r)
+    #   半周期あとは u が反対向き（中心について点対称）＝さかさの星。なので星は半周期ごとに何度も現れる
+    # 12/12「物理的にもぶつからないタイミング」：そのままだと、星の形が対称なので同じ距離の玉が何個も同時にまん中を通ってぶつかる →
+    #   まん中を通る時刻が全部ちがう間かくになるよう、先に「星の上での距離 r」を玉ごとに等間かくで決め、その r の点を星の10本の辺に順に割りふる。
+    #   さらに半分の玉は外向き・半分は内向きで星に着く（±arccos r）ので、まん中を通る時刻が2つの帯に分かれる
+    RO, RI, KS = .96, .40, 5
+    SP = [((RO if j % 2 == 0 else RI) * math.cos(math.pi / 2 + j * math.pi / KS), (RO if j % 2 == 0 else RI) * math.sin(math.pi / 2 + j * math.pi / KS)) for j in range(2 * KS)]
+    def on_edge(e, r):
+        (x1, y1), (x2, y2) = SP[e % (2 * KS)], SP[(e + 1) % (2 * KS)]; ex, ey = x2 - x1, y2 - y1
+        qa, qb, qc = ex * ex + ey * ey, 2 * (x1 * ex + y1 * ey), x1 * x1 + y1 * y1 - r * r
+        q = (-qb + math.sqrt(max(0, qb * qb - 4 * qa * qc))) / (2 * qa)
+        if not (0 <= q <= 1): q = (-qb - math.sqrt(max(0, qb * qb - 4 * qa * qc))) / (2 * qa)
+        return x1 + q * ex, y1 + q * ey
+    amin, amax = math.acos(RO), math.acos(RI); half = (N + 1) // 2; TH, PH = [], []
+    for k in range(N):
+        sgn = 1 if k % 2 == 0 else -1; m = k // 2; a_ = amin + (m + .5) / half * (amax - amin)
+        px, py = on_edge((k * 3) % (2 * KS), math.cos(a_)); TH.append(math.atan2(-py, px)); PH.append(OM * T_REV - sgn * a_)
 def _spread(n):
     """向きがばらけるように入れる順：2の累乗まで広げてビットを逆に並べ、n 未満だけ残す（100個など2の累乗でなくても使える）"""
     k = max(1, math.ceil(math.log2(n))); return [j for j in (int(format(i, f"0{k}b")[::-1], 2) for i in range(2 ** k)) if j < n]
@@ -46,9 +77,9 @@ def present(b, t):
     return T.sstep(t_in(b), t_in(b) + .35, t) * (1 - T.sstep(t_out(b), t_out(b) + .35, t))
 def chord_at(t): return int(max(0, t - T_Q) // PER) % 8
 # 12/12「恣意的に対応音符変えてる？」→ 円が複数のときは、音を「まん中を通る順」に割り当てる（通るたびに1段ずつ上がるアルペジオ）。前は溝の向きの順で、鳴る順に聞くと跳び回っていた
-PASS = {b: r for r, b in enumerate(sorted(range(N), key=lambda b: (PH[b] + math.pi / 2) % math.pi))}
+PASS = {b: r for r, b in enumerate(sorted(range(N), key=lambda b: (PH[b] + math.pi / 2) % math.pi))}   # 星などのモチーフでも使う
 def tone(b, t):
-    tt = K.canon_tones(chord_at(t), 55, 96); return tt[[0, 3, 1, 4, 2, 5, 6, 7][b % 8] % len(tt)] if N <= 8 else (tt[PASS[b] % len(tt)] if GRP > 1 else tt[(b * len(tt)) // N])   # 同じ音の連打にならないよう、和音の音を下から順に上がって、上まで行ったら下に戻る
+    tt = K.canon_tones(chord_at(t), 55, 96); return tt[[0, 3, 1, 4, 2, 5, 6, 7][b % 8] % len(tt)] if N <= 8 else (tt[PASS[b] % len(tt)] if (GRP > 1 or MOTIF) else tt[(b * len(tt)) // N])   # 同じ音の連打にならないよう、和音の音を下から順に上がって、上まで行ったら下に戻る
 # 12/7「他の綺麗な音と質感のやつも見たい」：STYLE で鉢・玉・音をまとめて変える
 #   clay ：素焼きのすり鉢＋木の音（最初の版）
 #   glass：青みのガラスの鉢、ろくろ目の細い同心円＋ガラスの玉、音はグラスハープ
@@ -212,11 +243,13 @@ def make_frame(fi):
     def draw(d):
         INK = (246, 238, 226, 255); AC = (255, 214, 128, 255)
         T.fit_text(d, (W / 2, 168), "どの玉も、まっすぐ往復するだけ", 60, 960, AC)
-        T.fit_text(d, (W / 2, 248), ("1個ずつ足すと、何に見える？" if (N <= 8 or REAL) else "1、2、4…と倍に足すと、何に見える？"), 66, 960, INK)
+        T.fit_text(d, (W / 2, 248), ("1個ずつ足すと、何の形になる？" if MOTIF else "1個ずつ足すと、何に見える？" if (N <= 8 or REAL) else "1、2、4…と倍に足すと、何に見える？"), 66, 960, INK)
         d.text((W / 2, 340), f"玉 {nb} 個", font=T.fnt(46), fill=(232, 224, 210, 255), anchor="mm")
         cap, sub, a0 = None, None, 0
         petals = {3: 3, 5: 5, 7: 7}.get(KPH)                     # 奇数だけ。偶数は溝が半周ぶんしか無いので、花の半分しかできない（12/12 試して確認）
-        if KPH == 1 and GRP > 1 and T_FULL <= t < T_REV: cap, a0 = f"円が{GRP}つ、転がっている…？", T_FULL
+        if MOTIF == "star" and T_FULL <= t < T_REV: cap, a0 = "ときどき、何かの形が見える…？", T_FULL
+        elif MOTIF == "star" and T_REV <= t < T_OUT0: cap, sub, a0 = "答え：星", "玉ごとの出だしを、星の輪郭に来るようにずらしただけ。半往復ごとに星になる", T_REV
+        elif KPH == 1 and GRP > 1 and T_FULL <= t < T_REV: cap, a0 = f"円が{GRP}つ、転がっている…？", T_FULL
         elif KPH == 1 and GRP > 1 and T_REV <= t < T_OUT0: cap, sub, a0 = f"答え：転がる円が{GRP}つ", f"玉を{GRP}組に分けて、組ごとに出だしを1/{GRP}周ずらしただけ", T_REV
         elif KPH == 1 and T_FULL <= t < T_REV: cap, a0 = "円が、転がっている…？", T_FULL
         elif KPH == 1 and T_REV <= t < T_OUT0: cap, sub, a0 = "答え：玉は全部、転がる円の上にいる", f"半分の大きさの円が、{BOWL}の中を転がる（トゥースィーの対円）", T_REV
@@ -244,7 +277,7 @@ def audio(path):
     return a.write(path, room=(.06, .7))
 
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_suribachi", exist_ok=True); SFX = ("" if STYLE == "clay" else "_" + STYLE) + ("" if N == 8 else f"_n{N}") + ("" if KPH == 1 else f"_k{KPH}") + ("" if GRP == 1 else f"_g{GRP}")
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_suribachi", exist_ok=True); SFX = ("" if STYLE == "clay" else "_" + STYLE) + ("" if N == 8 else f"_n{N}") + ("" if KPH == 1 else f"_k{KPH}") + ("" if GRP == 1 else f"_g{GRP}") + (f"_{MOTIF}" if MOTIF else "")
     print("長さ", round(DUR, 1), "折り返し", len(EV))
     if cmd == "stills": print(T.stills(NF, make_frame, f"build_suribachi/s{SFX}", at=(.03, T_ADD[2] / DUR, T_ADD[5] / DUR, (T_FULL + 1) / DUR, (T_REV + 1.5) / DUR, (T_OUT0 + 2) / DUR))); sys.exit()
     out = f"output/suribachi1{SFX}_ja.mp4"; audio(f"build_suribachi/a{SFX}.wav"); T.encode(NF, make_frame, f"build_suribachi/a{SFX}.wav", out); print(out)
