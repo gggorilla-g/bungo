@@ -8,7 +8,7 @@
 """
 import os, sys, math, subprocess
 os.environ.setdefault("STYLE", "stone"); os.environ.setdefault("REAL", "1"); os.environ.setdefault("MANY", "41")
-os.environ.setdefault("PER", "8"); os.environ.setdefault("BALL", "11"); os.environ.setdefault("GLOW", ".4"); os.environ.setdefault("GLOWN", "40"); os.environ.setdefault("ROUTE", "1"); os.environ.setdefault("LINE", "0")
+os.environ.setdefault("PER", "8"); os.environ.setdefault("BALL", "11"); os.environ.setdefault("GLOW", ".25"); os.environ.setdefault("GLOWN", "90"); os.environ.setdefault("ROUTE", "1"); os.environ.setdefault("LINE", "0")
 os.environ["NOTEXT"] = "1"; os.environ["NOFADE"] = "1"
 sys.path.insert(0, os.path.dirname(__file__)); sys.argv = sys.argv[:1] + ["x"] + sys.argv[1:]
 import numpy as np
