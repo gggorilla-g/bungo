@@ -106,7 +106,7 @@ def part_path(j): return f"build_suribachi/shapes_part{j:02d}.mp4"
 if CMD == "wav":
     os.makedirs("build_suribachi", exist_ok=True); audio("build_suribachi/shapes.wav", float(os.environ.get("LUFS", "-16"))); spec()
 if CMD == "part":                                                    # part 開始 刻み：j = 開始, 開始+刻み, … の分を書く
-    spec(); j0, st = int(sys.argv[2]), int(sys.argv[3])
+    spec(); j0, st = int(sys.argv[3]), int(sys.argv[4])
     for j in range(j0, NP, st):
         if os.path.exists(part_path(j)): continue
         a, b = FR * j // NP, FR * (j + 1) // NP; tmp = part_path(j) + ".tmp.mp4"
