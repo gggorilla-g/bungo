@@ -86,7 +86,7 @@ def audio(path, lufs):
     import pleasant as P, wave
     st = np.zeros((int(P.SR * (CYC + 3)), 2))
     for n, (t, b) in enumerate(EV):                                  # 鳴った順に、いまの和音の音を1段ずつ上がる（上まで行ったら下へ）
-        tt = S.K.canon_tones(S.K.CANON[int(t // PER) % 8], 55, 96) if hasattr(S, "K") else None
+        tt = S.K.canon_tones(int(t // PER) % 8, 55, 96) if hasattr(S, "K") else None
         m = tt[n % len(tt)]
         same = sum(1 for (t2, _) in EV if abs(t2 - t) < .03)          # 同時に鳴る音（そろう形のとき）は、重なる数で割って大きくなりすぎないように
         y = P.tone(m, "marimba", .55) / math.sqrt(same); pan = .5 + .38 * math.cos(OM * t - ph(t)[b]) * math.cos(th(t)[b])
