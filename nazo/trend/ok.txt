@@ -33,3 +33,5 @@ yukawari1_ja
 yukawari1_en
 uzukurabe1_ja
 uzukurabe1_en
+senkiri1_ja
+senkiri1_en
