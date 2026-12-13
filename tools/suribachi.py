@@ -256,6 +256,9 @@ def make_frame(fi):
 
     def draw(d):
         INK = (246, 238, 226, 255); AC = (255, 214, 128, 255)
+        if os.environ.get("NOTEXT") == "1":                     # 12/13 長尺「文字無しで。-14 何ちゃらとかは入れていい」→ 音量の表記だけを下に小さく
+            if os.environ.get("SPEC"): d.text((W / 2, 1780), os.environ["SPEC"], font=T.fnt(28), fill=(170, 162, 150, 255), anchor="mm")
+            return
         T.fit_text(d, (W / 2, 168), "どの玉も、まっすぐ往復するだけ", 60, 960, AC)
         T.fit_text(d, (W / 2, 248), ("1個ずつ足すと、何の形になる？" if MOTIF else "1個ずつ足すと、何に見える？" if (N <= 8 or REAL) else "1、2、4…と倍に足すと、何に見える？"), 66, 960, INK)
         d.text((W / 2, 340), f"玉 {nb} 個", font=T.fnt(46), fill=(232, 224, 210, 255), anchor="mm")
@@ -275,6 +278,7 @@ def make_frame(fi):
             if sub: T.fit_text(d, (W / 2, 1640), sub, 32, 960, (220, 208, 190, al), bold=False)
         T.fit_text(d, (W / 2, 1780), f"まさつのない、なめらかな{BOWL}。玉は1本の溝の上を往復しつづける", 30, 960, (190, 178, 160, 255), bold=False)
     out = T.to_frame(buf, draw, grain=fi); g = min(T.sstep(0, .3, t), 1 - T.sstep(DUR - .4, DUR, t))
+    if os.environ.get("NOFADE") == "1": g = 1.0                 # 長尺のループ：頭とおしりで暗くしない（つなぎ目が見えないように）
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
 def audio(path):
