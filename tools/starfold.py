@@ -52,13 +52,55 @@ T0 = .9; SW = 1.15; GAP = 1.55
 TF = {m: T0 + i * GAP for i, m in enumerate(ORDER)}; TL = {m: TF[m] + SW for m in ORDER}
 T_FOLD_END = max(TL.values()); T_LINK = T_FOLD_END + .25; LINK_D = .9          # 線の切れはしがつながって光る
 STROKE = [(0, 2), (2, 4), (4, 1), (1, 3), (3, 0)]                               # 一筆書き：先端 0→2→4→1→3→0
-T_DRAW = T_LINK + LINK_D + .35; DSEG = .78; T_DRAW_END = T_DRAW + DSEG * 5
-HOLD = 1.1; T_UNF = T_DRAW_END + HOLD; UNF = 2.6; DUR = T_UNF + UNF
+T_DRAW = T_LINK + LINK_D + .35; DSEG = .62; T_DRAW_END = T_DRAW + DSEG * 5
+# 12/14「もっと2次元的3次元的な展開」→ 星の中心がせり上がって立体の星になり、カメラが斜めに倒れる。玉が頂点に落ちて、稜線を先端まで転がる
+T_LIFT = T_DRAW_END + .3; LIFT_D = 1.7; HZ = .6; E3 = math.radians(42)
+GRAV = 9.0; DROP0 = .9; REST = .5
+T_BALL = T_LIFT + LIFT_D + .2                                  # 玉が落ち始める
+T_HIT = T_BALL + math.sqrt(2 * DROP0 / GRAV)                    # 頂点に当たる
+T_ROLL = T_HIT + 1.05; ROLL_D = 1.15; T_OFF = T_ROLL + ROLL_D  # 稜線を先端まで転がる → 先端から落ちて消える
+T_FLAT = T_OFF + .9; FLAT_D = 1.3
+T_UNF = T_FLAT + FLAT_D + .1; UNF = 2.6; DUR = T_UNF + UNF
 NF = int(round(DUR * FPS)); DUR = NF / FPS; CL = DUR / 8
 def fold_at(t):
     if t >= T_UNF: v = 1 - sm5((t - T_UNF) / UNF); return [v] * (NP_ - 1)
     return [min(1.0, max(0.0, (t - TF[m]) / SW)) ** 2.0 for m in range(NP_ - 1)]
-def spin(t): return 2 * math.pi * t / DUR                                         # 1周でちょうど1回転（ループ）
+def spin(t): return 2 * math.pi * t / DUR
+def lift(t): return sm5((t - T_LIFT) / LIFT_D) * (1 - sm5((t - T_FLAT) / FLAT_D))
+def elev(t): return math.pi / 2 + (E3 - math.pi / 2) * lift(t)
+TRI10 = [(O, V[j], V[(j + 1) % 10]) for j in range(10)]
+def _face_lines():
+    out = [[] for _ in range(10)]
+    for j in range(10):
+        tri = np.array(TRI10[j])
+        for k in range(5):
+            a, b = TIP[k], TIP[(k + 2) % 5]; us = np.linspace(0, 1, 401); ins = [inside(tri, a + (b - a) * u) for u in us]; i = 0
+            while i < len(us):
+                if ins[i]:
+                    i0 = i
+                    while i < len(us) and ins[i]: i += 1
+                    if i - i0 > 3: out[j].append(np.stack([a + (b - a) * u for u in np.linspace(us[i0], us[i - 1], 30)]))
+                else: i += 1
+    return out
+FACE_LINES = _face_lines()                                     # 立体のとき、面ごとに描く五芒星の線（手前の面にかくれるように）
+def height(p, hz):
+    """立体の星の面の高さ（中心が hz、縁が 0）。p は星の座標"""
+    p = np.atleast_2d(p); a = (np.arctan2(p[:, 1], p[:, 0]) - math.pi / 2) % (2 * math.pi); j = (a // (math.pi / 5)).astype(int) % 10; z = np.zeros(len(p))
+    for i in range(len(p)):
+        _, A, B = TRI10[j[i]]; m = np.array([[A[0], B[0]], [A[1], B[1]]]); la, lb = np.linalg.solve(m, p[i]); z[i] = hz * max(0.0, 1 - la - lb)
+    return z
+BOUNCE = []; _v = math.sqrt(2 * GRAV * DROP0); _t = T_HIT
+for _n in range(3): _v *= REST; BOUNCE.append((_t, _v)); _t += 2 * _v / GRAV
+def ball3(t):
+    """玉の (平面の位置, 高さ, 明るさ)。いなければ None"""
+    if t < T_BALL or t >= T_OFF + .5: return None
+    if t < T_HIT: return np.zeros(2), HZ + DROP0 - .5 * GRAV * (t - T_BALL) ** 2, 1.0
+    if t < T_ROLL:
+        for (ta, va) in BOUNCE:
+            if t < ta + 2 * va / GRAV: return np.zeros(2), HZ + va * (t - ta) - .5 * GRAV * (t - ta) ** 2, 1.0
+        return np.zeros(2), HZ, 1.0
+    if t < T_OFF: u = ((t - T_ROLL) / ROLL_D) ** 1.6; return TIP[0] * u, HZ * (1 - u), 1.0
+    w = (t - T_OFF) / .5; return TIP[0] * (1 + .25 * w), -.6 * w * w, 1 - w                                         # 1周でちょうど1回転（ループ）
 
 # ---------- カメラ（形の重心と、いちばん遠い点で合わせる。回しても縮尺が変わらない） ----------
 def fit(fold):
@@ -77,9 +119,12 @@ class Scene:
     def frame(self, fi):
         fi = fi % NF; t = fi / FPS
         fold = fold_at(t); M = poses(fold); cen = CAMC[fi]; s = float(CAMS[fi]); ph = spin(t); cp, sp = math.cos(ph), math.sin(ph)
-        def proj(p):
+        Lf = lift(t); e = elev(t); se, ce = math.sin(e), math.cos(e); hz = HZ * Lf
+        def proj(p, z=None):
             p = np.atleast_2d(p); dx, dy = p[:, 0] - cen[0], p[:, 1] - cen[1]; u = dx * cp - dy * sp; v = dx * sp + dy * cp
-            return np.stack([SX + s * u, SY - s * v], 1)
+            z = 0.0 if z is None else z
+            return np.stack([SX + s * u, SY - s * (v * se + z * ce)], 1)
+        def depth(p): p = np.atleast_2d(p); return (p[:, 0] - cen[0]) * sp + (p[:, 1] - cen[1]) * cp
         fx = FB.fx; img = self.pap.copy(); gm = np.zeros((H, W), np.uint8)
         polys = [proj(ap(M[i], PIECE[i])) for i in range(NP_)]
         sh = np.zeros((H // 2, W // 2), np.uint8)                                   # 影
@@ -88,10 +133,24 @@ class Scene:
         fade = 1 - sm((t - T_UNF) / (UNF * .6)) if t >= T_UNF else 1.0
         link = sm((t - T_LINK) / LINK_D) * fade                                    # 線がつながって光る度合い
         lw = float(np.clip(s * .022, 3, 7)); edge_lit = self.edges_lit(t) * fade
-        for i in range(NP_):
+        if Lf > 1e-3:                                                     # 立体：10枚の三角の面を奥から描く（明るさは面の向きで）
+            Lg = np.array([-.45, .55, .70]); Lg /= np.linalg.norm(Lg); faces = []
+            for j in range(10):
+                tri = np.array(TRI10[j]); z = np.array([hz, 0, 0]); n = np.cross(np.r_[tri[1] - tri[0], -hz], np.r_[tri[2] - tri[0], -hz]); n /= np.linalg.norm(n)
+                if n[2] < 0: n = -n
+                faces.append((float(depth(tri.mean(0)[None])[0]), j, tri, z, n))
+            for dd, j, tri, z, n in sorted(faces, key=lambda f: -f[0]):
+                col = COLS[j // 2]; sh_ = .72 + Lf * (.42 * float(n @ Lg) - .30); q = proj(tri, z)
+                cv2.fillPoly(img, [fx(q)], tuple(float(x) for x in np.clip(col * sh_, 0, 255)), cv2.LINE_AA, 4); cv2.fillPoly(gm, [fx(q)], 0, cv2.LINE_AA, 4)
+                gc = np.array([255, 196, 96], np.float32)
+                for pw in FACE_LINES[j]:
+                    p = proj(pw, height(pw, hz)); cv2.polylines(img, [fx(p)], False, tuple(float(x) for x in gc), int(round(lw)), cv2.LINE_AA, 4)
+                    cv2.polylines(gm, [fx(p)], False, 190.0, int(round(lw + 2)), cv2.LINE_AA, 4)
+        for i in range(NP_ if Lf <= 1e-3 else 0):
             col = COLS[i]; q = polys[i]
-            cv2.fillPoly(img, [fx(q)], tuple(float(x) for x in col * .64), cv2.LINE_AA, 4)
-            c = q.mean(0); qi = c + (q - c) * .93; cv2.fillPoly(img, [fx(qi)], tuple(float(x) for x in col * .80), cv2.LINE_AA, 4)
+            if Lf <= 1e-3:
+                cv2.fillPoly(img, [fx(q)], tuple(float(x) for x in col * .64), cv2.LINE_AA, 4)
+                c = q.mean(0); qi = c + (q - c) * .93; cv2.fillPoly(img, [fx(qi)], tuple(float(x) for x in col * .80), cv2.LINE_AA, 4)
             # 外の縁（先端→くぼみ→先端）：折れてとなりとつながると明るくなる
             e = proj(ap(M[i], np.array([V[2 * i], V[2 * i + 1], V[(2 * i + 2) % 10]]))); b = float(edge_lit[i])
             lc = np.array([150, 140, 122], np.float32) * (1 - b) + np.array([250, 232, 190], np.float32) * b
@@ -101,29 +160,32 @@ class Scene:
             # 五芒星の線の切れはし
             for (u0, u1, k) in LINES[i]:
                 if abs(u0 - u1) < 1e-6: continue
-                p = proj(ap(M[i], seg_pts(k, u0, u1))); on = link
+                pw = ap(M[i], seg_pts(k, u0, u1, 40)); p = proj(pw, height(pw, hz) if Lf > 1e-3 else None); on = link
                 lc2 = np.array([120, 110, 100], np.float32) * (1 - on) + np.array([250, 232, 190], np.float32) * on
                 cv2.polylines(img, [fx(p)], False, tuple(float(x) for x in lc2), max(2, int(round(lw * .7))), cv2.LINE_AA, 4)
                 if on > 0: cv2.polylines(gm, [fx(p)], False, float(150 * on), int(round(lw * .7 + 2)), cv2.LINE_AA, 4)
         # 留め具の鋲
         for m in range(NP_ - 1):
+            if Lf > .02: break
             q = proj(ap(M[m + 1], PIN[m][None]))[0]; r = float(np.clip(.045 * s, 3, 8))
             cv2.circle(img, (int(q[0] * 16), int(q[1] * 16)), int(r * 16), (58, 46, 40), -1, cv2.LINE_AA, 4)
             cv2.circle(img, (int((q[0] - r * .25) * 16), int((q[1] - r * .25) * 16)), int(r * .5 * 16), (214, 180, 120), -1, cv2.LINE_AA, 4)
         # 一筆書き：玉が通った線は金色のまま
         ball = None
-        if T_DRAW <= t < T_UNF + .6:
+        if T_DRAW <= t < T_UNF + .6 and Lf <= 1e-3:
             gc = np.array([255, 196, 96], np.float32); bf = 1 - sm((t - T_UNF) / .6) if t >= T_UNF else 1.0; Mf = M[NP_ - 1]
             for j, (a, b) in enumerate(STROKE):
                 u = min(1.0, max(0.0, (t - T_DRAW - j * DSEG) / DSEG))
                 if u <= 0: break
                 u = sm(u) if u < 1 else 1.0; A, B = TIP[a], TIP[b]
                 # 星がそろっている間は、どの矢じりで描いても同じ位置（ほどける間は、いちばん大きく動かない矢じりに乗せる）
-                p = proj(ap(Mf, np.stack([A + (B - A) * x for x in np.linspace(0, u, 30)])))
+                pw = ap(Mf, np.stack([A + (B - A) * x for x in np.linspace(0, u, 60)])); p = proj(pw, height(pw, hz) if Lf > 1e-3 else None)
                 cv2.polylines(img, [fx(p)], False, tuple(float(x) for x in gc * (.55 + .45 * bf)), int(round(lw)), cv2.LINE_AA, 4)
                 cv2.polylines(gm, [fx(p)], False, float(190 * bf), int(round(lw + 2)), cv2.LINE_AA, 4)
                 if u < 1: ball = (p[-1], bf)
-            if ball is None and t < T_DRAW_END + .35: ball = (proj(ap(Mf, TIP[0][None]))[0], 1.0)
+            if ball is None and t < T_DRAW_END + .25: ball = (proj(ap(Mf, TIP[0][None]))[0], 1 - sm((t - T_DRAW_END) / .25))
+        b3 = ball3(t)
+        if b3 is not None: ball = (proj(b3[0][None], b3[1] + .03)[0], b3[2])
         buf = img.astype(np.float32) * (self.tex[..., None] / 255)
         gl = cv2.GaussianBlur(cv2.resize(gm, (W // 2, H // 2), interpolation=cv2.INTER_AREA), (0, 0), 6).astype(np.float32) / 255
         gl = cv2.resize(gl, (W, H), interpolation=cv2.INTER_LINEAR)[..., None] * np.array([1.0, .80, .50], np.float32) * .45; buf = 1 - (1 - buf) * (1 - np.clip(gl, 0, 1))
@@ -153,6 +215,12 @@ def notes():
     for j in range(5): out.append((T_LINK + .14 * j, tn[min(len(tn) - 1, j + 1)], .5, .3 + .1 * j))                 # 星の線がつながる
     for j in range(6):
         te = T_DRAW + j * DSEG; tn = ct(te, 60, 93); out.append((te, tn[min(len(tn) - 1, j + 1)], .6, .5))                # 一筆書き：先端に着くたび
+    tn = ct(T_LIFT, 50, 86)
+    for j in range(5): out.append((T_LIFT + .25 * j, tn[min(len(tn) - 1, j)], .42, .5))                                   # せり上がる
+    hv = math.sqrt(2 * GRAV * DROP0)
+    for n, (ta, va) in enumerate([(T_HIT, hv)] + BOUNCE[:-1]):
+        if n == 0 or va > .6: tn = ct(ta, 62, 93); out.append((ta, tn[-1 - n], float(.75 * (va / hv) ** .7), .5))    # 頂点ではねる
+    tn = ct(T_OFF, 45, 60); out.append((T_OFF, tn[0], .7, .5)); tn = ct(T_OFF, 60, 90); out.append((T_OFF + .08, tn[-1], .45, .6))  # 先端に着く
     return sorted(out)
 def audio(path):
     m = P.Mix(DUR + .5); tone0 = P.tone
@@ -178,7 +246,7 @@ if __name__ == "__main__":
         print("重なり（面積の最大）", round(worst, 5)); sys.exit()
     sc = Scene()
     if cmd == "stills":
-        at = [float(x) for x in sys.argv[2:]] or [0, 2.5, 4.5, 6.5, 8.0, 9.5, 11, 13.5, DUR - .8]
+        at = [float(x) for x in sys.argv[2:]] or [6.5, 10, T_LIFT + .8, T_LIFT + LIFT_D, T_HIT, T_ROLL + .6, T_OFF + .2, T_FLAT + .6, DUR - .8]
         for a in at: Image.fromarray(sc.frame(int(a * FPS))).save(f"build_starfold/s_{a:05.1f}_{T.LANG}.jpg", quality=92); print(a, flush=True)
         sys.exit()
     out = f"output/starfold1_{T.LANG}.mp4"; wav = f"build_starfold/a_{T.LANG}.wav"; audio(wav); os.makedirs("output", exist_ok=True)
