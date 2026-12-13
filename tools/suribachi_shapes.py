@@ -19,6 +19,7 @@ A, OM, PER = S.A, S.OM, S.PER
 #   roll：形を保ったまま回り続ける（転がる円・円3つ）。snap：半往復ごとに一瞬だけ形がそろう（星・四角）
 #   12/13「ぶつかっていい。リズム的な面白さがあればいい」→ 星と四角を入れる。そろう形は、まん中を通る時刻が固まるので、音がかたまりで鳴る（リズムになる）
 SHAPES = [("roll", 36, 1, 1), ("snap", 41, "tri"), ("snap", 41, "star"), ("roll", 36, 1, 3), ("snap", 41, "square"), ("snap", 41, "penta"), ("snap", 41, "hexa")]   # 12/13「多角形とかなんでもいい」
+if os.environ.get("SHP"): SHAPES = eval(os.environ["SHP"])                       # 試し用：形の並びを差し替える
 N = max(s_[1] for s_ in SHAPES); assert S.N == N, (S.N, N)
 HOLD, TR = 4 * PER, 4 * PER; STAGE = HOLD + TR; CYC = STAGE * len(SHAPES)   # 形がそろう32秒＋入れ替え32秒（抜く16秒・入れる16秒）。1形 64秒、1周 448秒（和音8つ×8秒の倍数なので、音もつなぎ目なし）
 def outline(kind):
@@ -117,6 +118,11 @@ if CMD == "part":                                                    # part 開�
         p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{S.W}x{S.H}", "-r", str(S.FPS), "-i", "-", "-c:v", "libx264", "-crf", "18", "-preset", "veryfast", "-pix_fmt", "yuv420p", tmp], stdin=subprocess.PIPE)
         for i in range(a, b): p.stdin.write(np.ascontiguousarray(frame(i)).tobytes())
         p.stdin.close(); p.wait(); os.rename(tmp, part_path(j)); print("done", j, flush=True)
+if CMD == "clip":                                                    # clip 開始秒 終わり秒：試し書き（音なし）
+    a, b = int(float(sys.argv[3]) * S.FPS), int(float(sys.argv[4]) * S.FPS); out = os.environ.get("OUT", "build_suribachi/clip.mp4")
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{S.W}x{S.H}", "-r", str(S.FPS), "-i", "-", "-vf", "scale=540:-2", "-c:v", "libx264", "-crf", "24", "-preset", "veryfast", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
+    for i in range(a, b): p.stdin.write(np.ascontiguousarray(frame(i)).tobytes())
+    p.stdin.close(); p.wait(); print(out)
 if CMD == "join":
     with open("build_suribachi/shapes_parts.txt", "w") as f: f.write("".join(f"file 'shapes_part{j:02d}.mp4'\n" for j in range(NP)))
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", "build_suribachi/shapes_parts.txt", "-i", "build_suribachi/shapes.wav", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", "output/suribachi_shapes_cycle.mp4"], check=True); print("output/suribachi_shapes_cycle.mp4")
