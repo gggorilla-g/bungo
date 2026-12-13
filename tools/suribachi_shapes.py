@@ -8,7 +8,7 @@
 """
 import os, sys, math, subprocess
 os.environ.setdefault("STYLE", "stone"); os.environ.setdefault("REAL", "1"); os.environ.setdefault("MANY", "41")
-os.environ.setdefault("PER", "8"); os.environ.setdefault("BALL", "7"); os.environ.setdefault("ROUTE", "1"); os.environ.setdefault("LINE", "0")
+os.environ.setdefault("PER", "8"); os.environ.setdefault("BALL", "11"); os.environ.setdefault("GLOW", ".4"); os.environ.setdefault("GLOWN", "40"); os.environ.setdefault("ROUTE", "1"); os.environ.setdefault("LINE", "0")
 os.environ["NOTEXT"] = "1"; os.environ["NOFADE"] = "1"
 sys.path.insert(0, os.path.dirname(__file__)); sys.argv = sys.argv[:1] + ["x"] + sys.argv[1:]
 import numpy as np
@@ -20,7 +20,7 @@ A, OM, PER = S.A, S.OM, S.PER
 #   12/13「ぶつかっていい。リズム的な面白さがあればいい」→ 星と四角を入れる。そろう形は、まん中を通る時刻が固まるので、音がかたまりで鳴る（リズムになる）
 SHAPES = [("roll", 36, 1, 1), ("snap", 41, "tri"), ("snap", 41, "star"), ("roll", 36, 1, 3), ("snap", 41, "square"), ("snap", 41, "penta"), ("snap", 41, "hexa")]   # 12/13「多角形とかなんでもいい」
 N = max(s_[1] for s_ in SHAPES); assert S.N == N, (S.N, N)
-HOLD, TR = 6 * PER, 2 * PER; STAGE = HOLD + TR; CYC = STAGE * len(SHAPES)   # 1形 64秒、1周 448秒（和音8つ×8秒の倍数なので、音もつなぎ目なし）
+HOLD, TR = 4 * PER, 4 * PER; STAGE = HOLD + TR; CYC = STAGE * len(SHAPES)   # 形がそろう32秒＋入れ替え32秒（抜く16秒・入れる16秒）。1形 64秒、1周 448秒（和音8つ×8秒の倍数なので、音もつなぎ目なし）
 def outline(kind):
     """形の頂点（A を 1、上向き）"""
     if kind == "star": return [((.96 if j % 2 == 0 else .40) * math.cos(math.pi / 2 + j * math.pi / 5), (.96 if j % 2 == 0 else .40) * math.sin(math.pi / 2 + j * math.pi / 5)) for j in range(10)]
