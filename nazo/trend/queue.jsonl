@@ -1,0 +1,2 @@
+{"id": "senkiri1_ja", "kit": "nazo/manual/senkiri/senkiri1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/senkiri.py all", "shown": "2026-12-13"}
+{"id": "senkiri1_en", "kit": "nazo/manual/senkiri/senkiri1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/senkiri.py all", "shown": "2026-12-13"}

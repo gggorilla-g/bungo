@@ -1,0 +1,27 @@
+【タイトル】
+2,047 strings. Every hit doubles the cutting power. Which hit cuts the last one? #Shorts #simulation #loop
+
+【説明】
+2,047 strings are stretched between two wooden posts.
+One ball bounces straight around the box. When it hits the strings, it cuts its way down from the top and bounces back.
+
+One rule.
+The first hit cuts just 1 string. Every hit doubles the cutting power.
+1, 2, 4, 8 strings, and so on.
+
+Answer: hit 11.
+1 + 2 + 4 + ... + 512 means the first 10 hits cut only 1,023 strings. Not even half.
+Hit 11 cuts the remaining 1,024 in one go, and the ball goes all the way to the bottom.
+
+How it works:
+- The ball moves at a constant speed. It is never changed by hand.
+- As strings are cut, the top of the layer drops, so the time between hits on the strings stretches from 3.0 to 6.1 seconds.
+- Cut strings spring back toward the posts and hang beside them. Their color shows which hit cut them.
+- At the end the ball leaves through a side hole, the strings are restrung from the bottom up, and the last frame matches the first (loop).
+
+Sound: a bamboo knock when the ball hits a wall, the top or the bottom, and when it cuts strings. On big cuts, a chord rises from low to high while the ball cuts through.
+Music and sound: original. Each note is synthesized one by one by our own program from the chords of a canon progression. No AI composition.
+Video and sound: original (made with Python).
+
+【タグ】
+physics simulation, doubling, exponential growth, strings, bouncing ball, satisfying, simulation, loop, canon progression, pachelbel canon
