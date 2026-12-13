@@ -15,7 +15,8 @@ Hit 11 cuts the remaining 1,024 in one go, and the ball goes all the way to the 
 
 How it works:
 - The ball moves at a constant speed. It is never changed by hand.
-- As strings are cut, the top of the layer drops, so the time between hits on the strings stretches from 3.0 to 6.1 seconds.
+- As strings are cut, the top of the layer drops, so the time between hits on the strings stretches from 3.2 to 6.4 seconds.
+- The strings stretch like rubber. The ball pushes them down before they snap, and the uncut ones throw it back and keep quivering for a moment.
 - Cut strings spring back toward the posts and hang beside them. Their color shows which hit cut them.
 - At the end the ball leaves through a side hole, the strings are restrung from the bottom up, and the last frame matches the first (loop).
 

@@ -20,6 +20,7 @@ MAT = os.environ.get("MAT", "bamboo")
 NSTR = 2047; NB = 11                                                          # 糸の本数、当たりの回数（切る力 1..1024）
 XL, XR = 150.0, 930.0; YC = 520.0; YL0, YL1 = 940.0, 1600.0; R = 16.0        # 箱の内のり（左右・天井）、糸の層の上と底、玉の半径
 PITCH = (YL1 - YL0) / NSTR; CX = (XL + XR) / 2
+DL = float(os.environ.get("DL", "34"))                                       # 糸がのびる深さ：玉は糸を DL だけ押しこんでから切る（切れなかった糸は玉を押し返す）
 YH = float(os.environ.get("YH", "640"))                                       # 壁の穴の高さ（玉はここから入り、ここから出る）
 VY = float(os.environ.get("VY", "262"))                                       # 縦の速さ（px/秒）
 WI = XR - XL - 2 * R
@@ -32,7 +33,7 @@ def vertical():
     while k < NB:
         if d > 0:
             yb = SY[k] - R; t += (yb - y) / VY; ev.append((t, "cut", k)); y = yb
-            yb2 = SY[k + 1] - R; t += (yb2 - y) / VY; y = yb2; k += 1            # 切りながら進み、そこではね返る
+            yb2 = SY[k + 1] - R + (DL if k + 1 < NB else 0); t += (yb2 - y) / VY; y = yb2; k += 1   # 切りながら進み、残りの糸を DL だけ押しこんで、はね返る
             if k == NB: ev.append((t, "floor", NB))
             d = -1; segs.append((t, y, d))
         else:
@@ -69,8 +70,11 @@ BAT = np.zeros(NSTR, int); TCUT = np.zeros(NSTR); XCUT = np.zeros(NSTR)
 for k in range(NB):
     tk = next(e[0] for e in EV if e[1] == "cut" and e[2] == k)
     for i in range(CUM[k], CUM[k + 1]):
-        BAT[i] = k; TCUT[i] = tk + max(0.0, (YS[i] - SY[k])) / VY; XCUT[i] = ball_x(TCUT[i])
+        BAT[i] = k; TCUT[i] = tk + min(max(0.0, YS[i] + DL - SY[k]), YL1 - SY[k]) / VY; XCUT[i] = ball_x(TCUT[i])   # 糸は DL のびてから切れる（底の近くは底で）
 TBK = [next(e[0] for e in EV if e[1] == "cut" and e[2] == k) for k in range(NB)]
+REL = []                                                                      # 玉が層の上の面からはなれた時刻と x（そのあと糸がふるえる）
+for k in range(NB - 1):
+    tb = next(sg[0] for sg in SEGS if sg[2] < 0 and sg[0] > TBK[k]); tr_ = tb + DL / VY; REL.append((tr_, ball_x(tr_)))
 TEND = [float(TCUT[CUM[k + 1] - 1]) + 1e-4 for k in range(NB)]                 # 当たり k の切り進みがおわった時刻
 TR0 = TEXIT + TIN                                                             # 張り直し：下の糸から順に。糸 i が柱にかかる時刻
 TBACK = np.zeros(NSTR)                                                        # 下の束から1束ずつ、同じ間かくで。束の中は下の糸から
@@ -85,7 +89,7 @@ def pal(k):
 NP = 22; SS = np.linspace(0, 1, NP)
 def curl(e):
     """切れてからの進み 0..1 を、ばねのように行きすぎてもどる値に"""
-    return 1 - np.exp(-e * 7.0) * np.cos(e * 15.0)
+    return 1 - np.exp(-e * 4.2) * np.cos(e * 17.0)                            # 行きすぎて、2〜3回ゆれてから止まる（ゴムのような糸）
 def curves(idx, tau, back=None):
     """糸 idx（配列）の、切れてから tau 秒の形。左右の半分ずつの点列 [(n,NP,2)] を返す。back：張り直しの進み 0..1（1＝まっすぐ）
        切れた糸は柱の方へはね返り、柱の近くで下へ曲がって垂れる（カーテンを左右に寄せた形）。底につく長さを越えない"""
@@ -98,6 +102,8 @@ def curves(idx, tau, back=None):
         ll = (L + (lf - L) * np.clip(e, 0, 1.1))[:, None]; s_ = SS[None, :] * ll                # 進むにつれ、長さは柱の方へちぢむ
         th = np.minimum(np.pi / 2, s_ / r[:, None]) * e[:, None]                                  # 柱の近くで下へ曲がる
         th += (.5 * np.clip((s_ - ll + 26) / 26, 0, 1)) * e[:, None] * ((idx % 3) - 1)[:, None]   # 先が少しはねる
+        tq = np.clip(tau, 0, None)[:, None] if back is None else np.full((len(idx), 1), 9.0)
+        th += .55 * np.sin(SS[None, :] * 9.0 - tq * 38.0) * np.exp(-tq / .30) * SS[None, :]      # 切れた瞬間、糸を波が走る
         ds = ll / (NP - 1); dx = np.cos(th) * ds; dy = np.sin(th) * ds
         x = np.cumsum(dx, 1) - dx[:, :1]; yy = np.cumsum(dy, 1) - dy[:, :1]
         if side == 1: x = -x
@@ -111,7 +117,7 @@ def notes():
         if kind == "ceil": out.append((t, .86, .46))
         elif kind == "floor": out.append((t, .02, .86))
         else:
-            v = .48 + .40 * k / (NB - 1); out.append((t, .70 - .62 * k / (NB - 1), v))
+            t = float(TCUT[CUM[k]]); v = .48 + .40 * k / (NB - 1); out.append((t, .70 - .62 * k / (NB - 1), v))   # 鳴るのは、最初の糸が切れた瞬間
             span = TCUT[CUM[k + 1] - 1] - t                                     # 切り進むあいだ：和音を下から上へ（4音に1つ）
             if span > .3:
                 m = int(span / .19); out += [(t + span * q / m, .10 + .85 * q / m, .50) for q in range(1, m)]
@@ -204,6 +210,28 @@ def draw_curves(img, idx, tau, k, back=None):
             m[:] = 0; cv2.polylines(m, list(P[a:a + 48]), False, 255, 1, cv2.LINE_AA, 4); acc += m * (1 / 255)
     c = np.array(pal(k), np.float32) / 255; img += (1 - np.exp(-acc * .55))[..., None] * c[None, None, :] * .70
 
+LX = np.arange(int(XL), int(XR), dtype=np.float32) + .5
+def vee(xc):
+    """糸を1点で押したときの形（柱で0、押した所で1。玉の幅だけ平ら）"""
+    a, b = xc - R * .7, xc + R * .7
+    return np.clip(np.minimum((LX - XL) / max(1.0, a - XL), (XR - LX) / max(1.0, XR - b)), 0, 1).astype(np.float32)
+def draw_layer(buf, top, t):
+    """張っている糸の層。玉が押しこんでいる間は、上の糸が玉の下で V の字にのびる。はなれたあとは、ふるえて止まる"""
+    y0 = max(int(YC), int(math.floor(top)) - 24); y1 = int(YL1); hh = y1 - y0; w = len(LX)
+    src = np.zeros((hh, w, 4), np.float32); a0 = int(math.floor(top))
+    if a0 - int(YL0) < LAYER.shape[0]:
+        src[a0 - y0:, :, :3] = LAYER[a0 - int(YL0):a0 - int(YL0) + (y1 - a0)]; src[a0 - y0:, :, 3] = 1; src[a0 - y0, :, 3] = 1 - (top - a0)
+    yy = np.arange(y0, y1, dtype=np.float32)[:, None] + .5; mapy = np.repeat(yy, w, 1); bx, by = ball(t); yb = by + R
+    if t < TR0 and t <= TEXIT and yb > top + .3:                                     # 押しこんでいる
+        g = np.minimum(vee(bx), .985)[None, :]; ys = (yy - yb * g) / (1 - g); mapy = np.where(yy < yb, ys, yy)
+    elif t < TR0:
+        rel = [r for r in REL if r[0] <= t]
+        if rel and t - rel[-1][0] < 1.0:
+            tau = t - rel[-1][0]; A = -DL * 1.0 * math.sin(tau * 2 * math.pi / .22) * math.exp(-tau / .38)   # はね返った糸が、上へ行きすぎてふるえる
+            mapy = yy - A * vee(rel[-1][1])[None, :] * np.exp(-np.clip(yy - top, 0, None) / 40)
+    out = cv2.remap(src, np.repeat((np.arange(w, dtype=np.float32))[None, :], hh, 0), (mapy - y0 - .5).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+    reg = buf[y0:y1, int(XL):int(XR)]; al = out[..., 3:4]; reg[:] = reg * (1 - al) + out[..., :3] * al
+
 def make_frame(fi):
     fi = fi % NF if fi != NF else NF; t = fi / FPS if fi != NF else 0.0; buf = BG.copy()
     # 張っている糸の層：切れていない糸（張り直しの時は、柱にかかった糸）
@@ -212,8 +240,7 @@ def make_frame(fi):
     if t < TR0: top = YL0 + first * PITCH
     else: top = YL0 + (int(np.argmax(TBACK <= t)) if (TBACK <= t).any() else NSTR) * PITCH
     if top < YL1 - .5:
-        y0 = int(math.floor(top)); fr = top - y0; reg = buf[y0:int(YL1), int(XL):int(XR)]; lay = LAYER[y0 - int(YL0):, :]
-        a = np.ones((lay.shape[0], 1, 1), np.float32); a[0] = 1 - fr; reg[:] = reg * (1 - a) + lay * a
+        draw_layer(buf, top, t)
         nd = int(np.searchsorted(TEV, t, "right")); last = EV[nd - 1] if nd else None
         if last is not None and last[1] == "cut" and t - last[0] < .35:           # 当たった所が少し明るい
             T.add_glow(buf, GL_H, ball_x(last[0]), top + 2, pal(last[2]), .55 * (1 - (t - last[0]) / .35) ** 1.5)
