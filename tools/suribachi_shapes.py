@@ -1,6 +1,6 @@
 """suribachi_shapes.py — すり鉢の長尺：同じ玉と溝のまま、形が少しずつ移り変わる（文字なし・ループ）
 12/13 持ち主「すり鉢の最後のフォーマットでいろんな形になる長尺作りたい」「文字無しで -14 何ちゃらとかは入れていいのでは。何に見えるはいらない。後もっとゆっくり」
-  形：転がる円1つ → 星 → 円3つ → 四角 → 円1つ（1周 256秒）。星と四角は半往復ごとに一瞬そろう（玉は重なってよい）。
+  形：転がる円1つ → 三角 → 星 → 円3つ → 四角 → 五角 → 六角 → 円1つ（1周 448秒）。星と四角は半往復ごとに一瞬そろう（玉は重なってよい）。
   形の移り変わり：出だしのずれをなめらかに変えると、途中でまん中を同時に通る玉が出てぶつかる（計算で確認）→
     ショートと同じく、玉を1個ずつ取り出して空にし、次の形のずれで1個ずつ入れ直す（8秒で出して、8秒で入れる）。
   1周を書き出して、つなぎ目なしで並べて長尺にする（tile）。
@@ -18,13 +18,15 @@ A, OM, PER = S.A, S.OM, S.PER
 # 形ごとに玉の数を変える（取り出して空にしてから入れ直すので、数が変わってもよい）
 #   roll：形を保ったまま回り続ける（転がる円・円3つ）。snap：半往復ごとに一瞬だけ形がそろう（星・四角）
 #   12/13「ぶつかっていい。リズム的な面白さがあればいい」→ 星と四角を入れる。そろう形は、まん中を通る時刻が固まるので、音がかたまりで鳴る（リズムになる）
-SHAPES = [("roll", 36, 1, 1), ("snap", 41, "star"), ("roll", 36, 1, 3), ("snap", 41, "square")]
+SHAPES = [("roll", 36, 1, 1), ("snap", 41, "tri"), ("snap", 41, "star"), ("roll", 36, 1, 3), ("snap", 41, "square"), ("snap", 41, "penta"), ("snap", 41, "hexa")]   # 12/13「多角形とかなんでもいい」
 N = max(s_[1] for s_ in SHAPES); assert S.N == N, (S.N, N)
-HOLD, TR = 6 * PER, 2 * PER; STAGE = HOLD + TR; CYC = STAGE * len(SHAPES)   # 1形 64秒、1周 256秒（和音8つ×8秒の倍数なので、音もつなぎ目なし）
+HOLD, TR = 6 * PER, 2 * PER; STAGE = HOLD + TR; CYC = STAGE * len(SHAPES)   # 1形 64秒、1周 448秒（和音8つ×8秒の倍数なので、音もつなぎ目なし）
 def outline(kind):
     """形の頂点（A を 1、上向き）"""
     if kind == "star": return [((.96 if j % 2 == 0 else .40) * math.cos(math.pi / 2 + j * math.pi / 5), (.96 if j % 2 == 0 else .40) * math.sin(math.pi / 2 + j * math.pi / 5)) for j in range(10)]
     if kind == "square": return [(.96 * math.cos(math.pi / 4 + j * math.pi / 2), .96 * math.sin(math.pi / 4 + j * math.pi / 2)) for j in range(4)]
+    k = {"tri": 3, "penta": 5, "hexa": 6}[kind]                       # 正多角形（頂点を上に）
+    return [(.96 * math.cos(math.pi / 2 + j * 2 * math.pi / k), .96 * math.sin(math.pi / 2 + j * 2 * math.pi / k)) for j in range(k)]
 def ray(pts, a):
     """中心から角度 a（画面で上向きの星になるよう y を反転）に伸ばした線が、輪郭とぶつかる距離"""
     dx, dy = math.cos(a), -math.sin(a); best = 1.0
@@ -81,7 +83,7 @@ FR = int(CYC * S.FPS)
 def frame(i):
     S.TH = list(th(i / S.FPS)); return S.make_frame(i)   # 溝の向きも、いまの形のものに
 if CMD == "stills":
-    print(S.T.stills(FR, frame, "build_suribachi/shapes", at=[x / CYC for x in (24, 88, 90, 152, 216, 218)])); sys.exit()   # 円／星がそろう瞬間／その2秒後／円3つ／四角がそろう瞬間／2秒後
+    print(S.T.stills(FR, frame, "build_suribachi/shapes", at=[(k * STAGE + 24) / CYC for k in range(len(SHAPES))])); sys.exit()   # 円／星がそろう瞬間／その2秒後／円3つ／四角がそろう瞬間／2秒後
 def audio(path, lufs):
     import pleasant as P, wave
     st = np.zeros((int(P.SR * (CYC + 3)), 2))
