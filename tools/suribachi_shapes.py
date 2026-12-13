@@ -96,6 +96,26 @@ def audio(path, lufs):
     n = int(CYC * P.SR); tail = st[n:]; st = st[:n].copy(); st[:len(tail)] += tail     # 最後の響きを頭に重ねて、つなぎ目で切れないように
     st = P.loud(st, lufs)
     with wave.open(path, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(P.SR); w.writeframes((np.clip(st, -1, 1) * 32767).astype(np.int16).tobytes())
+def spec():
+    import re                                                        # 画面の音量表記は、できた音を測った値を入れる（決め打ちしない）
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-i", "build_suribachi/shapes.wav", "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True).stderr
+    lu = re.findall(r"I:\s+(-?[0-9.]+) LUFS", r)[-1]; pk = re.findall(r"Peak:\s+(-?[0-9.]+) dBFS", r)[-1]
+    os.environ["SPEC"] = f"音量 {float(lu):.0f} LUFS ／ ピーク {float(pk):.1f} dB"; print(os.environ["SPEC"], flush=True)
+NP = 16                                                              # 長いので16に分けて書く（1本ずつ残るので、止まっても続きから）
+def part_path(j): return f"build_suribachi/shapes_part{j:02d}.mp4"
+if CMD == "wav":
+    os.makedirs("build_suribachi", exist_ok=True); audio("build_suribachi/shapes.wav", float(os.environ.get("LUFS", "-16"))); spec()
+if CMD == "part":                                                    # part 開始 刻み：j = 開始, 開始+刻み, … の分を書く
+    spec(); j0, st = int(sys.argv[2]), int(sys.argv[3])
+    for j in range(j0, NP, st):
+        if os.path.exists(part_path(j)): continue
+        a, b = FR * j // NP, FR * (j + 1) // NP; tmp = part_path(j) + ".tmp.mp4"
+        p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{S.W}x{S.H}", "-r", str(S.FPS), "-i", "-", "-c:v", "libx264", "-crf", "18", "-preset", "veryfast", "-pix_fmt", "yuv420p", tmp], stdin=subprocess.PIPE)
+        for i in range(a, b): p.stdin.write(np.ascontiguousarray(frame(i)).tobytes())
+        p.stdin.close(); p.wait(); os.rename(tmp, part_path(j)); print("done", j, flush=True)
+if CMD == "join":
+    with open("build_suribachi/shapes_parts.txt", "w") as f: f.write("".join(f"file 'shapes_part{j:02d}.mp4'\n" for j in range(NP)))
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", "build_suribachi/shapes_parts.txt", "-i", "build_suribachi/shapes.wav", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", "output/suribachi_shapes_cycle.mp4"], check=True); print("output/suribachi_shapes_cycle.mp4")
 if CMD == "cycle":
     os.makedirs("build_suribachi", exist_ok=True); audio("build_suribachi/shapes.wav", float(os.environ.get("LUFS", "-16")))
     import re                                                        # 画面の音量表記は、できた音を測った値を入れる（決め打ちしない）
