@@ -1,13 +1,13 @@
 """suribachi_shapes.py — すり鉢の長尺：同じ玉と溝のまま、形が少しずつ移り変わる（文字なし・ループ）
 12/13 持ち主「すり鉢の最後のフォーマットでいろんな形になる長尺作りたい」「文字無しで -14 何ちゃらとかは入れていいのでは。何に見えるはいらない。後もっとゆっくり」
-  形：転がる円1つ → 円3つ → 花びら3枚 → 5枚 → 7枚 → 円1つ（1周 320秒）。どれも玉がぶつからない形だけ。
+  形：転がる円1つ → 星 → 円3つ → 四角 → 円1つ（1周 256秒）。星と四角は半往復ごとに一瞬そろう（玉は重なってよい）。
   形の移り変わり：出だしのずれをなめらかに変えると、途中でまん中を同時に通る玉が出てぶつかる（計算で確認）→
     ショートと同じく、玉を1個ずつ取り出して空にし、次の形のずれで1個ずつ入れ直す（8秒で出して、8秒で入れる）。
   1周を書き出して、つなぎ目なしで並べて長尺にする（tile）。
   python3 tools/suribachi_shapes.py check|stills|cycle|long [回数]
 """
 import os, sys, math, subprocess
-os.environ.setdefault("STYLE", "stone"); os.environ.setdefault("REAL", "1"); os.environ.setdefault("MANY", "36")
+os.environ.setdefault("STYLE", "stone"); os.environ.setdefault("REAL", "1"); os.environ.setdefault("MANY", "41")
 os.environ.setdefault("PER", "8"); os.environ.setdefault("BALL", "7"); os.environ.setdefault("ROUTE", "1"); os.environ.setdefault("LINE", "0")
 os.environ["NOTEXT"] = "1"; os.environ["NOFADE"] = "1"
 sys.path.insert(0, os.path.dirname(__file__)); sys.argv = sys.argv[:1] + ["x"] + sys.argv[1:]
@@ -15,21 +15,41 @@ import numpy as np
 import suribachi as S
 CMD = sys.argv[2] if len(sys.argv) > 2 else "check"
 A, OM, PER = S.A, S.OM, S.PER
-# 形ごとに玉の数を変える（取り出して空にしてから入れ直すので、数が変わってもよい）。どれも玉どうしが 15px 以上はなれる組み合わせだけ（計算で確認）
-#   転がる円 36個 / 円3つ 36個 / 花びら3枚・5枚・7枚 32個。円2つ・4つは、まん中を2つずつ同時に通ってぶつかるので使わない
-SHAPES = [(36, 1, 1), (36, 1, 3), (32, 3, 1), (32, 5, 1), (32, 7, 1)]   # (玉の数, 花びらの数 K, 円の数 G)
-N = max(s_[0] for s_ in SHAPES); assert S.N == N
-HOLD, TR = 6 * PER, 2 * PER; STAGE = HOLD + TR; CYC = STAGE * len(SHAPES)   # 1形 64秒、1周 320秒（和音8つ×8秒の倍数なので、音もつなぎ目なし）
-THS = [np.array([i * math.pi / n for i in range(n)] + [0.0] * (N - n)) for n, k, g in SHAPES]
-PHS = [np.array([k * THS[j][b] + 2 * math.pi * (b % g) / g for b in range(N)]) for j, (n, k, g) in enumerate(SHAPES)]
-ORD = [{b: q for q, b in enumerate(S._spread(n))} for n, k, g in SHAPES]
+# 形ごとに玉の数を変える（取り出して空にしてから入れ直すので、数が変わってもよい）
+#   roll：形を保ったまま回り続ける（転がる円・円3つ）。snap：半往復ごとに一瞬だけ形がそろう（星・四角）
+#   12/13「ぶつかっていい。リズム的な面白さがあればいい」→ 星と四角を入れる。そろう形は、まん中を通る時刻が固まるので、音がかたまりで鳴る（リズムになる）
+SHAPES = [("roll", 36, 1, 1), ("snap", 41, "star"), ("roll", 36, 1, 3), ("snap", 41, "square")]
+N = max(s_[1] for s_ in SHAPES); assert S.N == N, (S.N, N)
+HOLD, TR = 6 * PER, 2 * PER; STAGE = HOLD + TR; CYC = STAGE * len(SHAPES)   # 1形 64秒、1周 256秒（和音8つ×8秒の倍数なので、音もつなぎ目なし）
+def outline(kind):
+    """形の頂点（A を 1、上向き）"""
+    if kind == "star": return [((.96 if j % 2 == 0 else .40) * math.cos(math.pi / 2 + j * math.pi / 5), (.96 if j % 2 == 0 else .40) * math.sin(math.pi / 2 + j * math.pi / 5)) for j in range(10)]
+    if kind == "square": return [(.96 * math.cos(math.pi / 4 + j * math.pi / 2), .96 * math.sin(math.pi / 4 + j * math.pi / 2)) for j in range(4)]
+def ray(pts, a):
+    """中心から角度 a（画面で上向きの星になるよう y を反転）に伸ばした線が、輪郭とぶつかる距離"""
+    dx, dy = math.cos(a), -math.sin(a); best = 1.0
+    for j in range(len(pts)):
+        (x1, y1), (x2, y2) = pts[j], pts[(j + 1) % len(pts)]; ex, ey = x2 - x1, y2 - y1; den = dx * ey - dy * ex
+        if abs(den) < 1e-12: continue
+        r = (x1 * ey - y1 * ex) / den; q = (x1 * dy - y1 * dx) / den
+        if r > 0 and -1e-9 <= q <= 1 + 1e-9: best = r
+    return best
+THS, PHS = [], []
+for sp in SHAPES:
+    if sp[0] == "roll":
+        _, n, k, g = sp; th_ = [i * math.pi / n for i in range(n)]; ph_ = [k * th_[b] + 2 * math.pi * (b % g) / g for b in range(n)]
+    else:
+        _, n, kind = sp; pts = outline(kind); th_ = [2 * math.pi * i / n for i in range(n)]   # n は奇数なので、溝は全部ちがう向き
+        ph_ = [-math.acos(min(1, ray(pts, a))) for a in th_]                                  # 時刻 0（と半往復ごと）に輪郭の上に来る
+    THS.append(np.array(th_ + [0.0] * (N - n))); PHS.append(np.array(ph_ + [0.0] * (N - n)))
+ORD = [{b: q for q, b in enumerate(S._spread(sp[1]))} for sp in SHAPES]
 def stage(t):
     """いま鉢に入っている形の番号（入れ替えの途中で空になった所から、次の形）"""
     t = t % CYC; i = int(t // STAGE); return i if t - i * STAGE < HOLD + TR / 2 else (i + 1) % len(SHAPES)
 def ph(t): return PHS[stage(t)]
 def th(t): return THS[stage(t)]
 def present(b, t):
-    j = stage(t); n = SHAPES[j][0]
+    j = stage(t); n = SHAPES[j][1]
     if b >= n: return 0.0
     t = t % CYC; i = int(t // STAGE); u = t - i * STAGE
     if u < HOLD: return 1.0
@@ -61,20 +81,25 @@ FR = int(CYC * S.FPS)
 def frame(i):
     S.TH = list(th(i / S.FPS)); return S.make_frame(i)   # 溝の向きも、いまの形のものに
 if CMD == "stills":
-    print(S.T.stills(FR, frame, "build_suribachi/shapes", at=[(k * STAGE + HOLD / 2) / CYC for k in range(len(SHAPES))] + [(k * STAGE + HOLD + TR / 2) / CYC for k in (0, 3)])); sys.exit()
+    print(S.T.stills(FR, frame, "build_suribachi/shapes", at=[x / CYC for x in (24, 88, 90, 152, 216, 218)])); sys.exit()   # 円／星がそろう瞬間／その2秒後／円3つ／四角がそろう瞬間／2秒後
 def audio(path, lufs):
     import pleasant as P, wave
     st = np.zeros((int(P.SR * (CYC + 3)), 2))
     for n, (t, b) in enumerate(EV):                                  # 鳴った順に、いまの和音の音を1段ずつ上がる（上まで行ったら下へ）
         tt = S.K.canon_tones(S.K.CANON[int(t // PER) % 8], 55, 96) if hasattr(S, "K") else None
         m = tt[n % len(tt)]
-        y = P.tone(m, "marimba", .55); pan = .5 + .38 * math.cos(OM * t - ph(t)[b]) * math.cos(th(t)[b])
+        same = sum(1 for (t2, _) in EV if abs(t2 - t) < .03)          # 同時に鳴る音（そろう形のとき）は、重なる数で割って大きくなりすぎないように
+        y = P.tone(m, "marimba", .55) / math.sqrt(same); pan = .5 + .38 * math.cos(OM * t - ph(t)[b]) * math.cos(th(t)[b])
         j = int(t * P.SR); k = min(len(st), j + len(y)); st[j:k, 0] += y[:k - j] * math.sqrt(1 - pan); st[j:k, 1] += y[:k - j] * math.sqrt(pan)
     n = int(CYC * P.SR); tail = st[n:]; st = st[:n].copy(); st[:len(tail)] += tail     # 最後の響きを頭に重ねて、つなぎ目で切れないように
     st = P.loud(st, lufs)
     with wave.open(path, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(P.SR); w.writeframes((np.clip(st, -1, 1) * 32767).astype(np.int16).tobytes())
 if CMD == "cycle":
     os.makedirs("build_suribachi", exist_ok=True); audio("build_suribachi/shapes.wav", float(os.environ.get("LUFS", "-16")))
+    import re                                                        # 画面の音量表記は、できた音を測った値を入れる（決め打ちしない）
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-i", "build_suribachi/shapes.wav", "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True).stderr
+    lu = re.findall(r"I:\s+(-?[0-9.]+) LUFS", r)[-1]; pk = re.findall(r"Peak:\s+(-?[0-9.]+) dBFS", r)[-1]
+    os.environ["SPEC"] = f"音量 {float(lu):.0f} LUFS ／ ピーク {float(pk):.1f} dB"; print(os.environ["SPEC"])
     S.T.encode(FR, frame, "build_suribachi/shapes.wav", "output/suribachi_shapes_cycle.mp4"); print("output/suribachi_shapes_cycle.mp4")
 if CMD == "long":
     k = int(sys.argv[3]) if len(sys.argv) > 3 else 10
