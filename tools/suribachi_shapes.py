@@ -93,6 +93,10 @@ def audio(path, lufs):
         same = sum(1 for (t2, _) in EV if abs(t2 - t) < .03)          # 同時に鳴る音（そろう形のとき）は、重なる数で割って大きくなりすぎないように
         y = P.tone(m, "marimba", .55) / math.sqrt(same); pan = .5 + .38 * math.cos(OM * t - ph(t)[b]) * math.cos(th(t)[b])
         j = int(t * P.SR); k = min(len(st), j + len(y)); st[j:k, 0] += y[:k - j] * math.sqrt(1 - pan); st[j:k, 1] += y[:k - j] * math.sqrt(pan)
+    for c in range(int(CYC // PER)):                                 # 低音：カノンの根音（D A B F# G D G A）を和音の頭と半分の所で鳴らし、進行が聞こえるように
+        r = S.K.CANON[c % 8][0]
+        for h, v in ((0, .9), (PER / 2, .6)):
+            y = P.tone(r, "bass", v) * .9; j = int((c * PER + h) * P.SR); k = min(len(st), j + len(y)); st[j:k] += y[:k - j, None] * .7
     n = int(CYC * P.SR); tail = st[n:]; st = st[:n].copy(); st[:len(tail)] += tail     # 最後の響きを頭に重ねて、つなぎ目で切れないように
     st = P.loud(st, lufs)
     with wave.open(path, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(P.SR); w.writeframes((np.clip(st, -1, 1) * 32767).astype(np.int16).tobytes())

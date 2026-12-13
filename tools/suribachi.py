@@ -192,7 +192,7 @@ def trails(buf, t, n=40, dt=.016):
             prev = p_
     buf += (lay * .55 + (cv2.GaussianBlur(lay, (0, 0), 2.5) * .35 if N <= 32 else 0)) * .8 * min(1, math.sqrt(24 / N))   # 玉が多いときは尾も弱く（重なって太く見えないように）
 
-def route_glow(buf, t, n=70, dt=.018):
+def route_glow(buf, t, n=int(os.environ.get("GLOWN", "70")), dt=.018):
     """玉が通った溝が光って、尾を引くように消えていく（約1.3秒）。芯は細い線、まわりにやわらかいにじみ"""
     lay = np.zeros((H, W, 3), np.float32)
     for b in range(N):
@@ -203,7 +203,8 @@ def route_glow(buf, t, n=70, dt=.018):
             if prev is not None and a > 0:
                 g = (1 - k / n) ** 2.2 * a; cv2.line(lay, prev, p_, tuple(float(v) for v in c * g), 2, cv2.LINE_AA, 3)
             prev = p_
-    buf += lay * .45 + cv2.GaussianBlur(lay, (0, 0), 6) * 1.1 + cv2.GaussianBlur(lay, (0, 0), 2) * .35
+    gk = float(os.environ.get("GLOW", "1"))                         # 光の強さ（1 = 元の強さ）
+    buf += (lay * .45 + cv2.GaussianBlur(lay, (0, 0), 6) * 1.1 + cv2.GaussianBlur(lay, (0, 0), 2) * .35) * gk
 
 def make_frame(fi):
     t = fi / FPS; buf = BG.copy()
