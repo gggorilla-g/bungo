@@ -115,10 +115,11 @@ python3 -c "import pymunk" 2>/dev/null || pip install -q pymunk --break-system-p
   長尺：`physics simulation`（今月・4〜20分）＋ 下の「回す長尺の語」から1つ
   回す語（12/1 持ち主「ちゃんとリサーチできてんのかな」「マンネリにならない方がいい」→ 玉の型ばかり見ないよう、分野を毎回かえる。量は検索5語・動画10本のまま）。
   上から順に2つずつ使い、最後まで行ったら頭にもどる。前の回がどこまで使ったかは `docs/trend/<日付>.md` の頭に書く。
-  `ball simulation` ／ `geometry animation satisfying` ／ `math visualization loop` ／ `music visualization animation` ／ `pendulum wave` ／ `kinetic art loop` ／ `chain reaction simulation` ／ `optical illusion animation` ／ `fractal animation` ／ `satisfying simulation which color wins`
+  `ball simulation` ／ `geometry animation satisfying` ／ `math visualization loop` ／ `music visualization animation` ／ `kinetic art loop` ／ `chain reaction simulation` ／ `optical illusion animation` ／ `fractal animation` ／ `satisfying simulation which color wins`
   回す長尺の語：`math explained visually` ／ `music theory explained animation` ／ `satisfying simulation`（今月・20分以上）
   候補を足すときは、型の「系統」（例：玉が増える／鏡と光／転がる形／楽譜と音／作図／合体）を1語で書く。同じ系統ばかり足さない。
   （11/28 にはずした語：`marble race simulation` は実物の撮影が上位、`物理エンジン シミュレーション` は上位でも2千回台）
+  （12/13 にはずした語：`pendulum wave` は 12/11 に search.js が空だった。12/13 に調べると、今週の結果は7本だけで、すべてショートの枠ではなくふつうの行（ytd-video-renderer）、いちばん多くて 286回。道具の故障ではなく、語に伸びている動画が無い。入れかえの語は未定。search.js は、ショートの枠が無いとき空ではなく「ショートの枠なし。ふつうの行が n 本」と返すように直した）
 - 動画10本の内わけの目安：ショート6本・長尺4本。
 - Chrome に届かないとき（Chrome が閉じている・拡張が応答しない）は、その旨を1行で報告して終える。ログイン操作はしない。
 - Chrome が複数つながっていて選ぶよう言われたら、deviceId `277fb28a-1331-4f86-9747-5711e71e82f1` を select_browser で選ぶ。
