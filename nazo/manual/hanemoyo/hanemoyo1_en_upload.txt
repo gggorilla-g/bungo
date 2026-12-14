@@ -1,0 +1,27 @@
+【タイトル】
+Canon progression | 1,813 balls dropped at once. Every landing shifts the color. What pattern when they stop? #Shorts #simulation #loop
+
+【説明】
+1,813 balls, packed edge to edge, are dropped at once from the same height.
+Each time a ball lands, it moves one color on (cream, coral, violet, sky, then cream again).
+
+One rule.
+Every ball bounces back with the same strength, and it stops once its bounce gets too small.
+The floor is a star-shaped wooden hill, so each ball falls a different distance.
+The farther a ball falls, the more times it bounces: anywhere from 4 to 12.
+
+Answer: when they stop, the colors form a striped star.
+Each stripe is a group of balls that fell about the same distance. Each stripe further out fell about 1.5 times farther.
+
+How it works:
+- The motion is gravity and bouncing, computed. The speed is never changed by hand.
+- Balls on top of the hill land after 0.8 seconds and stop first. Balls at the rim keep bouncing for about 37 seconds, so the pattern grows from the center outward.
+- In 3D: the camera slowly swings around the hill, then rises straight overhead once the pattern is done.
+- At the end the balls float back up from the center outward, return to the first color, and the last frame matches the first (loop).
+
+Sound: a hollow wooden knock when balls land (one knock every quarter second, louder when more balls land). Higher notes mean later landings.
+Music and sound: original. Each note is synthesized one by one by our own program from the chords of a canon progression. No AI composition.
+Video and sound: original (made with Python).
+
+【タグ】
+canon progression, pachelbel canon, physics simulation, bouncing balls, pattern, star, 3d, satisfying, simulation, loop
