@@ -1,1 +1,2 @@
 {"id": "kadokiri1_ja", "kit": "nazo/manual/kadokiri/kadokiri1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/kadokiri.py all", "shown": "2026-12-15"}
+{"id": "kadokiri1_en", "kit": "nazo/manual/kadokiri/kadokiri1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/kadokiri.py all", "shown": "2026-12-15"}

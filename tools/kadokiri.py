@@ -119,17 +119,19 @@ GLH = T.glow(40)
 def make_frame(fi):
     fi = fi % NF if fi != NF else NF; t = fi / FPS if fi != NF else 0.0; buf = BG.copy()
     tt, x, y, ang, vs = state(t); ncut = sum(1 for c in CUTS if c[0] <= t) if t <= DUR - PRE else 0
-    for k, (tc, n, tri, v, a) in enumerate(CUTS):                             # 切れた角のかけら：落ちながら回って消える
-        e = t - tc
-        if 0 <= e < 1.3 and t <= DUR - PRE:
-            off = np.array([v[0] * .25 * e, v[1] * .25 * e + .5 * 1500 * e * e]); cen = tri.mean(0); rot = (k % 2 * 2 - 1) * 4 * e
-            R2 = np.array([[math.cos(rot), -math.sin(rot)], [math.sin(rot), math.cos(rot)]]); P = (tri - cen) @ R2.T + cen + off
-            al = 1 - T.sstep(.6, 1.3, e); img = np.zeros((H, W), np.float32) if False else None
-            pts = (P * 16).round().astype(np.int32); col = tuple(float(q) * al + .03 for q in COL * .9)
-            cv2.fillConvexPoly(buf, pts, col, cv2.LINE_AA, 4)
-    last = [c for c in CUTS if c[0] <= t and t - c[0] < .25 and t <= DUR - PRE]
-    if last: T.add_glow(buf, GLH, last[-1][2][1][0], last[-1][2][1][1], (255, 220, 170), .5 * (1 - (t - last[-1][0]) / .25))
-    draw_poly(buf, x, y, ang, vs)
+    if T.EN: buf = frame3d(t, x, y, ang, vs, ncut)
+    else:
+        for k, (tc, n, tri, v, a) in enumerate(CUTS):                             # 切れた角のかけら：落ちながら回って消える
+            e = t - tc
+            if 0 <= e < 1.3 and t <= DUR - PRE:
+                off = np.array([v[0] * .25 * e, v[1] * .25 * e + .5 * 1500 * e * e]); cen = tri.mean(0); rot = (k % 2 * 2 - 1) * 4 * e
+                R2 = np.array([[math.cos(rot), -math.sin(rot)], [math.sin(rot), math.cos(rot)]]); P = (tri - cen) @ R2.T + cen + off
+                al = 1 - T.sstep(.6, 1.3, e); img = np.zeros((H, W), np.float32) if False else None
+                pts = (P * 16).round().astype(np.int32); col = tuple(float(q) * al + .03 for q in COL * .9)
+                cv2.fillConvexPoly(buf, pts, col, cv2.LINE_AA, 4)
+        last = [c for c in CUTS if c[0] <= t and t - c[0] < .25 and t <= DUR - PRE]
+        if last: T.add_glow(buf, GLH, last[-1][2][1][0], last[-1][2][1][1], (255, 220, 170), .5 * (1 - (t - last[-1][0]) / .25))
+        draw_poly(buf, x, y, ang, vs)
     n = 4 + ncut; done = t > (TEXIT or 99) and t <= DUR - PRE
     def draw(d):
         T.fit_text(d, (W / 2, 150), T.tr("坂に当たるたび、角が1つ切れる", "Every bounce cuts off one corner"), 48, 900, (244, 244, 250, 255))
@@ -138,6 +140,65 @@ def make_frame(fi):
         d.text((W / 2 + 10, 360), str(n), font=T.fnt(110), fill=gold, anchor="rm"); d.text((W / 2 + 24, 372), T.tr("角形", "sides"), font=T.fnt(48), fill=(196, 202, 224, 255), anchor="lm")
         if done: T.fit_text(d, (W / 2, 1700), T.tr(f"{NFIN}角形で、通れた", f"Through at {NFIN} sides"), 50, 800, (255, 226, 122, 255))
     return T.to_frame(buf, draw, grain=fi % NF)
+
+# ---------- 英語版：立体（12/14 持ち主「英語版は3Dっぽい方が良さそう。空間的広がりのギミックがある感じのやつ」） ----------
+SU = 100.0; DEP = 1.3                                                         # 1単位＝100px、形の厚み（奥行き）
+def w3(x, y, z=0.0): return np.array([(x - W / 2) / SU, z, (YB - y) / SU])  # 画面の座標 → 立体（x 右・y 奥・z 上）
+LIT = np.array([-.45, -.55, .70]); LIT /= np.linalg.norm(LIT)
+def cam3(t):
+    """カメラ：少し上の手前から。ゆっくり横に回りこみ（行って戻る）、最後に通る所でゆっくり寄る"""
+    az = math.radians(-90 + 28 * math.sin(2 * math.pi * t / DUR)); el = math.radians(16 + 6 * math.sin(4 * math.pi * t / DUR))
+    tgt = np.array([0.0, 0.0, 4.2]); dist = 17.5; eye = tgt + dist * np.array([math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el)])
+    f = tgt - eye; f /= np.linalg.norm(f); r = np.cross(f, [0, 0, 1.0]); r /= np.linalg.norm(r); u = np.cross(r, f); return eye, f, r, u
+def pj(P, c):
+    eye, f, r, u = c; d = P - eye; z = d @ f; return np.stack([W / 2 + 1250 * (d @ r) / z, 1080 - 1250 * (d @ u) / z], -1), z
+def prism(P2, dep, y0=0.0):
+    """平らな形（画面の座標の点列）を、奥行き dep の柱にする。面のリスト [(点, 法線)]"""
+    F = np.array([w3(x, y, y0 - dep / 2) for x, y in P2]); B = np.array([w3(x, y, y0 + dep / 2) for x, y in P2]); n = len(P2); out = []
+    out.append((F, np.array([0, -1.0, 0]))); out.append((B[::-1], np.array([0, 1.0, 0])))
+    for k in range(n):
+        q = np.array([F[k], F[(k + 1) % n], B[(k + 1) % n], B[k]]); e = q[1] - q[0]; nn = np.array([e[2], 0, -e[0]]); nn /= max(1e-9, np.linalg.norm(nn))
+        if nn @ (q.mean(0) - F.mean(0)) < 0: nn = -nn
+        out.append((q, nn))
+    return out
+def plank_pts(a, b, th=.26):
+    ang = math.atan2(b[1] - a[1], b[0] - a[0]); nx, ny = -math.sin(ang), math.cos(ang); a2 = (a[0] - nx * 0, a[1] - ny * 0)
+    return [a, b, (b[0] + nx * th * SU, b[1] + ny * th * SU), (a[0] + nx * th * SU, a[1] + ny * th * SU)]
+RAMP3 = [prism(plank_pts(a, b), 4.2) for a, b in RAMPS]
+FLOORZ = -7.0
+def floor_face():
+    return (np.array([[-60, -12, FLOORZ], [60, -12, FLOORZ], [60, 90, FLOORZ], [-60, 90, FLOORZ]], float), np.array([0, 0, 1.0]))
+BG3 = T.background(center=(W / 2, 1080))
+WOODC = np.array([.62, .47, .32]); SHAPEC = np.array(COL, float)
+def frame3d(t, x, y, ang, vs, ncut):
+    c = cam3(t); buf = BG3.copy(); faces = []
+    F, n = floor_face(); faces.append((F, n, np.array([.20, .17, .15]), 1))
+    for q in RAMP3:
+        for P, n_ in q: faces.append((P, n_, WOODC, 0))
+    P2 = world(vs, x, y, ang); sh = prism(P2, DEP)
+    for P, n_ in sh: faces.append((P, n_, SHAPEC, 0))
+    for k, (tc, nn, tri, v, a) in enumerate(CUTS):                            # 切れた角のかけら
+        e = t - tc
+        if 0 <= e < 1.3 and t <= DUR - PRE:
+            off = np.array([v[0] * .25 * e, v[1] * .25 * e + .5 * 1500 * e * e]); cen = tri.mean(0); rot = (k % 2 * 2 - 1) * 4 * e
+            R2 = np.array([[math.cos(rot), -math.sin(rot)], [math.sin(rot), math.cos(rot)]]); Pt = (tri - cen) @ R2.T + cen + off
+            for P, n_ in prism(Pt, DEP * .9, (k % 3 - 1) * .2): faces.append((P, n_, SHAPEC * (1 - T.sstep(.6, 1.3, e) * .6), 0))
+    eye = c[0]; items = []
+    for P, n_, col, flat in faces:
+        if (eye - P.mean(0)) @ n_ <= 0: continue                               # 向こう向きの面は描かない
+        S, z = pj(P, c); items.append((float(z.mean()), S, n_, col, flat))
+    items.sort(key=lambda it: -it[0])
+    for z, S, n_, col, flat in items:
+        lam = .45 + .62 * max(0.0, float(n_ @ LIT)); cc = np.clip(col * (lam if not flat else 1.0), 0, 1)
+        cv2.fillConvexPoly(buf, (S * 16).round().astype(np.int32), (float(cc[0]), float(cc[1]), float(cc[2])), cv2.LINE_AA, 4)
+    # 床に落ちる形の影（真下に、ぼかして）
+    sp, _ = pj(np.array([w3(xx, yy, 0) * [1, 1, 0] + [0, 0, FLOORZ] for xx, yy in P2]), c)
+    m = np.zeros((H, W), np.float32); cv2.fillConvexPoly(m, (sp * 16).round().astype(np.int32), 1.0, cv2.LINE_AA, 4); m = cv2.GaussianBlur(m, (0, 0), 12)
+    hgt = (YB - y) / SU - FLOORZ; buf *= (1 - .45 * m * float(np.clip(1.2 - hgt / 14, .2, 1)))[..., None]
+    last = [cc for cc in CUTS if cc[0] <= t and t - cc[0] < .25 and t <= DUR - PRE]
+    if last:
+        p, _ = pj(np.array([w3(last[-1][2][1][0], last[-1][2][1][1], -DEP / 2)]), c); T.add_glow(buf, GLH, p[0][0], p[0][1], (255, 220, 170), .5 * (1 - (t - last[-1][0]) / .25))
+    return buf
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_kadokiri", exist_ok=True)

@@ -1,0 +1,18 @@
+【タイトル】
+Pachelbel's Canon | Every bounce cuts off one corner. How many sides to fit through the gap? #Shorts #simulation #loop
+
+【説明】
+A square block drops into a V of two wooden ramps.
+Every time it hits a ramp, the corner that hit is cut off, so it gains one side.
+It always bounces back to the same height and spins as it falls again.
+
+Answer: it slips through the gap at 43 sides.
+
+In 3D: the camera slowly swings from side to side around the ramps.
+
+Sound: a wooden knock each time a corner is cut, playing the melody of Pachelbel's Canon one note at a time.
+Music and sound: original. Each note is synthesized one by one by our own program from the score of Pachelbel's Canon. No AI composition.
+Video and sound: original (made with Python).
+
+【タグ】
+pachelbel canon, canon progression, physics simulation, polygon, corners, 3d, satisfying, simulation, loop
