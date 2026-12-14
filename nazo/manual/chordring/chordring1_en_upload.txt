@@ -1,0 +1,18 @@
+【タイトル】
+Canon progression | 20 balls in a ring play Pachelbel's Canon chords. Every 18 seconds they form a perfect circle #Shorts #music #loop
+
+【説明】
+20 balls sit in a ring and bounce toward the center. Each time a ball lands, it plays a note from the chord of Pachelbel's Canon progression.
+The line that joins neighboring balls turns into flower and star shapes, and every 18 seconds all the balls land together and the ring is a perfect circle again. On the second round, the melody joins on top.
+
+How it works:
+- Clockwise from the top, the balls bounce 12, 13 ... 31 times in 18 seconds. Every ball makes a whole number of bounces, so they all line up every 18 seconds.
+- Bounce height grows with the square of the time between bounces (same gravity for all), so balls that bounce more often stay lower and faster.
+- At 9 seconds, only the balls with an even number of bounces land, so every other ball lines up.
+- The video loops: the last frame matches the first.
+
+Simulation, sound and animation: original (made with Python).
+Each note is synthesized one by one by our own program from the score of Pachelbel's Canon. No AI composition.
+
+【タグ】
+Pachelbel's Canon, canon progression, balls, physics simulation, math, satisfying, loop
