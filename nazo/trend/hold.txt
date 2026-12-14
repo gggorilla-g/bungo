@@ -32,3 +32,5 @@ growgap1_ja 持ち主 12/1「何これ没」→ 上げない
 growgap1_en 同上
 loopmix1_ja 12/2 詰め合わせの長尺は上げない（語りのない繰り返し。収益化の決まりへの配慮）
 loopmix2_ja 同上
+hanemoyo1_ja 持ち主 12/15「ななめから見ても意味わからんなボツで」
+hanemoyo1_en 同上

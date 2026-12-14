@@ -1,2 +1,0 @@
-{"id": "hanemoyo1_ja", "kit": "nazo/manual/hanemoyo/hanemoyo1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/hanemoyo.py all", "shown": "2026-12-15"}
-{"id": "hanemoyo1_en", "kit": "nazo/manual/hanemoyo/hanemoyo1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/hanemoyo.py all", "shown": "2026-12-15"}
