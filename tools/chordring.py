@@ -11,14 +11,14 @@ import trendkit as T
 import kalimba as K
 
 W, H, FPS = T.W, T.H, T.FPS
-NB, CYC, INTRO, OUTRO = 12, 18.0, 0.0, 0.0
+NB, CYC, INTRO, OUTRO = 20, 18.0, 0.0, 0.0
 DUR = 2 * CYC; NF = int(DUR * FPS)
 PER = [CYC / (12 + i) for i in range(NB)]; HMAX = 345.0; G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
-CX, CY, R0 = 540.0, 1000.0, 410.0; RB = 22; DX = 150; MATS3 = ("bamboo", "wood", "bamboo", "hollow")
+CX, CY, R0 = 540.0, 1000.0, 410.0; RB = 17; DX = 150; MATS3 = ("bamboo", "wood", "bamboo", "hollow")
 CHL = CYC / 8                                                          # 和音1つの長さ（18秒で8つ＝1周）
 NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 def chord_at(t): return int(math.floor((t - INTRO + 1e-6) / CHL)) % 8 if t >= INTRO - 1e-6 else 0
-def tones(ci): return [m - 2 for m in K.canon_tones(ci, 50, 110)][:NB]   # ハ長調に下げて、低い方から14音
+def tones(ci): return [m - 2 for m in K.canon_tones(ci, 44, 124)][:NB]   # ハ長調に下げて、低い方から20音
 def col(i):                                                            # やわらかい色：桃 → 橙 → 黄
     u = i / (NB - 1); a, b, c = np.array([238, 128, 150.]), np.array([246, 170, 104.]), np.array([240, 214, 112.])
     return tuple(int(v) for v in (a + (b - a) * min(1, u * 2) if u < .5 else b + (c - b) * (u * 2 - 1)))
@@ -51,9 +51,9 @@ def make_bg():
     b *= .62; b += (np.exp(-((yy - 900) / 700) ** 2) * .05)[..., None] * np.array([1, .8, .6], np.float32)
     return np.clip(b, 0, 1).astype(np.float32)
 BG = make_bg()
-PADI = board(96, 26, 60)
+PADI = board(70, 22, 60)
 SPR = [T.sprite(col(i), RB) for i in range(NB)]; GL = T.glow(46); GLS = T.glow(22)
-f_note = T.fnt(36); LCOL = np.array([1.0, .93, .80], np.float32)
+f_note = T.fnt(27); LCOL = np.array([1.0, .93, .80], np.float32)
 ANG = [-math.pi / 2 + 2 * math.pi * i / NB for i in range(NB)]           # 上から時計回り
 def rot_rgba(img, deg):
     h, w = img.shape[:2]; d = int(math.ceil(math.hypot(h, w))) + 2; c = np.zeros((d, d, 4), np.float32); c[(d - h) // 2:(d - h) // 2 + h, (d - w) // 2:(d - w) // 2 + w] = img
@@ -78,22 +78,22 @@ def make_frame(fi):
     for i in range(NB):
         e_, dip, y = ST[i]; px, py = at(i, R0 + dip)
         if e_ < .6: T.add_glow(buf, GL, px, py, col(i), .55 * math.exp(-e_ / .16))
-        T.blit(buf, PADS[i], *at(i, R0 + 13 + dip))
+        T.blit(buf, PADS[i], *at(i, R0 + 11 + dip))
         bx, by = at(i, R0 - RB + dip - y); T.add_glow(buf, GLS, bx, by, col(i), .10); T.blit(buf, SPR[i], bx, by)
     def draw(d):
         INK = (246, 238, 226, 255)
         T.fit_text(d, (W / 2, 168), T.tr("カノン進行を", "Pachelbel's Canon chords,"), 66, 980, (255, 214, 128, 255))
-        T.fit_text(d, (W / 2, 252), T.tr("輪になった12個のボールで鳴らすと？", "played by 12 balls in a ring?"), 62, 980, INK)
+        T.fit_text(d, (W / 2, 252), T.tr("輪になった20個のボールで鳴らすと？", "played by 20 balls in a ring?"), 62, 980, INK)
         if t >= CYC: d.text((W / 2, 344), T.tr("2周め　旋律がのる", "Round 2: the melody joins"), font=T.fnt(40), fill=(232, 224, 210, int(255 * min(1, (t - CYC) / .4))), anchor="mm")
         for i in range(NB):
-            x, y = at(i, R0 + 58); d.text((x, y), NOTE[tn[i] % 12], font=f_note, fill=(236, 226, 210, 255), anchor="mm")
+            x, y = at(i, R0 + 50); d.text((x, y), NOTE[tn[i] % 12], font=f_note, fill=(236, 226, 210, 255), anchor="mm")
         names = ["C", "G", "Am", "Em", "F", "C", "F", "G"]
         d.text((W / 2, 1560), T.tr(f"いまの和音  {names[ci]}", f"Now: {names[ci]}"), font=T.fnt(38, False), fill=(214, 200, 180, 255), anchor="mm")
         cap = None; tc = t % CYC; a = 255
         if 8.7 <= tc < 10.4: cap = T.tr("1つおきに、そろった", "Every other ball lines up"); a = int(255 * min(1, (tc - 8.7) / .25))
         if tc >= CYC - .15 or tc < 1.2: cap = T.tr("全部そろって、まん丸", "All in sync: a perfect circle"); a = 255 if tc < 1.2 else int(255 * min(1, (tc - CYC + .15) / .15))
         if cap: T.fit_text(d, (W / 2, 1660), cap, 54, 980, (255, 226, 150, a))
-        T.fit_text(d, (W / 2, 1790), T.tr("上から時計回りに 12回、13回 … 23回。18秒でちょうど整数回はねる", "Clockwise from the top: 12, 13 … 23 bounces in 18 seconds"), 32, 980, (190, 178, 160, 255), bold=False)
+        T.fit_text(d, (W / 2, 1790), T.tr("上から時計回りに 12回、13回 … 31回。18秒でちょうど整数回はねる", "Clockwise from the top: 12, 13 … 31 bounces in 18 seconds"), 32, 980, (190, 178, 160, 255), bold=False)
     return T.to_frame(buf, draw, grain=fi)
 
 def audio(path):
