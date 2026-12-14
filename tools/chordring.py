@@ -12,7 +12,8 @@ import kalimba as K
 
 W, H, FPS = T.W, T.H, T.FPS
 NB, CYC, INTRO, OUTRO = 20, 18.0, 0.0, 0.0
-DUR = 2 * CYC; NF = int(DUR * FPS)
+PLAIN = os.environ.get("PLAIN") == "1"                                   # 長尺用：1周18秒、題・字幕・旋律なし（ボールの音だけ）
+DUR = (1 if PLAIN else 2) * CYC; NF = int(DUR * FPS)
 PER = [CYC / (12 + i) for i in range(NB)]; HMAX = 345.0; G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
 CX, CY, R0 = 540.0, 1000.0, 410.0; RB = 17; DX = 150; MATS3 = ("bamboo", "wood", "bamboo", "hollow")
 CHL = CYC / 8                                                          # 和音1つの長さ（18秒で8つ＝1周）
@@ -82,6 +83,10 @@ def make_frame(fi):
         bx, by = at(i, R0 - RB + dip - y); T.add_glow(buf, GLS, bx, by, col(i), .10); T.blit(buf, SPR[i], bx, by)
     def draw(d):
         INK = (246, 238, 226, 255)
+        if PLAIN:
+            for i in range(NB):
+                x, y = at(i, R0 + 50); d.text((x, y), NOTE[tn[i] % 12], font=f_note, fill=(236, 226, 210, 255), anchor="mm")
+            return
         T.fit_text(d, (W / 2, 168), T.tr("カノン進行を", "Pachelbel's Canon chords,"), 66, 980, (255, 214, 128, 255))
         T.fit_text(d, (W / 2, 252), T.tr("輪になった20個のボールで鳴らすと？", "played by 20 balls in a ring?"), 62, 980, INK)
         if t >= CYC: d.text((W / 2, 344), T.tr("2周め　旋律がのる", "Round 2: the melody joins"), font=T.fnt(40), fill=(232, 224, 210, int(255 * min(1, (t - CYC) / .4))), anchor="mm")
@@ -104,11 +109,13 @@ def audio(path):
     a.write(path, room=(.14, 1.1), under=under)
     # 2周め：卒業式のあの旋律（ミ・ド／レ・シ／ド・ラ／シ・ソ／ラ・ファ／ソ・ミ／ラ・ファ／シ・レ）。1つの和音に2音
     import wave, pleasant as P
+    if PLAIN: mel_on = False
+    else: mel_on = True
     L1 = [76, 74, 72, 71, 69, 67, 69, 71]; L2 = [72, 71, 69, 67, 65, 64, 65, 62]; mel = [m for k in range(8) for m in (L1[k], L2[k])]
     w = wave.open(path); ch = w.getnchannels(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32).reshape(-1, ch) / 32768; w.close()
     if ch == 1: x = np.repeat(x, 2, 1)
     U = CHL / 2
-    for j, m in enumerate(mel):
+    for j, m in enumerate(mel if mel_on else []):
         tone = P.tone(m, "marimba_s", .75).astype(np.float32); L = min(len(tone), int(U * 1.8 * T.SR)); tone = tone[:L].copy(); tone[-int(.06 * T.SR):] *= np.linspace(1, 0, int(.06 * T.SR), dtype=np.float32)
         s0 = int((CYC + j * U) * T.SR); k = min(L, len(x) - s0); x[s0:s0 + k] += tone[:k, None] * .42
     tail = x[int(DUR * T.SR):].copy(); x = x[:int(DUR * T.SR)]
@@ -120,5 +127,10 @@ def audio(path):
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_chordring", exist_ok=True)
     print("長さ", round(DUR, 2), "着地", len(EV))
+    if cmd == "long":                                                  # PLAIN=1 で作った1周をくり返す
+        reps = int(sys.argv[2]) if len(sys.argv) > 2 else 200
+        with open("build_chordring/list.txt", "w") as f: f.write("file 'plain_cycle.mp4'\n" * reps)
+        import subprocess; subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", "build_chordring/list.txt", "-stream_loop", str(reps - 1), "-i", "build_chordring/a.wav", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "output/chordring_long.mp4"], check=True)
+        print("output/chordring_long.mp4"); sys.exit()                 # 音は wav をそのまま回す（つなぎ目でずれない）
     if cmd == "stills": print(T.stills(NF, make_frame, "build_chordring/s", at=(.01, 4.5 / DUR, 9.2 / DUR, 14 / DUR, 17.95 / DUR, 27.2 / DUR))); sys.exit()
-    out = f"output/chordring1_{T.LANG}.mp4"; audio("build_chordring/a.wav"); T.encode(NF, make_frame, "build_chordring/a.wav", out); print(out)
+    out = f"output/chordring1_{T.LANG}.mp4" if not PLAIN else "build_chordring/plain_cycle.mp4"; audio("build_chordring/a.wav"); T.encode(NF, make_frame, "build_chordring/a.wav", out); print(out)

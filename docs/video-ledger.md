@@ -1023,3 +1023,4 @@
 - 2026-12-15 妄想 chordring1_ja -7gAUjYqxVM（カノンボールの輪っか版、20個。12/15 21:00 JST 公開予約。持ち主「これでいい」）
 - 2026-12-15 MIW chordring1_en NekQulf1rAI（同じ動画の英語版。12/17 10:00 JST 公開予約）
 - 2026-12-15 zcomment2 は上げ直さない（持ち主「あげ直ししなくていい」。カードの YouTube Play/ables の改行と、右のボタンが立ち絵の顔に重なる点は次回に直す。YouTube Playables でゲーム化する方向も検討する）
+- 2026-12-15 妄想 suribachi_shapes_long → 5TWnPrumFRw（石のすり鉢で白い玉41個が形を描く1時間、すぐ公開。持ち主「すり鉢出していいよ」「公開して」。サムネ nazo/manual/suribachi/shapes_long_thumb.jpg）
