@@ -45,3 +45,4 @@ long_michi hollow
 long_taisuu wood
 senkiri1 bamboo
 hanemoyo1 hollow
+kadokiri1 wood
