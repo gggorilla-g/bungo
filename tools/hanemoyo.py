@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import trendkit as T
 
 W, H, FPS, SR = T.W, T.H, T.FPS, T.SR
-MAT = os.environ.get("MAT", "hollow"); D3 = T.EN
+MAT = os.environ.get("MAT", "hollow"); D3 = True                       # 日本語版も斜めから見た立体（持ち主 12/15「斜めから見た方がいいのでは」）
 E = .82; G = 1.7; HT = 14.0; RB = .47; RD = 22.4                              # はね返り、重力、玉の面の高さ、玉の半径、面の半径（ます目＝玉の間かく1）
 HMIN = .123                                                                   # はね上がる高さがこれより小さくなったら止まる
 FS, H0, RHO1 = .26, .60, 1.22                                                # 星のとがり、頂上での落ちる高さ、落ちる高さが HT になる所（星の形でそろえた半径）
