@@ -1,0 +1,1 @@
+{"id": "uzugarasu1_ja", "kit": "nazo/manual/uzugarasu/uzugarasu1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/uzugarasu.py all && python3 tools/loopify.py output/uzugarasu1_ja.mp4", "shown": "2026-12-15"}
