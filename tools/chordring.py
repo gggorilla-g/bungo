@@ -11,15 +11,17 @@ import trendkit as T
 import kalimba as K
 
 W, H, FPS = T.W, T.H, T.FPS
-NB, CYC, INTRO, OUTRO = 20, 18.0, 0.0, 0.0
+NB, CYC, INTRO, OUTRO = int(os.environ.get("NB", "20")), 18.0, 0.0, 0.0   # NB=100：コメント「100個にしてみたら」(12/15)
+BIG = NB > 20; TAG = "" if NB == 20 else str(NB)
 PLAIN = os.environ.get("PLAIN") == "1"                                   # 長尺用：1周18秒、題・字幕・旋律なし（ボールの音だけ）
 DUR = (1 if PLAIN else 2) * CYC; NF = int(DUR * FPS)
 PER = [CYC / (12 + i) for i in range(NB)]; HMAX = 345.0; G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
-CX, CY, R0 = 540.0, 1000.0, 410.0; RB = 17; DX = 150; MATS3 = ("bamboo", "wood", "bamboo", "hollow")
+CX, CY, R0 = 540.0, 1000.0, 410.0; RB = 17 if not BIG else 8; DX = 150; MATS3 = ("bamboo", "wood", "bamboo", "hollow")
 CHL = CYC / 8                                                          # 和音1つの長さ（18秒で8つ＝1周）
 NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 def chord_at(t): return int(math.floor((t - INTRO + 1e-6) / CHL)) % 8 if t >= INTRO - 1e-6 else 0
-def tones(ci): return [m - 2 for m in K.canon_tones(ci, 44, 124)][:NB]   # ハ長調に下げて、低い方から20音
+def tones(ci):                                                         # ハ長調に下げて、低い方から20音。100個のときは5個ずつ同じ音（玉ごとに固定）
+    tt = [m - 2 for m in K.canon_tones(ci, 44, 124)][:20]; return [tt[i * 20 // NB] for i in range(NB)]
 def col(i):                                                            # やわらかい色：桃 → 橙 → 黄
     u = i / (NB - 1); a, b, c = np.array([238, 128, 150.]), np.array([246, 170, 104.]), np.array([240, 214, 112.])
     return tuple(int(v) for v in (a + (b - a) * min(1, u * 2) if u < .5 else b + (c - b) * (u * 2 - 1)))
@@ -52,8 +54,8 @@ def make_bg():
     b *= .62; b += (np.exp(-((yy - 900) / 700) ** 2) * .05)[..., None] * np.array([1, .8, .6], np.float32)
     return np.clip(b, 0, 1).astype(np.float32)
 BG = make_bg()
-PADI = board(70, 22, 60)
-SPR = [T.sprite(col(i), RB) for i in range(NB)]; GL = T.glow(46); GLS = T.glow(22)
+PADI = board(70, 22, 60) if not BIG else board(20, 10, 60)
+SPR = [T.sprite(col(i), RB) for i in range(NB)]; GL = T.glow(46 if not BIG else 14); GLS = T.glow(22 if not BIG else 7)
 f_note = T.fnt(27); LCOL = np.array([1.0, .93, .80], np.float32)
 ANG = [-math.pi / 2 + 2 * math.pi * i / NB for i in range(NB)]           # 上から時計回り
 def rot_rgba(img, deg):
@@ -70,27 +72,27 @@ def make_frame(fi):
     buf[:] = buf * (1 - (sm.astype(np.float32) / 255 * .25)[..., None]) + np.array([.80, .62, .42], np.float32) * (sm.astype(np.float32) / 255 * .25)[..., None]
     ST = []
     for i in range(NB):
-        ks = [e[0] for e in EV if e[1] == i and e[0] <= t]; e_ = t - ks[-1] if ks else 9.0
-        ST.append((e_, 6 * math.exp(-e_ / .07) * math.sin(math.pi * min(1, e_ / .14)) if e_ < .4 else 0.0, ypos(i, t)))
+        e_ = (t - INTRO) % PER[i] if t >= INTRO else 9.0                 # 最後に着地してからの時間
+        ST.append((e_, (6 if not BIG else 2) * math.exp(-e_ / .07) * math.sin(math.pi * min(1, e_ / .14)) if e_ < .4 else 0.0, ypos(i, t)))
     lm = np.zeros((H, W), np.uint8)                                    # となりの玉をつなぐ輪
     pts = np.array([[c * 16 for c in at(i, R0 - RB + ST[i][1] - ST[i][2])] for i in range(NB)], np.float64).round().astype(np.int32)
     cv2.polylines(lm, [pts], True, 255, 3, cv2.LINE_AA, 4); lf = lm.astype(np.float32) / 255; lg = cv2.GaussianBlur(lf, (0, 0), 7)
     buf[:] = 1 - (1 - buf) * (1 - (lg * .34)[..., None] * LCOL); buf[:] = buf * (1 - (lf * .82)[..., None]) + LCOL * (lf * .82)[..., None]
     for i in range(NB):
         e_, dip, y = ST[i]; px, py = at(i, R0 + dip)
-        if e_ < .6: T.add_glow(buf, GL, px, py, col(i), .55 * math.exp(-e_ / .16))
-        T.blit(buf, PADS[i], *at(i, R0 + 11 + dip))
+        if e_ < .6: T.add_glow(buf, GL, px, py, col(i), (.55 if not BIG else .35) * math.exp(-e_ / .16))
+        T.blit(buf, PADS[i], *at(i, R0 + (11 if not BIG else 5) + dip))
         bx, by = at(i, R0 - RB + dip - y); T.add_glow(buf, GLS, bx, by, col(i), .10); T.blit(buf, SPR[i], bx, by)
     def draw(d):
         INK = (246, 238, 226, 255)
         if PLAIN:
-            for i in range(NB):
+            for i in (range(NB) if not BIG else []):
                 x, y = at(i, R0 + 50); d.text((x, y), NOTE[tn[i] % 12], font=f_note, fill=(236, 226, 210, 255), anchor="mm")
             return
         T.fit_text(d, (W / 2, 168), T.tr("カノン進行を", "Pachelbel's Canon chords,"), 66, 980, (255, 214, 128, 255))
-        T.fit_text(d, (W / 2, 252), T.tr("輪になった20個のボールで鳴らすと？", "played by 20 balls in a ring?"), 62, 980, INK)
+        T.fit_text(d, (W / 2, 252), T.tr(f"輪になった{NB}個のボールで鳴らすと？", f"played by {NB} balls in a ring?"), 62, 980, INK)
         if t >= CYC: d.text((W / 2, 344), T.tr("2周め　旋律がのる", "Round 2: the melody joins"), font=T.fnt(40), fill=(232, 224, 210, int(255 * min(1, (t - CYC) / .4))), anchor="mm")
-        for i in range(NB):
+        for i in (range(NB) if not BIG else []):
             x, y = at(i, R0 + 50); d.text((x, y), NOTE[tn[i] % 12], font=f_note, fill=(236, 226, 210, 255), anchor="mm")
         names = ["C", "G", "Am", "Em", "F", "C", "F", "G"]
         d.text((W / 2, 1560), T.tr(f"いまの和音  {names[ci]}", f"Now: {names[ci]}"), font=T.fnt(38, False), fill=(214, 200, 180, 255), anchor="mm")
@@ -98,13 +100,13 @@ def make_frame(fi):
         if 8.7 <= tc < 10.4: cap = T.tr("1つおきに、そろった", "Every other ball lines up"); a = int(255 * min(1, (tc - 8.7) / .25))
         if tc >= CYC - .15 or tc < 1.2: cap = T.tr("全部そろって、まん丸", "All in sync: a perfect circle"); a = 255 if tc < 1.2 else int(255 * min(1, (tc - CYC + .15) / .15))
         if cap: T.fit_text(d, (W / 2, 1660), cap, 54, 980, (255, 226, 150, a))
-        T.fit_text(d, (W / 2, 1790), T.tr("上から時計回りに 12回、13回 … 31回。18秒でちょうど整数回はねる", "Clockwise from the top: 12, 13 … 31 bounces in 18 seconds"), 32, 980, (190, 178, 160, 255), bold=False)
+        T.fit_text(d, (W / 2, 1790), T.tr(f"上から時計回りに 12回、13回 … {11 + NB}回。18秒でちょうど整数回はねる", f"Clockwise from the top: 12, 13 … {11 + NB} bounces in 18 seconds"), 32, 980, (190, 178, 160, 255), bold=False)
     return T.to_frame(buf, draw, grain=fi)
 
 def audio(path):
     a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
     for (t, i) in EV:
-        m = tones(chord_at(t))[i]; a.note(t, m, vel=.62 + .25 * (1 - i / NB), pan=.15 + .7 * i / (NB - 1), mat=MATS3[i % 4])
+        m = tones(chord_at(t))[i]; a.note(t, m, vel=(.62 + .25 * (1 - i / NB)) * (1 if not BIG else .38 * math.sqrt(40 / NB)), pan=.15 + .7 * i / (NB - 1), mat=MATS3[i % 4])
     under = K.pad([(r + 10, r + 22, f5 + 10) for (r, t3, f5) in K.CANON], CHL, DUR + .5, .03)[: int(T.SR * DUR)]
     a.write(path, room=(.14, 1.1), under=under)
     # 2周め：卒業式のあの旋律（ミ・ド／レ・シ／ド・ラ／シ・ソ／ラ・ファ／ソ・ミ／ラ・ファ／シ・レ）。1つの和音に2音
@@ -125,12 +127,12 @@ def audio(path):
     return path
 
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_chordring", exist_ok=True)
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; BD = "build_chordring" + TAG; os.makedirs(BD, exist_ok=True)
     print("長さ", round(DUR, 2), "着地", len(EV))
     if cmd == "long":                                                  # PLAIN=1 で作った1周をくり返す
         reps = int(sys.argv[2]) if len(sys.argv) > 2 else 200
         with open("build_chordring/list.txt", "w") as f: f.write("file 'plain_cycle.mp4'\n" * reps)
         import subprocess; subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", "build_chordring/list.txt", "-stream_loop", str(reps - 1), "-i", "build_chordring/a.wav", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "output/chordring_long.mp4"], check=True)
         print("output/chordring_long.mp4"); sys.exit()                 # 音は wav をそのまま回す（つなぎ目でずれない）
-    if cmd == "stills": print(T.stills(NF, make_frame, "build_chordring/s", at=(.01, 4.5 / DUR, 9.2 / DUR, 14 / DUR, 17.95 / DUR, 27.2 / DUR))); sys.exit()
-    out = f"output/chordring1_{T.LANG}.mp4" if not PLAIN else "build_chordring/plain_cycle.mp4"; audio("build_chordring/a.wav"); T.encode(NF, make_frame, "build_chordring/a.wav", out); print(out)
+    if cmd == "stills": print(T.stills(NF, make_frame, f"{BD}/s", at=(.01, 4.5 / DUR, 9.2 / DUR, 14 / DUR, 17.95 / DUR, 27.2 / DUR))); sys.exit()
+    out = f"output/chordring{TAG or 1}_{T.LANG}.mp4" if not PLAIN else f"{BD}/plain_cycle.mp4"; audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)
