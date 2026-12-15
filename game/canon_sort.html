@@ -29,7 +29,7 @@ canvas{display:block;width:100%;height:100%}
 </style>
 <main>
   <h1>カノンの玉ならべ</h1>
-  <p class="sub">はねる間かくが短い玉ほど左へ。玉をドラッグして別の玉の上で離すと入れかえ（2つタップでも可）。正しい場所の玉は光る。全部ならぶと、次にそろう瞬間に列が鳴る。</p>
+  <p class="sub">間かくが短い玉ほど左へ。ドラッグで入れかえ。</p>
   <div class="bar">
     <span class="stat" id="stat">入れかえ <b id="moves">0</b> 回　タイム <b id="time">0.0</b> 秒</span>
     <button id="lv6">6個</button><button id="lv10">10個</button><button id="lv14">14個</button>
@@ -39,8 +39,8 @@ canvas{display:block;width:100%;height:100%}
     <canvas id="cv"></canvas>
     <div class="msg" id="msg"></div>
     <div class="start" id="start">
-      <p>玉は、板に当たるたびにカノン進行の和音の音を鳴らします。どの玉も18秒でちょうど整数回はねるので、18秒ごとに全部そろいます。</p>
-      <p id="rule">点＝1000 −（入れかえの回数 − 最少回数）×100 − タイム（秒）×10。色のヒントを使った回は順位の対象外。自己ベストは、この端末に残ります。</p>
+      
+      <p id="rule">点＝1000 −（入れかえ − 最少回数）×100 − 秒×10。色のヒントは −300。</p>
       <button id="go" class="on">スタート</button>
     </div>
   </div>
@@ -52,14 +52,14 @@ canvas{display:block;width:100%;height:100%}
 const CYC=18, CH=[[62,66,69],[57,61,64],[59,62,66],[54,57,61],[55,59,62],[50,54,57],[55,59,62],[57,61,64]];
 const cv=document.getElementById('cv'), cx=cv.getContext('2d'), stage=document.getElementById('stage');
 const $=id=>document.getElementById(id);
-let N=10, order=[], sel=-1, moves=0, hint=false, won=false, t0=performance.now(), ac=null, lastT=0, wonAt=0, xs=[], sweep=-1, glowT=[], playing=false, tStart=0, tWin=0, minSw=0, rec=null;
+let N=10, order=[], sel=-1, moves=0, hint=false, won=false, t0=performance.now(), ac=null, lastT=0, wonAt=0, xs=[], sweep=-1, glowT=[], hintUsed=false, playing=false, tStart=0, tWin=0, minSw=0, rec=null;
 function tonesFor(ci){const c=CH[ci],o=[];for(let m=52;o.length<14;m++)if(c.some(p=>(m-p)%12==0))o.push(m);return o}   // 動画と同じ：E3 から上へ、その和音の音
 function per(k){return CYC/(12+k)}                     // 玉 k：18秒で 12+k 回はねる（k が大きいほど間かくが短い）
 function shuffle(n){let a=[...Array(n).keys()];do{for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}}while(sorted(a));return a}
 function sorted(a){for(let i=1;i<a.length;i++)if(per(a[i])<per(a[i-1]))return false;return true}   // 左ほど短い…ではなく、左ほど短い間かく＝k が大きい
 function isWin(a){for(let i=1;i<a.length;i++)if(a[i]>a[i-1])return false;return true}
 function minSwaps(a){const n=a.length,seen=new Array(n).fill(false);let c=0;for(let i=0;i<n;i++){if(seen[i])continue;c++;let j=i;while(!seen[j]){seen[j]=true;j=n-1-a[j]}}return n-c}
-function start(n){N=n;order=shuffle(n);while(isWin(order))order=shuffle(n);minSw=minSwaps(order);sel=-1;moves=0;won=false;wonAt=0;sweep=-1;playing=false;rec=null;$('time').textContent='0.0';$('next').hidden=true;t0=performance.now();try{padSrc&&padSrc.stop()}catch(e){}padSrc=null;$('start').hidden=false;$('go').disabled=false;$('go').textContent=`スタート　${n}個`;$('msg').className='msg';xs=order.map((_,i)=>i);$('moves').textContent=0;$('msg').textContent='';for(const b of[6,10,14])$('lv'+b).classList.toggle('on',b==n);save()}
+function start(n){N=n;order=shuffle(n);while(isWin(order))order=shuffle(n);minSw=minSwaps(order);hintUsed=hint;sel=-1;moves=0;won=false;wonAt=0;sweep=-1;playing=false;rec=null;$('time').textContent='0.0';$('next').hidden=true;t0=performance.now();try{padSrc&&padSrc.stop()}catch(e){}padSrc=null;$('start').hidden=false;$('go').disabled=false;$('go').textContent=`スタート　${n}個`;$('msg').className='msg';xs=order.map((_,i)=>i);$('moves').textContent=0;$('msg').textContent='';for(const b of[6,10,14])$('lv'+b).classList.toggle('on',b==n);save()}
 function save(){try{localStorage.setItem('canonsort',JSON.stringify({N}))}catch(e){}}
 function snap(){return {N,order,moves,hint}}
 window.claude?.hot?.snapshot?.(snap);
@@ -88,35 +88,35 @@ function frame(now){
  for(let i=0;i<9;i++){cx.fillStyle=i%2?'#2c1f15':'#281c13';cx.fillRect(0,H*i/9,W,H/9+1)}
  const ci=Math.floor((t%CYC)/(CYC/8))%8, tn=tonesFor(ci);
  for(let i=0;i<N;i++){xs[i]+= (i-xs[i])*.25}
- // 線と柱
- const pos=[];
- for(let s=0;s<N;s++){const k=order[s],P=per(k),ph=t%P,y=.5*g*ph*(P-ph),x=L+(xs[s]+.5)*dx;pos.push([x,padY-y-rb,k,ph])
-  const h=g*P*P/8;cx.fillStyle='rgba(150,110,70,.18)';cx.fillRect(x-dx*.3,padY-h-rb,dx*.6,h+rb)}
- cx.strokeStyle='rgba(255,236,200,.75)';cx.lineWidth=2;cx.beginPath();pos.forEach(([x,y],i)=>i?cx.lineTo(x,y):cx.moveTo(x,y));cx.stroke();
+ // 解く間は真上から見る：高さは見えない。着地の光・波紋・音だけで間かくを聞き分ける。完成したら横から見せる（柱と線）
+ const side=won, rowY=H*.5, pos=[];
+ for(let s=0;s<N;s++){const k=order[s],P=per(k),ph=t%P,y=.5*g*ph*(P-ph),x=L+(xs[s]+.5)*dx;pos.push([x,side?padY-y-rb:rowY,k,ph])
+  if(side){const h=g*P*P/8;cx.fillStyle='rgba(150,110,70,.18)';cx.fillRect(x-dx*.3,padY-h-rb,dx*.6,h+rb)}
+  else{const a=Math.exp(-ph/.25);if(a>.02){cx.strokeStyle=`rgba(255,226,170,${.5*a})`;cx.lineWidth=1.5;cx.beginPath();cx.arc(x,rowY,rb*1.2+ph*90,0,7);cx.stroke()}}}
+ if(side){cx.strokeStyle='rgba(255,236,200,.75)';cx.lineWidth=2;cx.beginPath();pos.forEach(([x,y],i)=>i?cx.lineTo(x,y):cx.moveTo(x,y));cx.stroke()}
  for(let s=0;s<N;s++){const [x,y,k,ph]=pos[s];
-  const lit=Math.exp(-ph/.15);cx.fillStyle=`rgba(232,184,100,${.25+.6*lit})`;cx.fillRect(x-dx*.36,padY+2,dx*.72,9);
+  const lit=Math.exp(-ph/.15);if(side){cx.fillStyle=`rgba(232,184,100,${.25+.6*lit})`;cx.fillRect(x-dx*.36,padY+2,dx*.72,9)}
   if(drag&&drag.moved&&drag.s===s){const r=cv.getBoundingClientRect();const tx=drag.x-r.left,ty=drag.y-r.top;cx.globalAlpha=.85;cx.beginPath();cx.arc(tx,ty,rb*1.25,0,7);cx.fillStyle=hint?col(k,N):'#efe2c8';cx.fill();cx.globalAlpha=1;
-   const t2=slotAt(drag.x);if(t2>=0&&t2<N&&t2!==s){cx.strokeStyle='#e8b864';cx.lineWidth=2;cx.strokeRect(L+t2*dx+dx*.08,padY-H*.66,dx*.84,H*.66+14)}continue}
-  const ok=order[s]===N-1-s; if(ok){const gr=cx.createRadialGradient(x,y,rb*.6,x,y,rb*2.2);gr.addColorStop(0,'rgba(255,214,140,.32)');gr.addColorStop(1,'rgba(255,214,140,0)');cx.fillStyle=gr;cx.beginPath();cx.arc(x,y,rb*2.2,0,7);cx.fill()}
-  cx.beginPath();cx.arc(x,y,rb,0,7);cx.fillStyle=hint?col(k,N):(ok?'#ffe7b0':'#efe2c8');cx.fill();
+   const t2=slotAt(drag.x);if(t2>=0&&t2<N&&t2!==s){cx.strokeStyle='#e8b864';cx.lineWidth=2;cx.strokeRect(L+t2*dx+dx*.08,rowY-rb*3,dx*.84,rb*6)}continue}
+  const ok=won; if(ok){const gr=cx.createRadialGradient(x,y,rb*.6,x,y,rb*2.2);gr.addColorStop(0,'rgba(255,214,140,.32)');gr.addColorStop(1,'rgba(255,214,140,0)');cx.fillStyle=gr;cx.beginPath();cx.arc(x,y,rb*2.2,0,7);cx.fill()}
+  const rr=side?rb:rb*(1+.35*lit);cx.beginPath();cx.arc(x,y,rr,0,7);cx.fillStyle=hint?col(k,N):(ok?'#ffe7b0':`rgb(${239+16*lit|0},${226+10*lit|0},${200-30*lit|0})`);cx.fill();
   cx.beginPath();cx.arc(x-rb*.35,y-rb*.35,rb*.32,0,7);cx.fillStyle='rgba(255,255,255,.55)';cx.fill();
-  if(s===sel){cx.strokeStyle='#e8b864';cx.lineWidth=3;cx.beginPath();cx.arc(x,y,rb+6,0,7);cx.stroke();cx.strokeRect(x-dx*.45,padY-g*per(k)**2/8-rb*2.2,dx*.9,g*per(k)**2/8+rb*2.2+16)}
+  if(s===sel){cx.strokeStyle='#e8b864';cx.lineWidth=3;cx.beginPath();cx.arc(x,y,rb*1.5+6,0,7);cx.stroke()}
  }
  // 音：前のコマから今までに着地した玉
  if(ac&&t>lastT){for(let s=0;s<N;s++){const k=order[s],P=per(k);if(Math.floor(t/P)>Math.floor(lastT/P))ping(tn[k],.62+.25*(1-k/N),(s/(N-1))*1.4-.7,MATS[k%3])}}
- if(won&&ac&&sweep<0&&Math.floor(t/CYC)>Math.floor(lastT/CYC)){sweep=t;$('msg').textContent='そろった。左から順に鳴らす';}
+ if(won&&ac&&sweep<0&&Math.floor(t/CYC)>Math.floor(lastT/CYC)){sweep=t;}
  if(sweep>=0){for(let s=0;s<N;s++){const ts=sweep+s*.12;if(lastT<ts&&t>=ts)ping(tn[order[s]],.75,(s/(N-1))*1.4-.7,MATS[order[s]%3])}
-  if(t>sweep+N*.12+1.2&&$('next').hidden){$('next').hidden=N>=14;$('msg').innerHTML=`${rec.score}点<br><small>入れかえ${moves}回（最少${minSw}回）・${rec.time}秒<br>`+(rec.hint?'ヒントあり：順位の対象外':rec.best?'自己ベスト':`自己ベスト ${rec.bestScore}点`)+(N>=14?'':`　次は${N+4}個`)+'</small>'}}
+  if(t>sweep+N*.12+1.2&&$('next').hidden){$('next').hidden=N>=14;$('msg').innerHTML=`${rec.score}点<br><small>入れかえ${moves}回（最少${minSw}回）・${rec.time}秒<br>`+(rec.hint?'色のヒント −300　':'')+(rec.best?'自己ベスト':`自己ベスト ${rec.bestScore}点`)+'</small>'}}
  lastT=t;
  cx.fillStyle='#bfae94';cx.font='13px "Zen Kaku Gothic New",sans-serif';cx.textAlign='center';
- const next=CYC-(t%CYC); cx.fillText(`次に全部そろうまで ${next.toFixed(1)} 秒`,W/2,H-12);
  if(won&&!wonAt)wonAt=t;
  if(playing&&!won)$('time').textContent=((now-tStart)/1000).toFixed(1);
  requestAnimationFrame(frame)}
 function slotAt(cx_){const r=cv.getBoundingClientRect(),x=cx_-r.left,L=r.width*.06,dx=(r.width*.88)/N;return Math.max(-1,Math.min(N,Math.floor((x-L)/dx)))}
 function swap(a,b){[order[a],order[b]]=[order[b],order[a]];[xs[a],xs[b]]=[xs[b],xs[a]];sel=-1;moves++;$('moves').textContent=moves;
- if(isWin(order)){won=true;tWin=(performance.now()-tStart)/1000;$('time').textContent=tWin.toFixed(1);finish();$('msg').textContent=`ならんだ　${rec.score}点\n次にそろう瞬間を待つ`;$('msg').style.whiteSpace='pre-line'}}
-function finish(){const score=Math.max(0,Math.round(1000-100*(moves-minSw)-10*tWin));rec={level:N,score,moves,min:minSw,time:+tWin.toFixed(1),hint,date:new Date().toISOString()};if(hint){rec.best=false;rec.bestScore=0;$('msg');try{const log=JSON.parse(localStorage.getItem('canonsort_log')||'[]');log.push(rec);localStorage.setItem('canonsort_log',JSON.stringify(log.slice(-50)))}catch(e){}return}
+ if(isWin(order)){won=true;tWin=(performance.now()-tStart)/1000;$('time').textContent=tWin.toFixed(1);finish();$('msg').textContent=`${rec.score}点`;$('msg').style.whiteSpace='pre-line'}}
+function finish(){const score=Math.max(0,Math.round(1000-100*(moves-minSw)-10*tWin-(hintUsed?300:0)));rec={level:N,score,moves,min:minSw,time:+tWin.toFixed(1),hint:hintUsed,date:new Date().toISOString()};
  let best={};try{best=JSON.parse(localStorage.getItem('canonsort_best')||'{}')}catch(e){}rec.best=!best[N]||score>best[N].score;if(rec.best)best[N]=rec;rec.bestScore=best[N].score;
  try{localStorage.setItem('canonsort_best',JSON.stringify(best));const log=JSON.parse(localStorage.getItem('canonsort_log')||'[]');log.push(rec);localStorage.setItem('canonsort_log',JSON.stringify(log.slice(-50)))}catch(e){}
  submitScore(rec)}
@@ -131,12 +131,12 @@ cv.addEventListener('pointercancel',()=>{drag=null});
 window.__canon={get order(){return order.slice()},get sounds(){return Object.keys(BUF).length}};
 for(const n of[6,10,14])$('lv'+n).onclick=()=>start(n);
 $('next').onclick=()=>start(Math.min(14,N+4));
-$('hint').onclick=()=>{hint=!hint;$('hint').classList.toggle('on',hint)};
+$('hint').onclick=()=>{hint=!hint;if(hint&&!won)hintUsed=true;$('hint').classList.toggle('on',hint)};
 $('go').onclick=async()=>{$('go').disabled=true;if(!ac){$('go').textContent='音を読みこみ中';try{ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume();await loadWood()}catch(e){}}
  $('start').hidden=true;const m=$('msg');m.className='msg cd';for(const c of['3','2','1']){m.textContent=c;await new Promise(r=>setTimeout(r,700))}
  m.textContent='スタート';t0=tStart=performance.now();lastT=0;playing=true;startPad();setTimeout(()=>{if(m.textContent==='スタート'){m.textContent='';m.className='msg'}},700)};
 let saved={};try{saved=JSON.parse(localStorage.getItem('canonsort')||'{}')}catch(e){}
-function boot(d){start(d?.N||saved.N||10);if(d?.order?.length===N){order=d.order;moves=d.moves||0;hint=!!d.hint;$('moves').textContent=moves;$('hint').classList.toggle('on',hint)}size();requestAnimationFrame(frame)}
+function boot(d){start(d?.N||saved.N||10);size();requestAnimationFrame(frame)}   // 並びは毎回まぜ直す（前の解いた並びを戻さない）
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
 </script>
