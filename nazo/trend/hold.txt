@@ -34,3 +34,4 @@ loopmix1_ja 12/2 詰め合わせの長尺は上げない（語りのない繰り
 loopmix2_ja 同上
 hanemoyo1_ja 持ち主 12/15「ななめから見ても意味わからんなボツで」
 hanemoyo1_en 同上
+kadokiri1_en 持ち主 12/15「わからん」（立体の英語版）
