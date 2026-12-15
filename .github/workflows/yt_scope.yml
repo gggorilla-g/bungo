@@ -1,0 +1,14 @@
+name: YouTube token scope check
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          YT_CLIENT_ID:     ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN_MOSO:   ${{ secrets.YT_REFRESH_TOKEN_MOSO }}
+          YT_REFRESH_TOKEN_KAIDAN: ${{ secrets.YT_REFRESH_TOKEN_KAIDAN }}
+          YT_REFRESH_TOKEN:        ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python3 tools/yt_scope.py
