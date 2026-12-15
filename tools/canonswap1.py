@@ -251,6 +251,7 @@ def make_frame(fi):
         T.blit(buf, ball_sprite(name, t, r), x, y)
     tc = t - INTRO
     def draw(d):
+        if os.environ.get("NOTEXT") == "1": return                                     # 長尺（canonswap_long.py）：字なし
         CH8 = ["C", "G", "Am", "Em", "F", "C", "F", "G"]; ci = int(math.floor(t / BEAT + 1e-6)) % 8; x0 = W / 2 - 3.5 * 112   # 上に、カノン進行の8つの和音（いまの和音が色づく）
         d.text((W / 2, 128), "カノン進行", font=T.fnt(34), fill=(110, 84, 60, 255), anchor="mm", stroke_width=4, stroke_fill=(250, 246, 238, 220))
         for k, nm in enumerate(CH8):
