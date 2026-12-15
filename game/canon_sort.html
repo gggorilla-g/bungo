@@ -27,11 +27,11 @@ canvas{display:block;width:100%;height:100%}
 </style>
 <main>
   <h1>カノンの玉ならべ</h1>
-  <p class="sub">はねる間かくが短い玉ほど左へ。2つタップで入れかえ。全部ならぶと、列が波になる。</p>
+  <p class="sub">はねる間かくが短い玉ほど左へ。2つタップで入れかえ。正しい場所の玉は光る。全部ならぶと、次にそろう瞬間に列が鳴る。</p>
   <div class="bar">
     <span class="stat" id="stat">入れかえ <b id="moves">0</b> 回</span>
     <button id="lv6">6個</button><button id="lv10">10個</button><button id="lv14">14個</button>
-    <button id="hint">色のヒント</button>
+    <button id="hint">色のヒント</button><button id="next" hidden class="on">次へ</button>
   </div>
   <div class="stage" id="stage">
     <canvas id="cv"></canvas>
@@ -48,13 +48,13 @@ canvas{display:block;width:100%;height:100%}
 const CYC=18, CH=[[62,66,69],[57,61,64],[59,62,66],[54,57,61],[55,59,62],[50,54,57],[55,59,62],[57,61,64]];
 const cv=document.getElementById('cv'), cx=cv.getContext('2d'), stage=document.getElementById('stage');
 const $=id=>document.getElementById(id);
-let N=10, order=[], sel=-1, moves=0, hint=false, won=false, t0=performance.now(), ac=null, lastT=0, wonAt=0, xs=[];
+let N=10, order=[], sel=-1, moves=0, hint=false, won=false, t0=performance.now(), ac=null, lastT=0, wonAt=0, xs=[], sweep=-1, glowT=[];
 function tonesFor(ci){const c=CH[ci],o=[];for(let m=50;o.length<14;m++)if(c.some(p=>(m-p)%12==0))o.push(m);return o}
 function per(k){return CYC/(12+k)}                     // 玉 k：18秒で 12+k 回はねる（k が大きいほど間かくが短い）
 function shuffle(n){let a=[...Array(n).keys()];do{for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}}while(sorted(a));return a}
 function sorted(a){for(let i=1;i<a.length;i++)if(per(a[i])<per(a[i-1]))return false;return true}   // 左ほど短い…ではなく、左ほど短い間かく＝k が大きい
 function isWin(a){for(let i=1;i<a.length;i++)if(a[i]>a[i-1])return false;return true}
-function start(n){N=n;order=shuffle(n);while(isWin(order))order=shuffle(n);sel=-1;moves=0;won=false;wonAt=0;t0=performance.now();xs=order.map((_,i)=>i);$('moves').textContent=0;$('msg').textContent='';for(const b of[6,10,14])$('lv'+b).classList.toggle('on',b==n);save()}
+function start(n){N=n;order=shuffle(n);while(isWin(order))order=shuffle(n);sel=-1;moves=0;won=false;wonAt=0;sweep=-1;$('next').hidden=true;t0=performance.now();xs=order.map((_,i)=>i);$('moves').textContent=0;$('msg').textContent='';for(const b of[6,10,14])$('lv'+b).classList.toggle('on',b==n);save()}
 function save(){try{localStorage.setItem('canonsort',JSON.stringify({N}))}catch(e){}}
 function snap(){return {N,order,moves,hint}}
 window.claude?.hot?.snapshot?.(snap);
@@ -79,12 +79,16 @@ function frame(now){
  cx.strokeStyle='rgba(255,236,200,.75)';cx.lineWidth=2;cx.beginPath();pos.forEach(([x,y],i)=>i?cx.lineTo(x,y):cx.moveTo(x,y));cx.stroke();
  for(let s=0;s<N;s++){const [x,y,k,ph]=pos[s];
   const lit=Math.exp(-ph/.15);cx.fillStyle=`rgba(232,184,100,${.25+.6*lit})`;cx.fillRect(x-dx*.36,padY+2,dx*.72,9);
-  cx.beginPath();cx.arc(x,y,rb,0,7);cx.fillStyle=hint?col(k,N):'#efe2c8';cx.fill();
+  const ok=order[s]===N-1-s; if(ok){const gr=cx.createRadialGradient(x,y,rb*.6,x,y,rb*2.2);gr.addColorStop(0,'rgba(255,214,140,.32)');gr.addColorStop(1,'rgba(255,214,140,0)');cx.fillStyle=gr;cx.beginPath();cx.arc(x,y,rb*2.2,0,7);cx.fill()}
+  cx.beginPath();cx.arc(x,y,rb,0,7);cx.fillStyle=hint?col(k,N):(ok?'#ffe7b0':'#efe2c8');cx.fill();
   cx.beginPath();cx.arc(x-rb*.35,y-rb*.35,rb*.32,0,7);cx.fillStyle='rgba(255,255,255,.55)';cx.fill();
   if(s===sel){cx.strokeStyle='#e8b864';cx.lineWidth=3;cx.beginPath();cx.arc(x,y,rb+6,0,7);cx.stroke();cx.strokeRect(x-dx*.45,padY-g*per(k)**2/8-rb*2.2,dx*.9,g*per(k)**2/8+rb*2.2+16)}
  }
  // 音：前のコマから今までに着地した玉
  if(ac&&t>lastT){for(let s=0;s<N;s++){const k=order[s],P=per(k);if(Math.floor(t/P)>Math.floor(lastT/P))ping(tn[Math.min(tn.length-1,s)]+2*0,.55+.3*(1-s/N),(s/(N-1))*1.6-.8)}}
+ if(won&&ac&&sweep<0&&Math.floor(t/CYC)>Math.floor(lastT/CYC)){sweep=t;$('msg').textContent='そろった。左から順に鳴らす';}
+ if(sweep>=0){for(let s=0;s<N;s++){const ts=sweep+s*.12;if(lastT<ts&&t>=ts)ping(tn[Math.min(tn.length-1,s)]+12,.7,(s/(N-1))*1.6-.8)}
+  if(t>sweep+N*.12+1.2&&$('next').hidden){$('next').hidden=N>=14;$('msg').textContent=N>=14?`全部クリア。${moves}回`:`${moves}回で完成。次は${N+4}個`}}
  lastT=t;
  cx.fillStyle='#bfae94';cx.font='13px "Zen Kaku Gothic New",sans-serif';cx.textAlign='center';
  const next=CYC-(t%CYC); cx.fillText(`次に全部そろうまで ${next.toFixed(1)} 秒`,W/2,H-12);
@@ -93,9 +97,11 @@ function frame(now){
 function hit(e){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,L=r.width*.06,dx=(r.width*.88)/N;const s=Math.floor((x-L)/dx);if(s<0||s>=N||won)return;
  if(sel<0){sel=s;return} if(sel===s){sel=-1;return}
  [order[sel],order[s]]=[order[s],order[sel]];[xs[sel],xs[s]]=[xs[s],xs[sel]];sel=-1;moves++;$('moves').textContent=moves;
- if(isWin(order)){won=true;$('msg').textContent=`ならんだ。${moves}回で完成\n列が波になる`;$('msg').style.whiteSpace='pre-line'}}
+ if(isWin(order)){won=true;$('msg').textContent=`ならんだ。${moves}回\n次にそろう瞬間を待つ`;$('msg').style.whiteSpace='pre-line'}}
 cv.addEventListener('pointerdown',hit);
+window.__canon={get order(){return order.slice()}};
 for(const n of[6,10,14])$('lv'+n).onclick=()=>start(n);
+$('next').onclick=()=>start(Math.min(14,N+4));
 $('hint').onclick=()=>{hint=!hint;$('hint').classList.toggle('on',hint)};
 $('go').onclick=()=>{try{ac=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}$('start').hidden=true;t0=performance.now();lastT=0};
 let saved={};try{saved=JSON.parse(localStorage.getItem('canonsort')||'{}')}catch(e){}
