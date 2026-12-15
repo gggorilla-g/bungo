@@ -92,6 +92,7 @@ def make_frame(fi):
         T.fit_text(d, (W / 2, 168), T.tr("カノン進行を", "Pachelbel's Canon chords,"), 66, 980, (255, 214, 128, 255))
         T.fit_text(d, (W / 2, 252), T.tr(f"輪になった{NB}個のボールで鳴らすと？", f"played by {NB} balls in a ring?"), 62, 980, INK)
         if t >= CYC: d.text((W / 2, 344), T.tr("2周め　旋律がのる", "Round 2: the melody joins"), font=T.fnt(40), fill=(232, 224, 210, int(255 * min(1, (t - CYC) / .4))), anchor="mm")
+        elif BIG: d.text((W / 2, 344), T.tr(f"コメントでもらったお題：ボール{NB}個", f"From the comments: try {NB} balls"), font=T.fnt(40), fill=(232, 224, 210, 255), anchor="mm")
         for i in (range(NB) if not BIG else []):
             x, y = at(i, R0 + 50); d.text((x, y), NOTE[tn[i] % 12], font=f_note, fill=(236, 226, 210, 255), anchor="mm")
         names = ["C", "G", "Am", "Em", "F", "C", "F", "G"]
