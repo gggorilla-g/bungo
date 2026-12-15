@@ -36,3 +36,4 @@ uzukurabe1_en
 senkiri1_ja
 senkiri1_en
 uzugarasu1_ja
+uzugarasu1_en
