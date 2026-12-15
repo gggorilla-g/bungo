@@ -18,7 +18,7 @@ h1{font:700 clamp(30px,7vw,44px)/1.05 "Zen Old Mincho",serif;margin:6px 0 0;lett
 button{font:700 15px "Zen Kaku Gothic New",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #6b5338;background:#2e2117;color:var(--ink);cursor:pointer}
 button.on{background:var(--acc);color:#241708;border-color:var(--acc)}
 button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.stage{position:relative;border-radius:14px;overflow:hidden;background:var(--wood);aspect-ratio:3/4;max-height:68vh;width:100%;touch-action:manipulation}
+.stage{position:relative;border-radius:14px;overflow:hidden;background:var(--wood);aspect-ratio:3/4;max-height:68vh;width:100%;touch-action:none}
 canvas{display:block;width:100%;height:100%}
 .msg{position:absolute;left:0;right:0;top:40%;text-align:center;font:700 clamp(22px,5vw,30px)/1.3 "Zen Old Mincho",serif;color:#ffe3a6;text-shadow:0 2px 10px #000a;pointer-events:none}
 .start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#120c08d9;text-align:center;padding:24px}
@@ -27,7 +27,7 @@ canvas{display:block;width:100%;height:100%}
 </style>
 <main>
   <h1>カノンの玉ならべ</h1>
-  <p class="sub">はねる間かくが短い玉ほど左へ。2つタップで入れかえ。正しい場所の玉は光る。全部ならぶと、次にそろう瞬間に列が鳴る。</p>
+  <p class="sub">はねる間かくが短い玉ほど左へ。玉をドラッグして別の玉の上で離すと入れかえ（2つタップでも可）。正しい場所の玉は光る。全部ならぶと、次にそろう瞬間に列が鳴る。</p>
   <div class="bar">
     <span class="stat" id="stat">入れかえ <b id="moves">0</b> 回</span>
     <button id="lv6">6個</button><button id="lv10">10個</button><button id="lv14">14個</button>
@@ -58,10 +58,13 @@ function start(n){N=n;order=shuffle(n);while(isWin(order))order=shuffle(n);sel=-
 function save(){try{localStorage.setItem('canonsort',JSON.stringify({N}))}catch(e){}}
 function snap(){return {N,order,moves,hint}}
 window.claude?.hot?.snapshot?.(snap);
-function ping(m,vel,pan){if(!ac)return;const t=ac.currentTime,f=440*2**((m-69)/12),o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),p=ac.createStereoPanner?ac.createStereoPanner():null;
- o.type='sine';o.frequency.value=f;o2.type='sine';o2.frequency.value=f*3.9;const g2=ac.createGain();g2.gain.value=.12;
- g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16*vel,t+.004);g.gain.exponentialRampToValueAtTime(.0005,t+.9);
- o.connect(g);o2.connect(g2);g2.connect(g);if(p){p.pan.value=pan;g.connect(p);p.connect(ac.destination)}else g.connect(ac.destination);o.start(t);o2.start(t);o.stop(t+1);o2.stop(t+1)}
+let NB=null;                                              // 木の音：基音＋高い倍音（4倍・9倍強）をすぐ減衰させ、打った瞬間の短い雑音を足す（マリンバ・木琴に近い作り）
+function ping(m,vel,pan){if(!ac)return;const t=ac.currentTime,f=440*2**((m-69)/12),out=ac.createGain();out.gain.value=vel*.5;
+ const p=ac.createStereoPanner?ac.createStereoPanner():null;if(p){p.pan.value=pan;out.connect(p);p.connect(ac.destination)}else out.connect(ac.destination);
+ for(const [mul,amp,dec] of [[1,.32,.42],[3.93,.10,.07],[9.2,.04,.025]]){const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f*mul;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+.002);g.gain.exponentialRampToValueAtTime(.0001,t+dec*4);o.connect(g);g.connect(out);o.start(t);o.stop(t+dec*4+.05)}
+ if(!NB){NB=ac.createBuffer(1,ac.sampleRate*.03,ac.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(ac.sampleRate*.004))}
+ const n=ac.createBufferSource(),bp=ac.createBiquadFilter(),gn=ac.createGain();n.buffer=NB;bp.type='bandpass';bp.frequency.value=Math.min(6000,f*3);bp.Q.value=1.2;gn.gain.value=.12;n.connect(bp);bp.connect(gn);gn.connect(out);n.start(t)}
 function size(){const r=stage.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);cv.width=r.width*d;cv.height=r.height*d;cx.setTransform(d,0,0,d,0,0)}
 new ResizeObserver(size).observe(stage);
 function col(k,n){const u=k/(n-1);const a=[236,132,150],b=[240,206,120];return `rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*u)).join(',')})`}
@@ -79,6 +82,8 @@ function frame(now){
  cx.strokeStyle='rgba(255,236,200,.75)';cx.lineWidth=2;cx.beginPath();pos.forEach(([x,y],i)=>i?cx.lineTo(x,y):cx.moveTo(x,y));cx.stroke();
  for(let s=0;s<N;s++){const [x,y,k,ph]=pos[s];
   const lit=Math.exp(-ph/.15);cx.fillStyle=`rgba(232,184,100,${.25+.6*lit})`;cx.fillRect(x-dx*.36,padY+2,dx*.72,9);
+  if(drag&&drag.moved&&drag.s===s){const r=cv.getBoundingClientRect();const tx=drag.x-r.left,ty=drag.y-r.top;cx.globalAlpha=.85;cx.beginPath();cx.arc(tx,ty,rb*1.25,0,7);cx.fillStyle=hint?col(k,N):'#efe2c8';cx.fill();cx.globalAlpha=1;
+   const t2=slotAt(drag.x);if(t2>=0&&t2<N&&t2!==s){cx.strokeStyle='#e8b864';cx.lineWidth=2;cx.strokeRect(L+t2*dx+dx*.08,padY-H*.66,dx*.84,H*.66+14)}continue}
   const ok=order[s]===N-1-s; if(ok){const gr=cx.createRadialGradient(x,y,rb*.6,x,y,rb*2.2);gr.addColorStop(0,'rgba(255,214,140,.32)');gr.addColorStop(1,'rgba(255,214,140,0)');cx.fillStyle=gr;cx.beginPath();cx.arc(x,y,rb*2.2,0,7);cx.fill()}
   cx.beginPath();cx.arc(x,y,rb,0,7);cx.fillStyle=hint?col(k,N):(ok?'#ffe7b0':'#efe2c8');cx.fill();
   cx.beginPath();cx.arc(x-rb*.35,y-rb*.35,rb*.32,0,7);cx.fillStyle='rgba(255,255,255,.55)';cx.fill();
@@ -94,11 +99,16 @@ function frame(now){
  const next=CYC-(t%CYC); cx.fillText(`次に全部そろうまで ${next.toFixed(1)} 秒`,W/2,H-12);
  if(won&&!wonAt)wonAt=t;
  requestAnimationFrame(frame)}
-function hit(e){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,L=r.width*.06,dx=(r.width*.88)/N;const s=Math.floor((x-L)/dx);if(s<0||s>=N||won)return;
- if(sel<0){sel=s;return} if(sel===s){sel=-1;return}
- [order[sel],order[s]]=[order[s],order[sel]];[xs[sel],xs[s]]=[xs[s],xs[sel]];sel=-1;moves++;$('moves').textContent=moves;
+function slotAt(cx_){const r=cv.getBoundingClientRect(),x=cx_-r.left,L=r.width*.06,dx=(r.width*.88)/N;return Math.max(-1,Math.min(N,Math.floor((x-L)/dx)))}
+function swap(a,b){[order[a],order[b]]=[order[b],order[a]];[xs[a],xs[b]]=[xs[b],xs[a]];sel=-1;moves++;$('moves').textContent=moves;
  if(isWin(order)){won=true;$('msg').textContent=`ならんだ。${moves}回\n次にそろう瞬間を待つ`;$('msg').style.whiteSpace='pre-line'}}
-cv.addEventListener('pointerdown',hit);
+let drag=null;                                           // ドラッグ＆ドロップ：玉をつかんで別の玉の上で離すと入れかえ。タップ2回でも入れかえ
+cv.addEventListener('pointerdown',e=>{const s=slotAt(e.clientX);if(s<0||s>=N||won)return;drag={s,x0:e.clientX,y0:e.clientY,moved:false,x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;drag.x=e.clientX;drag.y=e.clientY;if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)>10)drag.moved=true});
+cv.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;const t=slotAt(e.clientX);
+ if(d.moved){if(t>=0&&t<N&&t!==d.s)swap(d.s,t);sel=-1;return}
+ if(sel<0){sel=d.s;return} if(sel===d.s){sel=-1;return} swap(sel,d.s)});
+cv.addEventListener('pointercancel',()=>{drag=null});
 window.__canon={get order(){return order.slice()}};
 for(const n of[6,10,14])$('lv'+n).onclick=()=>start(n);
 $('next').onclick=()=>start(Math.min(14,N+4));
