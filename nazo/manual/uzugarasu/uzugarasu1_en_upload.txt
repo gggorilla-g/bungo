@@ -1,0 +1,14 @@
+【タイトル】
+Canon progression | Balls on a spiral carve through rainbow glass #Shorts #simulation #loop
+
+【説明】
+Balls roll along a white spiral and carve a rainbow glass disc from the outside in.
+The dark balls on the path turn silver and start rolling once the glass around them is gone.
+In the end, the last piece in the center shatters.
+
+Sound: a bamboo knock each time a ball breaks the glass. Chords follow a canon progression.
+Music and sound: original. Each note is synthesized one by one by our own program from the chords of a canon progression. No AI composition.
+Video and sound: original (made with Python).
+
+【タグ】
+canon progression, pachelbel canon, physics simulation, glass, rainbow, spiral, satisfying, simulation, loop
