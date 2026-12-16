@@ -119,10 +119,14 @@ def build_static():
     yy = np.linspace(0, 1, H, dtype=np.float32)[:, None, None]; xx = np.linspace(0, 1, W, dtype=np.float32)[None, :, None]
     buf = (np.array([.27, .30, .37], np.float32) * (1 - .45 * yy) * (1.05 - .25 * np.abs(xx - .45))).astype(np.float32) + np.zeros((H, W, 3), np.float32)
     def poly(pts, c=DARK): cv2.fillPoly(buf, [(np.array(pts) * 16).round().astype(np.int32)], c, cv2.LINE_AA, 4)
-    a, b = R1; poly([(a[0], a[1] + 5), (b[0], b[1] + 5), (b[0], b[1] - 60), (a[0], a[1] - 60)])                         # 坂1の管
+    def band(a, b, h=62): poly([(a[0], a[1] + 6), (b[0], b[1] + 6), (b[0], b[1] - h), (a[0], a[1] - h)])    # 坂：床から上へ h の黒い管
     xe = JX + (NC - 1) * JP + JW
-    poly([(R1[1][0], R1[1][1] - 60), (XR + 6, R1[1][1] - 60), (XR + 6, HTOP), (xe + 5, HTOP), (xe + 5, rail_y(xe) + 5), (126, rail_y(126) + 5), (SX1 + 6, r2_y(SX1 + 6) - 90), (R1[1][0], R1[1][1] + 5)])   # 折り返し・坂2・仕分けの坂・もどりの道
-    cv2.fillPoly(buf, [(np.array([(R2[1][0], R2[1][1] + 6), (XR - 4, R2[0][1] + 6), (XR - 4, rail_y(XR) - 75), (R2[1][0] + 30, rail_y(R2[1][0] + 30) - 62)]) * 16).round().astype(np.int32)], tuple(float(v) for v in buf[600, 700]), cv2.LINE_AA, 4)   # 坂2と仕分けの坂のあいだ（地の色）
+    band(*R1); band(*R2); band((126, rail_y(126)), (xe + 5, rail_y(xe + 5)))                                  # 坂1・坂2・仕分けの坂
+    poly([(R1[1][0] - 8, R1[1][1] - 62), (XR + 6, R1[1][1] - 62), (XR + 6, R2[0][1] + 6), (R1[1][0] - 8, r2_y(R1[1][0] - 8) + 6)])   # 右の折り返し
+    poly([(SX1 + 6, r2_y(R2[1][0]) - 62), (R2[1][0] + 14, r2_y(R2[1][0] + 14) - 62), (R2[1][0] + 14, rail_y(R2[1][0] + 14) + 6), (SX1 + 6, rail_y(126) + 6)])   # 左の折り返し
+    poly([(xe + 5, rail_y(xe + 5) - 62), (XR + 6, rail_y(XR) - 62), (XR + 6, HTOP + 2), (xe + 5, HTOP + 2)])    # 右はしのもどりの道
+    edge = (.30, .33, .40)
+    for a, b in (R1, R2, ((126, rail_y(126)), (JX, rail_y(JX)))): cv2.line(buf, (int(a[0]), int(a[1] + 6)), (int(b[0]), int(b[1] + 6)), edge, 3, cv2.LINE_AA)   # 床のふち（坂の形が見える）
     poly([(SX0 - 4, 140), (R1[0][0] + 4, 140), (R1[0][0] + 4, 205), (SX1 + 4, 205), (SX1 + 4, 1774), (SX0 - 4, 1774)])   # リフトの筒
     poly([(SX1, HTOP), (XR + 6, HTOP), (XR + 6, hop_y(XR) + 6), (SX1, hop_y(SX1) + 6)])                                  # 箱
     for k in range(NC):
