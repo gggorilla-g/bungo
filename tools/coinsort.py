@@ -151,7 +151,7 @@ def make_frame(fi):
         if F0 is None: F0 = frame_raw(0.0)
         a = (t - (DUR - .4)) / .4; f = (f.astype(np.float32) * (1 - a) + F0.astype(np.float32) * a).astype(np.uint8)
     return f
-def tube_tone(ci, k): tt = K.canon_tones(ci, 60, 96); return tt[[9, 7, 5, 3][k]]          # 小さいコインほど高い
+def tube_tone(ci, k): tt = K.canon_tones(ci, 60, 96); return tt[min(len(tt) - 1, [9, 7, 5, 3][k])]          # 小さいコインほど高い
 def audio(path):
     a = T.Audio(DUR + 3, mat="coin", max_same=5, window=.012)
     for (t, kind, k, v) in EV:
