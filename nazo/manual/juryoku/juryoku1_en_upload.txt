@@ -1,0 +1,17 @@
+【タイトル】
+Canon progression | 1,000 glass discs. Every smash adds gravity #Shorts #simulation #loop
+
+【説明】
+One ball falls through 1,000 glass discs.
+Every disc it breaks adds the same gravity again. The number on the ball is the count of discs broken.
+
+It starts at 2 discs a second. As gravity piles up it gets faster, and near the end it breaks more than 250 a second.
+The stack blurs into a single ribbon of color.
+After disc 1,000, gravity is 1,001 times what it was at the start.
+
+Sound: a hollow wooden knock each time a disc breaks. The pitch rises with the count. Chords follow a canon progression.
+Music and sound: original. Each note is synthesized one by one by our own program from the chords of a canon progression. No AI composition.
+Video and sound: original (made with Python).
+
+【タグ】
+canon progression, pachelbel canon, physics simulation, glass, gravity, acceleration, satisfying, simulation, loop
