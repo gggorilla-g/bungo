@@ -15,8 +15,8 @@ import trendkit as T
 W, H, FPS = T.W, T.H, T.FPS
 MAT = os.environ.get("MAT", "bamboo")
 PX = 16.0; DY = PX * math.sqrt(3) / 2; CX, CY = 540.0, 930.0
-VP = float(os.environ.get("VP", "650")); PB = float(os.environ.get("PB", "1"))   # 粒の速さ（px/秒）、当たったマスが割れる確率
-TMAX = 30.0
+VP = float(os.environ.get("VP", "420")); PB = float(os.environ.get("PB", ".42"))   # 粒の速さ（px/秒）、当たったマスが割れる確率
+TG, TS, DUR = 10.2, 12.6, 15.0; NF = int(DUR * FPS)                              # 集まりはじめ、うずまきがそろう、長さ
 NR = int(H / DY) + 2; NCL = int(W / PX) + 2
 def centers():
     r, c = np.mgrid[0:NR, 0:NCL]; return (c * PX + (r % 2) * PX / 2).astype(np.float32), (r * DY).astype(np.float32)
@@ -29,24 +29,10 @@ def cell_map():
         else: m = d < best[0]; best = (np.where(m, d, best[0]), np.where(m, r * NCL + c, best[1]))
     return best[1].astype(np.int32), np.sqrt(best[0])
 CMAP, CDIST = cell_map()
-# 持ち主 12/16：「強度の違う模様自体が通路のような役割をしていて行った先で増殖するとか」→ 弱いマスが通路と部屋の模様になっている。壁は強い
-RSTEP = 190.0; CW = 23.0; RCH = 60.0; WHP = int(os.environ.get("WHP", "30"))    # 輪の間かく、通路の半分の幅、部屋の半径、壁の強さ
-WALLC = np.array([(.17, .14, .42), (.26, .14, .48), (.36, .15, .50), (.16, .24, .52), (.11, .33, .50), (.10, .40, .46), (.16, .30, .52)], np.float32)   # 壁：輪ごとに深い青〜むらさき
-def pattern():
-    """マスごとの種類（0 壁・1 通路・2 部屋）と色。通路＝輪と、輪どうしをつなぐ放射の道（輪ごとに 30 度ずらす）。部屋＝道が次の輪に着く所"""
-    x = CXS - CX; y = CYS - CY; r = np.hypot(x, y); th = np.arctan2(y, x); k = np.floor(r / RSTEP).astype(int); typ = np.zeros(r.shape, int)
-    for n in range(1, 8): typ[np.abs(r - n * RSTEP) < CW] = 1
-    for n in range(0, 7):
-        for j in range(6):
-            a = math.radians(60 * j + 30 * (n % 2) + 90); d = np.abs(-x * math.sin(a) + y * math.cos(a)); along = x * math.cos(a) + y * math.sin(a)
-            typ[(d < CW) & (along > n * RSTEP - 2) & (along < (n + 1) * RSTEP + 2)] = 1
-            typ[np.hypot(x - (n + 1) * RSTEP * math.cos(a), y - (n + 1) * RSTEP * math.sin(a)) < RCH] = 2
-    col = WALLC[np.clip(k, 0, len(WALLC) - 1)] * (1.0 + .10 * np.cos(th * 6)[..., None])
-    col = np.where((typ == 1)[..., None], np.array([.96, .78, .38], np.float32), col); col = np.where((typ == 2)[..., None], np.array([.98, .52, .60], np.float32), col)
-    return typ.reshape(-1), col.reshape(-1, 3).astype(np.float32)
-CTYP, _CC = pattern()
-BHP = np.array([WHP, 1, 1]); CBAND = CTYP
-def cell_colors(): return _CC
+BAND = np.array([(.78, .16, .50), (.50, .17, .62), (.80, .22, .32), (.84, .44, .20), (.80, .66, .22), (.74, .26, .52), (.42, .18, .62)], np.float32)
+def cell_colors():
+    x = CXS + 70 * np.sin(CYS / 250 + .6) + 28 * np.sin(CYS / 85 + 2.0); k = np.floor((x + 40) / 140).astype(int) % len(BAND)
+    return BAND[k].reshape(-1, 3)
 CCOL = cell_colors(); SHADE = (1 - .16 * np.clip((CDIST - PX * .36) / (PX * .2), 0, 1)).astype(np.float32)   # マスのふちを少し暗く
 PCOLS = np.array([(.45, .92, .80), (.40, .85, .55), (.92, .96, .98), (.45, .65, .95), (.60, .90, .95), (.55, .50, .90)], np.float32)
 
@@ -54,28 +40,23 @@ def simulate():
     rng = np.random.default_rng(4); alive = np.ones(NR * NCL, bool); cx, cy = CXS.reshape(-1), CYS.reshape(-1)
     alive[np.hypot(cx - CX, cy - CY) < 36] = False
     P = np.array([[CX, CY + 10]], np.float32); a = rng.uniform(0, 6.28, 1); V = np.stack([np.cos(a), np.sin(a)], 1).astype(np.float32) * VP
-    hp = BHP[CBAND].astype(np.int32); hp0 = hp.copy(); dmg_n = []
     frames = []; breaks = []; alive_n = []; sub = 3; dt = 1 / (FPS * sub)
-    vis = (cx > 4) & (cx < W - 4) & (cy > 4) & (cy < H - 4); tclr = None
-    for fi in range(int(TMAX * FPS) + 1):
+    for fi in range(int(TG * FPS) + 1):
         for _ in range(sub):
             Q = P + V * dt
             for ax, lim in ((0, W - 1), (1, H - 1)):
                 m = (Q[:, ax] < 0) | (Q[:, ax] > lim); V[m, ax] *= -1; Q[m, ax] = np.clip(Q[m, ax], 0, lim)
             cid = CMAP[Q[:, 1].astype(int), Q[:, 0].astype(int)]; hit = alive[cid]
             if hit.any():
-                idx = np.nonzero(hit)[0]; hc = cid[idx[rng.random(len(idx)) < PB]]; np.subtract.at(hp, hc, 1); bc = np.unique(hc); bc = bc[hp[bc] <= 0]   # 当たるたび強さが1へる。0 で割れる
+                idx = np.nonzero(hit)[0]; brk = rng.random(len(idx)) < (1.0 if len(P) < 40 else PB); bc = np.unique(cid[idx[brk]]); bc = bc[alive[bc]]
                 ang = np.arctan2(-V[idx, 1], -V[idx, 0]) + rng.uniform(-1.1, 1.1, len(idx)); V[idx, 0] = np.cos(ang) * VP; V[idx, 1] = np.sin(ang) * VP; Q[idx] = P[idx]
                 if len(bc):
                     alive[bc] = False; a2 = rng.uniform(0, 6.28, len(bc)); P = np.concatenate([P, np.stack([cx[bc], cy[bc]], 1)]); Q = np.concatenate([Q, np.stack([cx[bc], cy[bc]], 1)])
                     V = np.concatenate([V, np.stack([np.cos(a2), np.sin(a2)], 1).astype(np.float32) * VP]); breaks += [fi / FPS] * len(bc)
             P = Q.astype(np.float32)
-        if tclr is None and not (alive & vis).any(): tclr = fi
-        if tclr is not None and fi > tclr + int(.7 * FPS): break                                      # 見えるマスがぜんぶ割れて 0.7 秒たったら、集まりはじめる
-        frames.append(P.copy()); alive_n.append(alive.copy()); dmg_n.append((np.clip(1 - hp / hp0, 0, 1) * 255).astype(np.uint8))
-    return frames, alive_n, np.array(breaks), rng, dmg_n
-FR, AL, BREAKS, RNG, DMG = simulate(); NP_ = len(FR[-1]); TCLR = float(BREAKS.max())
-TG = (len(FR) - 1) / FPS; TS = TG + 2.4; DUR = TG + 4.8; NF = int(DUR * FPS)   # 集まりはじめ、うずまきがそろう、長さ
+        frames.append(P.copy()); alive_n.append(alive.copy())
+    return frames, alive_n, np.array(breaks), rng
+FR, AL, BREAKS, RNG = simulate(); NP_ = len(FR[-1]); TCLR = float(BREAKS.max())
 # うずまき：粒ごとの行き先（2本の腕）。腕にそった位置 s で色が変わる
 S = RNG.random(NP_) ** .8; ARM = RNG.integers(0, 2, NP_); GR = 46 + 430 * S + RNG.normal(0, 1, NP_) * (10 + 38 * S); GA = ARM * math.pi + S * 3.6 + RNG.normal(0, .10, NP_)
 GCOL = np.zeros((NP_, 3), np.float32)
@@ -107,8 +88,7 @@ def audio(path):
 OFFS = [(dx, dy) for dx in range(-3, 4) for dy in range(-3, 4) if abs(dx) + abs(dy) < 6]
 def make_frame(fi):
     fi = min(fi, NF); t = fi / FPS; al = AL[min(fi, len(AL) - 1)]
-    dm = DMG[min(fi, len(DMG) - 1)].astype(np.float32) / 255; cc = CCOL * (1 - .55 * dm[:, None]) + .10 * dm[:, None]      # 当たったマスは、だんだん暗く・白っぽく（ひびの代わり）
-    buf = (cc[CMAP] * SHADE[..., None]) * al[CMAP][..., None] + .006
+    buf = (CCOL[CMAP] * SHADE[..., None]) * al[CMAP][..., None] + .006
     P, col = particles(t); xi = np.clip(P[:, 0].round().astype(int), 3, W - 4); yi = np.clip(P[:, 1].round().astype(int), 3, H - 4)
     for dx, dy in OFFS: buf[yi + dy, xi + dx] = col
     return T.to_frame(buf.astype(np.float32), grain=fi)
@@ -116,9 +96,9 @@ def make_frame(fi):
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_rensawari", exist_ok=True)
     if cmd == "info":
-        print("マス", NR * NCL, "/ 粒", NP_, "/ ぜんぶ割れた", round(TCLR, 2), "/ 残ったマス", int(AL[-1].sum()), "/ 割れた数（1秒ごと）", [int(((BREAKS >= s) & (BREAKS < s + 1)).sum()) for s in range(int(TG) + 1)], "/ 長さ", round(DUR, 1)); sys.exit()
+        print("マス", NR * NCL, "/ 粒", NP_, "/ ぜんぶ割れた", round(TCLR, 2), "/ 残ったマス", int(AL[-1].sum()), "/ 割れた数（1秒ごと）", [int(((BREAKS >= s) & (BREAKS < s + 1)).sum()) for s in range(11)]); sys.exit()
     if cmd == "stills":
-        secs = [float(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else [0.0, 2, 4, 6, 8, TG - 1.5, TG + 1.2, DUR - .3]
+        secs = [float(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else [0.0, 1.5, 4, 7, 9.5, 11.2, 12.8, 14.8]
         for x in secs: Image.fromarray(make_frame(int(round(x * FPS)))).save(f"build_rensawari/s_{x:05.2f}.jpg", quality=90)
         sys.exit()
     os.makedirs("output", exist_ok=True)

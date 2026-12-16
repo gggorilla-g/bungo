@@ -1,19 +1,14 @@
 【タイトル】
-Canon progression | Weak cells form passages. Particles race through the pattern and break it apart #Shorts #simulation #loop
+Canon progression | A chain reaction eats a wall of colored cells, then turns into a spiral #Shorts #simulation #loop
 
 【説明】
-The screen is filled with tiny cells. One particle bounces inside a hole in the middle.
-Every cell a particle breaks becomes a new particle.
-
-The strength of the cells forms a pattern.
-The gold passages and pink rooms break in 1 hit. The blue and purple walls need 30.
-So the particles race through the passages first and multiply every time they reach a room. The walls wear away slowly afterwards.
-
-Once everything is gone, the particles gather in the center and form a spiral.
+The screen is filled with tiny colored cells. One particle bounces inside a hole in the middle.
+Every cell a particle hits breaks and becomes a new particle, so the hole grows faster and faster.
+After about 9,500 cells are gone, the particles gather in the center and form a spiral.
 
 Sound: a bamboo knock as cells break. Chords follow a canon progression.
 Music and sound: original. Each note is synthesized one by one by our own program from the chords of a canon progression. No AI composition.
 Video and sound: original (made with Python).
 
 【タグ】
-canon progression, pachelbel canon, physics simulation, chain reaction, mandala, particles, spiral, satisfying, simulation, loop
+canon progression, pachelbel canon, physics simulation, chain reaction, particles, spiral, galaxy, satisfying, simulation, loop
