@@ -1,0 +1,18 @@
+【タイトル】
+What's hiding in the jelly? Every cut adds pixels until the picture appears #Shorts #satisfying #simulation
+
+【説明】
+One block of jelly, one color. Each cut splits a piece in two, and every piece takes the average color of its own spot in a hidden picture.
+1 pixel, 2 pixels, 3 pixels… after 78 cuts there are 1,536 pixels and the picture is clear. Can you guess it before the last cut?
+
+How it works:
+- The knife halves every piece in turn, first across, then down, again and again: 3x2, 6x4, 12x8, 24x16, 48x32.
+- Each piece shows the mean color of the picture inside its area. More pieces, more detail.
+- The pieces wobble after each cut and settle down.
+
+Picture: the cat photo "Chelsea" from the scikit-image sample data (public domain).
+Video and sound: original (made with Python).
+Sound: original. Each note is synthesized one by one by our own program. No AI composition.
+
+【タグ】
+jelly, cutting, pixels, pixel art, satisfying, guess the picture, cat, simulation, loop, resolution
