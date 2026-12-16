@@ -1,6 +1,6 @@
 # canon_font.py — 玉ならべ（game/canon_sort.html）に、使っている字だけの Noto Sans JP Bold を埋めこむ（外部通信なし）
 import re, base64, subprocess, sys
-p = "game/canon_sort.html"; s = open(p).read()
+p = sys.argv[1] if len(sys.argv) > 1 else "game/canon_sort.html"; s = open(p).read()
 body = re.sub(r'<script type="application/json" id="woodsnd">.*?</script>', '', s, flags=re.S)
 chars = set(ch for ch in body if ord(ch) > 32) | set("0123456789.,:・（）()−-+×点秒回個")
 open("/tmp/canon_chars.txt", "w").write("".join(sorted(chars)))
