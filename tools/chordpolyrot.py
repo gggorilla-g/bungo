@@ -11,8 +11,9 @@ import kalimba as K
 import chordwood as C
 
 W, H, FPS = T.W, T.H, T.FPS
-NS = list(range(3, 13)); NB = len(NS); CYC = 36.0; DUR = CYC; NF = int(DUR * FPS); CHL = CYC / 8; LAPS = [NB - i for i in range(NB)]
-CX, CY = 540.0, 1000.0; RAD = [78 + i * 41 for i in range(NB)]; MATS3 = ("wood", "bamboo", "hollow")
+PRIME = os.environ.get("PRIME") == "1"                                    # PRIME=1：角の数を素数だけに（持ち主 12/16「素数角形だけにすると」）
+NS = [3, 5, 7, 11, 13, 17, 19] if PRIME else list(range(3, 13)); NB = len(NS); CYC = 36.0; DUR = CYC; NF = int(DUR * FPS); CHL = CYC / 8; LAPS = [NB - i for i in range(NB)]
+CX, CY = 540.0, 1000.0; RAD = [78 + i * (369 / (NB - 1)) for i in range(NB)]; MATS3 = ("wood", "bamboo", "hollow")
 def chord_at(t): return int(math.floor(t / CHL + 1e-6)) % 8
 def tones(ci): tt = K.canon_tones(ci, 50, 110); return [tt[min(len(tt) - 1, i + 1)] for i in range(NB)]
 def col(i):
@@ -35,17 +36,17 @@ def make_frame(fi):
         for k in range(NS[i]): x, y = vert(i, k, t); T.add_glow(buf, GLB, x, y, col(i), .30); T.blit(buf, DOT[i], x, y)
     def draw(d):
         INK = (246, 238, 226, 255)
-        T.fit_text(d, (W / 2, 168), T.tr("カノン進行を、回る多角形で", "Pachelbel's Canon, played by spinning polygons"), 60, 980, (255, 214, 128, 255))
+        T.fit_text(d, (W / 2, 168), (T.tr("カノン進行を、回る素数角形で", "Pachelbel's Canon, played by prime polygons") if PRIME else T.tr("カノン進行を、回る多角形で", "Pachelbel's Canon, played by spinning polygons")), 60, 980, (255, 214, 128, 255))
         T.fit_text(d, (W / 2, 252), T.tr(f"{CYC:g}秒後に、全部そろう", f"They all align in {CYC:g} seconds"), 66, 980, INK)
         left = CYC - t; s = T.tr("そろった", "Aligned") if t < 1.2 else T.tr(f"そろうまで、あと {math.ceil(left)}秒", f"Aligning in {math.ceil(left)}s")
         d.text((W / 2, 350), s, font=T.fnt(46), fill=(255, 226, 150, 255) if t < 1.2 else (232, 224, 210, 255), anchor="mm")
         names = ["D", "A", "Bm", "F#m", "G", "D", "G", "A"]; d.text((W / 2, 1530), T.tr(f"いまの和音  {names[chord_at(t)]}", f"Now: {names[chord_at(t)]}"), font=T.fnt(38, False), fill=(214, 200, 180, 255), anchor="mm")
         if t < 9: cap = T.tr("角が上の線を通るたびに、1音", "A note each time a corner crosses the line")
         elif t < 18: cap = T.tr("内側の図形ほど、速く回る", "The inner shapes spin faster")
-        elif t < 28: cap = T.tr("三角形は10周、十二角形は1周", "The triangle turns 10 times, the 12-gon once")
+        elif t < 28: cap = (T.tr("角の数は素数だけ：3・5・7・11・13・17・19", "Only prime numbers of corners: 3, 5, 7, 11, 13, 17, 19") if PRIME else T.tr("三角形は10周、十二角形は1周", "The triangle turns 10 times, the 12-gon once"))
         else: cap = T.tr("もうすぐ、全部の角がそろう", "Almost aligned")
         T.fit_text(d, (W / 2, 1640), cap, 54, 980, (255, 226, 150, 255))
-        T.fit_text(d, (W / 2, 1790), T.tr(f"内から 10周、9周 … 1周。{CYC:g}秒でちょうど整数回まわる", f"From the inside: 10, 9 … 1 turns in exactly {CYC:g} s"), 32, 980, (190, 178, 160, 255), bold=False)
+        T.fit_text(d, (W / 2, 1790), T.tr(f"内から {NB}周、{NB - 1}周 … 1周。{CYC:g}秒でちょうど整数回まわる", f"From the inside: {NB}, {NB - 1} … 1 turns in exactly {CYC:g} s"), 32, 980, (190, 178, 160, 255), bold=False)
     return T.to_frame(buf, draw, grain=fi)
 def audio(path):
     a = T.Audio(DUR + 3, mat="wood", max_same=10, window=.012)
@@ -56,5 +57,5 @@ def audio(path):
     w = wave.open(path, "wb"); w.setnchannels(c); w.setsampwidth(2); w.setframerate(T.SR); w.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes()); w.close()
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_chordpoly", exist_ok=True); print("長さ", DUR, "音", len(EV), HITS)
-    if cmd == "stills": print(T.stills(NF, make_frame, "build_chordpoly/r", at=(.1 / DUR, 2.2 / DUR, 7 / DUR, 12 / DUR, 18 / DUR, 27 / DUR, 35.5 / DUR))); sys.exit()
-    out = f"output/chordpolyrot1_{T.LANG}.mp4"; audio("build_chordpoly/ar.wav"); T.encode(NF, make_frame, "build_chordpoly/ar.wav", out); print(out)
+    if cmd == "stills": print(T.stills(NF, make_frame, "build_chordpoly/r" + ("p" if PRIME else ""), at=(.1 / DUR, 2.2 / DUR, 7 / DUR, 12 / DUR, 18 / DUR, 27 / DUR, 35.5 / DUR))); sys.exit()
+    out = f"output/chordpolyrot{'prime' if PRIME else '1'}_{T.LANG}.mp4"; audio("build_chordpoly/ar.wav"); T.encode(NF, make_frame, "build_chordpoly/ar.wav", out); print(out)
