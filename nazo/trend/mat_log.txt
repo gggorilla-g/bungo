@@ -47,3 +47,4 @@ senkiri1 bamboo
 hanemoyo1 hollow
 kadokiri1 wood
 uzugarasu1 bamboo
+haguruma1 hollow

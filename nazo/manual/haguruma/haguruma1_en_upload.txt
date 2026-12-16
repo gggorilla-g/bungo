@@ -1,0 +1,17 @@
+【タイトル】
+Canon progression | Every crushed ball makes the cog bigger, until it fits perfectly #Shorts #simulation #loop
+
+【説明】
+A small cog rolls around the inside of a toothed ring.
+Balls rain in, and any ball caught between the cog and the ring is crushed.
+Every crushed ball makes the cog a little bigger.
+
+There are 3,000 balls. Once they are all crushed, the cog fits the ring perfectly.
+Then the cog shrinks back and the last frame matches the first (loop).
+
+Sound: a hollow wooden knock when balls are crushed. Chords follow a canon progression.
+Music and sound: original. Each note is synthesized one by one by our own program from the chords of a canon progression. No AI composition.
+Video and sound: original (made with Python).
+
+【タグ】
+canon progression, pachelbel canon, physics simulation, gear, cog, balls, satisfying, simulation, loop
