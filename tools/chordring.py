@@ -11,13 +11,15 @@ import trendkit as T
 import kalimba as K
 
 W, H, FPS = T.W, T.H, T.FPS
-NB, CYC, INTRO, OUTRO = int(os.environ.get("NB", "20")), 18.0, 0.0, 0.0   # NB=100：コメント「100個にしてみたら」(12/15)
-BIG = NB > 20; OUTW = os.environ.get("OUT") == "1"                       # OUT=1：逆向き。板は内側の輪、玉は外へはねる（持ち主 12/16「これの逆向きは綺麗そうだね100個くらいで」）。1周18秒、旋律なし
-TAG = ("" if NB == 20 else str(NB)) + ("out" if OUTW else "")
+NB, CYC, INTRO, OUTRO = int(os.environ.get("NB", "20")), float(os.environ.get("CYC", "18")), 0.0, 0.0   # NB=100：コメント「100個にしてみたら」(12/15)
+SPRING = os.environ.get("OUT") == "3"                                    # OUT=3：ばね。玉は輪を中心に内と外へゆれる（単振動。ゆれ幅は全部同じ、速さだけちがう）。輪が波の形になる
+K0 = 24 if SPRING else 12; SEC = f"{CYC:g}"
+BIG = NB > 20; BOTH = os.environ.get("OUT") == "2"; OUTW = os.environ.get("OUT") in ("1", "2", "3")                       # OUT=1：逆向き。板は内側の輪、玉は外へはねる（持ち主 12/16「これの逆向きは綺麗そうだね100個くらいで」）。1周18秒、旋律なし
+TAG = ("" if NB == 20 else str(NB)) + ("spring" if SPRING else "both" if BOTH else "out" if OUTW else "")   # OUT=2：板の両側ではねる（外と内に1個ずつ、同じ動き）。輪が音の波形のように見える（持ち主 12/16「もっと波形の感じ」「双方向的なモーション」）
 PLAIN = os.environ.get("PLAIN") == "1"                                   # 長尺用：1周18秒、題・字幕・旋律なし（ボールの音だけ）
 DUR = (1 if PLAIN or OUTW else 2) * CYC; NF = int(DUR * FPS)
-PER = [CYC / (12 + i) for i in range(NB)]; HMAX = 345.0 if not OUTW else 285.0; G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
-CX, CY, R0 = 540.0, 1000.0, (410.0 if not OUTW else 228.0); RB = 17 if not BIG else (8 if not OUTW else 7); SG = -1.0 if OUTW else 1.0   # SG：玉がはねる向き（1＝中心へ、-1＝外へ）
+PER = [CYC / (K0 + i) for i in range(NB)]; AMP = 185.0; HMAX = 345.0 if not OUTW else (200.0 if BOTH else 285.0); G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
+CX, CY, R0 = 540.0, 1000.0, (410.0 if not OUTW else (305.0 if BOTH or SPRING else 228.0)); RB = 17 if not BIG else (8 if not OUTW else 7); SG = -1.0 if OUTW else 1.0; DIRS = (1.0, -1.0) if BOTH else (SG,)   # SG：玉がはねる向き（1＝中心へ、-1＝外へ）
 DX = 150; MATS3 = ("bamboo", "wood", "bamboo", "hollow")
 CHL = CYC / 8                                                          # 和音1つの長さ（18秒で8つ＝1周）
 NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
@@ -30,7 +32,9 @@ def col(i):                                                            # やわ�
 def ypos(i, t):
     """板の上からの高さ。t=INTRO で全員が着地。その前は、上から落ちてくる"""
     if t < INTRO: tau = PER[i] / 2 - (INTRO - t); return max(0.0, HT[i] - .5 * G * (tau + PER[i] / 2 - PER[i] / 2) ** 2) if tau >= 0 else HT[i]
-    ph = ((t - INTRO) % PER[i]); return .5 * G * ph * (PER[i] - ph)
+    ph = ((t - INTRO) % PER[i])
+    if SPRING: return AMP * math.sin(2 * math.pi * ph / PER[i])            # 輪を外向きに横切る瞬間が ph=0（そこで鳴る）
+    return .5 * G * ph * (PER[i] - ph)
 def landings():
     ev = []
     for i in range(NB):
@@ -70,21 +74,25 @@ def make_frame(fi):
     t = fi / FPS; buf = BG.copy(); ci = chord_at(t); tn = tones(ci)
     sm = np.zeros((H, W), np.uint8)                                    # はねる高さの、うすい溝（中心へ向かう線）
     for i in range(NB):
-        x0, y0 = at(i, R0 - 4 * SG); x1, y1 = at(i, R0 - (HT[i] + RB) * SG); cv2.line(sm, (int(x0 * 16), int(y0 * 16)), (int(x1 * 16), int(y1 * 16)), 255, 10, cv2.LINE_AA, 4)
+        for SG in DIRS:
+          x0, y0 = at(i, R0 - 4 * SG) if not SPRING else at(i, R0 - AMP); x1, y1 = at(i, R0 - (HT[i] + RB) * SG) if not SPRING else at(i, R0 + AMP); cv2.line(sm, (int(x0 * 16), int(y0 * 16)), (int(x1 * 16), int(y1 * 16)), 255, 10, cv2.LINE_AA, 4)
     buf[:] = buf * (1 - (sm.astype(np.float32) / 255 * .25)[..., None]) + np.array([.80, .62, .42], np.float32) * (sm.astype(np.float32) / 255 * .25)[..., None]
     ST = []
     for i in range(NB):
         e_ = (t - INTRO) % PER[i] if t >= INTRO else 9.0                 # 最後に着地してからの時間
         ST.append((e_, (6 if not BIG else 2) * math.exp(-e_ / .07) * math.sin(math.pi * min(1, e_ / .14)) if e_ < .4 else 0.0, ypos(i, t)))
     lm = np.zeros((H, W), np.uint8)                                    # となりの玉をつなぐ輪
-    pts = np.array([[c * 16 for c in at(i, R0 + SG * (-RB + ST[i][1] - ST[i][2]))] for i in range(NB)], np.float64).round().astype(np.int32)
-    cv2.polylines(lm, [pts], True, 255, 3, cv2.LINE_AA, 4); lf = lm.astype(np.float32) / 255; lg = cv2.GaussianBlur(lf, (0, 0), 7)
+    for SG in DIRS:
+        pts = np.array([[c * 16 for c in at(i, R0 + SG * ((0 if SPRING else -RB) + (0 if SPRING else ST[i][1]) - ST[i][2]))] for i in range(NB)], np.float64).round().astype(np.int32)
+        cv2.polylines(lm, [pts], True, 255, 3, cv2.LINE_AA, 4)
+    lf = lm.astype(np.float32) / 255; lg = cv2.GaussianBlur(lf, (0, 0), 7)
     buf[:] = 1 - (1 - buf) * (1 - (lg * .34)[..., None] * LCOL); buf[:] = buf * (1 - (lf * .82)[..., None]) + LCOL * (lf * .82)[..., None]
     for i in range(NB):
-        e_, dip, y = ST[i]; px, py = at(i, R0 + SG * dip)
+        e_, dip, y = ST[i]; SG = DIRS[0]; px, py = at(i, R0 + (0 if BOTH or SPRING else SG * dip))
         if e_ < .6: T.add_glow(buf, GL, px, py, col(i), (.55 if not BIG else .35) * math.exp(-e_ / .16))
-        T.blit(buf, PADS[i], *at(i, R0 + SG * ((11 if not BIG else 5) + dip)))
-        bx, by = at(i, R0 + SG * (-RB + dip - y)); T.add_glow(buf, GLS, bx, by, col(i), .10); T.blit(buf, SPR[i], bx, by)
+        T.blit(buf, PADS[i], *at(i, R0 + (0 if BOTH or SPRING else SG * ((11 if not BIG else 5) + dip))))
+        for SG in DIRS:
+            bx, by = at(i, R0 + SG * ((0 if SPRING else -RB) - (5 if BOTH else 0) + (0 if BOTH or SPRING else dip) - y)); T.add_glow(buf, GLS, bx, by, col(i), .10); T.blit(buf, SPR[i], bx, by)
     def draw(d):
         INK = (246, 238, 226, 255)
         if PLAIN:
@@ -92,19 +100,19 @@ def make_frame(fi):
                 x, y = at(i, R0 + 50); d.text((x, y), NOTE[tn[i] % 12], font=f_note, fill=(236, 226, 210, 255), anchor="mm")
             return
         T.fit_text(d, (W / 2, 168), T.tr("カノン進行を", "Pachelbel's Canon chords,"), 66, 980, (255, 214, 128, 255))
-        T.fit_text(d, (W / 2, 252), T.tr(f"輪になった{NB}個のボールで鳴らすと？", f"played by {NB} balls in a ring?") if not OUTW else T.tr(f"{NB}個のボールが、外へはねると？", f"{NB} balls bouncing outward?"), 62, 980, INK)
+        T.fit_text(d, (W / 2, 252), T.tr(f"輪になった{NB}個のボールで鳴らすと？", f"played by {NB} balls in a ring?") if not OUTW else (T.tr(f"{NB}個のボールが、ばねでゆれると？", f"{NB} balls swinging on springs?") if SPRING else T.tr(f"{NB}個のボールが、外へはねると？", f"{NB} balls bouncing outward?") if not BOTH else T.tr(f"{NB}組のボールが、内と外へはねると？", f"{NB} pairs bouncing in and out?")), 62, 980, INK)
         if t >= CYC: d.text((W / 2, 344), T.tr("2周め　旋律がのる", "Round 2: the melody joins"), font=T.fnt(40), fill=(232, 224, 210, int(255 * min(1, (t - CYC) / .4))), anchor="mm")
-        elif OUTW: d.text((W / 2, 344), T.tr("こんどは逆向き。内側の輪から、外へ", "Reversed: from the inner ring, outward"), font=T.fnt(40), fill=(232, 224, 210, 255), anchor="mm")
+        elif OUTW: d.text((W / 2, 344), (T.tr("輪の内と外へ、同じ幅でゆれる", "In and out across the ring, all with the same swing") if SPRING else T.tr("こんどは逆向き。内側の輪から、外へ", "Reversed: from the inner ring, outward") if not BOTH else T.tr("板の両側で、同じ動き", "The same motion on both sides of each board")), font=T.fnt(40), fill=(232, 224, 210, 255), anchor="mm")
         elif BIG: d.text((W / 2, 344), T.tr(f"コメントでもらったお題：ボール{NB}個", f"From the comments: try {NB} balls"), font=T.fnt(40), fill=(232, 224, 210, 255), anchor="mm")
         for i in (range(NB) if not BIG else []):
             x, y = at(i, R0 + 50); d.text((x, y), NOTE[tn[i] % 12], font=f_note, fill=(236, 226, 210, 255), anchor="mm")
         names = ["C", "G", "Am", "Em", "F", "C", "F", "G"]
         d.text((W / 2, 1560), T.tr(f"いまの和音  {names[ci]}", f"Now: {names[ci]}"), font=T.fnt(38, False), fill=(214, 200, 180, 255), anchor="mm")
         cap = None; tc = t % CYC; a = 255
-        if 8.7 <= tc < 10.4: cap = T.tr("1つおきに、そろった", "Every other ball lines up"); a = int(255 * min(1, (tc - 8.7) / .25))
+        if CYC / 2 - .3 <= tc < CYC / 2 + 1.4: cap = (T.tr("半分で、もう一度まん丸。1つおきに逆向き", "Halfway: a circle again, every other one reversed") if SPRING else T.tr("1つおきに、そろった", "Every other ball lines up")); a = int(255 * min(1, (tc - CYC / 2 + .3) / .25))
         if tc >= CYC - .15 or tc < 1.2: cap = T.tr("全部そろって、まん丸", "All in sync: a perfect circle"); a = 255 if tc < 1.2 else int(255 * min(1, (tc - CYC + .15) / .15))
         if cap: T.fit_text(d, (W / 2, 1660), cap, 54, 980, (255, 226, 150, a))
-        T.fit_text(d, (W / 2, 1790), T.tr(f"上から時計回りに 12回、13回 … {11 + NB}回。18秒でちょうど整数回はねる", f"Clockwise from the top: 12, 13 … {11 + NB} bounces in 18 seconds"), 32, 980, (190, 178, 160, 255), bold=False)
+        T.fit_text(d, (W / 2, 1790), T.tr(f"上から時計回りに {K0}回、{K0 + 1}回 … {K0 - 1 + NB}回。{SEC}秒でちょうど整数回" + ("ゆれる" if SPRING else "はねる"), f"Clockwise from the top: 12, 13 … {11 + NB} bounces in 18 seconds"), 32, 980, (190, 178, 160, 255), bold=False)
     return T.to_frame(buf, draw, grain=fi)
 
 def audio(path):
@@ -138,5 +146,5 @@ if __name__ == "__main__":
         with open("build_chordring/list.txt", "w") as f: f.write("file 'plain_cycle.mp4'\n" * reps)
         import subprocess; subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", "build_chordring/list.txt", "-stream_loop", str(reps - 1), "-i", "build_chordring/a.wav", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "output/chordring_long.mp4"], check=True)
         print("output/chordring_long.mp4"); sys.exit()                 # 音は wav をそのまま回す（つなぎ目でずれない）
-    if cmd == "stills": print(T.stills(NF, make_frame, f"{BD}/s", at=(.01, 4.5 / DUR, 9.2 / DUR, 14 / DUR, 17.9 / DUR) + ((27.2 / DUR,) if DUR > 20 else ()))); sys.exit()
+    if cmd == "stills": print(T.stills(NF, make_frame, f"{BD}/s", at=(.01, .25 * CYC / DUR, .34 * CYC / DUR, .5 * CYC / DUR, .75 * CYC / DUR, (CYC - .1) / DUR) + ((27.2 / DUR,) if DUR > 20 else ()))); sys.exit()
     out = f"output/chordring{TAG or 1}_{T.LANG}.mp4" if not PLAIN else f"{BD}/plain_cycle.mp4"; audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)

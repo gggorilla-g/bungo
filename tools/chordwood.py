@@ -16,7 +16,8 @@ import trendkit as T
 import kalimba as K
 
 W, H, FPS = T.W, T.H, T.FPS
-NB, CYC, INTRO, OUTRO = 10, 18.0, .9, 2.8
+NB, CYC, INTRO, OUTRO = 10, float(os.environ.get("CYC", "18")), .9, 2.8   # CYC=36：全体をゆっくり（持ち主 12/16「カノンボールを全体遅くして、ゆっくり奏でられるバージョン」）。高さは同じで、重力だけ弱くなる
+SEC = f"{CYC:g}"; SLOW = CYC != 18.0
 DUR = INTRO + CYC + OUTRO; NF = int(DUR * FPS)
 PER = [CYC / (12 + i) for i in range(NB)]; HMAX = 760.0; G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
 XL, XR, PADY = 72, 1008, 1330; DX = (XR - XL) / NB; RB = 25; MATS3 = ("wood", "bamboo", "hollow")
@@ -96,12 +97,12 @@ def make_frame(fi):
         names = ["D", "A", "Bm", "F#m", "G", "D", "G", "A"]
         if t >= INTRO: d.text((W / 2, PADY + 156), T.tr(f"いまの和音  {names[ci]}", f"Now: {names[ci]}"), font=T.fnt(38, False), fill=(214, 200, 180, 255), anchor="mm")
         cap = None; tc = t - INTRO
-        if 8.7 <= tc < 10.4: cap = T.tr("1つおきに、そろった", "Every other ball lines up")
-        if tc >= CYC - .15: cap = T.tr("18秒後、全部そろった", "18 seconds later, all together again")
+        if CYC / 2 - .3 <= tc < CYC / 2 + 1.4: cap = T.tr("1つおきに、そろった", "Every other ball lines up")
+        if tc >= CYC - .15: cap = T.tr(f"{SEC}秒後、全部そろった", f"{SEC} seconds later, all together again")
         if cap:
-            a0 = (INTRO + 8.7) if tc < 12 else (INTRO + CYC - .15); a = int(255 * min(1, (t - a0) / .25))
+            a0 = (INTRO + CYC / 2 - .3) if tc < CYC * 2 / 3 else (INTRO + CYC - .15); a = int(255 * min(1, (t - a0) / .25))
             T.fit_text(d, (W / 2, 1640), cap, 54, 980, (255, 226, 150, a))
-        T.fit_text(d, (W / 2, 1790), T.tr("左から 12回、13回 … 21回。18秒でちょうど整数回はねる", "From left: 12, 13 … 21 bounces in exactly 18 s"), 32, 980, (190, 178, 160, 255), bold=False)
+        T.fit_text(d, (W / 2, 1790), T.tr(f"左から 12回、13回 … 21回。{SEC}秒でちょうど整数回はねる", f"From left: 12, 13 … 21 bounces in exactly {SEC} s"), 32, 980, (190, 178, 160, 255), bold=False)
     out = T.to_frame(buf, draw, grain=fi); g = min(T.sstep(0, .3, t), 1 - T.sstep(DUR - .5, DUR, t))
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
 
@@ -114,7 +115,7 @@ def audio(path):
     return a.write(path, room=(.14, 1.1), under=under)
 
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_chordwood", exist_ok=True)
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; BD = "build_chordwood" + ("_slow" if SLOW else ""); os.makedirs(BD, exist_ok=True)
     print("長さ", round(DUR, 2), "着地", len(EV))
-    if cmd == "stills": print(T.stills(NF, make_frame, "build_chordwood/s", at=(.03, .2, (INTRO + 9.0) / DUR, .6, (INTRO + CYC + .2) / DUR))); sys.exit()
-    out = f"output/chordwood1_{T.LANG}.mp4"; audio("build_chordwood/a.wav"); T.encode(NF, make_frame, "build_chordwood/a.wav", out); print(out)
+    if cmd == "stills": print(T.stills(NF, make_frame, f"{BD}/s", at=(.03, .2, (INTRO + CYC / 2) / DUR, .6, (INTRO + CYC + .2) / DUR))); sys.exit()
+    out = f"output/chordwood{'slow' if SLOW else '1'}_{T.LANG}.mp4"; audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)
