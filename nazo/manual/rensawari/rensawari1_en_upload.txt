@@ -3,7 +3,8 @@ Canon progression | A chain reaction eats a wall of colored cells, then turns in
 
 【説明】
 The screen is filled with tiny colored cells. One particle bounces inside a hole in the middle.
-Every cell a particle hits breaks and becomes a new particle, so the hole grows faster and faster.
+The cells form rings, and each color has its own strength: yellow breaks after 1 hit, orange 2, red 3, magenta 5, purple 8.
+A broken cell becomes a new particle. The hole stalls at a strong ring, then bursts through.
 After about 9,500 cells are gone, the particles gather in the center and form a spiral.
 
 Sound: a bamboo knock as cells break. Chords follow a canon progression.
