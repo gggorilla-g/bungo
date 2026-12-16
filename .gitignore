@@ -20,12 +20,10 @@ vv_assets/
 build_trivia_long/
 build_compile/
 build_compile_test.json
-build_compile/
 nazo/cg/node_modules/
 build_cg/
 build_kshort/
 build_mach3d/
-
 # 改造ショート（kaizo3d）：書き出し途中のファイルと、元の大きい書体
 build_kaizo/
 nazo/kaizo/fonts/
@@ -134,7 +132,6 @@ build_canonscore3/
 build_sticks2/
 build_canonscore4/
 build_canonscore5/
-
 # canonswap1 の試し書き出し
 build_canonswap1/
 build_chordwood_q/
@@ -169,3 +166,5 @@ build_chordpart/
 build_irowake/
 build_rensawari/
 build_juryoku/
+build_chladni/
+build_chordring100out/
