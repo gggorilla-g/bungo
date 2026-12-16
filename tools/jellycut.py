@@ -14,7 +14,7 @@ import kalimba as K
 import chordwood as C
 
 W, H, FPS = T.W, T.H, T.FPS
-NX, NY = 32, 48; SX = 380.0; KY = .80; X0, Y0, HZ = 160.0, 520.0, 34.0     # 板の上の位置（左上）と、ゼリーの厚み
+NX, NY = 32, 48; SX = 380.0; KY = .80; X0, Y0, HZ = 160.0, 540.0, 52.0     # 板の上の位置（左上）と、ゼリーの厚み
 def load():
     from skimage import data
     im = data.chelsea()[:, 130:330].astype(np.float32) / 255; im = cv2.resize(im, (NX * 8, NY * 8), interpolation=cv2.INTER_AREA)
@@ -42,32 +42,56 @@ def make_board():
     bx0, by0 = 70, 430; bw, bh = 940, 1080; sh = np.zeros((H, W), np.float32); cv2.rectangle(sh, (bx0 + 8, by0 + 16), (bx0 + bw + 8, by0 + bh + 16), 1.0, -1); b *= (1 - .55 * cv2.GaussianBlur(sh, (0, 0), 20))[..., None]
     T.paste(b, C.board(bw, bh, 41, wl, vertical=True), bx0, by0); return b
 BOARD = make_board()
-def wobble(cx, cy, t):
-    """かたまりの上の面のずれ（ピクセル）。最近の切りこみからの、減衰する振動の足し合わせ"""
-    dx = np.zeros_like(cx); dy = np.zeros_like(cy)
+def wobble(cx, cy, t, size):
+    """かたまりの上の面のずれ（ピクセル）。最近の切りこみからの、減衰する振動の足し合わせ。大きいかたまりほど大きく、ゆっくりゆれる"""
+    dx = np.zeros_like(cx); dy = np.zeros_like(cy); amp = 9 + 16 * min(1.0, size / 220); frq = 3.6 + 2.4 * (1 - min(1.0, size / 220)); dec = .26 + .22 * min(1.0, size / 220)
     for (te, ax, q, dt) in EV:
-        if te > t or t - te > 1.4: continue
+        if te > t or t - te > 2.0: continue
         dist = np.abs((cx if ax == "x" else cy) - q) * (2 if ax == "x" else 3); sgn = np.sign((cx if ax == "x" else cy) - q); tau = t - te - dist * .10
-        a = 13 * np.exp(-dist / .22) * np.where(tau > 0, np.exp(-tau / .28) * np.sin(2 * np.pi * 5.5 * tau), 0) * sgn
+        a = amp * np.exp(-dist / .30) * np.where(tau > 0, np.exp(-tau / dec) * np.sin(2 * np.pi * frq * tau), 0) * sgn
         if ax == "x": dx += a
         else: dy += a * KY
     return dx, dy
+def rrect(x0, y0, x1, y1, r):
+    """角の丸い四角の点列"""
+    r = max(0.0, min(r, (x1 - x0) / 2 - .5, (y1 - y0) / 2 - .5))
+    if r < 1.2: return np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
+    q = np.linspace(0, math.pi / 2, 5); pts = []
+    for (cx_, cy_, a0) in ((x1 - r, y0 + r, -math.pi / 2), (x1 - r, y1 - r, 0), (x0 + r, y1 - r, math.pi / 2), (x0 + r, y0 + r, math.pi)):
+        pts += [(cx_ + r * math.cos(a0 + v), cy_ + r * math.sin(a0 + v)) for v in q]
+    return np.array(pts)
 def make_frame(fi):
-    t = fi / FPS; xs, ys = grid(t); buf = (BOARD * 255).astype(np.uint8)
+    t = fi / FPS; xs, ys = grid(t); base = BOARD.copy()
     nx, ny = len(xs) - 1, len(ys) - 1; U0, U1 = np.array(xs[:-1]), np.array(xs[1:]); V0, V1 = np.array(ys[:-1]), np.array(ys[1:])
-    gx = 0.0 if nx == 1 else min(2.2, 8 / nx + .9); gy = 0.0 if ny == 1 else min(2.2, 8 / ny + .9)                      # 切れめのすき間
-    sh = np.zeros((H, W), np.uint8); a_, b_ = P(0, 0); c_, d_ = P(1, 1); cv2.rectangle(sh, (int(a_) + 6, int(b_) + 10), (int(c_) + 10, int(d_) + 12), 255, -1)
-    shf = cv2.GaussianBlur(sh, (0, 0), 9).astype(np.float32) / 255; buf = (buf * (1 - .45 * shf[..., None])).astype(np.uint8)
+    gx = 0.0 if nx == 1 else min(2.4, 8 / nx + 1.0); gy = 0.0 if ny == 1 else min(2.4, 8 / ny + 1.0)
+    bw = 2 * SX / nx; bh = 3 * SX * KY / ny; size = min(bw, bh); rad = min(16.0, size * .16)
+    col = np.zeros((H, W, 3), np.uint8); mt = np.zeros((H, W), np.uint8); mfz = np.zeros((H, W), np.uint8); spc = np.zeros((H, W), np.uint8); msh = np.zeros((H, W), np.uint8)
     for j in range(ny):
-        cyv = (V0[j] + V1[j]) / 2; cxv = (U0 + U1) / 2; dx, dy = wobble(cxv, np.full(nx, cyv), t)
+        cyv = (V0[j] + V1[j]) / 2; cxv = (U0 + U1) / 2; dx, dy = wobble(cxv, np.full(nx, cyv), t, size)
         for i in range(nx):
-            col = mean_col(U0[i], U1[i], V0[j], V1[j]); x0, y0 = P(U0[i], V0[j]); x1, y1 = P(U1[i], V1[j]); x0 += gx; x1 -= gx; y0 += gy; y1 -= gy
-            top = np.array([[x0 + dx[i], y0 - HZ + dy[i]], [x1 + dx[i], y0 - HZ + dy[i]], [x1 + dx[i], y1 - HZ + dy[i]], [x0 + dx[i], y1 - HZ + dy[i]]])
-            front = np.array([top[3], top[2], [x1, y1], [x0, y1]]); c8 = (np.clip(col, 0, 1) * 255)
-            cv2.fillPoly(buf, [(front * 16).astype(np.int32)], tuple(float(v) for v in c8 * .58), cv2.LINE_AA, 4)
-            cv2.fillPoly(buf, [(top * 16).astype(np.int32)], tuple(float(v) for v in c8), cv2.LINE_AA, 4)
-            if x1 - x0 > 9 and y1 - y0 > 9:                                                                               # つや（上の面の左上に細い明るい線）
-                hl = tuple(float(min(255, v * 1.0 + 46)) for v in c8); cv2.line(buf, (int((x0 + 4 + dx[i]) * 16), int((y0 - HZ + 4 + dy[i]) * 16)), (int((x0 + (x1 - x0) * .55 + dx[i]) * 16), int((y0 - HZ + 4 + dy[i]) * 16)), hl, 2, cv2.LINE_AA, 4)
+            c8 = np.clip(mean_col(U0[i], U1[i], V0[j], V1[j]), 0, 1) * 255; x0, y0 = P(U0[i], V0[j]); x1, y1 = P(U1[i], V1[j]); x0 += gx; x1 -= gx; y0 += gy; y1 -= gy
+            ox, oy = dx[i], dy[i] - HZ; cc = tuple(float(v) for v in c8)
+            cv2.fillPoly(msh, [(rrect(x0 + 5, y0 + 8, x1 + 9, y1 + 12, rad) * 16).astype(np.int32)], 255, cv2.LINE_AA, 4)                 # 板に落ちる影
+            body = np.array([[x0 + ox, (y0 + y1) / 2 + oy], [x1 + ox, (y0 + y1) / 2 + oy], [x1, y1], [x0, y1]])                              # 手前の面（上の面のずれについていく）
+            cv2.fillPoly(col, [(body * 16).astype(np.int32)], cc, cv2.LINE_AA, 4); cv2.fillPoly(mfz, [(body * 16).astype(np.int32)], 255, cv2.LINE_AA, 4)
+            top = rrect(x0 + ox, y0 + oy, x1 + ox, y1 + oy, rad)
+            cv2.fillPoly(col, [(top * 16).astype(np.int32)], cc, cv2.LINE_AA, 4); cv2.fillPoly(mt, [(top * 16).astype(np.int32)], 255, cv2.LINE_AA, 4); cv2.fillPoly(mfz, [(top * 16).astype(np.int32)], 0, cv2.LINE_AA, 4)
+            w_, h_ = x1 - x0, y1 - y0                                                                                                            # つや：左上のななめの光と、小さい点
+            if size > 16:
+                cv2.ellipse(spc, (int((x0 + ox + w_ * .30) * 16), int((y0 + oy + h_ * .20) * 16)), (int(w_ * .20 * 16), int(max(2.0, h_ * .045) * 16)), -18, 0, 360, 255, -1, cv2.LINE_AA, 4)
+                cv2.circle(spc, (int((x0 + ox + w_ * .62) * 16), int((y0 + oy + h_ * .15) * 16)), int(max(1.5, size * .025) * 16), 200, -1, cv2.LINE_AA, 4)
+            else: cv2.line(spc, (int((x0 + ox + 2) * 16), int((y0 + oy + 2.5) * 16)), (int((x0 + ox + w_ * .55) * 16), int((y0 + oy + 2.5) * 16)), 150, 1, cv2.LINE_AA, 4)
+    f = lambda m: m.astype(np.float32) / 255
+    MT, MF = f(mt), f(mfz); base *= (1 - .5 * cv2.GaussianBlur(f(msh), (0, 0), 8))[..., None]
+    cf = col.astype(np.float32) / 255; cf = np.clip((cf - cf.mean(2, keepdims=True)) * 1.18 + cf.mean(2, keepdims=True), 0, 1)                  # ゼリーらしく、少しあざやかに
+    sg = float(np.clip(size * .09, 1.2, 14)); inner = cv2.GaussianBlur(MT, (0, 0), sg)                                                           # ふちに向かって暗く＝上の面が丸く見える
+    k = int(max(1, min(5, size * .05))); hi = np.clip(MT - np.roll(np.roll(MT, k, 0), k, 1), 0, 1); lo = np.clip(MT - np.roll(np.roll(MT, -k, 0), -k, 1), 0, 1)
+    topc = cf * (.74 + .30 * inner ** 1.5)[..., None] + (.26 * cv2.GaussianBlur(hi, (0, 0), 1.2))[..., None] - (.20 * cv2.GaussianBlur(lo, (0, 0), 1.5))[..., None]
+    sp = cv2.GaussianBlur(f(spc), (0, 0), float(np.clip(size * .012, .8, 3.0))); topc = topc + (sp * .46)[..., None]
+    yy = np.arange(H, dtype=np.float32)[:, None]; frc = cf * .50 + cf * .34 * cv2.GaussianBlur(MF, (0, 0), 6)[..., None] * 0 + (cf * .22 + base * .10) * np.clip((cv2.GaussianBlur(MT, (0, HZ * .5 + 1), 0) if False else cv2.blur(MT, (1, int(HZ * 1.6) | 1))), 0, 1)[..., None] * 0
+    frc = cf * (.46 + .26 * cv2.blur(1 - MT - MF * 0, (1, int(HZ * 1.2) | 1)) ** 2)[..., None] + base * .10                                    # 手前の面：下へ行くほど少し明るい（光がぬける感じ）
+    out = base * (1 - (MF * .94)[..., None]) + frc * (MF * .94)[..., None]; out = out * (1 - (MT * .97)[..., None]) + np.clip(topc, 0, 1) * (MT * .97)[..., None]
+    buf = (np.clip(out, 0, 1) * 255).astype(np.uint8)
     cur = [e for e in EV if e[0] - e[3] * .45 <= t < e[0] + e[3] * .45]                                                    # 包丁
     if cur:
         te, ax, q, dt = cur[-1]; ph = (t - te) / (dt * .45); z = 90 * min(1, abs(ph)) ** 1.5 + (0 if ph < 0 else 0)
