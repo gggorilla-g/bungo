@@ -29,12 +29,24 @@ def cell_map():
         else: m = d < best[0]; best = (np.where(m, d, best[0]), np.where(m, r * NCL + c, best[1]))
     return best[1].astype(np.int32), np.sqrt(best[0])
 CMAP, CDIST = cell_map()
-BAND = np.array([(.88, .72, .26), (.88, .48, .22), (.82, .24, .34), (.78, .18, .52), (.46, .18, .62)], np.float32)   # 黄・だいだい・赤・赤むらさき・むらさき
-BHP = np.array([1, 2, 3, 5, 8])                                                # 層ごとの強さ（割れるまでに当たる回数）。持ち主 12/16「層ごとに強度が違うといいのでは」
-RING = 92.0                                                                    # 層の幅（まん中からの輪）
-def cell_band(): return (np.floor(np.hypot(CXS - CX, CYS - CY) / RING).astype(int) % len(BAND)).reshape(-1)
-CBAND = cell_band()
-def cell_colors(): return BAND[CBAND]
+# 持ち主 12/16：「強度の違う模様自体が通路のような役割をしていて行った先で増殖するとか」→ 弱いマスが通路と部屋の模様になっている。壁は強い
+RSTEP = 190.0; CW = 23.0; RCH = 60.0; WHP = int(os.environ.get("WHP", "30"))    # 輪の間かく、通路の半分の幅、部屋の半径、壁の強さ
+WALLC = np.array([(.17, .14, .42), (.26, .14, .48), (.36, .15, .50), (.16, .24, .52), (.11, .33, .50), (.10, .40, .46), (.16, .30, .52)], np.float32)   # 壁：輪ごとに深い青〜むらさき
+def pattern():
+    """マスごとの種類（0 壁・1 通路・2 部屋）と色。通路＝輪と、輪どうしをつなぐ放射の道（輪ごとに 30 度ずらす）。部屋＝道が次の輪に着く所"""
+    x = CXS - CX; y = CYS - CY; r = np.hypot(x, y); th = np.arctan2(y, x); k = np.floor(r / RSTEP).astype(int); typ = np.zeros(r.shape, int)
+    for n in range(1, 8): typ[np.abs(r - n * RSTEP) < CW] = 1
+    for n in range(0, 7):
+        for j in range(6):
+            a = math.radians(60 * j + 30 * (n % 2) + 90); d = np.abs(-x * math.sin(a) + y * math.cos(a)); along = x * math.cos(a) + y * math.sin(a)
+            typ[(d < CW) & (along > n * RSTEP - 2) & (along < (n + 1) * RSTEP + 2)] = 1
+            typ[np.hypot(x - (n + 1) * RSTEP * math.cos(a), y - (n + 1) * RSTEP * math.sin(a)) < RCH] = 2
+    col = WALLC[np.clip(k, 0, len(WALLC) - 1)] * (1.0 + .10 * np.cos(th * 6)[..., None])
+    col = np.where((typ == 1)[..., None], np.array([.96, .78, .38], np.float32), col); col = np.where((typ == 2)[..., None], np.array([.98, .52, .60], np.float32), col)
+    return typ.reshape(-1), col.reshape(-1, 3).astype(np.float32)
+CTYP, _CC = pattern()
+BHP = np.array([WHP, 1, 1]); CBAND = CTYP
+def cell_colors(): return _CC
 CCOL = cell_colors(); SHADE = (1 - .16 * np.clip((CDIST - PX * .36) / (PX * .2), 0, 1)).astype(np.float32)   # マスのふちを少し暗く
 PCOLS = np.array([(.45, .92, .80), (.40, .85, .55), (.92, .96, .98), (.45, .65, .95), (.60, .90, .95), (.55, .50, .90)], np.float32)
 
