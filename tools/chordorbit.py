@@ -13,7 +13,7 @@ import chordwood as C
 W, H, FPS = T.W, T.H, T.FPS
 NB, CYC, K0 = int(os.environ.get("NB", "15")), 36.0, 6; BIG = NB > 30   # NB=100：持ち主 12/16「これ100個でやると？」
 DUR = CYC; NF = int(DUR * FPS); CHL = CYC / 8
-LAPS = [K0 + i for i in range(NB)]; CX, CY = 540.0, 990.0; RAD = [440 - i * (364 if not BIG else 412) / (NB - 1) for i in range(NB)]; RB = 13 if not BIG else 5; MATS3 = ("wood", "bamboo", "hollow")
+LAPS = [K0 + i for i in range(NB)]; CX, CY = 540.0, 990.0; RAD = [440 - i * (364 if not BIG else 412) / (NB - 1) for i in range(NB)]; RB = 13 if not BIG else (8 if NB <= 50 else 5); MATS3 = ("wood", "bamboo", "hollow")
 def chord_at(t): return int(math.floor(t / CHL + 1e-6)) % 8
 def tones(ci): tt = K.canon_tones(ci, 50, 110); return [tt[min(len(tt) - 1, i if not BIG else i * 20 // NB)] for i in range(NB)]
 def col(i):
@@ -24,10 +24,10 @@ def pos(i, t): a = ang(i, t); return CX + RAD[i] * math.sin(a), CY - RAD[i] * ma
 EV = sorted((m * CYC / LAPS[i], i) for i in range(NB) for m in range(LAPS[i]))
 def make_bg():
     b = C.BG.copy() * .62; m = np.zeros((H, W), np.uint8)
-    for r in (RAD if not BIG else RAD[::5]): cv2.circle(m, (int(CX * 16), int(CY * 16)), int(r * 16), 255, 2, cv2.LINE_AA, 4)
+    for r in (RAD if not BIG else RAD[::(2 if NB <= 50 else 5)]): cv2.circle(m, (int(CX * 16), int(CY * 16)), int(r * 16), 255, 2, cv2.LINE_AA, 4)
     cv2.line(m, (int(CX), int(CY - 26)), (int(CX), int(CY - RAD[0] - 34)), 255, 2, cv2.LINE_AA)
     mf = m.astype(np.float32) / 255; b[:] = b * (1 - (mf * .22)[..., None]) + np.array([.86, .72, .52], np.float32) * (mf * .22)[..., None]; return b
-BG = make_bg(); SPR = [T.sprite(col(i), RB) for i in range(NB)]; GLB = T.glow(26 if not BIG else 9); GLF = T.glow(60 if not BIG else 16); LCOL = np.array([1.0, .93, .80], np.float32)
+BG = make_bg(); SPR = [T.sprite(col(i), RB) for i in range(NB)]; GLB = T.glow(26 if not BIG else (15 if NB <= 50 else 9)); GLF = T.glow(60 if not BIG else (30 if NB <= 50 else 16)); LCOL = np.array([1.0, .93, .80], np.float32)
 def make_frame(fi):
     t = fi / FPS; buf = BG.copy(); P = [pos(i, t) for i in range(NB)]
     lm = np.zeros((H, W), np.uint8); cv2.polylines(lm, [np.array([[x * 16, y * 16] for x, y in P], np.float64).round().astype(np.int32)], False, 255, 2, cv2.LINE_AA, 4)
