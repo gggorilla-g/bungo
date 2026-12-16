@@ -25,20 +25,21 @@ def mean_col(u0, u1, v0, v1):
     return (II[d, b] - II[c, b] - II[d, a] + II[c, a]) / n
 def plan():
     """切る順番：（時刻, 向き, 位置）。向き 'y'＝横に切る（段がふえる）、'x'＝縦に切る（列がふえる）"""
-    ev = []; t = 1.2; xs = [0.0, 1.0]; ys = [0.0, 1.0]; dts = [.95, .95, .72, .72, .46, .46, .26, .26, .135, .135]
+    ev = []; t = .8; xs = [0.0, 1.0]; ys = [0.0, 1.0]; dts = [.50, .50, .44, .44, .36, .36, .25, .25, .135, .135]   # 12/16 持ち主「序盤からリズム良く」：はじめから一定に近い速さで切る
     for p in range(10):
         ax = "y" if p % 2 == 0 else "x"; b = ys if ax == "y" else xs
         if p == 0: new = [1 / 3, 2 / 3]
         else: new = [(b[i] + b[i + 1]) / 2 for i in range(len(b) - 1)]
         for q in new: ev.append((t, ax, q, dts[p])); t += dts[p]
-        b.extend(new); b.sort(); t += .25
+        b.extend(new); b.sort(); t += .18
     return ev, t
-EV, TEND = plan(); HOLD = 2.6; DUR = TEND + HOLD; NF = int(DUR * FPS)
+EV, TEND = plan(); HOLD = 2.6; BTIME = {(ax, round(q, 6)): te for (te, ax, q, dt) in EV}; DUR = TEND + HOLD; NF = int(DUR * FPS)
 def grid(t):
     xs = [0.0, 1.0] + [q for (te, ax, q, dt) in EV if ax == "x" and te <= t]; ys = [0.0, 1.0] + [q for (te, ax, q, dt) in EV if ax == "y" and te <= t]; return sorted(xs), sorted(ys)
 # ---- 立体の絵（持ち主 12/16：参考の「厚みのある、角の丸い、つやのあるかたまりを、ななめ上から見た絵」に「こんくらいのゼリーね」）----
 #   世界：x 右（-1..1）、y 奥（-1.5..1.5）、z 上。カメラは手前の上から見下ろす（透視投影）。かたまりは上・手前・横の3面を、奥から順にぬる
 CAM = np.array([0.0, -5.4, 6.2]); TGT = np.array([0.0, .05, 0.0]); FWD = (TGT - CAM) / np.linalg.norm(TGT - CAM); RGT = np.array([1.0, 0, 0]); UPV = np.cross(RGT, FWD); FOC = 2950.0; SCY = 1000.0
+BT = {}
 def proj(p):
     v = np.asarray(p, np.float64) - CAM; d = v @ FWD; return np.stack([W / 2 + FOC * (v @ RGT) / d, SCY - FOC * (v @ UPV) / d], -1)
 THK = .42
@@ -70,12 +71,22 @@ def make_frame(fi):
     size = min(2 / nx, 3 / ny); gap = 0.0 if nx * ny == 1 else min(.075, size * .13); rad = min(.07, size * .2); bev = min(.035, size * .12)
     col = np.zeros((H, W, 3), np.uint8); mk_ = np.zeros((H, W), np.uint8); spc = np.zeros((H, W), np.uint8); msh = np.zeros((H, W), np.uint8)
     F = lambda pts: [(np.asarray(pts) * 16).astype(np.int32)]
+    gxb = [gap * T.sstep(0, .16, t - BTIME.get(("x", round(u, 6)), -9)) for u in xs]; gyb = [gap * T.sstep(0, .16, t - BTIME.get(("y", round(v, 6)), -9)) for v in ys]   # 境目ごとのすき間（切った瞬間から開く）
+    cur = [e for e in EV if e[0] - max(.16, e[3] * .5) <= t < e[0] + max(.16, e[3] * .5)]
+    def zscale(cxa, cy_):
+        zs = np.ones_like(cxa)
+        for (te, ax, q, dt) in EV:
+            if te > t + .2 or t - te > 1.2: continue
+            c = cxa if ax == "x" else np.full_like(cxa, cy_); qq = (q * 2 - 1) if ax == "x" else (1.5 - q * 3); dist = np.abs(c - qq); tau = t - te
+            if tau < 0: zs -= .22 * T.sstep(-.12, 0, tau) * np.exp(-dist / max(.08, size * .6))                       # 刃が入る直前：切る線の近くが少し沈む
+            else: zs += .13 * math.exp(-tau / .22) * math.sin(2 * math.pi * 5.2 * tau + math.pi) * np.exp(-dist / max(.12, size)) * 1.0   # 切れたあと：上下にぷるん
+        return zs
     order = sorted(range(nx), key=lambda i: -abs((XB[i] + XB[i + 1]) / 2))                        # 外側の列から先に（内側が上に重なる）
     for j in range(ny):
-        y1, y0 = YB[j] - gap, YB[j + 1] + gap; cxv = np.array([(XB[i] + XB[i + 1]) / 2 for i in range(nx)]); dxa, dya = wobble(cxv, np.full(nx, (y0 + y1) / 2), t, size)
+        y1, y0 = YB[j] - gyb[j], YB[j + 1] + gyb[j + 1]; cxv = np.array([(XB[i] + XB[i + 1]) / 2 for i in range(nx)]); dxa, dya = wobble(cxv, np.full(nx, (y0 + y1) / 2), t, size); zsa = zscale(cxv, (y0 + y1) / 2)
         for i in order:
-            x0, x1 = XB[i] + gap, XB[i + 1] - gap; c = np.clip(mean_col(xs[i], xs[i + 1], ys[j], ys[j + 1]), 0, 1); g = c.mean(); c = np.clip((c - g) * 1.22 + g, 0, 1) * 255
-            ox, oy = float(dxa[i]), float(dya[i]); z = THK; cc = lambda k, add=0: tuple(float(min(255, v * k + add)) for v in c)
+            x0, x1 = XB[i] + gxb[i], XB[i + 1] - gxb[i + 1]; c = np.clip(mean_col(xs[i], xs[i + 1], ys[j], ys[j + 1]), 0, 1); g = c.mean(); c = np.clip((c - g) * 1.22 + g, 0, 1) * 255
+            ox, oy = float(dxa[i]), float(dya[i]); z = THK * float(zsa[i]); cc = lambda k, add=0: tuple(float(min(255, v * k + add)) for v in c)
             cv2.fillPoly(msh, F(proj([[x0 + .05, y0 - .10, 0], [x1 + .09, y0 - .10, 0], [x1 + .09, y1 - .03, 0], [x0 + .05, y1 - .03, 0]])), 255, cv2.LINE_AA, 4)
             if x0 > .02: cv2.fillPoly(col, F(proj([[x0, y0, 0], [x0, y1, 0], [x0 + ox, y1 + oy, z], [x0 + ox, y0 + oy, z]])), cc(.50), cv2.LINE_AA, 4)      # 左の横の面
             if x1 < -.02: cv2.fillPoly(col, F(proj([[x1, y0, 0], [x1, y1, 0], [x1 + ox, y1 + oy, z], [x1 + ox, y0 + oy, z]])), cc(.58), cv2.LINE_AA, 4)    # 右の横の面
@@ -91,17 +102,22 @@ def make_frame(fi):
     base = BOARD * (1 - .55 * cv2.GaussianBlur(f(msh), (0, 0), 10))[..., None]; cf = col.astype(np.float32) / 255; M = (col.sum(2) > 0).astype(np.float32); M = cv2.GaussianBlur(M, (0, 0), .6)
     sp = cv2.GaussianBlur(f(spc), (0, 0), float(np.clip(size * 9, 1.0, 5.0))); out = base * (1 - M[..., None]) + cf * M[..., None] + (sp * .42)[..., None]
     buf = (np.clip(out, 0, 1) * 255).astype(np.uint8)
-    cur = [e for e in EV if e[0] - e[3] * .45 <= t < e[0] + e[3] * .45]                              # 包丁（立体の板）
-    if cur:
-        te, ax, q, dt = cur[-1]; ph = (t - te) / (dt * .45); zb = .55 * min(1, abs(ph)) ** 1.5; steel, edge, wood = (206, 209, 214), (244, 246, 250), (98, 68, 44)
+    if cur:                                                                                         # 包丁：ふり下ろして、引きながら切り、持ち上げる
+        te, ax, q, dt = min(cur, key=lambda e: abs(t - e[0])); win = max(.16, dt * .5); ph = (t - te) / win
+        zb = (1.0 * (-ph) ** 1.7) if ph < 0 else (0.0 if ph < .22 else .9 * ((ph - .22) / .78) ** 1.4); zb -= .02; sl = .30 * (1 - min(1, abs(ph)))   # sl：刃を手前（柄の方）へ引く量
+        steel, bevel, edge, wood, wood2 = (188, 192, 198), (226, 229, 234), (250, 251, 253), (98, 68, 44), (66, 44, 28)
         if ax == "x":
-            xq = q * 2 - 1; bl = proj([[xq, -2.2, zb], [xq, 1.75, zb], [xq, 1.75, zb + .55], [xq, -2.2, zb + .55]]); cv2.fillPoly(buf, F(bl), steel, cv2.LINE_AA, 4)
-            cv2.line(buf, tuple(int(v) for v in bl[0]), tuple(int(v) for v in bl[1]), edge, 3, cv2.LINE_AA)
-            hd = proj([[xq - .05, -3.3, zb + .2], [xq + .05, -3.3, zb + .2], [xq + .05, -2.2, zb + .2], [xq - .05, -2.2, zb + .2]]); cv2.fillPoly(buf, F(hd), wood, cv2.LINE_AA, 4)
+            xq = q * 2 - 1; y_h = -2.05 - sl; pts = [[xq, y_h, zb], [xq, 1.95 - sl, zb], [xq, 1.55 - sl, zb + .40], [xq, y_h, zb + .40]]
+            bl = proj(pts); cv2.fillPoly(buf, F(bl), steel, cv2.LINE_AA, 4); bv = proj([pts[0], pts[1], [xq, 1.87 - sl, zb + .09], [xq, y_h, zb + .09]]); cv2.fillPoly(buf, F(bv), bevel, cv2.LINE_AA, 4)
+            cv2.line(buf, tuple(int(v) for v in bl[0]), tuple(int(v) for v in bl[1]), edge, 2, cv2.LINE_AA)
+            hd = proj([[xq - .06, y_h - 1.0, zb + .10], [xq + .06, y_h - 1.0, zb + .10], [xq + .06, y_h, zb + .12], [xq - .06, y_h, zb + .12]]); hs = proj([[xq, y_h - 1.0, zb + .10], [xq, y_h, zb + .12], [xq, y_h, zb + .34], [xq, y_h - 1.0, zb + .30]])
+            cv2.fillPoly(buf, F(hs), wood2, cv2.LINE_AA, 4); cv2.fillPoly(buf, F(hd), wood, cv2.LINE_AA, 4)
         else:
-            yq = 1.5 - q * 3; bl = proj([[-1.25, yq, zb], [1.25, yq, zb], [1.25, yq, zb + .55], [-1.25, yq, zb + .55]]); cv2.fillPoly(buf, F(bl), steel, cv2.LINE_AA, 4)
-            cv2.line(buf, tuple(int(v) for v in bl[0]), tuple(int(v) for v in bl[1]), edge, 3, cv2.LINE_AA)
-            hd = proj([[1.25, yq, zb + .28], [2.2, yq, zb + .28], [2.2, yq, zb + .45], [1.25, yq, zb + .45]]); cv2.fillPoly(buf, F(hd), wood, cv2.LINE_AA, 4)
+            yq = 1.5 - q * 3; x_h = 1.08 + sl; pts = [[-1.42 + sl, yq, zb], [x_h, yq, zb], [x_h, yq, zb + .40], [-1.02 + sl, yq, zb + .40]]
+            bl = proj(pts); cv2.fillPoly(buf, F(bl), steel, cv2.LINE_AA, 4); bv = proj([pts[0], pts[1], [x_h, yq, zb + .09], [-1.33 + sl, yq, zb + .09]]); cv2.fillPoly(buf, F(bv), bevel, cv2.LINE_AA, 4)
+            cv2.line(buf, tuple(int(v) for v in bl[0]), tuple(int(v) for v in bl[1]), edge, 2, cv2.LINE_AA)
+            hd = proj([[x_h, yq, zb + .10], [x_h + .6, yq, zb + .08], [x_h + .6, yq, zb + .30], [x_h, yq, zb + .34]]); cv2.fillPoly(buf, F(hd), wood, cv2.LINE_AA, 4)
+            ht = proj([[x_h, yq, zb + .34], [x_h + .6, yq, zb + .30], [x_h + .6, yq + .10, zb + .30], [x_h, yq + .10, zb + .34]]); cv2.fillPoly(buf, F(ht), wood2, cv2.LINE_AA, 4)
     cuts = sum(1 for e in EV if e[0] <= t); px = nx * ny; fb = buf.astype(np.float32) / 255
     def draw(d):
         INK = (255, 255, 255, 255); SH = (20, 14, 8, 230)
@@ -135,5 +151,5 @@ def audio(path):
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_jellycut", exist_ok=True)
     print("切る回数", len(EV), "長さ", round(DUR, 2))
-    if cmd == "stills": print(T.stills(NF, mk, "build_jellycut/s", at=(.5 / DUR, 3.25 / DUR, 7.5 / DUR, 12.3 / DUR, 17 / DUR, 20.5 / DUR, (TEND + 1) / DUR))); sys.exit()
+    if cmd == "stills": print(T.stills(NF, mk, "build_jellycut/s", at=(.5 / DUR, 1.25 / DUR, 1.82 / DUR, 2.72 / DUR, 4.2 / DUR, 7.3 / DUR, (TEND + 1) / DUR))); sys.exit()
     out = "output/jellycut1_en.mp4"; audio("build_jellycut/a.wav"); T.encode(NF, mk, "build_jellycut/a.wav", out); print(out)
