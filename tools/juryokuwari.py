@@ -43,18 +43,35 @@ for i, t in enumerate(HITS):
     for _ in range(kk):
         SH.append((t, rng.uniform(-.5, .5), rng.uniform(-1, 1), rng.uniform(.4, 1.0), rng.uniform(14, 40), c, rng.uniform(0, 6.28), rng.uniform(-6, 6), i))
 SHT = np.array([s[0] for s in SH])
-BALL = T.sprite((238, 232, 220), 80); GLO = T.glow(100); GLO2 = T.glow(190)
+BALL = T.sprite((238, 232, 220), 80); GLO = T.glow(100); GLO2 = T.glow(190); GSP = T.glow(10)
 def bg_img():
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); b = np.zeros((H, W, 3), np.float32) + np.array([.105, .098, .092], np.float32)
     st = cv2.resize(np.random.default_rng(2).normal(0, 1, (1, W // 3)).astype(np.float32), (W, H), interpolation=cv2.INTER_LINEAR); b *= (1 + .10 * st)[..., None]
     b *= (1 - .45 * np.clip(np.hypot((xx - W / 2) / (W * .75), (yy - H * .45) / (H * .75)) - .3, 0, 1) ** 1.5)[..., None]; return np.clip(b, 0, 1)
 BG = bg_img()
+WM = 760; RYM = WM * .105; THM = WM * .100                                   # 円盤の元絵の幅・だ円の半径・厚み
+def _shade_u(u): return .42 + .58 * np.sqrt(np.clip(1 - u * u, 0, 1)) + .40 * np.exp(-((u + .46) / .10) ** 2) + .12 * np.exp(-((u - .62) / .07) ** 2)   # 円柱の側面：はしが暗く、左に細い映りこみ
+_DM = {}
+def disc_sprite(n):
+    """番号 n の円盤の元絵（RGBA）。色ガラス：上の面はふちが明るく、奥に光の帯。側面は円柱の明暗と映りこみ。少し透ける"""
+    if n in _DM: return _DM[n]
+    c = hue_col(n); hh = int(2 * RYM + THM + 6); yy, xx = np.mgrid[0:hh, 0:WM].astype(np.float32); u = (xx - WM / 2) / (WM / 2 - 2)
+    et = u * u + ((yy - RYM - 2) / RYM) ** 2; eb = u * u + ((yy - RYM - 2 - THM) / RYM) ** 2
+    top = et <= 1; side = (~top) & ((eb <= 1) | ((yy > RYM + 2) & (yy < RYM + 2 + THM) & (np.abs(u) <= 1)))
+    v = (yy - 2) / (2 * RYM)                                                    # 上の面の中での奥行き（0＝奥、1＝手前）
+    tcol = c[None, None, :] * (.78 + .30 * (1 - v) + .30 * np.exp(-(((u + .35) / .30) ** 2 + ((v - .30) / .22) ** 2)))[..., None]
+    rim = np.exp(-((1 - et) / .045) ** 2) * top; tcol = tcol + (.30 * rim)[..., None] + (.10 * np.exp(-((v - .16) / .05) ** 2) * (np.abs(u) < .7))[..., None]
+    vs = np.clip((yy - RYM - 2) / (THM + RYM), 0, 1); scol = (c * .66)[None, None, :] * (_shade_u(u) * (1.08 - .40 * vs))[..., None]
+    scol = scol + (.16 * np.exp(-((eb - 1) / .03) ** 2) * side)[..., None]                    # 下のふちの細い光
+    rgb = np.where(top[..., None], tcol, scol); a = (top * .90 + side * .94).astype(np.float32)
+    a = cv2.GaussianBlur(a, (0, 0), .8); _DM[n] = np.dstack([np.clip(rgb, 0, 1), a]).astype(np.float32)
+    if len(_DM) > 40: _DM.pop(next(iter(_DM)))
+    return _DM[n]
 def disc(buf, y, n, al=1.0):
-    """番号 n の円盤を、上の面の高さ y に描く"""
-    w = dwidth(n); ry = w * .105; th = scale(n) * .21; c = hue_col(n); p = lambda x, yy: (int(round(x * 16)), int(round(yy * 16)))
-    def ell(yy, col, thick=-1): cv2.ellipse(buf, p(CXS, yy), (int(w / 2 * 16), int(ry * 16)), 0, 0, 360, tuple(float(q) for q in col), thick, cv2.LINE_AA, 4)
-    side = c * .62; ell(y + th, side); cv2.rectangle(buf, (int(CXS - w / 2), int(y)), (int(CXS + w / 2), int(y + th)), tuple(float(q) for q in side), -1)
-    ell(y + th, c * .45, 2); ell(y, c * .95 + .06); ell(y, np.minimum(1, c * 1.15 + .18), 3)
+    """番号 n の円盤を、上の面の高さ y（だ円のまん中）に描く"""
+    w = int(dwidth(n)); sp = disc_sprite(n); h = int(sp.shape[0] * w / WM); im = cv2.resize(sp, (w, h), interpolation=cv2.INTER_AREA)
+    T.add_glow(buf, GLO2, CXS, y + h * .9, tuple(float(q) * 255 for q in hue_col(n, .5, .9)), .10)          # 下に落ちる色の光
+    T.paste(buf, im, int(CXS - w / 2), int(y - RYM * w / WM - 2), al)
 def make_frame(fi):
     fi = min(fi, NF); t = fi / FPS; y, v, n = YS[fi]; n = int(n); S = scale(n); buf = BG.copy(); vf = v / FPS                # vf＝1コマに何枚ぶん進むか
     rib = T.sstep(.18, .55, vf); nums = []
@@ -62,14 +79,17 @@ def make_frame(fi):
         if rib < 1:                                                               # 円盤を1枚ずつ
             k1 = min(ND, n + int((H - BY) / S) + 3)
             for i in range(k1, n, -1):                                            # 下の円盤から描く。番号 i は y＝i−1
-                ys_ = BY + 80 + ((i - 1) - y) * S
+                ys_ = BY + 80 + dwidth(i) * .105 + ((i - 1) - y) * S
                 if ys_ < H + 80: disc(buf, ys_, i); nums.append((i, ys_))
         if rib > 0:                                                               # 速くなったら、色の帯
             w = dwidth(n); c = hue_col(n, .50, .62); x0, x1 = int(CXS - w / 2), int(CXS + w / 2); y0 = int(BY + 70)
-            col = np.linspace(1.0, .55, H - y0, dtype=np.float32)[:, None, None] * c[None, None, :]
-            st = cv2.resize(np.random.default_rng(fi // 2).normal(0, 1, (1, 60)).astype(np.float32), (x1 - x0, 1), interpolation=cv2.INTER_LINEAR)[0]
-            col = col * (1 + .12 * st[None, :, None]); left = (ND - n) * S; hgt = min(H - y0, int(left)) if left < H else H - y0
-            reg = buf[y0:y0 + hgt, x0:x1]; reg[:] = reg * (1 - rib) + col[:hgt] * rib
+            uu = np.linspace(-1, 1, x1 - x0, dtype=np.float32); yv_ = np.arange(H - y0, dtype=np.float32)
+            band = 1 + .07 * np.sin(yv_ / 23.0 - t * 40)[:, None] + .05 * np.sin(yv_ / 61.0 - t * 23)[:, None]                 # 流れる円盤のなごり（横のうすいしま）
+            col = (np.linspace(1.05, .50, H - y0, dtype=np.float32)[:, None] * _shade_u(uu)[None, :] * band)[..., None] * (c * .95)[None, None, :]
+            col = np.clip(col, 0, 1); left = (ND - n) * S; hgt = min(H - y0, int(left)) if left < H else H - y0
+            reg = buf[y0:y0 + hgt, x0:x1]; reg[:] = reg * (1 - rib * .94) + col[:hgt] * rib * .94
+            ry = w * .105; cv2.ellipse(buf, (int(CXS * 16), int(y0 * 16)), (int(w / 2 * 16), int(ry * 16)), 0, 0, 360, tuple(float(q) * rib + .10 for q in np.minimum(1, c * 1.25 + .12)), -1, cv2.LINE_AA, 4)   # 帯のてっぺん（上の面）
+            cv2.ellipse(buf, (int(CXS * 16), int(y0 * 16)), (int(w / 2 * 16), int(ry * 16)), 0, 0, 360, tuple(min(1.0, float(q) * 1.5 + .25) for q in c), 3, cv2.LINE_AA, 4)
     # かけら
     i0 = int(np.searchsorted(SHT, t - 1.1)); i1 = int(np.searchsorted(SHT, t, "right")); cam = v * S                             # カメラの速さ（px/秒）
     for (ts, u, sx, sy, sz, c, a0, om, di) in SH[max(i0, i1 - 900):i1]:
@@ -79,7 +99,9 @@ def make_frame(fi):
         if L > 40: cv2.line(buf, (int(x), int(ysc)), (int(x - sx * L * .35), int(ysc + L)), tuple(float(q) * al * .9 for q in c), 3, cv2.LINE_AA)
         else:
             ang = a0 + om * e; pts = np.array([[math.cos(ang + q) * sz * (1 if j % 2 else .6), math.sin(ang + q) * sz] for j, q in enumerate((0, 1.7, 3.2, 4.6))]) + [x, ysc]
-            P16 = (pts * 16).round().astype(np.int32); cv2.fillConvexPoly(buf, P16, tuple(float(q) * (.30 + .45 * al) for q in c), cv2.LINE_AA, 4); cv2.polylines(buf, [P16], True, tuple(min(1.0, float(q) * al + .15 * al) for q in c), 2, cv2.LINE_AA, 4)
+            P16 = (pts * 16).round().astype(np.int32); cv2.fillConvexPoly(buf, P16, tuple(float(q) * (.22 + .30 * al) for q in c), cv2.LINE_AA, 4); cv2.fillConvexPoly(buf, P16[:3], tuple(min(1.0, float(q) * (.45 + .45 * al) + .10 * al) for q in c), cv2.LINE_AA, 4)
+            cv2.polylines(buf, [P16], True, tuple(min(1.0, float(q) * al + .35 * al) for q in c), 2, cv2.LINE_AA, 4)
+            if (di + int(sz * 7)) % 5 == 0: T.add_glow(buf, GSP, float(pts[1][0]), float(pts[1][1]), (255, 250, 240), .55 * al * abs(math.sin(ang * 2)))   # ときどき光る
     # 玉（速いほど光る。上に光の尾）
     g = min(1.0, .25 + .5 * vf)
     for q in range(1, 8): T.add_glow(buf, GLO, CXS, BY - q * 62 * min(1, vf * 2 + .2), (255, 240, 215), g * .40 * (1 - q / 8))
@@ -93,7 +115,7 @@ def make_frame(fi):
             d.text((x, 410), s1, font=f2, fill=(240, 238, 232, al), anchor="lm"); d.text((x + w1, 410), s2, font=f2, fill=(244, 150, 70, al), anchor="lm")
         if rib < .6:
             for i, ys_ in nums:
-                w = dwidth(i); d.text((CXS, ys_ + w * .105 * .9 + S * .21 * .5), str(i), font=T.fnt(int(46 * S / 265)), fill=(255, 255, 255, int(215 * (1 - rib / .6))), anchor="mm")
+                w = dwidth(i); d.text((CXS, ys_ + w * .105 + w * .100 * .52), str(i), font=T.fnt(int(46 * S / 265)), fill=(255, 255, 255, int(215 * (1 - rib / .6))), anchor="mm")
         s = f"{n:,}" if n < 1000 else "1000"; d.text((CXS, BY - 2), str(n), font=T.fnt(72 if n < 100 else 60 if n < 1000 else 50), fill=(40, 36, 32, 255), anchor="mm")
     return T.to_frame(buf, draw, grain=fi)
 
