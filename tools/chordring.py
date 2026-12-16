@@ -85,7 +85,7 @@ def make_frame(fi):
     for SG in DIRS:
         pts = np.array([[c * 16 for c in at(i, R0 + SG * ((0 if SPRING else -RB) + (0 if SPRING else ST[i][1]) - ST[i][2]))] for i in range(NB)], np.float64).round().astype(np.int32)
         cv2.polylines(lm, [pts], True, 255, 3 if not SPRING else 2, cv2.LINE_AA, 4)
-    lf = lm.astype(np.float32) / 255 * (.55 if SPRING else 1.0); lg = cv2.GaussianBlur(lf, (0, 0), 7)   # ばね版は線をうすく（持ち主 12/16「もう少し落ち着いた感じ」）
+    lf = lm.astype(np.float32) / 255 * (0.0 if os.environ.get("NOLINE") == "1" else .55 if SPRING else 1.0); lg = cv2.GaussianBlur(lf, (0, 0), 7)   # ばね版は線をうすく（持ち主 12/16「もう少し落ち着いた感じ」）
     buf[:] = 1 - (1 - buf) * (1 - (lg * .34)[..., None] * LCOL); buf[:] = buf * (1 - (lf * .82)[..., None]) + LCOL * (lf * .82)[..., None]
     for i in range(NB):
         e_, dip, y = ST[i]; SG = DIRS[0]; px, py = at(i, R0 + (0 if BOTH or SPRING else SG * dip))
