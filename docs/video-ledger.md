@@ -1053,3 +1053,4 @@
 - 2026-12-16 妄想 haguruma1_ja PwAN_iftIxY（trend の流れ。12/16 21:00 JST に公開予約。持ち主「アップしていいよ」。記録は実行のログから手で）
 - 2026-12-16 MIW haguruma1_en EJiutYnyfhU（trend の流れ。12/18 10:00 JST に公開予約）
 - 2026-12-16 妄想 canonswap_long → nzVuZ8x5eFA（GM5FrudCH14 の横長1時間・字なし、コメント「これの長尺バージョン欲しいです」から。すぐ公開。持ち主「あげていいよ」「明朝体でね」。サムネ nazo/manual/canonswap/canonswap_long_thumb.jpg（明朝、睡眠用・作業用、-15 LUFS の札）。-15.1 LUFS／ピーク -1.9 dB。教訓：1時間を crf20 で全体再エンコードすると約17GBになる。1周だけ crf24・maxrate 4M で圧縮してつなぐと1.9GB）
+- 2026-12-16 nzVuZ8x5eFA のサムネを canonswap_long_thumb3.jpg に差し替え（持ち主「四角の中のLUFSがセンタリングできてない」→札の中身をまとめた外形で上下左右中央に。「サムネのメインタイトルはカノン1時間に」→大見出し「カノン1時間」、下の行から1時間を外した）
