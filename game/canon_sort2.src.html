@@ -60,7 +60,7 @@ const CYC=18,CH=[[62,66,69],[57,61,64],[59,62,66],[54,57,61],[55,59,62],[50,54,5
 const SETS=[[12,15,18,21,24],[12,14,16,18,20,22,24],[12,13,14,15,16,17,18,19,20,21]];
 const ART=JSON.parse($('art').textContent),IMG={};for(const k of Object.keys(ART))if(typeof ART[k]==='string'){IMG[k]=new Image();IMG[k].src=ART[k]}
 const MATS=["wood","bamboo","hollow"],BUF={};
-let LV=0,O=[],XS=[],t0=performance.now(),lastT=0,ac=null,OUT=null,SEND=null,PAD=null,padSrc=null,playing=false,done=null,moves=0,minSw=0,BEST={},drag=null,sel=-1,T0=0;
+let LV=0,O=[],XS=[],t0=performance.now(),lastT=0,ac=null,OUT=null,SEND=null,PAD=null,padSrc=null,playing=false,done=null,moves=0,minSw=0,BEST={},drag=null,sel=-1,T0=0,AN=[];const MOVE=520;
 function tonesFor(ci){const c=CH[ci],o=[];for(let m=52;o.length<14;m++)if(c.some(p=>(m-p)%12==0))o.push(m);return o}
 async function dec(b64){const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));return ac.decodeAudioData(bin.buffer)}
 function lead(ab){const d=ab.getChannelData(0);let mx=0;for(const v of d)mx=Math.max(mx,Math.abs(v));let o=0;while(o<d.length&&Math.abs(d[o])<mx*.02)o++;return Math.max(0,o-24)/ab.sampleRate}
@@ -74,7 +74,7 @@ function ping(m,vel,pan,mat){if(!ac||!OUT||!playing)return;const b=BUF[mat+'_'+m
 function isWin(){return O.every((k,s)=>k===s)}
 function minSwaps(a){const n=a.length,seen=Array(n).fill(false);let c=0;for(let i=0;i<n;i++){if(seen[i])continue;c++;let j=i;while(!seen[j]){seen[j]=true;j=a[j]}}return n-c}
 function setup(lv){LV=lv;T0=Math.max(0,(performance.now()-t0)/1000);const n=SETS[lv].length;do{O=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[O[i],O[j]]=[O[j],O[i]]}}while(minSwaps(O)<Math.min(3,n-2));
- XS=O.map((_,i)=>i);minSw=minSwaps(O);moves=0;done=null;sel=-1;drag=null;$('moves').textContent=0;$('res').hidden=true;[...$('levels').querySelectorAll('button')].forEach((b,i)=>b.classList.toggle('on',i===lv))}
+ XS=O.map((_,i)=>i);AN=[];minSw=minSwaps(O);moves=0;done=null;sel=-1;drag=null;$('moves').textContent=0;$('res').hidden=true;[...$('levels').querySelectorAll('button')].forEach((b,i)=>b.classList.toggle('on',i===lv))}
 function size(){const r=stage.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);cv.width=r.width*d;cv.height=r.height*d;cx.setTransform(d,0,0,d,0,0)}
 new ResizeObserver(size).observe(stage);
 function geo(){const W=cv.clientWidth,H=cv.clientHeight,N=O.length,padY=H*.66,dx=Math.min(W*.9/N,96),x0=W/2-dx*N/2,rb=Math.min(dx*.34,22),HM=padY-rb*2-H*.19,g=8*HM/(CYC/12)**2;return {W,H,N,padY,L:x0,dx,rb,HM,g}}
@@ -89,10 +89,10 @@ function frame(now){const G=geo(),{W,H,N,padY,L,dx,rb,g}=G,t=Math.max(0,(now-t0)
  // 柱：左から高い順（固定）。この高さに合う玉を、ここへ
  for(let s=0;s<N;s++){const P_=CYC/C[s],h=g*P_*P_/8+rb,w=dx*.56,x=L+(s+.5)*dx,ok=O[s]===s;cx.globalAlpha=ok?.42:.24;if(IMG.pillar.complete&&IMG.pillar.naturalWidth)cx.drawImage(IMG.pillar,0,0,IMG.pillar.naturalWidth,Math.min(IMG.pillar.naturalHeight,h*2),x-w/2,padY-h,w,h);cx.globalAlpha=1;
   if(!ok){cx.strokeStyle='rgba(255,237,204,.35)';cx.lineWidth=1;cx.setLineDash([3,4]);cx.beginPath();cx.arc(x,padY-h+rb*.2,rb,0,7);cx.stroke();cx.setLineDash([])}}   // 柱のてっぺんの点線の丸＝ここまで上がる玉が入る
- for(let i=0;i<N;i++)XS[i]+=(i-XS[i])*.25;
+ for(let i=0;i<N;i++){const an=AN[i];if(an){const a=Math.min(1,(now-an.t)/MOVE),e=a<.5?4*a*a*a:1-Math.pow(-2*a+2,3)/2;XS[i]=i+(an.from-i)*(1-e);if(a>=1)AN[i]=null}else XS[i]=i}   // 入れかえは、ゆっくり動きだして、ゆっくり止まる（イーズイン・アウト）
  const P=[];
  for(let s=0;s<N;s++){const k=O[s],P_=CYC/C[k],ht=g*P_*P_/8,x=L+(XS[s]+.5)*dx;let ph=((t-T0)%P_+P_)%P_,y=.5*g*ph*(P_-ph),lit=Math.exp(-ph/.16),ring=0;
-  if(fx){const f=done.fx[s],turn=done.t+.25+s*.11,rel=done.land-P_/2;   // 完成の演出：左から順に柱のてっぺんへ上がって止まり（1音ずつ）、高い玉から順に放して、全部を同じ瞬間に着地させる
+  if(fx){const f=done.fx[s],turn=done.t+.6+s*.11,rel=done.land-P_/2;   // 完成の演出：左から順に柱のてっぺんへ上がって止まり（1音ずつ）、高い玉から順に放して、全部を同じ瞬間に着地させる
    if(t>=turn){if(f.y0==null){f.y0=y;ping(tonesFor(0)[Math.min(13,s)],.75,(s/(N-1))*1.4-.7,MATS[s%3])}
     const a=Math.min(1,(t-turn)/.16),e=1-(1-a)*(1-a);y=f.y0+(ht-f.y0)*e;lit=0;ring=Math.max(0,1-(t-turn)/.45);if(t>rel)y=Math.max(0,ht-.5*g*(t-rel)*(t-rel))}
    else if(Math.floor((t-T0)/P_)>Math.floor((lastT-T0)/P_)&&t>lastT)ping(tn[Math.min(13,k)],.62+.25*(1-k/N),(s/(N-1))*1.4-.7,MATS[k%3])}
@@ -117,12 +117,12 @@ function frame(now){const G=geo(),{W,H,N,padY,L,dx,rb,g}=G,t=Math.max(0,(now-t0)
  if(done&&done.landed){txt(TT.ok,W/2,H*.105,Math.round(Math.min(26,W*.066)),300,'#ffd680');txt(TT.res(done.moves,minSw),W/2,H-150,15,500,'#f6eee2')}
  else if(!done)txt(TT.goal,W/2,H-112,Math.round(Math.min(17,W*.043)),500,'#f6eee2');
  requestAnimationFrame(frame)}
-function swap(a,b){[O[a],O[b]]=[O[b],O[a]];[XS[a],XS[b]]=[XS[b],XS[a]];sel=-1;moves++;$('moves').textContent=moves;
- if(isWin()){const tw=Math.max(0,(performance.now()-t0)/1000),n=O.length;done={t:tw,moves,fx:O.map(()=>({y0:null})),land:tw+.25+n*.11+.35+CYC/SETS[LV][0]/2,landed:false};if(BEST[LV]==null||moves<BEST[LV]){BEST[LV]=moves;PL.save(BEST)}PL.score(Math.max(0,1000-100*(moves-minSw)))}}
+function swap(a,b,fromB){const n=performance.now(),xa=XS[a],xb=XS[b];[O[a],O[b]]=[O[b],O[a]];AN[a]={from:xb,t:n};AN[b]={from:fromB==null?xa:fromB,t:n};XS[a]=xb;XS[b]=AN[b].from;sel=-1;moves++;$('moves').textContent=moves;
+ if(isWin()){const tw=Math.max(0,(performance.now()-t0)/1000),n=O.length;done={t:tw,moves,fx:O.map(()=>({y0:null})),land:tw+.6+n*.11+.35+CYC/SETS[LV][0]/2,landed:false};if(BEST[LV]==null||moves<BEST[LV]){BEST[LV]=moves;PL.save(BEST)}PL.score(Math.max(0,1000-100*(moves-minSw)))}}
 cv.addEventListener('pointerdown',e=>{if(!playing||done)return;const s=slotAt(e.clientX);if(s<0||s>=O.length)return;drag={s,x0:e.clientX,y0:e.clientY,x:e.clientX,moved:false};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{if(!drag)return;drag.x=e.clientX;if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)>10)drag.moved=true});
 cv.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;const t=slotAt(e.clientX);
- if(d.moved){if(t>=0&&t<O.length&&t!==d.s)swap(d.s,t);sel=-1;return}
+ if(d.moved){if(t>=0&&t<O.length&&t!==d.s){const r=cv.getBoundingClientRect(),G=geo();swap(d.s,t,(e.clientX-r.left-G.L)/G.dx-.5)}sel=-1;return}
  if(sel<0){sel=d.s;return}if(sel===d.s){sel=-1;return}swap(sel,d.s)});
 cv.addEventListener('pointercancel',()=>{drag=null});
 $('go').onclick=async()=>{$('go').disabled=true;if(!ac){$('go').textContent=TT.load;try{ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume();await loadWood()}catch(e){}}
