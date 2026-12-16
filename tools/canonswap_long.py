@@ -17,7 +17,14 @@ if cmd == "long":
     mins = float(sys.argv[2]) if len(sys.argv) > 2 else 60; reps = int(mins * 60 / C.DUR) + 1
     with open(f"{BD}/list.txt", "w") as f: f.write("file 'cycle.mp4'\n" * reps)
     tot = reps * C.DUR
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{BD}/list.txt", "-stream_loop", str(reps - 1), "-i", f"{BD}/a.wav",
-                    "-map", "0:v", "-map", "1:a", "-vf", f"fade=t=in:st=0:d=3,fade=t=out:st={tot - 4}:d=4", "-af", f"afade=t=in:st=0:d=3,afade=t=out:st={tot - 4}:d=4",
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-t", str(tot), "output/canonswap_long.mp4"], check=True)
+    # 12/16：全体を crf20 で書き直すと 17GB 近くになり上げられない（1時間の前例は 0.8GB）。1周だけを同じ設定で3種類（頭フェード・ふつう・終わりフェード）
+    #   作って、映像はつなぐだけ（再エンコードなし）。音は全体を1本で書き出して重ねる
+    V = ["-an", "-c:v", "libx264", "-preset", "medium", "-crf", "24", "-maxrate", "4M", "-bufsize", "8M", "-g", "60", "-pix_fmt", "yuv420p"]
+    for name, vf in (("v_in", "fade=t=in:st=0:d=3"), ("v_mid", "null"), ("v_out", f"fade=t=out:st={C.DUR - 4}:d=4")):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"{BD}/cycle.mp4", "-vf", vf, *V, f"{BD}/{name}.mp4"], check=True)
+    with open(f"{BD}/list.txt", "w") as f: f.write("file 'v_in.mp4'\n" + "file 'v_mid.mp4'\n" * (reps - 2) + "file 'v_out.mp4'\n")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-stream_loop", str(reps - 1), "-i", f"{BD}/a.wav", "-af", f"afade=t=in:st=0:d=3,afade=t=out:st={tot - 4}:d=4,alimiter=limit=0.8:level=false",
+                    "-t", str(tot), "-c:a", "aac", "-b:a", "192k", f"{BD}/a_long.m4a"], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{BD}/list.txt", "-i", f"{BD}/a_long.m4a",
+                    "-map", "0:v", "-map", "1:a", "-c", "copy", "-t", str(tot), "output/canonswap_long.mp4"], check=True)
     print("output/canonswap_long.mp4", round(tot / 60, 1), "分")
