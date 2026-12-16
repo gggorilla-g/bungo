@@ -37,3 +37,5 @@ senkiri1_ja
 senkiri1_en
 uzugarasu1_ja
 uzugarasu1_en
+haguruma1_ja
+haguruma1_en

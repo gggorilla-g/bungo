@@ -1050,3 +1050,5 @@
 - 2026-12-16 玉ならべ：入れかえの動きをやわらげた（持ち主「入れ替える時だけ動きが急。和らげると全体のトーンが整う」）。0.52秒のイーズイン・アウト。ドラッグした玉は離した位置から列へすべりこむ。完成の演出の始まりを0.35秒おくらせた
 - 2026-12-16 YouTube Playables の申し込みフォーム（Public Playables Interest Form）を送信（持ち主「送信していいです」）。Studio Tankōbu / Japan / Genta Yamasaki / Founder・Developer、ゲーム Canon Ball Sort https://gggorilla-g.github.io/bungo/play/canon-ball-sort/ 、予定1本、公開実績なし、理由 Build community・Exposure。送信後の表示：合うと判断されたら先方から連絡。回答は「回答を編集」から直せる。注意：リンク先（docs/play/canon-ball-sort）は審査で見られるので、壊さない
 - 2026-12-16 妄想 chordsort1_ja YQrojQHtpIk（カノンボール新作「並べかえ」。ばらばらの10個を「となりより高ければ入れかえる」で高い順に。入れかえ15回→左から1音ずつ→同時着地→波。ゲーム「カノンの玉ならべ」と同じ題材。持ち主「もうちょいゆっくり入れ替えて」「下光すぎ」「旋律入れないで」で直し、比べる間かく0.42秒・入れかえ0.52秒、板の光を弱く。12/17 21:00 JST 公開予約。-15.0 LUFS／ピーク -1.4 dB。説明文は自分で書いた（Codex 不通））
+- 2026-12-16 妄想 haguruma1_ja PwAN_iftIxY（trend の流れ。12/16 21:00 JST に公開予約。持ち主「アップしていいよ」。記録は実行のログから手で）
+- 2026-12-16 MIW haguruma1_en EJiutYnyfhU（trend の流れ。12/18 10:00 JST に公開予約）

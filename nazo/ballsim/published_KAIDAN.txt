@@ -185,3 +185,4 @@ DS3miErqca8|公開|2026/12/11|Which shape can reach the center of the spiral? 6 
 1Pp_M9Hdqi0|公開|2026/12/13|2,047 strings. Every hit doubles the cutting power. Which hit cuts the last one?
 NekQulf1rAI|公開|2026/12/15|Canon progression | 20 balls in a ring play Pachelbel's Canon chords. Every 18 seconds they form a perfect circle
 gtVM1gnurmQ|公開|2026/12/15|Canon progression | Balls on a spiral carve through rainbow glass
+EJiutYnyfhU|公開|2026/12/16|Canon progression | Every crushed ball makes the cog bigger, until it fits perfectly
