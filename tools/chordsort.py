@@ -13,7 +13,7 @@ import chordwood as C
 
 W, H, FPS = T.W, T.H, T.FPS
 NB, CYC, PER, HT, G, XL, DX, PADY, RB = C.NB, C.CYC, C.PER, C.HT, C.G, C.XL, C.DX, C.PADY, C.RB
-CHL = CYC / 8; CMP = .27; SW = .34; T1 = 1.2                             # 比べる間かく、入れかえの時間、比べはじめ
+CHL = CYC / 8; CMP = .42; SW = .52; T1 = 1.2                             # 比べる間かく、入れかえの時間、比べはじめ
 
 def plan(seed):
     """はじめの並びと、比べる・入れかえるの予定。order[s]＝場所 s にいる玉（0＝いちばん高い）"""
@@ -68,9 +68,9 @@ def frame_raw(t):
     order = sorted(range(NB), key=lambda k: X[k]); y0 = int(PADY - C.HMAX - 90); lm = np.zeros((PADY + 30 - y0, W), np.uint8)
     pts = np.array([[X[k] * 16, (PADY - ST[k][0] - RB - y0) * 16] for k in order], np.float64).round().astype(np.int32)
     done = t >= TS; glow = 1.0 if TS <= t < LAND + 2.5 else 0.0
-    cv2.polylines(lm, [pts], False, 255, 3 if not done else 4, cv2.LINE_AA, 4); lf = lm.astype(np.float32) / 255; lg = cv2.GaussianBlur(lf, (0, 0), 7 + 5 * glow)
+    cv2.polylines(lm, [pts], False, 255, 3 if not done else 4, cv2.LINE_AA, 4); lf = lm.astype(np.float32) / 255; lg = cv2.GaussianBlur(lf, (0, 0), 7 + 2 * glow)
     LC = C.LCOL if not glow else np.array([1.0, .86, .55], np.float32)
-    reg = buf[y0:PADY + 30]; reg[:] = 1 - (1 - reg) * (1 - (lg * (.34 + .3 * glow))[..., None] * LC); reg[:] = reg * (1 - (lf * .82)[..., None]) + LC * (lf * .82)[..., None]
+    reg = buf[y0:PADY + 30]; reg[:] = 1 - (1 - reg) * (1 - (lg * (.34 + .12 * glow))[..., None] * LC); reg[:] = reg * (1 - (lf * .82)[..., None]) + LC * (lf * .82)[..., None]
     cmp_ = [e for e in EV if e[0] <= t < e[0] + CMP]                     # いま比べている2つ（板の下に細い線）
     if cmp_ and t < TS:
         a = cmp_[-1][1]; xa, xb = XL + (a + .5) * DX, XL + (a + 1.5) * DX; col = (1.0, .84, .5) if cmp_[-1][2] else (.75, .68, .58)
@@ -78,7 +78,7 @@ def frame_raw(t):
         for xx in (xa - 30, xb + 30): cv2.line(buf, (int(xx), PADY + 46), (int(xx), PADY + 58), col, 4, cv2.LINE_AA)
     for k in order:
         y, e_, ring = ST[k]; x = X[k]; dip = 6 * math.exp(-e_ / .07) * math.sin(math.pi * min(1, e_ / .14)) if e_ < .4 else 0.0
-        if e_ < .6: T.add_glow(buf, C.GL, x, PADY + 6 + dip, C.col(k), .55 * math.exp(-e_ / .16))
+        if e_ < .6: T.add_glow(buf, C.GL, x, PADY + 6 + dip, C.col(k), .2 * math.exp(-e_ / .16))
         T.paste(buf, C.PAD[k], int(x - C.PAD[k].shape[1] / 2), int(PADY + dip))
         kq = 1 - .16 * math.exp(-e_ / .045) if e_ < .25 else 1.0; sp = C.SPR[k] if kq > .995 else C.squash(C.SPR[k], kq)
         if ring > 0: T.add_glow(buf, RING, x, PADY - y - RB, (255, 214, 128), .5 * ring)
