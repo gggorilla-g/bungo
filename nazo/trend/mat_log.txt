@@ -49,3 +49,4 @@ kadokiri1 wood
 uzugarasu1 bamboo
 haguruma1 hollow
 irowake1 wood
+rensawari1 bamboo

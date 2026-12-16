@@ -1,0 +1,14 @@
+【タイトル】
+Canon progression | A chain reaction eats a wall of colored cells, then turns into a spiral #Shorts #simulation #loop
+
+【説明】
+The screen is filled with tiny colored cells. One particle bounces inside a hole in the middle.
+Every cell a particle hits breaks and becomes a new particle, so the hole grows faster and faster.
+After about 9,500 cells are gone, the particles gather in the center and form a spiral.
+
+Sound: a bamboo knock as cells break. Chords follow a canon progression.
+Music and sound: original. Each note is synthesized one by one by our own program from the chords of a canon progression. No AI composition.
+Video and sound: original (made with Python).
+
+【タグ】
+canon progression, pachelbel canon, physics simulation, chain reaction, particles, spiral, galaxy, satisfying, simulation, loop

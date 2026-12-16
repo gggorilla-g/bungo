@@ -1,0 +1,105 @@
+# rensawari.py — 色のマスの面を、まん中の穴から連鎖で割る。最後は粒がうずまきになる（backlog の AT。元の動画にそろえる）
+#   元：lV_cPmxo-R8「In this video, I made the spiral version」（Virtual Lab、12/16 に 38.4万回、登録6,450人、15秒）。12/15・12/16 にコマを全部見た。
+#   元の見せ方：画面いっぱいに小さな六角のマス。色は縦に波うつ帯（赤むらさき・むらさき・赤・だいだい・黄）。まん中に黒い六角の穴。
+#              穴の中の粒がマスに当たるとマスが割れて粒になり、粒が増えるほど穴が速く広がる（約9秒で画面ぜんぶ）。粒は水色・緑・白。
+#              そのあと粒が黒い地の上でまん中に集まり、2本の腕のうずまき（緑・水色・むらさき）になって回る。文字なし。15秒。
+#   ここで決めた所：粒は一定の速さでまっすぐ進み、マスに当たると（確率 PB で）マスを割って、はね返る。割れたマスは粒1つになる
+#   音：マスが割れた瞬間（0.2 秒ごとにまとめて1打。割れた数が多いほど強い）、粒が集まりはじめた瞬間、うずまきがそろった瞬間。和音はカノン進行。材質は MAT
+#   python3 tools/rensawari.py [info|stills|all]
+import math, os, sys
+import numpy as np, cv2
+from PIL import Image
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import trendkit as T
+
+W, H, FPS = T.W, T.H, T.FPS
+MAT = os.environ.get("MAT", "bamboo")
+PX = 16.0; DY = PX * math.sqrt(3) / 2; CX, CY = 540.0, 930.0
+VP = float(os.environ.get("VP", "420")); PB = float(os.environ.get("PB", ".42"))   # 粒の速さ（px/秒）、当たったマスが割れる確率
+TG, TS, DUR = 10.2, 12.6, 15.0; NF = int(DUR * FPS)                              # 集まりはじめ、うずまきがそろう、長さ
+NR = int(H / DY) + 2; NCL = int(W / PX) + 2
+def centers():
+    r, c = np.mgrid[0:NR, 0:NCL]; return (c * PX + (r % 2) * PX / 2).astype(np.float32), (r * DY).astype(np.float32)
+CXS, CYS = centers()
+def cell_map():
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); r0 = np.round(yy / DY).astype(int); best = None
+    for dr in (-1, 0, 1):
+        r = np.clip(r0 + dr, 0, NR - 1); c = np.clip(np.round((xx - (r % 2) * PX / 2) / PX).astype(int), 0, NCL - 1); d = (xx - CXS[r, c]) ** 2 + (yy - CYS[r, c]) ** 2
+        if best is None: best = (d, r * NCL + c)
+        else: m = d < best[0]; best = (np.where(m, d, best[0]), np.where(m, r * NCL + c, best[1]))
+    return best[1].astype(np.int32), np.sqrt(best[0])
+CMAP, CDIST = cell_map()
+BAND = np.array([(.78, .16, .50), (.50, .17, .62), (.80, .22, .32), (.84, .44, .20), (.80, .66, .22), (.74, .26, .52), (.42, .18, .62)], np.float32)
+def cell_colors():
+    x = CXS + 70 * np.sin(CYS / 250 + .6) + 28 * np.sin(CYS / 85 + 2.0); k = np.floor((x + 40) / 140).astype(int) % len(BAND)
+    return BAND[k].reshape(-1, 3)
+CCOL = cell_colors(); SHADE = (1 - .16 * np.clip((CDIST - PX * .36) / (PX * .2), 0, 1)).astype(np.float32)   # マスのふちを少し暗く
+PCOLS = np.array([(.45, .92, .80), (.40, .85, .55), (.92, .96, .98), (.45, .65, .95), (.60, .90, .95), (.55, .50, .90)], np.float32)
+
+def simulate():
+    rng = np.random.default_rng(4); alive = np.ones(NR * NCL, bool); cx, cy = CXS.reshape(-1), CYS.reshape(-1)
+    alive[np.hypot(cx - CX, cy - CY) < 36] = False
+    P = np.array([[CX, CY + 10]], np.float32); a = rng.uniform(0, 6.28, 1); V = np.stack([np.cos(a), np.sin(a)], 1).astype(np.float32) * VP
+    frames = []; breaks = []; alive_n = []; sub = 3; dt = 1 / (FPS * sub)
+    for fi in range(int(TG * FPS) + 1):
+        for _ in range(sub):
+            Q = P + V * dt
+            for ax, lim in ((0, W - 1), (1, H - 1)):
+                m = (Q[:, ax] < 0) | (Q[:, ax] > lim); V[m, ax] *= -1; Q[m, ax] = np.clip(Q[m, ax], 0, lim)
+            cid = CMAP[Q[:, 1].astype(int), Q[:, 0].astype(int)]; hit = alive[cid]
+            if hit.any():
+                idx = np.nonzero(hit)[0]; brk = rng.random(len(idx)) < (1.0 if len(P) < 40 else PB); bc = np.unique(cid[idx[brk]]); bc = bc[alive[bc]]
+                ang = np.arctan2(-V[idx, 1], -V[idx, 0]) + rng.uniform(-1.1, 1.1, len(idx)); V[idx, 0] = np.cos(ang) * VP; V[idx, 1] = np.sin(ang) * VP; Q[idx] = P[idx]
+                if len(bc):
+                    alive[bc] = False; a2 = rng.uniform(0, 6.28, len(bc)); P = np.concatenate([P, np.stack([cx[bc], cy[bc]], 1)]); Q = np.concatenate([Q, np.stack([cx[bc], cy[bc]], 1)])
+                    V = np.concatenate([V, np.stack([np.cos(a2), np.sin(a2)], 1).astype(np.float32) * VP]); breaks += [fi / FPS] * len(bc)
+            P = Q.astype(np.float32)
+        frames.append(P.copy()); alive_n.append(alive.copy())
+    return frames, alive_n, np.array(breaks), rng
+FR, AL, BREAKS, RNG = simulate(); NP_ = len(FR[-1]); TCLR = float(BREAKS.max())
+# うずまき：粒ごとの行き先（2本の腕）。腕にそった位置 s で色が変わる
+S = RNG.random(NP_) ** .8; ARM = RNG.integers(0, 2, NP_); GR = 46 + 430 * S + RNG.normal(0, 1, NP_) * (10 + 38 * S); GA = ARM * math.pi + S * 3.6 + RNG.normal(0, .10, NP_)
+GCOL = np.zeros((NP_, 3), np.float32)
+for k in range(NP_):
+    u = S[k]; c0 = (np.array([.55, .95, .40]) if ARM[k] == 0 else np.array([.35, .85, .85])); c1 = (np.array([.80, .76, .62]) if ARM[k] == 0 else np.array([.62, .50, .95]))
+    GCOL[k] = c0 * (1 - u) + c1 * u if u > .25 else np.array([.85, .92, .95]) * (1 - u * 4) + c0 * (u * 4)
+PC0 = PCOLS[RNG.integers(0, len(PCOLS), NP_)]
+def particles(t):
+    """時刻 t の粒の位置と色"""
+    fi = int(round(t * FPS))
+    if t <= TG: P = FR[min(fi, len(FR) - 1)]; return P, PC0[:len(P)]
+    P0 = FR[-1]; e = T.sstep(TG, TS, t); om = .9 * (t - TG); tx = CX + GR * np.cos(GA + om) * .78; ty = CY + GR * np.sin(GA + om) * 1.0
+    u = (P0[:, 0] - CX) / 540; v = (P0[:, 1] - CY) / 990; k = np.maximum(np.abs(u), np.abs(v)) / np.maximum(np.hypot(u, v), 1e-6)   # 四角 → だ円
+    mid = np.stack([CX + u * k * 300, CY + v * k * 400], 1)                                          # いちど、だ円のかたまりに集まる
+    a = min(1, e * 2); b = max(0, e * 2 - 1); a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b)
+    X = (P0 * (1 - a) + mid * a) * (1 - b) + np.stack([tx, ty], 1) * b
+    return X.astype(np.float32), PC0 * (1 - b) + GCOL * b
+
+# ---------- 音 ----------
+def audio(path):
+    A = T.Audio((NF + 1) / FPS, lo=57, hi=88, mat=MAT, chord_len=2.4, max_same=3); n = 0
+    for b in np.arange(0, TG, .2):
+        m = (BREAKS >= b) & (BREAKS < b + .2); c = int(m.sum())
+        if c: A.hit(float(BREAKS[m][0]), .15 + .75 * ((n * 3) % 8) / 8, vel=min(.95, .40 + .15 * math.log10(c + 1))); n += 1
+    for k, u in enumerate((.1, .45, .8)): A.hit(TG + .07 * k, u, vel=.6)
+    for k, u in enumerate((.2, .55, .95)): A.hit(TS + .07 * k, u, vel=.8)
+    return A.write(path, target_rms=.18)
+
+OFFS = [(dx, dy) for dx in range(-3, 4) for dy in range(-3, 4) if abs(dx) + abs(dy) < 6]
+def make_frame(fi):
+    fi = min(fi, NF); t = fi / FPS; al = AL[min(fi, len(AL) - 1)]
+    buf = (CCOL[CMAP] * SHADE[..., None]) * al[CMAP][..., None] + .006
+    P, col = particles(t); xi = np.clip(P[:, 0].round().astype(int), 3, W - 4); yi = np.clip(P[:, 1].round().astype(int), 3, H - 4)
+    for dx, dy in OFFS: buf[yi + dy, xi + dx] = col
+    return T.to_frame(buf.astype(np.float32), grain=fi)
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_rensawari", exist_ok=True)
+    if cmd == "info":
+        print("マス", NR * NCL, "/ 粒", NP_, "/ ぜんぶ割れた", round(TCLR, 2), "/ 残ったマス", int(AL[-1].sum()), "/ 割れた数（1秒ごと）", [int(((BREAKS >= s) & (BREAKS < s + 1)).sum()) for s in range(11)]); sys.exit()
+    if cmd == "stills":
+        secs = [float(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else [0.0, 1.5, 4, 7, 9.5, 11.2, 12.8, 14.8]
+        for x in secs: Image.fromarray(make_frame(int(round(x * FPS)))).save(f"build_rensawari/s_{x:05.2f}.jpg", quality=90)
+        sys.exit()
+    os.makedirs("output", exist_ok=True)
+    out = "output/rensawari1_ja.mp4"; wav = "build_rensawari/a.wav"; print("音", audio(wav)); T.encode(NF + 1, make_frame, wav, out); print(out, round((NF + 1) / FPS, 2), "秒")
