@@ -1,1 +1,0 @@
-{"id": "irowake1_en", "kit": "nazo/manual/irowake/irowake1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/irowake.py all && python3 tools/loopify.py output/irowake1_en.mp4", "shown": "2026-12-16"}
