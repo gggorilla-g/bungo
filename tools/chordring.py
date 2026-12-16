@@ -13,12 +13,12 @@ import kalimba as K
 W, H, FPS = T.W, T.H, T.FPS
 NB, CYC, INTRO, OUTRO = int(os.environ.get("NB", "20")), float(os.environ.get("CYC", "18")), 0.0, 0.0   # NB=100：コメント「100個にしてみたら」(12/15)
 SPRING = os.environ.get("OUT") == "3"                                    # OUT=3：ばね。玉は輪を中心に内と外へゆれる（単振動。ゆれ幅は全部同じ、速さだけちがう）。輪が波の形になる
-K0 = 24 if SPRING else 12; SEC = f"{CYC:g}"
+K0 = int(os.environ.get("K0", "24" if SPRING else "12")); SEC = f"{CYC:g}"
 BIG = NB > 20; BOTH = os.environ.get("OUT") == "2"; OUTW = os.environ.get("OUT") in ("1", "2", "3")                       # OUT=1：逆向き。板は内側の輪、玉は外へはねる（持ち主 12/16「これの逆向きは綺麗そうだね100個くらいで」）。1周18秒、旋律なし
 TAG = ("" if NB == 20 else str(NB)) + ("spring" if SPRING else "both" if BOTH else "out" if OUTW else "")   # OUT=2：板の両側ではねる（外と内に1個ずつ、同じ動き）。輪が音の波形のように見える（持ち主 12/16「もっと波形の感じ」「双方向的なモーション」）
 PLAIN = os.environ.get("PLAIN") == "1"                                   # 長尺用：1周18秒、題・字幕・旋律なし（ボールの音だけ）
 DUR = (1 if PLAIN or OUTW else 2) * CYC; NF = int(DUR * FPS)
-PER = [CYC / (K0 + i) for i in range(NB)]; AMP = 185.0; HMAX = 345.0 if not OUTW else (200.0 if BOTH else 285.0); G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
+PER = [CYC / (K0 + i) for i in range(NB)]; AMP = 150.0; HMAX = 345.0 if not OUTW else (200.0 if BOTH else 285.0); G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
 CX, CY, R0 = 540.0, 1000.0, (410.0 if not OUTW else (305.0 if BOTH or SPRING else 228.0)); RB = 17 if not BIG else (8 if not OUTW else 7); SG = -1.0 if OUTW else 1.0; DIRS = (1.0, -1.0) if BOTH else (SG,)   # SG：玉がはねる向き（1＝中心へ、-1＝外へ）
 DX = 150; MATS3 = ("bamboo", "wood", "bamboo", "hollow")
 CHL = CYC / 8                                                          # 和音1つの長さ（18秒で8つ＝1周）
@@ -84,8 +84,8 @@ def make_frame(fi):
     lm = np.zeros((H, W), np.uint8)                                    # となりの玉をつなぐ輪
     for SG in DIRS:
         pts = np.array([[c * 16 for c in at(i, R0 + SG * ((0 if SPRING else -RB) + (0 if SPRING else ST[i][1]) - ST[i][2]))] for i in range(NB)], np.float64).round().astype(np.int32)
-        cv2.polylines(lm, [pts], True, 255, 3, cv2.LINE_AA, 4)
-    lf = lm.astype(np.float32) / 255; lg = cv2.GaussianBlur(lf, (0, 0), 7)
+        cv2.polylines(lm, [pts], True, 255, 3 if not SPRING else 2, cv2.LINE_AA, 4)
+    lf = lm.astype(np.float32) / 255 * (.55 if SPRING else 1.0); lg = cv2.GaussianBlur(lf, (0, 0), 7)   # ばね版は線をうすく（持ち主 12/16「もう少し落ち着いた感じ」）
     buf[:] = 1 - (1 - buf) * (1 - (lg * .34)[..., None] * LCOL); buf[:] = buf * (1 - (lf * .82)[..., None]) + LCOL * (lf * .82)[..., None]
     for i in range(NB):
         e_, dip, y = ST[i]; SG = DIRS[0]; px, py = at(i, R0 + (0 if BOTH or SPRING else SG * dip))
