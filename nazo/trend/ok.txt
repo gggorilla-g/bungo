@@ -41,3 +41,5 @@ haguruma1_ja
 haguruma1_en
 irowake1_ja
 irowake1_en
+rensawari1_ja
+rensawari1_en
