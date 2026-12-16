@@ -29,7 +29,7 @@ def hop_y(x): return 1470.0 + (XR - x) * 286.0 / (XR - SX0)                    #
 
 def simulate():
     import pymunk
-    sp = pymunk.Space(); sp.gravity = (0, 1600); sp.iterations = 12; rng = np.random.default_rng(7)
+    sp = pymunk.Space(); sp.gravity = (0, 1600); sp.iterations = 12; rng = np.random.default_rng(int(os.environ.get("SEED", "9")))
     ALL = pymunk.ShapeFilter.ALL_MASKS()
     def seg(a, b, r=3, mask=None):
         s = pymunk.Segment(sp.static_body, a, b, r); s.elasticity = .1; s.friction = .3
