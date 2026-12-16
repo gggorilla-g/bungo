@@ -1,0 +1,18 @@
+【タイトル】
+Canon progression | 400 balls sorted into jars by color. Which color has the most? #Shorts #simulation #loop
+
+【説明】
+Yellow paddles lift the balls up the tall shaft.
+The balls roll down two ramps and onto the sorting ramp at the bottom.
+Its floor has five colored gates. Each ball drops only through the gate of its own color, into the jar below.
+
+400 balls, 5 colors. Which color has the most?
+
+Answer: blue, with 89. Pink 75, orange 84, green 80, blue 89, purple 72.
+
+Sound: a wooden knock when a paddle scoops up balls and when balls land in a jar. Chords follow a canon progression.
+Music and sound: original. Each note is synthesized one by one by our own program from the chords of a canon progression. No AI composition.
+Video and sound: original (made with Python).
+
+【タグ】
+canon progression, pachelbel canon, physics simulation, color sorting, ball lift, marble run, satisfying, simulation, loop

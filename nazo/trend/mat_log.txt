@@ -48,4 +48,4 @@ hanemoyo1 hollow
 kadokiri1 wood
 uzugarasu1 bamboo
 haguruma1 hollow
-tamalift1 wood
+irowake1 wood
