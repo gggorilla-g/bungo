@@ -1,0 +1,14 @@
+【タイトル】
+Canon progression | A ball lift fills the jar to the line. Does it stop right there? #Shorts #simulation #loop
+
+【説明】
+Yellow paddles lift the balls up the tall shaft.
+The balls roll down a zigzag tube and drop into the empty jar.
+There are 1,150 balls. Does the pile stop right at the fill line?
+
+Sound: a wooden knock when a paddle scoops up balls and when balls land in the jar. Chords follow a canon progression.
+Music and sound: original. Each note is synthesized one by one by our own program from the chords of a canon progression. No AI composition.
+Video and sound: original (made with Python).
+
+【タグ】
+canon progression, pachelbel canon, physics simulation, ball lift, marble run, jar, satisfying, simulation, loop

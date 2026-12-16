@@ -1,0 +1,2 @@
+{"id": "tamalift1_ja", "kit": "nazo/manual/tamalift/tamalift1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/tamalift.py all && python3 tools/loopify.py output/tamalift1_ja.mp4", "shown": "2026-12-16"}
+{"id": "tamalift1_en", "kit": "nazo/manual/tamalift/tamalift1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/tamalift.py all && python3 tools/loopify.py output/tamalift1_en.mp4", "shown": "2026-12-16"}
