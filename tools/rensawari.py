@@ -78,9 +78,10 @@ def particles(t):
 # ---------- 音 ----------
 def audio(path):
     A = T.Audio((NF + 1) / FPS, lo=57, hi=88, mat=MAT, chord_len=2.4, max_same=3); n = 0
-    for b in np.arange(0, TG, .2):
-        m = (BREAKS >= b) & (BREAKS < b + .2); c = int(m.sum())
-        if c: A.hit(float(BREAKS[m][0]), .15 + .75 * ((n * 3) % 8) / 8, vel=min(.95, .40 + .15 * math.log10(c + 1))); n += 1
+    STEP = .08; walk = [0, 2, 4, 6, 7, 5, 3, 1]                                # 持ち主 12/16「音がもう少し細かくなるといい」→ 0.08 秒ごと（前は 0.2 秒）。高さは和音の音を上がって下がる
+    for b in np.arange(0, TG, STEP):
+        m = (BREAKS >= b) & (BREAKS < b + STEP); c = int(m.sum())
+        if c: A.hit(float(BREAKS[m][0]), .12 + .11 * walk[n % 8], vel=min(.8, .30 + .14 * math.log10(c + 1))); n += 1
     for k, u in enumerate((.1, .45, .8)): A.hit(TG + .07 * k, u, vel=.6)
     for k, u in enumerate((.2, .55, .95)): A.hit(TS + .07 * k, u, vel=.8)
     return A.write(path, target_rms=.18)
