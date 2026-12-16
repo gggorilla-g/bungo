@@ -16,13 +16,15 @@ MAT = os.environ.get("MAT", "wood")
 CNT = [75, 84, 80, 89, 72]; N = sum(CNT); NC = 5                          # 色ごとの数（いちばん多いのは4番め）
 SX0, SX1 = 58.0, 122.0; LTOP, LBOT = 170.0, 1700.0                            # リフトの筒、上と下
 XR = 1044.0                                                                    # 右の壁
-R1 = ((126.0, 200.0), (1000.0, 335.0)); R2 = ((XR, 520.0), (200.0, 650.0))    # 坂1（右下がり）、坂2（左下がり）
+R1 = ((126.0, 200.0), (920.0, 323.0)); R2 = ((920.0, 526.0), (200.0, 650.0))    # 坂1（右下がり）、坂2（左下がり）
 def rail_y(x): return 700.0 + (x - 130.0) * 150.0 / 910.0                      # 仕分けの坂の床
 JW, JP, JX = 136.0, 160.0, 205.0; JBOT = 1060.0                               # びんの内のりの幅、間かく、左はし、底
 HTOP = 1262.0                                                                  # 下の箱の上
 VL, PP, CAP = 480.0, .3, 4                                                     # リフトの速さ、板が来る間かく、板1枚に乗る数
 CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build_irowake", "sim.npz")
-def r2_y(x): return R2[0][1] + (XR - x) * (R2[1][1] - R2[0][1]) / (XR - R2[1][0])
+def r2_y(x): return R2[0][1] + (R2[0][0] - x) * (R2[1][1] - R2[0][1]) / (R2[0][0] - R2[1][0])
+AR = (920.0, 396.5, 129.5); AL = (200.0, 650.0, 62.0)                          # 折り返しの外がわの丸い壁（右・左）：中心 x, y と半径
+def arc(c, a0, a1, n=14): return [(c[0] + c[2] * math.cos(a), c[1] + c[2] * math.sin(a)) for a in np.linspace(a0, a1, n + 1)]
 def hop_y(x): return 1470.0 + (XR - x) * 286.0 / (XR - SX0)                    # 箱の床（左下がり）
 
 def simulate():
@@ -38,9 +40,11 @@ def simulate():
     gate = seg((SX1 + 3, 1656), (SX1 + 3, 1770))
     # 坂1・坂2（天井つき）と壁
     seg(*R1); seg((R1[0][0], R1[0][1] - 56), (R1[1][0], R1[1][1] - 56)); seg(*R2)
-    seg((XR, 130), (XR, R2[0][1])); seg((SX1 + 4, 140), (SX1 + 4, 200), 6); seg((SX1 + 4, 144), (R1[0][0], 144))
-    seg((SX1 + 6, 260), (SX1 + 6, rail_y(130)))                                                               # 左の壁（坂2の先で折り返して、仕分けの坂へ）
-    seg((XR, R2[0][1]), (XR, rail_y(XR) - 70))                                                                # 右の壁。仕分けの坂の右はしは開いていて、通りすぎた玉は下の箱へもどる
+    seg((SX1 + 4, 140), (SX1 + 4, 200), 6)
+    for c, a0, a1 in ((AR, -math.pi / 2, math.pi / 2), (AL, -math.pi / 2, -3 * math.pi / 2)):                  # 折り返しは丸い壁（玉が壁にそって回りこむ）
+        pts = arc(c, a0, a1)
+        for p, q in zip(pts, pts[1:]): seg(p, q)
+    seg((SX1 + 6, 260), (SX1 + 6, 560)); seg((XR, 540), (XR, rail_y(XR) - 70))
     # 仕分けの坂の床：びんの上だけ、その色の玉が通りぬける
     x = 126.0
     for k in range(NC):
@@ -119,14 +123,10 @@ def build_static():
     yy = np.linspace(0, 1, H, dtype=np.float32)[:, None, None]; xx = np.linspace(0, 1, W, dtype=np.float32)[None, :, None]
     buf = (np.array([.27, .30, .37], np.float32) * (1 - .45 * yy) * (1.05 - .25 * np.abs(xx - .45))).astype(np.float32) + np.zeros((H, W, 3), np.float32)
     def poly(pts, c=DARK): cv2.fillPoly(buf, [(np.array(pts) * 16).round().astype(np.int32)], c, cv2.LINE_AA, 4)
-    def band(a, b, h=62): poly([(a[0], a[1] + 6), (b[0], b[1] + 6), (b[0], b[1] - h), (a[0], a[1] - h)])    # 坂：床から上へ h の黒い管
-    xe = JX + (NC - 1) * JP + JW
-    band(*R1); band(*R2); band((126, rail_y(126)), (xe + 5, rail_y(xe + 5)))                                  # 坂1・坂2・仕分けの坂
-    poly([(R1[1][0] - 8, R1[1][1] - 62), (XR + 6, R1[1][1] - 62), (XR + 6, R2[0][1] + 6), (R1[1][0] - 8, r2_y(R1[1][0] - 8) + 6)])   # 右の折り返し
-    poly([(SX1 + 6, r2_y(R2[1][0]) - 62), (R2[1][0] + 14, r2_y(R2[1][0] + 14) - 62), (R2[1][0] + 14, rail_y(R2[1][0] + 14) + 6), (SX1 + 6, rail_y(126) + 6)])   # 左の折り返し
-    poly([(xe + 5, rail_y(xe + 5) - 62), (XR + 6, rail_y(XR) - 62), (XR + 6, HTOP + 2), (xe + 5, HTOP + 2)])    # 右はしのもどりの道
-    edge = (.30, .33, .40)
-    for a, b in (R1, R2, ((126, rail_y(126)), (JX, rail_y(JX)))): cv2.line(buf, (int(a[0]), int(a[1] + 6)), (int(b[0]), int(b[1] + 6)), edge, 3, cv2.LINE_AA)   # 床のふち（坂の形が見える）
+    xe = JX + (NC - 1) * JP + JW; cr = (AR[0], AR[1], AR[2] - 31); cl = (AL[0], AL[1], AL[2] - 31)
+    line = [(126, R1[0][1] - 28), (R1[1][0], R1[1][1] - 28)] + arc(cr, -math.pi / 2, math.pi / 2, 20) + [(R2[1][0], R2[1][1] - 28)] + arc(cl, -math.pi / 2, -3 * math.pi / 2, 12)
+    line += [(xe + 34, rail_y(xe + 34) - 28)] + [(xe + 36 + 6 * math.sin(a), rail_y(xe + 34) - 22 + 6 * (1 - math.cos(a))) for a in np.linspace(0, math.pi / 2, 5)] + [(xe + 42, HTOP + 4)]
+    cv2.polylines(buf, [(np.array(line) * 16).round().astype(np.int32)], False, DARK, 62, cv2.LINE_AA, 4)      # 黒い管（角は丸い）
     poly([(SX0 - 4, 140), (R1[0][0] + 4, 140), (R1[0][0] + 4, 205), (SX1 + 4, 205), (SX1 + 4, 1774), (SX0 - 4, 1774)])   # リフトの筒
     poly([(SX1, HTOP), (XR + 6, HTOP), (XR + 6, hop_y(XR) + 6), (SX1, hop_y(SX1) + 6)])                                  # 箱
     for k in range(NC):
