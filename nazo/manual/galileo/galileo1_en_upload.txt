@@ -1,0 +1,21 @@
+【タイトル】
+Pachelbel's Canon | Evenly spaced bars on a ramp fall out of rhythm. How should you space them? #Shorts #simulation #loop
+
+【説明】
+Eight wooden bars, evenly spaced along a wooden ramp. A ball rolls down and each bar rings as it passes.
+But the ball keeps speeding up, so the notes bunch together and the rhythm falls apart.
+
+Answer: space the bars 1, 3, 5, 7…
+The distance a ball rolls down a ramp grows with the square of time (1, 4, 9, 16…). The gaps between those are 1, 3, 5, 7…
+Move the bars and roll again, and the beat is steady.
+
+Finally, three balls roll two beats apart. The same melody chases itself, and that is a canon.
+
+Galileo is said to have checked this rule by placing bells along a ramp.
+
+Sound: a wooden knock as the ball passes each bar, playing the melody of Pachelbel's Canon.
+Music and sound: original. Each note is synthesized one by one by our own program from the score of Pachelbel's Canon. No AI composition.
+Video and sound: original (made with Python).
+
+【タグ】
+pachelbel canon, canon progression, physics simulation, galileo, inclined plane, acceleration, odd numbers, math, simulation, loop

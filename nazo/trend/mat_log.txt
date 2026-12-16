@@ -51,3 +51,4 @@ haguruma1 hollow
 irowake1 wood
 rensawari1 bamboo
 juryoku1 hollow
+galileo1 wood

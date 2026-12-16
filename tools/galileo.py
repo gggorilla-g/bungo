@@ -21,11 +21,13 @@ MEL = [76, 74, 72, 71, 69, 67, 69, 71]
 TRUN = math.sqrt(2 * SQ[-1] / ACC)                                              # 1回転がす時間（どちらも 4 秒）
 T1 = .9; T1E = T1 + TRUN; TMV0, TMV1 = T1E + 1.4, T1E + 3.6; T2 = TMV1 + .5; T2E = T2 + TRUN; T3 = T2E + 1.3; LAG = 2 * BEAT; T3E = T3 + TRUN + 2 * LAG
 TBK0, TBK1 = T3E + 1.2, T3E + 2.9; DUR = TBK1 + .3; NF = int(round(DUR * FPS)); DUR = NF / FPS
+STG = (TMV1 - TMV0 - .6) / (NB - 1)                                           # 棒は1本ずつ順に動く（動き 0.6 秒、止まった瞬間に小さく鳴る）
 def bars(t):
     if t < TMV0 or t >= TBK1: return SE
-    if t < TMV1: e = T.sstep(TMV0, TMV1, t); return SE * (1 - e) + SQ * e
+    if t < TMV1: e = np.array([T.sstep(TMV0 + k * STG, TMV0 + k * STG + .6, t) for k in range(NB)]); return SE * (1 - e) + SQ * e
     if t < TBK0: return SQ
     e = T.sstep(TBK0, TBK1, t); return SQ * (1 - e) + SE * e
+LANDS = [(TMV0 + k * STG + .6, k) for k in range(NB)]
 RUNS = [(T1, SE, 0), (T2, SQ, 1), (T3, SQ, 2), (T3 + LAG, SQ, 2), (T3 + 2 * LAG, SQ, 2)]   # (出発の時刻, 棒の並び, 何回め)
 HITS = sorted((t0 + math.sqrt(2 * s / ACC), k, run, j) for j, (t0, lay, run) in enumerate(RUNS) for k, s in enumerate(lay))
 def ball_s(t, t0): return .5 * ACC * (t - t0) ** 2
@@ -86,6 +88,7 @@ def make_frame(fi):
 def audio(path):
     A = T.Audio((NF + 1) / FPS, lo=57, hi=88, mat=MAT, chord_len=2.4, max_same=3)
     for (th, k, r, j) in HITS: A.note(th, MEL[k] - (12 if (r == 2 and j == 4) else 0), vel=.78, pan=.3 + .4 * k / (NB - 1))
+    for tl, k in LANDS: A.note(tl, MEL[k] - 12, vel=.42, pan=.3 + .4 * k / (NB - 1))            # 並べ直した棒が止まった音（1オクターブ下・小さく）
     return A.write(path)
 
 if __name__ == "__main__":

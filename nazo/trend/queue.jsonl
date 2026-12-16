@@ -1,0 +1,2 @@
+{"id": "galileo1_ja", "kit": "nazo/manual/galileo/galileo1_ja_upload.txt", "ch": "MOSO", "lang": "ja", "build": "python3 tools/galileo.py all", "shown": "2026-12-16"}
+{"id": "galileo1_en", "kit": "nazo/manual/galileo/galileo1_en_upload.txt", "ch": "KAIDAN", "lang": "en", "build": "LANG_OUT=en python3 tools/galileo.py all", "shown": "2026-12-16"}
