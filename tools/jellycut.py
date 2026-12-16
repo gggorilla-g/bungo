@@ -36,82 +36,82 @@ def plan():
 EV, TEND = plan(); HOLD = 2.6; DUR = TEND + HOLD; NF = int(DUR * FPS)
 def grid(t):
     xs = [0.0, 1.0] + [q for (te, ax, q, dt) in EV if ax == "x" and te <= t]; ys = [0.0, 1.0] + [q for (te, ax, q, dt) in EV if ax == "y" and te <= t]; return sorted(xs), sorted(ys)
-def P(u, v, z=0.0): return X0 + u * 2 * SX, Y0 + v * 3 * SX * KY - z
+# ---- 立体の絵（持ち主 12/16：参考の「厚みのある、角の丸い、つやのあるかたまりを、ななめ上から見た絵」に「こんくらいのゼリーね」）----
+#   世界：x 右（-1..1）、y 奥（-1.5..1.5）、z 上。カメラは手前の上から見下ろす（透視投影）。かたまりは上・手前・横の3面を、奥から順にぬる
+CAM = np.array([0.0, -5.4, 6.2]); TGT = np.array([0.0, .05, 0.0]); FWD = (TGT - CAM) / np.linalg.norm(TGT - CAM); RGT = np.array([1.0, 0, 0]); UPV = np.cross(RGT, FWD); FOC = 2950.0; SCY = 1000.0
+def proj(p):
+    v = np.asarray(p, np.float64) - CAM; d = v @ FWD; return np.stack([W / 2 + FOC * (v @ RGT) / d, SCY - FOC * (v @ UPV) / d], -1)
+THK = .42
 def make_board():
-    b = C.BG.copy() * .8; wl = (np.array([.86, .73, .54], np.float32), np.array([.78, .63, .43], np.float32))
-    bx0, by0 = 70, 430; bw, bh = 940, 1080; sh = np.zeros((H, W), np.float32); cv2.rectangle(sh, (bx0 + 8, by0 + 16), (bx0 + bw + 8, by0 + bh + 16), 1.0, -1); b *= (1 - .55 * cv2.GaussianBlur(sh, (0, 0), 20))[..., None]
-    T.paste(b, C.board(bw, bh, 41, wl, vertical=True), bx0, by0); return b
+    wl = (np.array([.86, .73, .54], np.float32), np.array([.78, .63, .43], np.float32)); tex = C.board(1400, 1800, 41, wl, vertical=True)[..., :3]
+    src = np.float32([[0, 0], [1400, 0], [1400, 1800], [0, 1800]]); dst = np.float32(proj([[-2.6, 4.2, 0], [2.6, 4.2, 0], [2.6, -3.4, 0], [-2.6, -3.4, 0]]))
+    b = cv2.warpPerspective(np.ascontiguousarray(tex), cv2.getPerspectiveTransform(src, dst), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+    yy = np.linspace(0, 1, H, dtype=np.float32)[:, None, None]; b = b * (.80 + .20 * yy); b[:400] *= np.linspace(.35, 1, 400, dtype=np.float32)[:, None, None]; b[1500:] *= np.linspace(1, .45, H - 1500, dtype=np.float32)[:, None, None]
+    return b.astype(np.float32)
 BOARD = make_board()
 def wobble(cx, cy, t, size):
-    """かたまりの上の面のずれ（ピクセル）。最近の切りこみからの、減衰する振動の足し合わせ。大きいかたまりほど大きく、ゆっくりゆれる"""
-    dx = np.zeros_like(cx); dy = np.zeros_like(cy); amp = 9 + 16 * min(1.0, size / 220); frq = 3.6 + 2.4 * (1 - min(1.0, size / 220)); dec = .26 + .22 * min(1.0, size / 220)
+    """上の面のずれ（世界の長さ）。最近の切りこみからの、減衰する振動の足し合わせ。大きいかたまりほど大きく、ゆっくりゆれる"""
+    dx = np.zeros_like(cx); dy = np.zeros_like(cy); amp = .035 + .075 * min(1.0, size / .7); frq = 3.4 + 2.6 * (1 - min(1.0, size / .7)); dec = .24 + .26 * min(1.0, size / .7)
     for (te, ax, q, dt) in EV:
-        if te > t or t - te > 2.0: continue
-        dist = np.abs((cx if ax == "x" else cy) - q) * (2 if ax == "x" else 3); sgn = np.sign((cx if ax == "x" else cy) - q); tau = t - te - dist * .10
-        a = amp * np.exp(-dist / .30) * np.where(tau > 0, np.exp(-tau / dec) * np.sin(2 * np.pi * frq * tau), 0) * sgn
+        if te > t or t - te > 2.2: continue
+        c = (cx if ax == "x" else cy); qq = (q * 2 - 1) if ax == "x" else (1.5 - q * 3); dist = np.abs(c - qq); sgn = np.sign(c - qq); tau = t - te - dist * .10
+        a = amp * np.exp(-dist / .5) * np.where(tau > 0, np.exp(-tau / dec) * np.sin(2 * np.pi * frq * tau), 0) * sgn
         if ax == "x": dx += a
-        else: dy += a * KY
+        else: dy += a
     return dx, dy
-def rrect(x0, y0, x1, y1, r):
-    """角の丸い四角の点列"""
-    r = max(0.0, min(r, (x1 - x0) / 2 - .5, (y1 - y0) / 2 - .5))
-    if r < 1.2: return np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
-    q = np.linspace(0, math.pi / 2, 5); pts = []
-    for (cx_, cy_, a0) in ((x1 - r, y0 + r, -math.pi / 2), (x1 - r, y1 - r, 0), (x0 + r, y1 - r, math.pi / 2), (x0 + r, y0 + r, math.pi)):
-        pts += [(cx_ + r * math.cos(a0 + v), cy_ + r * math.sin(a0 + v)) for v in q]
-    return np.array(pts)
+def rr3(x0, y0, x1, y1, z, r):
+    r = max(0.0, min(r, (x1 - x0) / 2 * .98, (y1 - y0) / 2 * .98)); q = np.linspace(0, math.pi / 2, 5); pts = []
+    for (cx_, cy_, a0) in ((x1 - r, y1 - r, 0), (x0 + r, y1 - r, math.pi / 2), (x0 + r, y0 + r, math.pi), (x1 - r, y0 + r, 1.5 * math.pi)):
+        pts += [(cx_ + r * math.cos(a0 + v), cy_ + r * math.sin(a0 + v), z) for v in q]
+    return proj(pts)
 def make_frame(fi):
-    t = fi / FPS; xs, ys = grid(t); base = BOARD.copy()
-    nx, ny = len(xs) - 1, len(ys) - 1; U0, U1 = np.array(xs[:-1]), np.array(xs[1:]); V0, V1 = np.array(ys[:-1]), np.array(ys[1:])
-    gx = 0.0 if nx == 1 else min(2.4, 8 / nx + 1.0); gy = 0.0 if ny == 1 else min(2.4, 8 / ny + 1.0)
-    bw = 2 * SX / nx; bh = 3 * SX * KY / ny; size = min(bw, bh); rad = min(16.0, size * .16)
-    col = np.zeros((H, W, 3), np.uint8); mt = np.zeros((H, W), np.uint8); mfz = np.zeros((H, W), np.uint8); spc = np.zeros((H, W), np.uint8); msh = np.zeros((H, W), np.uint8)
+    t = fi / FPS; xs, ys = grid(t); nx, ny = len(xs) - 1, len(ys) - 1
+    XB = [u * 2 - 1 for u in xs]; YB = [1.5 - v * 3 for v in ys]                                  # 世界の境目（y は上の段が奥）
+    size = min(2 / nx, 3 / ny); gap = 0.0 if nx * ny == 1 else min(.075, size * .13); rad = min(.07, size * .2); bev = min(.035, size * .12)
+    col = np.zeros((H, W, 3), np.uint8); mk_ = np.zeros((H, W), np.uint8); spc = np.zeros((H, W), np.uint8); msh = np.zeros((H, W), np.uint8)
+    F = lambda pts: [(np.asarray(pts) * 16).astype(np.int32)]
+    order = sorted(range(nx), key=lambda i: -abs((XB[i] + XB[i + 1]) / 2))                        # 外側の列から先に（内側が上に重なる）
     for j in range(ny):
-        cyv = (V0[j] + V1[j]) / 2; cxv = (U0 + U1) / 2; dx, dy = wobble(cxv, np.full(nx, cyv), t, size)
-        for i in range(nx):
-            c8 = np.clip(mean_col(U0[i], U1[i], V0[j], V1[j]), 0, 1) * 255; x0, y0 = P(U0[i], V0[j]); x1, y1 = P(U1[i], V1[j]); x0 += gx; x1 -= gx; y0 += gy; y1 -= gy
-            ox, oy = dx[i], dy[i] - HZ; cc = tuple(float(v) for v in c8)
-            cv2.fillPoly(msh, [(rrect(x0 + 5, y0 + 8, x1 + 9, y1 + 12, rad) * 16).astype(np.int32)], 255, cv2.LINE_AA, 4)                 # 板に落ちる影
-            body = np.array([[x0 + ox, (y0 + y1) / 2 + oy], [x1 + ox, (y0 + y1) / 2 + oy], [x1, y1], [x0, y1]])                              # 手前の面（上の面のずれについていく）
-            cv2.fillPoly(col, [(body * 16).astype(np.int32)], cc, cv2.LINE_AA, 4); cv2.fillPoly(mfz, [(body * 16).astype(np.int32)], 255, cv2.LINE_AA, 4)
-            top = rrect(x0 + ox, y0 + oy, x1 + ox, y1 + oy, rad)
-            cv2.fillPoly(col, [(top * 16).astype(np.int32)], cc, cv2.LINE_AA, 4); cv2.fillPoly(mt, [(top * 16).astype(np.int32)], 255, cv2.LINE_AA, 4); cv2.fillPoly(mfz, [(top * 16).astype(np.int32)], 0, cv2.LINE_AA, 4)
-            w_, h_ = x1 - x0, y1 - y0                                                                                                            # つや：左上のななめの光と、小さい点
-            if size > 16:
-                cv2.ellipse(spc, (int((x0 + ox + w_ * .30) * 16), int((y0 + oy + h_ * .20) * 16)), (int(w_ * .20 * 16), int(max(2.0, h_ * .045) * 16)), -18, 0, 360, 255, -1, cv2.LINE_AA, 4)
-                cv2.circle(spc, (int((x0 + ox + w_ * .62) * 16), int((y0 + oy + h_ * .15) * 16)), int(max(1.5, size * .025) * 16), 200, -1, cv2.LINE_AA, 4)
-            else: cv2.line(spc, (int((x0 + ox + 2) * 16), int((y0 + oy + 2.5) * 16)), (int((x0 + ox + w_ * .55) * 16), int((y0 + oy + 2.5) * 16)), 150, 1, cv2.LINE_AA, 4)
+        y1, y0 = YB[j] - gap, YB[j + 1] + gap; cxv = np.array([(XB[i] + XB[i + 1]) / 2 for i in range(nx)]); dxa, dya = wobble(cxv, np.full(nx, (y0 + y1) / 2), t, size)
+        for i in order:
+            x0, x1 = XB[i] + gap, XB[i + 1] - gap; c = np.clip(mean_col(xs[i], xs[i + 1], ys[j], ys[j + 1]), 0, 1); g = c.mean(); c = np.clip((c - g) * 1.22 + g, 0, 1) * 255
+            ox, oy = float(dxa[i]), float(dya[i]); z = THK; cc = lambda k, add=0: tuple(float(min(255, v * k + add)) for v in c)
+            cv2.fillPoly(msh, F(proj([[x0 + .05, y0 - .10, 0], [x1 + .09, y0 - .10, 0], [x1 + .09, y1 - .03, 0], [x0 + .05, y1 - .03, 0]])), 255, cv2.LINE_AA, 4)
+            if x0 > .02: cv2.fillPoly(col, F(proj([[x0, y0, 0], [x0, y1, 0], [x0 + ox, y1 + oy, z], [x0 + ox, y0 + oy, z]])), cc(.50), cv2.LINE_AA, 4)      # 左の横の面
+            if x1 < -.02: cv2.fillPoly(col, F(proj([[x1, y0, 0], [x1, y1, 0], [x1 + ox, y1 + oy, z], [x1 + ox, y0 + oy, z]])), cc(.58), cv2.LINE_AA, 4)    # 右の横の面
+            fr = proj([[x0, y0, 0], [x1, y0, 0], [x1 + ox, y0 + oy, z], [x0 + ox, y0 + oy, z]]); cv2.fillPoly(col, F(fr), cc(.70), cv2.LINE_AA, 4)          # 手前の面
+            hi = proj([[x0 + ox, y0 + oy, z], [x1 + ox, y0 + oy, z], [x1 + ox * .8, y0 + oy * .8, z * .80], [x0 + ox * .8, y0 + oy * .8, z * .80]]); cv2.fillPoly(col, F(hi), cc(.86, 8), cv2.LINE_AA, 4)   # 手前の面の上のふち（明るい帯）
+            cv2.fillPoly(col, F(rr3(x0 + ox, y0 + oy, x1 + ox, y1 + oy, z, rad)), cc(1.06, 16), cv2.LINE_AA, 4)                                          # 上の面のふち（面取り）
+            cv2.fillPoly(col, F(rr3(x0 + ox + bev, y0 + oy + bev, x1 + ox - bev, y1 + oy - bev, z, rad * .7)), cc(.97), cv2.LINE_AA, 4)                  # 上の面
+            w_, h_ = x1 - x0, y1 - y0
+            if size > .05:                                                                         # つや（奥の左に、ななめの光）
+                e = [(x0 + ox + w_ * (.30 + .20 * math.cos(a)), y1 + oy - h_ * (.20 + .055 * math.sin(a)) + .25 * w_ * .2 * math.cos(a), z) for a in np.linspace(0, 2 * math.pi, 14)]
+                cv2.fillPoly(spc, F(proj(e)), 255, cv2.LINE_AA, 4)
     f = lambda m: m.astype(np.float32) / 255
-    MT, MF = f(mt), f(mfz); base *= (1 - .5 * cv2.GaussianBlur(f(msh), (0, 0), 8))[..., None]
-    cf = col.astype(np.float32) / 255; cf = np.clip((cf - cf.mean(2, keepdims=True)) * 1.18 + cf.mean(2, keepdims=True), 0, 1)                  # ゼリーらしく、少しあざやかに
-    sg = float(np.clip(size * .09, 1.2, 14)); inner = cv2.GaussianBlur(MT, (0, 0), sg)                                                           # ふちに向かって暗く＝上の面が丸く見える
-    k = int(max(1, min(5, size * .05))); hi = np.clip(MT - np.roll(np.roll(MT, k, 0), k, 1), 0, 1); lo = np.clip(MT - np.roll(np.roll(MT, -k, 0), -k, 1), 0, 1)
-    topc = cf * (.74 + .30 * inner ** 1.5)[..., None] + (.26 * cv2.GaussianBlur(hi, (0, 0), 1.2))[..., None] - (.20 * cv2.GaussianBlur(lo, (0, 0), 1.5))[..., None]
-    sp = cv2.GaussianBlur(f(spc), (0, 0), float(np.clip(size * .012, .8, 3.0))); topc = topc + (sp * .46)[..., None]
-    yy = np.arange(H, dtype=np.float32)[:, None]; frc = cf * .50 + cf * .34 * cv2.GaussianBlur(MF, (0, 0), 6)[..., None] * 0 + (cf * .22 + base * .10) * np.clip((cv2.GaussianBlur(MT, (0, HZ * .5 + 1), 0) if False else cv2.blur(MT, (1, int(HZ * 1.6) | 1))), 0, 1)[..., None] * 0
-    frc = cf * (.46 + .26 * cv2.blur(1 - MT - MF * 0, (1, int(HZ * 1.2) | 1)) ** 2)[..., None] + base * .10                                    # 手前の面：下へ行くほど少し明るい（光がぬける感じ）
-    out = base * (1 - (MF * .94)[..., None]) + frc * (MF * .94)[..., None]; out = out * (1 - (MT * .97)[..., None]) + np.clip(topc, 0, 1) * (MT * .97)[..., None]
+    base = BOARD * (1 - .55 * cv2.GaussianBlur(f(msh), (0, 0), 10))[..., None]; cf = col.astype(np.float32) / 255; M = (col.sum(2) > 0).astype(np.float32); M = cv2.GaussianBlur(M, (0, 0), .6)
+    sp = cv2.GaussianBlur(f(spc), (0, 0), float(np.clip(size * 9, 1.0, 5.0))); out = base * (1 - M[..., None]) + cf * M[..., None] + (sp * .42)[..., None]
     buf = (np.clip(out, 0, 1) * 255).astype(np.uint8)
-    cur = [e for e in EV if e[0] - e[3] * .45 <= t < e[0] + e[3] * .45]                                                    # 包丁
+    cur = [e for e in EV if e[0] - e[3] * .45 <= t < e[0] + e[3] * .45]                              # 包丁（立体の板）
     if cur:
-        te, ax, q, dt = cur[-1]; ph = (t - te) / (dt * .45); z = 90 * min(1, abs(ph)) ** 1.5 + (0 if ph < 0 else 0)
-        steel, edge, wood = (214, 216, 220), (246, 247, 250), (104, 72, 46)
+        te, ax, q, dt = cur[-1]; ph = (t - te) / (dt * .45); zb = .55 * min(1, abs(ph)) ** 1.5; steel, edge, wood = (206, 209, 214), (244, 246, 250), (98, 68, 44)
         if ax == "x":
-            xa, ya = P(q, -.06, HZ + z); xb, yb = P(q, 1.07, HZ + z); cv2.line(buf, (int(xa), int(ya)), (int(xb), int(yb)), steel, 7, cv2.LINE_AA); cv2.line(buf, (int(xa) - 2, int(ya)), (int(xb) - 2, int(yb)), edge, 2, cv2.LINE_AA)
-            cv2.line(buf, (int(xb), int(yb)), (int(xb), int(yb) + 150), wood, 22, cv2.LINE_AA)
+            xq = q * 2 - 1; bl = proj([[xq, -2.2, zb], [xq, 1.75, zb], [xq, 1.75, zb + .55], [xq, -2.2, zb + .55]]); cv2.fillPoly(buf, F(bl), steel, cv2.LINE_AA, 4)
+            cv2.line(buf, tuple(int(v) for v in bl[0]), tuple(int(v) for v in bl[1]), edge, 3, cv2.LINE_AA)
+            hd = proj([[xq - .05, -3.3, zb + .2], [xq + .05, -3.3, zb + .2], [xq + .05, -2.2, zb + .2], [xq - .05, -2.2, zb + .2]]); cv2.fillPoly(buf, F(hd), wood, cv2.LINE_AA, 4)
         else:
-            xa, ya = P(-.05, q, HZ + z); xb, yb = P(1.05, q, HZ + z); bl = np.array([[xa, ya - 78], [xb, ya - 78], [xb, yb], [xa, ya]])
-            cv2.fillPoly(buf, [(bl * 16).astype(np.int32)], steel, cv2.LINE_AA, 4); cv2.line(buf, (int(xa), int(ya)), (int(xb), int(yb)), edge, 3, cv2.LINE_AA)
-            cv2.rectangle(buf, (int(xb), int(yb) - 62), (int(xb) + 110, int(yb) - 34), wood, -1, cv2.LINE_AA)
+            yq = 1.5 - q * 3; bl = proj([[-1.25, yq, zb], [1.25, yq, zb], [1.25, yq, zb + .55], [-1.25, yq, zb + .55]]); cv2.fillPoly(buf, F(bl), steel, cv2.LINE_AA, 4)
+            cv2.line(buf, tuple(int(v) for v in bl[0]), tuple(int(v) for v in bl[1]), edge, 3, cv2.LINE_AA)
+            hd = proj([[1.25, yq, zb + .28], [2.2, yq, zb + .28], [2.2, yq, zb + .45], [1.25, yq, zb + .45]]); cv2.fillPoly(buf, F(hd), wood, cv2.LINE_AA, 4)
     cuts = sum(1 for e in EV if e[0] <= t); px = nx * ny; fb = buf.astype(np.float32) / 255
     def draw(d):
-        INK = (246, 238, 226, 255)
-        T.fit_text(d, (W / 2, 170), "WHAT'S HIDING IN THE JELLY?", 62, 840, (255, 214, 128, 255))
-        if t < TEND + .3: T.fit_text(d, (W / 2, 254), "Every cut adds pixels", 50, 840, INK)
-        else: T.fit_text(d, (W / 2, 254), "It's a cat.", 58, 840, (int(255), 226, 150, int(255 * min(1, (t - TEND - .3) / .3))))
-        T.fit_text(d, (W / 2, 1590), f"{cuts} CUTS", 50, 840, (232, 224, 210, 255))
-        T.fit_text(d, (W / 2, 1680), f"{px} PIXEL" + ("" if px == 1 else "S"), 78, 840, (255, 226, 150, 255))
-        T.fit_text(d, (W / 2, 1800), "Each piece shows the average color of its spot", 30, 840, (190, 178, 160, 255), bold=False)
+        INK = (255, 255, 255, 255); SH = (20, 14, 8, 230)
+        def tx(y, s, size_, colr):
+            for ox_, oy_ in ((-3, 0), (3, 0), (0, -3), (0, 3), (2, 2), (-2, -2), (2, -2), (-2, 2)): T.fit_text(d, (W / 2 + ox_, y + oy_), s, size_, 840, SH)
+            T.fit_text(d, (W / 2, y), s, size_, 840, colr)
+        tx(170, "WHAT'S HIDING IN THE JELLY?", 62, (255, 226, 150, 255))
+        if t < TEND + .3: tx(256, "Every cut adds pixels", 50, INK)
+        else: tx(256, "It's a cat.", 60, INK)
+        tx(1590, f"{cuts} CUT" + ("" if cuts == 1 else "S"), 50, INK); tx(1682, f"{px} PIXEL" + ("" if px == 1 else "S"), 80, (255, 226, 150, 255))
     return T.to_frame(fb, draw, grain=fi)
 F0 = None
 def mk(fi):
