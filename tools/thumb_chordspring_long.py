@@ -23,7 +23,7 @@ w1 = line(0, 0, "1時間耐久", 104, [0] * 5, draw=False); sp = (w2 - w1) / 4
 line(56, 78, "1時間耐久", 104, [sp] * 4 + [0])
 d.text((62, 372), "睡眠用・作業用", font=ImageFont.truetype(FB, 46), fill=cream)
 fl = ImageFont.truetype(F, 26); fv = ImageFont.truetype(FB, 40); lab, val = "音量", "-16 LUFS"; gap = 14
-wl = fl.getlength(lab); wv = fv.getlength(val); bw, bh = 300, 70; bx, by = 60, 446
+wl = fl.getlength(lab); wv = fv.getlength(val); bw, bh = 300, 70; bx, by = 60, 462
 d.rounded_rectangle((bx, by, bx + bw, by + bh), radius=6, outline=gold, width=3)
 gx = bx + (bw - (wl + gap + wv)) / 2; cy = by + bh / 2
 d.text((gx, cy + 3), lab, font=fl, fill=cream, anchor='lm'); d.text((gx + wl + gap, cy), val, font=fv, fill=cream, anchor='lm')
