@@ -46,10 +46,12 @@ def skeleton(buf, cx, cy, L, a, col=(.78, .76, .70)):               # 骨：背�
     m = np.zeros((H, W), np.float32)
     for i in range(34):
         u = i / 33; x = cx - L * .5 + L * (.18 + .8 * u); y = cy - L * .02 * math.sin(math.pi * u)
-        cv2.ellipse(m, (int(x * 4), int(y * 4)), (int(L * .010 * 4 * (1.2 - .6 * u)), int(L * .007 * 4)), 0, 0, 360, 1.0, -1, cv2.LINE_AA, 2)
-        if .05 < u < .45 and i % 2 == 0: cv2.ellipse(m, (int(x * 4), int((y + L * .045) * 4)), (int(L * .02 * 4), int(L * .05 * 4)), 10, 200, 340, .8, int(5), cv2.LINE_AA, 2)
-    hx = cx - L * .5; cv2.ellipse(m, (int((hx + L * .09) * 4), int((cy + L * .005) * 4)), (int(L * .09 * 4), int(L * .025 * 4)), -4, 0, 360, 1.0, -1, cv2.LINE_AA, 2)
-    cv2.ellipse(m, (int((hx + L * .07) * 4), int((cy + L * .04) * 4)), (int(L * .08 * 4), int(L * .012 * 4)), 6, 0, 360, .9, -1, cv2.LINE_AA, 2)
+        cv2.ellipse(m, (int(x * 4), int(y * 4)), (int(L * .0075 * 4 * (1.2 - .6 * u)), int(L * .0050 * 4 * (1.2 - .5 * u))), 0, 0, 360, .9, -1, cv2.LINE_AA, 2)
+        if .05 < u < .45 and i % 2 == 0: cv2.ellipse(m, (int(x * 4), int((y + L * .045) * 4)), (int(L * .02 * 4), int(L * .05 * 4)), 10, 200, 340, .7, 3, cv2.LINE_AA, 2)
+    hx = cx - L * .5                                                  # 頭の骨：先が細い長い形（上あご）と、下あごの細い弧
+    sk = np.array([[hx + L * .17, cy - L * .018], [hx + L * .10, cy - L * .016], [hx + L * .02, cy - L * .004], [hx + L * .0, cy + L * .002], [hx + L * .03, cy + L * .008], [hx + L * .12, cy + L * .010], [hx + L * .18, cy + L * .012]])
+    cv2.fillPoly(m, [(sk * 4).astype(np.int32)], .85, cv2.LINE_AA, 2)
+    cv2.ellipse(m, (int((hx + L * .09) * 4), int((cy + L * .006) * 4)), (int(L * .09 * 4), int(L * .03 * 4)), 0, 15, 165, .8, 6, cv2.LINE_AA, 2)
     m = cv2.resize(m, (W, H), interpolation=cv2.INTER_AREA) if m.shape != (H, W) else m
     m = cv2.GaussianBlur(m, (0, 0), 1.2) * a; buf[:] = buf * (1 - m[..., None]) + np.array(col, np.float32) * m[..., None]
 def fish(buf, cx, cy, n, spread, col, a, seed=3, size=7):
