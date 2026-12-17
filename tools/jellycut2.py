@@ -17,8 +17,10 @@ NX, NY = 32, 48; THK, RAD, SS = .42, .055, 1.5
 LIB = ctypes.CDLL(os.path.abspath("build_jellycut/libjelly.so")); FP = ctypes.POINTER(ctypes.c_float); UP = ctypes.POINTER(ctypes.c_uint8)
 LIB.render.argtypes = [ctypes.c_int, ctypes.c_int, FP, ctypes.c_float, ctypes.c_float, ctypes.c_int, ctypes.c_int, ctypes.c_int, FP, FP, FP, FP, FP, FP, FP, FP, ctypes.c_float, ctypes.c_float, FP, UP, ctypes.c_int, ctypes.c_int, UP]
 def fp(a): return a.ctypes.data_as(FP)
+PIC = os.environ.get("PIC", "rocket"); ANS = {"rocket": "It's a rocket.", "coffee": "It's a cup of coffee."}[PIC]; REV = PIC != "rocket"   # REV：切りおわったら真上に寄って見せる
 def load():
     from skimage import data
+    if PIC == "coffee": im = data.coffee()[0:400, 167:434].astype(np.float32) / 255; im = cv2.resize(im, (NX * 8, NY * 8), interpolation=cv2.INTER_AREA); g = im.mean(2, keepdims=True); return np.clip((im - g) * 1.25 + g * 1.05, 0, 1)   # 画面いっぱいのカップ。32×48 でも形が読める
     im = data.rocket()[:, 85:370].astype(np.float32) / 255; im = cv2.resize(im, (NX * 8, NY * 8), interpolation=cv2.INTER_AREA)
     im = np.clip(im * 1.2 + .04, 0, 1) ** .85; g = im.mean(2, keepdims=True); return np.clip((im - g) * 1.9 + g * .96, 0, 1)     # 夜の写真なので明るく、あざやかに
 IMG = load(); II = cv2.integral(IMG)
@@ -33,10 +35,15 @@ def plan():
         for q in new: ev.append((t, ax, q, dts[p])); t += dts[p]
         b.extend(new); b.sort(); t += .20
     return ev, t
-EV, TEND = plan(); HOLD = 2.8; DUR = TEND + HOLD; NF = int(DUR * FPS); BTIME = {(ax, round(q, 6)): te for (te, ax, q, dt) in EV}
+EV, TEND = plan(); HOLD = 3.8 if REV else 2.8; DUR = TEND + HOLD; NF = int(DUR * FPS); BTIME = {(ax, round(q, 6)): te for (te, ax, q, dt) in EV}
 def wq(ax, q): return (q * 2 - 1) if ax == "x" else (1.5 - q * 3)                       # 絵の中の位置（0..1）→ 世界の位置
 CAM = np.array([1.45, -5.7, 5.5]); TGT = np.array([0.0, -.12, .12]); FWD = (TGT - CAM) / np.linalg.norm(TGT - CAM); RGT = np.cross(FWD, [0, 0, 1.0]); RGT /= np.linalg.norm(RGT); UPV = np.cross(RGT, FWD)
 CAMV = np.concatenate([CAM, FWD, RGT, UPV]).astype(np.float32); FOC = 3.0; CYF = .515
+def camv(t):
+    e = T.sstep(TEND + .15, TEND + 1.5, t) if REV else 0.0
+    if e <= 0: return CAMV, FOC, CYF, 0.0
+    cam = CAM * (1 - e) + np.array([.0, -1.5, 8.6]) * e; tg = TGT * (1 - e) + np.array([0, 0, .2]) * e; f = (tg - cam) / np.linalg.norm(tg - cam); r = np.cross(f, [0, 0, 1.0]); r /= np.linalg.norm(r)
+    return np.concatenate([cam, f, r, np.cross(r, f)]).astype(np.float32), FOC + .55 * e, CYF + (.5 - CYF) * e, e
 def make_tex():
     wl = (np.array([.86, .74, .56], np.float32), np.array([.79, .65, .46], np.float32)); t = C.board(1100, 1620, 41, wl, vertical=True)[..., :3]
     return np.ascontiguousarray((np.clip(t, 0, 1) * 255).astype(np.uint8))
@@ -72,9 +79,9 @@ def state(t):
     nb = 1 if max(float(np.abs(dx).max()), float(np.abs(dy).max())) > gap * .8 else 0
     return nx, ny, nb, XB, YB, gx, gy, col, dx, dy, zs, kn
 def render(t, ss=SS):
-    nx, ny, nb, XB, YB, gx, gy, col, dx, dy, zs, kn = state(t); w, h = int(W * ss), int(H * ss); out = np.empty((h, w, 3), np.uint8)
+    nx, ny, nb, XB, YB, gx, gy, col, dx, dy, zs, kn = state(t); cv_, foc, cyf, e = camv(t); gx = gx * (1 - .7 * e); gy = gy * (1 - .7 * e); w, h = int(W * ss), int(H * ss); out = np.empty((h, w, 3), np.uint8)
     arr = [np.ascontiguousarray(a, np.float32) for a in (XB, YB, gx, gy, col, dx, dy, zs)]
-    LIB.render(w, h, fp(CAMV), FOC, CYF, nx, ny, nb, *[fp(a) for a in arr], THK, RAD, fp(kn), TEX.ctypes.data_as(UP), TEX.shape[1], TEX.shape[0], out.ctypes.data_as(UP))
+    LIB.render(w, h, fp(cv_), foc, cyf, nx, ny, nb, *[fp(a) for a in arr], THK, RAD, fp(kn), TEX.ctypes.data_as(UP), TEX.shape[1], TEX.shape[0], out.ctypes.data_as(UP))
     return cv2.resize(out, (W, H), interpolation=cv2.INTER_AREA) if ss != 1 else out
 def make_frame(fi):
     t = fi / FPS; img = render(t); cuts = sum(1 for e in EV if e[0] <= t)
@@ -85,7 +92,7 @@ def make_frame(fi):
             for ox_, oy_ in ((-3, 0), (3, 0), (0, -3), (0, 3), (2, 2), (-2, -2), (2, -2), (-2, 2)): T.fit_text(d, (W / 2 + ox_, y + oy_), s, size_, 840, SH)
             T.fit_text(d, (W / 2, y), s, size_, 840, colr)
         tx(170, "WHAT'S HIDING IN THE JELLY?", 62, (255, 226, 150, 255))
-        tx(256, "Every cut adds pixels" if t < TEND + .3 else "It's a rocket.", 50 if t < TEND + .3 else 60, INK)
+        tx(256, "Every cut adds pixels" if t < TEND + .3 else ANS, 50 if t < TEND + .3 else 60, INK)
         tx(1630, f"{cuts} CUT" + ("" if cuts == 1 else "S"), 50, INK); tx(1722, f"{px} PIXEL" + ("" if px == 1 else "S"), 80, (255, 226, 150, 255))
     return T.to_frame(img.astype(np.float32) / 255, draw, grain=fi)
 _C = {}
@@ -111,7 +118,16 @@ if __name__ == "__main__":
     import time
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_jellycut", exist_ok=True); print("切る回数", len(EV), "長さ", round(DUR, 2))
     if cmd == "stills":
-        ts = (1.5, 4.3, 9.0, 16.0, TEND + 1); ims = []
+        ts = (TEND + .8, TEND + 2.5); ims = []
         for t in ts: t0 = time.time(); f = make_frame(int(t * FPS)); print(t, round(time.time() - t0, 2), "秒"); ims.append(cv2.resize(f, (432, 768), interpolation=cv2.INTER_AREA))
         cv2.imwrite("build_jellycut/s2_sheet.jpg", np.hstack(ims)[:, :, ::-1]); sys.exit()
-    out = "output/jellycut2_en.mp4"; audio("build_jellycut/a2.wav"); T.encode(NF, mk, "build_jellycut/a2.wav", out); print(out)
+    out = "output/jellycut2_en.mp4" if PIC == "rocket" else f"output/jellycut_{PIC}_en.mp4"; wav = f"build_jellycut/a_{PIC}.wav"; audio(wav)
+    import subprocess; NS = 10; segs = []                                                # 途中で止まっても続きから作れるよう、10本に分けて書き出してからつなぐ
+    for k in range(NS):
+        a, b = NF * k // NS, NF * (k + 1) // NS; sp = f"build_jellycut/seg_{PIC}_{k}.mp4"; segs.append(sp)
+        if os.path.exists(sp): continue
+        pr = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-crf", "18", "-preset", "veryfast", "-pix_fmt", "yuv420p", sp + ".tmp.mp4"], stdin=subprocess.PIPE)
+        for i in range(a, b): pr.stdin.write(np.ascontiguousarray(mk(i)).tobytes())
+        pr.stdin.close(); pr.wait(); os.replace(sp + ".tmp.mp4", sp); print("seg", k, flush=True)
+    open(f"build_jellycut/list_{PIC}.txt", "w").write("".join(f"file '{os.path.basename(x)}'\n" for x in segs))
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"build_jellycut/list_{PIC}.txt", "-i", wav, "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out], check=True); print(out)
