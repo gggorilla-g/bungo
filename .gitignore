@@ -178,3 +178,10 @@ build_jellycut/
 build_chordpoly/
 build_chordorbit100/
 build_chordorbit40/
+build_chordorbit_long/
+build_chordspring/
+build_chordspring_long/
+build_planetall/
+build_planetall3d/
+build_planetrose/
+build_venusrose/
