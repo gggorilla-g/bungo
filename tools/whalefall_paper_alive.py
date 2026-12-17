@@ -67,9 +67,7 @@ def frame(fi):
     dx0 = W + 300 - ((t - 18) * 260) % (W + 4000)
     if -600 < dx0 < W + 300:
         for (ox, oy, ph) in DOLPH: critter(C.dolphin, t + ph, dx0 + ox, 200 + oy + 20 * math.sin(t * 1.5 + ph), 230, True, (.16, .34, .44), b, 5)
-    for i in range(36):                                                                       # 母の息の泡（ときどき）
-        tt = (t - 6 - i * .06) % 30
-        if 0 < tt < 6: x, y = 1250 + 20 * math.sin(tt * 3 + i), my - 70 - tt * 140; m = np.zeros((H, W), np.uint8); cv2.circle(m, (int(x), int(y)), 3 + i % 5, 255, 2, cv2.LINE_AA); P.layer(b, m, (.85, .93, .94), 1, .1)
+    # 12/18「泡がチープすぎる。出さなくてもいいくらい」：息の泡は出さない
     return (np.clip(P.finish(b), 0, 1) * 255).astype(np.uint8)
 if __name__ == "__main__":
     dur = float(sys.argv[1]) if len(sys.argv) > 1 else 30.0; out = "output/whalefall_paper_alive.mp4"
