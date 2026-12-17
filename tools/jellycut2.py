@@ -17,9 +17,10 @@ NX, NY = 32, 48; THK, RAD, SS = .42, .055, 1.5
 LIB = ctypes.CDLL(os.path.abspath("build_jellycut/libjelly.so")); FP = ctypes.POINTER(ctypes.c_float); UP = ctypes.POINTER(ctypes.c_uint8)
 LIB.render.argtypes = [ctypes.c_int, ctypes.c_int, FP, ctypes.c_float, ctypes.c_float, ctypes.c_int, ctypes.c_int, ctypes.c_int, FP, FP, FP, FP, FP, FP, FP, FP, ctypes.c_float, ctypes.c_float, FP, UP, ctypes.c_int, ctypes.c_int, UP]
 def fp(a): return a.ctypes.data_as(FP)
-PIC = os.environ.get("PIC", "rocket"); ANS = {"rocket": "It's a rocket.", "coffee": "It's a cup of coffee."}[PIC]; REV = PIC != "rocket"   # REV：切りおわったら真上に寄って見せる
+PIC = os.environ.get("PIC", "rocket"); ANS = {"rocket": "It's a rocket.", "coffee": "It's a cup of coffee.", "cat": "It's a cat."}[PIC]; REV = PIC != "rocket"; GAPMAX, GAPK = ((.060, .12) if PIC in ("rocket", "coffee") else (.024, .055))   # REV：切りおわったら真上に寄って見せる
 def load():
     from skimage import data
+    if PIC == "cat": im = data.chelsea()[0:300, 150:350].astype(np.float32) / 255; im = cv2.resize(im, (NX * 8, NY * 8), interpolation=cv2.INTER_AREA); g = im.mean(2, keepdims=True); return np.clip((im - g) * 1.35 + g * 1.06, 0, 1)   # 顔のアップ。目と鼻で猫とわかる
     if PIC == "coffee": im = data.coffee()[0:400, 167:434].astype(np.float32) / 255; im = cv2.resize(im, (NX * 8, NY * 8), interpolation=cv2.INTER_AREA); g = im.mean(2, keepdims=True); return np.clip((im - g) * 1.25 + g * 1.05, 0, 1)   # 画面いっぱいのカップ。32×48 でも形が読める
     im = data.rocket()[:, 85:370].astype(np.float32) / 255; im = cv2.resize(im, (NX * 8, NY * 8), interpolation=cv2.INTER_AREA)
     im = np.clip(im * 1.2 + .04, 0, 1) ** .85; g = im.mean(2, keepdims=True); return np.clip((im - g) * 1.9 + g * .96, 0, 1)     # 夜の写真なので明るく、あざやかに
@@ -50,7 +51,7 @@ def make_tex():
 TEX = make_tex()
 def state(t):
     xs = sorted([0.0, 1.0] + [q for (te, ax, q, dt) in EV if ax == "x" and te - .04 <= t]); ys = sorted([0.0, 1.0] + [q for (te, ax, q, dt) in EV if ax == "y" and te - .04 <= t])
-    nx, ny = len(xs) - 1, len(ys) - 1; size = min(2 / nx, 3 / ny); gap = 0.0 if nx * ny == 1 else min(.060, size * .12)
+    nx, ny = len(xs) - 1, len(ys) - 1; size = min(2 / nx, 3 / ny); gap = 0.0 if nx * ny == 1 else min(GAPMAX, size * GAPK)
     XB = np.array([u * 2 - 1 for u in xs], np.float32); YB = np.array([1.5 - v * 3 for v in ys[::-1]], np.float32)                     # y は小さい順（手前から奥）
     gx = np.array([gap * T.sstep(0, .18, t - (BTIME.get(("x", round(u, 6)), -9) - .04)) for u in xs], np.float32); gx[0] = gx[-1] = 0
     gy = np.array([gap * T.sstep(0, .18, t - (BTIME.get(("y", round(v, 6)), -9) - .04)) for v in ys[::-1]], np.float32); gy[0] = gy[-1] = 0
@@ -118,7 +119,7 @@ if __name__ == "__main__":
     import time
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; os.makedirs("build_jellycut", exist_ok=True); print("切る回数", len(EV), "長さ", round(DUR, 2))
     if cmd == "stills":
-        ts = (TEND + .8, TEND + 2.5); ims = []
+        ts = (4.3, 9.0, 16.0, TEND + 2.5); ims = []
         for t in ts: t0 = time.time(); f = make_frame(int(t * FPS)); print(t, round(time.time() - t0, 2), "秒"); ims.append(cv2.resize(f, (432, 768), interpolation=cv2.INTER_AREA))
         cv2.imwrite("build_jellycut/s2_sheet.jpg", np.hstack(ims)[:, :, ::-1]); sys.exit()
     out = "output/jellycut2_en.mp4" if PIC == "rocket" else f"output/jellycut_{PIC}_en.mp4"; wav = f"build_jellycut/a_{PIC}.wav"; audio(wav)
