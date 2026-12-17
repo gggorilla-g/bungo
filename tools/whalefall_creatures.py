@@ -121,3 +121,21 @@ if __name__ == "__main__":
     im = Image.fromarray((img * 255).astype(np.uint8)); d = ImageDraw.Draw(im); F = ImageFont.truetype("bigface/fonts/ZenOldMincho-Medium.ttf", 26)
     for k, (name, f, st) in enumerate(CAT): d.text((60 + (k % 4) * 470, 352 + (k // 4) * 350 - 0), f"{name}（段階{st}）", font=F, fill=(220, 220, 220))
     im.save("build_whalefall/zukan.png"); print("build_whalefall/zukan.png")
+# ---- 浅い海（生きている1時間）ですれ違う生き物 ----
+def sardine(t=0):          # イワシの仲間：紡錘形、二またの尾
+    top = lambda x: .075 * math.sin(math.pi * min(1, max(0, (x - .12) / .88))) ** .7 + .012; bot = lambda x: -.065 * math.sin(math.pi * min(1, max(0, (x - .12) / .88))) ** .8 - .01
+    B = wav(prof(top, bot, 40), .03, 7, t, 9); tail = wav(np.array([[.14, .0], [.0, .07], [.04, .0], [.0, -.07]]), .03, 7, t, 9)
+    return [B, tail], [ell(.88, .02, .012, .012, 10)]
+def sea_turtle(t=0):       # ウミガメ：楕円のこうら、大きな前ひれ（羽ばたく）、小さな後ろひれ、頭
+    out = [ell(.5, .5, .26, .13), ell(.80, .52, .07, .05)]; f = math.sin(t * 1.6)
+    out.append(taper((.62, .45), (.46 + .05 * f, .18 - .12 * f), .09, .02, .25))
+    out.append(taper((.28, .46), (.14, .36 + .04 * f), .05, .015, .1))
+    holes = [taper((.36 + k * .09, .58), (.36 + k * .09, .42), .008, .008, n=2) for k in range(4)]
+    return out, holes
+def dolphin(t=0):          # イルカ：とがった口先、高い背びれ、横向きの尾びれ
+    top = lambda x: (.11 * math.sin(math.pi * min(1, max(0, (x - .1) / .78))) ** .6 + .01) if x < .88 else .03 * (1 - (x - .88) / .12) + .012
+    bot = lambda x: -(.09 * math.sin(math.pi * min(1, max(0, (x - .1) / .78))) ** .7 + .008) if x < .88 else -.012
+    B = wav(prof(top, bot, 60), .03, 5, t, 4); fl = wav(np.array([[.12, .0], [-.02, .08], [.02, .0], [-.02, -.08]]), .03, 5, t, 4)
+    dor = np.array([[.45, .10], [.52, .21], [.58, .10]]); pec = np.array([[.70, -.06], [.60, -.15], [.64, -.05]])
+    return [B, fl, dor, pec], [ell(.86, .03, .008, .008, 10)]
+SHALLOW = [("イワシの仲間", sardine), ("ウミガメ", sea_turtle), ("イルカ", dolphin)]
