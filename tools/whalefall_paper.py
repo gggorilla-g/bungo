@@ -18,7 +18,7 @@ def paper_tex():
 TEX = paper_tex()
 def layer(buf, mask, col, shadow=6, sh_a=.35):
     m = cv2.GaussianBlur(mask.astype(np.float32) / 255, (0, 0), .7)
-    s = cv2.GaussianBlur(np.roll(np.roll(m, shadow, 0), shadow // 2, 1), (0, 0), shadow * .8) * sh_a   # 層の下に落ちる影
+    s = cv2.GaussianBlur(np.roll(np.roll(m, shadow, 0), shadow // 2, 1), (0, 0), max(shadow, 1) * .8) * sh_a   # 層の下に落ちる影
     buf[:] = buf * (1 - s[..., None]); buf[:] = buf * (1 - m[..., None]) + np.array(col, np.float32) * m[..., None]
     e = np.clip(m - cv2.GaussianBlur(m, (0, 0), 1.5), 0, 1) * .5                                          # 切り口のわずかな明るさ
     buf += e[..., None] * .08

@@ -42,7 +42,7 @@ static float sd_fluke(v3 p) {   // 尾びれ：xz 平面の、後ろへ流れた
   float th = .012f * (1 - a) + .0025f; return fmaxf(d2, fabsf(qy) - th) * .8f;
 }
 static float sd_pec(v3 p, float side) {   // 胸びれ：体長の約1/3の細長い翼。下向き外向きに伸び、先へ細くなる。前の縁に小さなこぶ
-  v3 o = V(-.25f, -.06f, side * .095f); v3 q = sub(p, o); q.z *= side; float sw = .04f * sinf(PH * .5f);
+  v3 o = V(-.25f, -.06f, side * .095f); v3 q = sub(p, o); q.z *= side; float sw = .16f * sinf(PH + 1.2f);   // 胸びれは尾の1往復に合わせて、ゆっくり大きくあおぐ（ループで切れないよう PH の周期）
   v3 dir = nrm(V(.32f, -.42f - sw, .62f)); float Lp = .32f; float t = clampf(dot(q, dir), 0, Lp); v3 r = sub(q, mul(dir, t));
   v3 wa = nrm(V(1, 0, 0)); wa = nrm(sub(wa, mul(dir, dot(wa, dir)))); v3 ta = V(dir.y * wa.z - dir.z * wa.y, dir.z * wa.x - dir.x * wa.z, dir.x * wa.y - dir.y * wa.x);
   float a = dot(r, wa), b = dot(r, ta); float f = t / Lp;
@@ -87,5 +87,27 @@ void render(int W, int H, float *cam, float fov, float ph, float amp, float mete
     v3 lit = V(alb.x * (dif * .55f + sky * .22f), alb.y * (dif * .72f + sky * .38f), alb.z * (dif * .82f + sky * .52f));
     float fr = powf(1 - fmaxf(dot(n, mul(rd, -1)), 0), 3); lit = add(lit, V(.02f * fr, .06f * fr, .09f * fr));
     out[o] = lit.x; out[o + 1] = lit.y; out[o + 2] = lit.z; out[o + 3] = t;
+  }
+}
+
+// 切り絵用：色ではなく「部分の番号」を返す。0=外 1=背中 2=腹 3=のどのひだの線 4=口の線 5=目 6=胸びれ 7=尾びれ 8=頭のこぶ
+void render_ids(int W, int H, float *cam, float fov, float ph, float amp, float *out) {
+  PH = ph; AMP = amp; v3 ro = V(cam[0], cam[1], cam[2]), fw = V(cam[3], cam[4], cam[5]), rt = V(cam[6], cam[7], cam[8]), up = V(cam[9], cam[10], cam[11]);
+  #pragma omp parallel for schedule(dynamic, 4)
+  for (int j = 0; j < H; j++) for (int i = 0; i < W; i++) {
+    float u = (2 * (i + .5f) - W) / H * fov, v = -(2 * (j + .5f) - H) / H * fov; v3 rd = nrm(add(fw, add(mul(rt, u), mul(up, v))));
+    float t = 0; int hit = 0; float tmax = len(ro) + 1.5f;
+    for (int k = 0; k < 200; k++) { v3 p = add(ro, mul(rd, t)); float d = sd(p); if (d < .0006f) { hit = 1; break; } t += d * .55f; if (t > tmax) break; }
+    if (!hit) { out[j * W + i] = 0; continue; }
+    v3 p = add(ro, mul(rd, t)); int m = MAT; float uu = p.x + .5f; float c = cy(clampf(uu, 0, 1)); float ry, rz; rad(clampf(uu, 0, 1), &ry, &rz); float id = 1;
+    if (m == 2) id = 6; else if (m == 1) id = 7;
+    else {
+      float rel = (p.y - c) / ry;
+      if (rel < -.15f + .25f * clampf((uu - .55f) / .3f, 0, 1)) id = 2;
+      if (id == 2 && uu < .50f && uu > .06f && fabsf(sinf((p.y - c) * 330)) > .93f) id = 3;
+      if (uu < .30f && fabsf(p.y - (c - .022f + .035f * uu)) < .0032f) id = 4;
+      float ex = (uu - .275f) / .009f, ey = (p.y - (c - .005f)) / .006f; if (ex * ex + ey * ey < 1 && fabsf(p.z) > rz * .5f) id = 5;
+    }
+    out[j * W + i] = id;
   }
 }
