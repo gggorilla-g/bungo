@@ -46,7 +46,7 @@ static float sd_pec(v3 p, float side) {   // 胸びれ：体長の約1/3の細�
   v3 dir = nrm(V(.32f, -.42f - sw, .62f)); float Lp = .32f; float t = clampf(dot(q, dir), 0, Lp); v3 r = sub(q, mul(dir, t));
   v3 wa = nrm(V(1, 0, 0)); wa = nrm(sub(wa, mul(dir, dot(wa, dir)))); v3 ta = V(dir.y * wa.z - dir.z * wa.y, dir.z * wa.x - dir.x * wa.z, dir.x * wa.y - dir.y * wa.x);
   float a = dot(r, wa), b = dot(r, ta); float f = t / Lp;
-  float wdt = .042f * (1 - f) * (1 - .3f * f) + .006f; float knob = a < 0 ? .0025f * sinf(t * 120) : 0;   // 前の縁（-a 側）にこぶ
+  float wdt = .042f * (1 - f) * (1 - .3f * f) + .006f; float knob = a < 0 ? .0018f * sinf(t * 75) : 0;   // 前の縁（-a 側）にこぶ
   float th = .012f * (1 - f) + .003f;
   float e = sqrtf((a / (wdt + knob)) * (a / (wdt + knob)) + (b / th) * (b / th)); float de = (e - 1) * fminf(wdt, th) * .9f; float along = dot(q, dir); float ex = fmaxf(along - Lp, 0) + fmaxf(-along, 0);
   return ex > 0 ? sqrtf(fmaxf(de, 0) * fmaxf(de, 0) + ex * ex) : de;

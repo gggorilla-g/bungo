@@ -27,7 +27,7 @@ def whale_layers(b, ids, cx, cy, dark, light, fin, sh):
     def put(ks, col, s_, a_):
         mm = np.zeros((H, W), np.uint8); h, w = ids.shape; x0, y0 = int(cx - w / 2), int(cy - h / 2); ys, xs = slice(max(0, y0), min(H, y0 + h)), slice(max(0, x0), min(W, x0 + w))
         mm[ys, xs] = m(ks)[ys.start - y0:ys.stop - y0, xs.start - x0:xs.stop - x0]; P.layer(b, mm, col, s_, a_)
-    put((1, 2, 3, 4, 5, 7), dark, sh, .4); put((2, 3), light, 2, .2); put((3, 4), tuple(np.array(dark) * .7 + np.array(light) * .3), 0, 0); put((6,), fin, 3, .25); put((5,), (.75, .82, .82), 0, 0)
+    put((1, 2, 3, 4, 5, 6, 7), dark, sh, .4)   # 12/18「クジラはもっとシルエットっぽく、得体の知れない感じ」「ヒレが白いのが気になる」：体もひれも1枚の濃い紙。目や模様は入れない
 def paste(mask, m, cx, cy):
     h, w = m.shape; x0, y0 = int(cx - w / 2), int(cy - h / 2); ys, xs = slice(max(0, y0), min(H, y0 + h)), slice(max(0, x0), min(W, x0 + w))
     mask[ys, xs] |= (m[ys.start - y0:ys.stop - y0, xs.start - x0:xs.stop - x0].astype(np.uint8) * 255)
