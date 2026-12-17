@@ -42,8 +42,33 @@ def put(buf, spr, cx, cy, fog, tint):                                           
     c = spr[sy, sx, :3] * (1 - fog) + np.array(tint, np.float32) * fog
     buf[ys, xs] = buf[ys, xs] * (1 - a[sy, sx]) + c * a[sy, sx]
 def tone(x): return np.clip((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0, 1) ** (1 / 2.2)
-if __name__ == "__main__":
+if __name__ == "__main__" and (len(sys.argv) < 2 or sys.argv[1] == "still"):
     b = sea(0.0)
     mom = whale(1000, 1.1, yaw=.55, pitch=-.38); calf = whale(430, 2.6, yaw=.6, pitch=-.30, amp=.08)
     put(b, calf, 1240, 420, .38, (.07, .30, .46)); put(b, mom, 860, 560, .08, (.05, .26, .42))
     cv2.imwrite(f"{BD}/alive.png", (tone(b * 1.15)[..., ::-1] * 255).astype(np.uint8)); print(f"{BD}/alive.png")
+# ---- 動く見本：カメラがクジラと並んで泳ぐ（クジラは画面中央）。尾の1往復ぶんを先に描いておき、くり返して使う ----
+def sprites(px, per, yaw, pitch, amp, fps=30):
+    n = int(per * fps); return [whale(px, 2 * math.pi * k / n, yaw=yaw, pitch=pitch, amp=amp) for k in range(n)]
+def anim(dur=20.0, fps=30, out="output/whalefall_alive_preview.mp4"):
+    import subprocess, wave, sys as _s
+    _s.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import trendkit as T; T.W, T.H, T.FPS = W, H, fps; import kalimba as K
+    M = sprites(1000, 4.0, .55, -.38, .06); Cf = sprites(430, 3.0, .6, -.30, .08); print("sprites", len(M), len(Cf), flush=True)
+    r = np.random.default_rng(9); NPT = 700; PX, PY, PZ = r.uniform(0, W, NPT), r.uniform(0, H, NPT), r.uniform(.3, 1.6, NPT)   # 粒：近いほど速く流れる（PZ）
+    def frame(fi):
+        t = fi / fps; b = sea(t * .6)
+        pm = np.zeros((H, W), np.uint8); x = (PX - t * 60 * PZ) % W; y = (PY + 8 * np.sin(t * .3 + PX)) % H
+        for xx, yy, s in zip(x, y, PZ): cv2.circle(pm, (int(xx * 4), int(yy * 4)), int(s * 3.5), 255, -1, cv2.LINE_AA, 2)
+        b += (cv2.GaussianBlur(pm.astype(np.float32) / 255, (0, 0), .9) * .10)[..., None] * np.array([.8, .9, 1.0], np.float32)
+        cx, cy = 1240 + 40 * math.sin(t * .13), 420 + 25 * math.sin(t * .17 + 1)            # 子は母のそばで少しずつ位置を変える
+        put(b, Cf[fi % len(Cf)], cx, cy, .38, (.07, .30, .46))
+        put(b, M[fi % len(M)], 900, 560 + 10 * math.sin(2 * math.pi * t / 4.0 - .8), .08, (.05, .26, .42))
+        return (tone(b * 1.15) * 255).astype(np.uint8)
+    wav = f"{BD}/alive.wav"; a = T.Audio(dur + 4, mat="glass", max_same=4, window=.012)
+    ch = [(rr, rr + 12, f5 + 12) for (rr, t3, f5) in K.CANON]; under = K.pad(ch, 10.0, dur + 4, .06); a.write(wav, room=(.3, 2.6), under=under)
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-", "-i", wav, "-t", str(dur),
+                          "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", out], stdin=subprocess.PIPE)
+    for fi in range(int(dur * fps)): p.stdin.write(frame(fi).tobytes())
+    p.stdin.close(); p.wait(); print(out)
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "anim": anim()
