@@ -1,0 +1,16 @@
+{
+ "thumb": "",
+ "thumb_error": "",
+ "id": "wQTqyFUPqbw",
+ "url": "https://youtube.com/watch?v=wQTqyFUPqbw",
+ "requested_publishAt": "unlisted",
+ "returned_status": {
+  "uploadStatus": "uploaded",
+  "privacyStatus": "unlisted",
+  "license": "youtube",
+  "embeddable": true,
+  "publicStatsViewable": true,
+  "selfDeclaredMadeForKids": false,
+  "containsSyntheticMedia": false
+ }
+}
