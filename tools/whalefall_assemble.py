@@ -39,7 +39,10 @@ def main():
         x = x / (np.abs(x).max() + 1e-9) * .5; import wave
         with wave.open(f"{BD}/asm/pad.wav", "wb") as w:
             w.setnchannels(2); w.setsampwidth(2); w.setframerate(K.SR); w.writeframes((np.repeat(x[:, None], 2, 1) * 32767).astype(np.int16).tobytes())
-        run("ffmpeg", "-v", "error", "-y", "-stream_loop", "-1", "-i", f"{BD}/asm/pad.wav", "-t", f"{total:.3f}", "-af", "afade=t=in:d=8,loudnorm=I=-18:TP=-2:LRA=7", "-c:a", "aac", "-b:a", "160k", padf + ".tmp.m4a"); os.replace(padf + ".tmp.m4a", padf)
+        import re as _re                                             # 192秒のくり返しなので、1周ぶんの大きさを測って、一定の音量にする（6時間の loudnorm はメモリが足りない）
+        o = subprocess.run(["ffmpeg", "-nostats", "-i", f"{BD}/asm/pad.wav", "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr
+        I0 = float(_re.findall(r"I:\s+(-?[\d.]+) LUFS", o)[-1]); gain = -18.0 - I0
+        run("ffmpeg", "-v", "error", "-y", "-stream_loop", "-1", "-i", f"{BD}/asm/pad.wav", "-t", f"{total:.3f}", "-af", f"volume={gain:.2f}dB,afade=t=in:d=8", "-c:a", "aac", "-b:a", "160k", padf + ".tmp.m4a"); os.replace(padf + ".tmp.m4a", padf)
     run("ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{BD}/asm/list.ffconcat", "-i", padf, "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest", "-movflags", "+faststart", OUT + ".tmp.mp4"); os.replace(OUT + ".tmp.mp4", OUT)
     print(OUT, round(dur(OUT) / 3600, 3), "時間")
 if __name__ == "__main__": main()
