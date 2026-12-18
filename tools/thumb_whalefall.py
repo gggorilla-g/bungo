@@ -1,0 +1,33 @@
+# thumb_whalefall.py — ホエールフォール 約6時間（wQTqyFUPqbw）のサムネ。持ち主の指示：英語で大きく。文字は明朝（Zen Old Mincho）
+#   python3 tools/thumb_whalefall.py <a|b> <出力>   a：上に生きたクジラ、下に骨（沈む）／b：骨だけ
+import sys
+from PIL import Image, ImageDraw, ImageFont
+import numpy as np
+mode, out = sys.argv[1], sys.argv[2]; W, H = 1280, 720
+life = Image.open('build_thumb/wf_life.png').convert('RGB'); deep = Image.open('build_thumb/wf_deep3.png').convert('RGB')
+if mode == "a":
+    up = np.asarray(life.resize((1280, 720)).crop((0, 225, 1280, 585))).astype(np.float32)          # 上：生きたクジラ
+    dn = np.asarray(deep.resize((1280, 720)).crop((0, 250, 1280, 610))).astype(np.float32)         # 下：骨
+    a = np.concatenate([up, dn], 0); y = np.linspace(0, 1, H)[:, None, None]; k = np.clip((y - .44) / .14, 0, 1)
+    blend = np.concatenate([up, up[-1:].repeat(360, 0)], 0) * (1 - k) + np.concatenate([dn[:1].repeat(360, 0), dn], 0) * k
+    a = blend
+else:
+    a = np.asarray(deep.resize((1500, 844)).crop((110, 60, 1390, 780))).astype(np.float32)
+im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im)
+FB = 'bigface/fonts/ZenOldMincho-Bold.ttf'; F = 'bigface/fonts/ZenOldMincho-SemiBold.ttf'; cream = (244, 238, 226); gold = (226, 204, 160)
+def spaced(cx, y, s, size, tr, font=FB, fill=cream, shadow=True):
+    f = ImageFont.truetype(font, size); w = sum(f.getlength(c) for c in s) + tr * (len(s) - 1); x = cx - w / 2
+    for c in s:
+        if shadow: d.text((x + 3, y + 4), c, font=f, fill=(10, 16, 24))
+        d.text((x, y), c, font=f, fill=fill); x += f.getlength(c) + tr
+    return w
+TY = 196 if mode == "a" else 50
+spaced(640, TY, "WHALE FALL", 150, 8)
+spaced(640, TY + 172, "クジラの一生と深海　約6時間", 50, 0, FB)
+if mode == "b": pass
+fl = ImageFont.truetype(F, 26); fv = ImageFont.truetype(FB, 38); lab, val = "睡眠用・作業用", "-18 LUFS"; gap = 18
+wl = fl.getlength(lab); wv = fv.getlength(val); bw, bh = int(wl + gap + wv + 56), 64; bx, by = int(640 - bw / 2), TY + 246
+d.rounded_rectangle((bx, by, bx + bw, by + bh), radius=6, outline=gold, width=3, fill=None)
+gx = bx + (bw - (wl + gap + wv)) / 2; cy = by + bh / 2
+d.text((gx, cy + 2), lab, font=fl, fill=cream, anchor='lm'); d.text((gx + wl + gap, cy), val, font=fv, fill=cream, anchor='lm')
+im.save(out, quality=92)
