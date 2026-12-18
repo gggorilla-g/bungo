@@ -84,8 +84,9 @@ def tr_frame(name, i, n):
         import whalefall_deep2 as D2
         if u < .45:                                                # 骨の礁が下へ遠ざかる（カメラが上へ）
             f = D2.frame0(4.0, t % L, t + L).astype(np.float32) / 255; dy = int(900 * ss(u / .45))
-            im = np.empty_like(f); im[dy:] = f[:H - dy]; im[:dy] = f[:1]                      # 上は、いちばん上の水の色でうめる
-            g = ss((u - .25) / .2); im = im * (1 - g) + f[:1] * g
+            plain = (K.finish(D2.D.BG + np.roll(D2.D.SNOWF, int(t * H / L), 0) * .6)).astype(np.float32)   # 泥のない、ただの深い水
+            im = plain.copy(); im[dy:] = f[:H - dy]; wr = np.clip((np.arange(H) - dy) / 200.0, 0, 1)[:, None, None]; im = plain * (1 - wr) + im * wr   # さかいめを200pxでなじませる                      # 上は、いちばん上の水の色でうめる
+            g = ss((u - .25) / .2); im = im * (1 - g) + plain * g
             return (np.clip(im, 0, 1) * 255).astype(np.uint8)
         w2 = ss((u - .45) / .35); P = mixp([tuple(np.array(Lf.PAL["night"][-1]) * .8)] * 6, PW, w2)   # 暗い紺から、あたたかい海の色へ
         tl = t - 2 * L; b = bg(tl, P, .13 * w2)
