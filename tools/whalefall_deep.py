@@ -76,6 +76,7 @@ def put(b, f, t, x, y, s, col, flip=False, sh=3, ang=0.0):
 def loop_x(t, x0, amp, n, ph=0): return x0 + amp * math.sin(2 * math.pi * n * t / L + ph)
 def cross(t, t0, dur, xa, xb):                                 # t0 から dur 秒で xa→xb。それ以外は画面の外
     u = ((t - t0) % L) / dur; return None if u > 1 else xa + (xb - xa) * u
+TOFF = 0.0; XF = 3.0                                           # 生き物のうねりは192秒で元にもどらないので、最初の3秒を「1周あと」の絵から溶かしてつなぐ
 SLOW = .3                                                      # 生き物の体の動き（うねり・脚）はゆっくり
 # 大きさ：クジラ（ザトウクジラ約14m）を画面で約1560px とし、1m ≒ 110px。大きい生き物は実寸どおり。
 #   ただし 10cm 以下の小さな生き物（巻貝・コシオリエビ・イガイ・イソギンチャク）は実寸だと数pxになるので、2〜3倍にして数を多くする
@@ -99,25 +100,25 @@ for k in range(14):
 def hagfish(b, t):
     m = np.zeros((H, W), np.uint8)
     for (x, y, ph, fl, a) in HAG:
-        shp, ho = C.hagfish(t * SLOW + ph); ang = a + .06 * math.sin(2 * math.pi * t / 32 + ph)
+        shp, ho = C.hagfish((t + TOFF) * SLOW + ph); ang = a + .06 * math.sin(2 * math.pi * t / 32 + ph)
         c_, s_ = math.cos(ang), math.sin(ang); R_ = np.array([[c_, s_], [-s_, c_]]); shp = [(np.array(p_) - .5) @ R_ + .5 for p_ in shp]; ho = [(np.array(p_) - .5) @ R_ + .5 for p_ in ho]
         C.draw(m, shp, ho, loop_x(t, x, 50, 1, ph) - 55, y, 1.0 * PXM, fl)
     K.layer(b, m, (.52, .45, .46), 2, .3)
 def stage1(b, t):
     o = cross(t, 20, 150, W + 600, -900)                       # オンデンザメ（約4m）：奥を1回、とてもゆっくり横切る
-    if o is not None: put(b, C.sleeper_shark, t * SLOW, o, 420, 4.0 * PXM, (.18, .23, .29), True, 4)
-    many(b, C.rattail, [(t * SLOW + k, loop_x(t, x, 40, 1, k), y, .7 * PXM, k % 2 == 0) for k, (x, y) in enumerate(((240, 560), (420, 470), (1650, 520), (1780, 610)))], (.34, .40, .46), 3)
+    if o is not None: put(b, C.sleeper_shark, (t + TOFF) * SLOW, o, 420, 4.0 * PXM, (.18, .23, .29), True, 4)
+    many(b, C.rattail, [((t + TOFF) * SLOW + k, loop_x(t, x, 40, 1, k), y, .7 * PXM, k % 2 == 0) for k, (x, y) in enumerate(((240, 560), (420, 470), (1650, 520), (1780, 610)))], (.34, .40, .46), 3)
     K.layer(b, BODY, (.075, .095, .125), 8, .45)
     hagfish(b, t)
-    many(b, C.tanner_crab, [(t * SLOW + k, loop_x(t, x, 15, 1, k), FY + 12, .9 * PXM, k % 2 == 1) for k, x in enumerate((230, 390, 1640, 1770))], (.66, .44, .36), 3)
+    many(b, C.tanner_crab, [((t + TOFF) * SLOW + k, loop_x(t, x, 15, 1, k), FY + 12, .9 * PXM, k % 2 == 1) for k, x in enumerate((230, 390, 1640, 1770))], (.66, .44, .36), 3)
 SN2 = on_floor(26, 31); SQ2 = on_top(BONE, 22, 32, 300, 1700, dy=4)
 def stage2(b, t):
     K.layer(b, MAT2, (.22, .24, .25), 2, .1)
     K.layer(b, BONE, (.50, .50, .47), 5, .4); K.layer(b, TISSUE, (.30, .19, .20), 3, .25)
-    put(b, C.isopod, t * SLOW, loop_x(t, 1660, 30, 1), FY + 14, .4 * PXM, (.66, .64, .62), True, 2)               # ダイオウグソクムシ（約40cm）
-    put(b, C.octopus, t * SLOW, loop_x(t, 220, 30, 1, 1), FY + 12, .7 * PXM, (.74, .44, .48), False, 2)          # 深海のタコ（腕を入れて約70cm）
-    many(b, C.snail, [(t * SLOW + ph, loop_x(t, x, 6, 1, ph), y, 14, fl) for (x, y, ph, fl) in SN2], (.66, .56, .44), 1)          # 巻貝（実寸の約3倍）
-    many(b, C.squat_lobster, [(t * SLOW + ph, loop_x(t, x - 10, 5, 1, ph), y, 22, fl) for (x, y, ph, fl) in SQ2], (.86, .46, .38), 1)   # コシオリエビ（実寸の約3倍）
+    put(b, C.isopod, (t + TOFF) * SLOW, loop_x(t, 1660, 30, 1), FY + 14, .4 * PXM, (.66, .64, .62), True, 2)               # ダイオウグソクムシ（約40cm）
+    put(b, C.octopus, (t + TOFF) * SLOW, loop_x(t, 220, 30, 1, 1), FY + 12, .7 * PXM, (.74, .44, .48), False, 2)          # 深海のタコ（腕を入れて約70cm）
+    many(b, C.snail, [((t + TOFF) * SLOW + ph, loop_x(t, x, 6, 1, ph), y, 14, fl) for (x, y, ph, fl) in SN2], (.66, .56, .44), 1)          # 巻貝（実寸の約3倍）
+    many(b, C.squat_lobster, [((t + TOFF) * SLOW + ph, loop_x(t, x - 10, 5, 1, ph), y, 22, fl) for (x, y, ph, fl) in SQ2], (.86, .46, .38), 1)   # コシオリエビ（実寸の約3倍）
 SQ3 = on_top(BONE, 30, 41, 250, 1750, dy=4); SN3 = on_floor(18, 42, 300, 1650); MU3 = on_top(BONE, 40, 43, 400, 1400, dy=10)
 def stage3(b, t):
     K.layer(b, BONE, (.56, .56, .53), 5, .4); K.layer(b, MAT3, (.74, .74, .70), 1, .1)
@@ -126,18 +127,25 @@ def stage3(b, t):
         a = .35 * math.sin(2 * math.pi * t / 24 + i); x, y = int(xs[i]), int(ys[i]); cv2.line(os_, (x, y), (int(x + 4 * math.sin(a)), int(y - 7 * math.cos(a))), 255, 2, cv2.LINE_AA)
     K.layer(b, os_ & ~BONE, (.62, .16, .18), 1, .1)
     many(b, C.mussel, [(0, x - 10, y, 22, fl) for (x, y, ph, fl) in MU3], (.44, .40, .50), 1)                                   # イガイ（実寸の約3倍）
-    many(b, C.squat_lobster, [(t * SLOW + ph, loop_x(t, x - 10, 5, 1, ph), y, 22, fl) for (x, y, ph, fl) in SQ3], (.86, .46, .38), 1)
-    many(b, C.snail, [(t * SLOW + ph, loop_x(t, x, 6, 1, ph), y, 14, fl) for (x, y, ph, fl) in SN3], (.68, .58, .46), 1)
+    many(b, C.squat_lobster, [((t + TOFF) * SLOW + ph, loop_x(t, x - 10, 5, 1, ph), y, 22, fl) for (x, y, ph, fl) in SQ3], (.86, .46, .38), 1)
+    many(b, C.snail, [((t + TOFF) * SLOW + ph, loop_x(t, x, 6, 1, ph), y, 14, fl) for (x, y, ph, fl) in SN3], (.68, .58, .46), 1)
 AN4 = on_top(BONE4, 22, 51, 200, 1500, dy=6); SP4 = on_floor(9, 52, 120, 1850, dy=18); SQ4 = on_top(BONE4, 12, 53, 300, 1600, dy=4)
 def stage4(b, t):
     K.layer(b, BONE4, (.40, .41, .40), 4, .35)
     many(b, C.glass_sponge, [(0, x - 25, y, 55 + (i % 3) * 10, fl) for i, (x, y, ph, fl) in enumerate(SP4)], (.64, .74, .72), 2)    # ガラス海綿（約50cm）
-    many(b, C.anemone, [(t * SLOW + ph, x - 12, y, 26, fl) for (x, y, ph, fl) in AN4], (.88, .66, .58), 1)                     # イソギンチャク（実寸の約2倍）
-    many(b, C.squat_lobster, [(t * SLOW + ph, loop_x(t, x - 10, 5, 1, ph), y, 22, fl) for (x, y, ph, fl) in SQ4], (.84, .44, .36), 1)
-    put(b, C.rattail, t * SLOW, loop_x(t, 1520, 60, 1), 520, .7 * PXM, (.34, .40, .46), True, 2)
+    many(b, C.anemone, [((t + TOFF) * SLOW + ph, x - 12, y, 26, fl) for (x, y, ph, fl) in AN4], (.88, .66, .58), 1)                     # イソギンチャク（実寸の約2倍）
+    many(b, C.squat_lobster, [((t + TOFF) * SLOW + ph, loop_x(t, x - 10, 5, 1, ph), y, 22, fl) for (x, y, ph, fl) in SQ4], (.84, .44, .36), 1)
+    put(b, C.rattail, (t + TOFF) * SLOW, loop_x(t, 1520, 60, 1), 520, .7 * PXM, (.34, .40, .46), True, 2)
 STAGES = {1: stage1, 2: stage2, 3: stage3, 4: stage4}
 def frame(st, fi):
-    t = (fi / FPS) % L; b = BG.copy()
+    global TOFF
+    t = (fi / FPS) % L
+    if t < XF:
+        TOFF = L; a = frame0(st, t); TOFF = 0.0; c = frame0(st, t); w = t / XF
+        return (a.astype(np.float32) * (1 - w) + c.astype(np.float32) * w).astype(np.uint8)
+    return frame0(st, t)
+def frame0(st, t):
+    b = BG.copy()
     b += np.roll(SNOWF, int(t * H / L), 0) * .6                  # マリンスノー：192秒で画面の高さを1回、ゆっくり降りる（約5.6px/秒）
     for k, bd in enumerate(FLOOR): bd.draw(b, 300 + k * 900, FCOL[k])
     STAGES[st](b, t)
