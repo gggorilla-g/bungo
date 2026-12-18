@@ -90,13 +90,25 @@ def on_top(mask, n, seed, x0=0, x1=W, dy=0):                   # mask の上の�
     return [(int(x), int(top[x]) + dy, r.uniform(0, 6.28), bool(r.integers(0, 2))) for x in pick]
 def on_floor(n, seed, x0=150, x1=W - 150, dy=14):
     r = np.random.default_rng(seed); return [(int(x), FY + dy + int(r.uniform(-4, 8)), r.uniform(0, 6.28), bool(r.integers(0, 2))) for x in np.sort(r.uniform(x0, x1, n))]
-HAG = on_top(BODY, 26, 21, dy=10)
+_r = np.random.default_rng(21); _xs = np.nonzero(BODY.any(0))[0]; _bx0, _bx1 = _xs.min(), _xs.max()
+HAG = []                                                       # ヌタウナギ：体のまわりを、ゆっくり泳ぎまわる（実寸約60cm を、見分けられるよう約1mに）
+for k in range(14):
+    x = int(_r.uniform(_bx0 + 80, _bx1 - 80)); ys_ = np.nonzero(BODY[:, x] > 0)[0]
+    y = int(ys_.min() - _r.uniform(25, 110)) if _r.random() < .75 else int(min(FY - 10, ys_.max() + _r.uniform(10, 40)))
+    HAG.append((x, y, _r.uniform(0, 6.28), bool(_r.integers(0, 2)), _r.uniform(-.15, .15)))
+def hagfish(b, t):
+    m = np.zeros((H, W), np.uint8)
+    for (x, y, ph, fl, a) in HAG:
+        shp, ho = C.hagfish(t * SLOW + ph); ang = a + .06 * math.sin(2 * math.pi * t / 32 + ph)
+        c_, s_ = math.cos(ang), math.sin(ang); R_ = np.array([[c_, s_], [-s_, c_]]); shp = [(np.array(p_) - .5) @ R_ + .5 for p_ in shp]; ho = [(np.array(p_) - .5) @ R_ + .5 for p_ in ho]
+        C.draw(m, shp, ho, loop_x(t, x, 50, 1, ph) - 55, y, 1.0 * PXM, fl)
+    K.layer(b, m, (.52, .45, .46), 2, .3)
 def stage1(b, t):
     o = cross(t, 20, 150, W + 600, -900)                       # オンデンザメ（約4m）：奥を1回、とてもゆっくり横切る
     if o is not None: put(b, C.sleeper_shark, t * SLOW, o, 420, 4.0 * PXM, (.18, .23, .29), True, 4)
     many(b, C.rattail, [(t * SLOW + k, loop_x(t, x, 40, 1, k), y, .7 * PXM, k % 2 == 0) for k, (x, y) in enumerate(((240, 560), (420, 470), (1650, 520), (1780, 610)))], (.34, .40, .46), 3)
     K.layer(b, BODY, (.075, .095, .125), 8, .45)
-    many(b, C.hagfish, [(t * SLOW + ph, loop_x(t, x - 30, 12, 1, ph), y + 6, .6 * PXM, fl) for (x, y, ph, fl) in HAG], (.58, .48, .50), 2)   # ヌタウナギ（約60cm）が体じゅうに群がる
+    hagfish(b, t)
     many(b, C.tanner_crab, [(t * SLOW + k, loop_x(t, x, 15, 1, k), FY + 12, .9 * PXM, k % 2 == 1) for k, x in enumerate((230, 390, 1640, 1770))], (.66, .44, .36), 3)
 SN2 = on_floor(26, 31); SQ2 = on_top(BONE, 22, 32, 300, 1700, dy=4)
 def stage2(b, t):
