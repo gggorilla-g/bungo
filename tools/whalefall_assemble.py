@@ -7,8 +7,10 @@ import os, sys, subprocess
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 BD = "build_whalefall"; XF = 6; OUT = "output/whalefall_full.mp4"
-LIFE = [("life_A", 7), ("life_B", 1), ("life_C", 7), ("life_D", 7), ("life_E", 7), ("life_F", 7)]
-SEGS = LIFE + [("sink", 1), ("deep_1", 14), ("deep_12", 1), ("deep_2", 17), ("deep_3", 17), ("deep_4", 17), ("life_E", 3)]   # deep_12：体が少しずつ食べられて骨になる10分
+N = 13                                                           # 深海の各段階のループ回数（192秒×13）
+SEGS = [("life_A", 7), ("l2_AB", 1), ("life_B", 1), ("l2_BC", 1), ("life_C", 7), ("l2_CD", 1), ("life_D", 7), ("l2_DE", 1), ("life_E", 7), ("l2_EF", 1), ("life_F", 7), ("l2_FS", 1),
+        ("sink", 1), ("d2_trans0", 1), ("d2_loop1", N), ("d2_trans1", 1), ("d2_loop2", N), ("d2_trans2", 1), ("d2_loop3", N), ("d2_trans3", 1), ("d2_loop4", N),
+        ("l2_RE", 1), ("life_E", 3)]   # 持ち主「全ての変化は徐々に」：場面のあいだは l2_／d2_trans（192〜384秒）で少しずつ変わる
 def dur(f): return float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]))
 def run(*a): subprocess.run(a, check=True)
 ENC = ["-c:v", "libx264", "-crf", "22", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-g", "60", "-r", "30"]
