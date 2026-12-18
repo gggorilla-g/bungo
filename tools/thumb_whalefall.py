@@ -28,7 +28,7 @@ VS = 1.6                                                              # 英字�
 lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d0 = d; d = ImageDraw.Draw(lay); spaced(640, TY, "WHALE FALL", 150, 8); d = d0
 bb = lay.getbbox(); piece = lay.crop(bb); ph = int(piece.height * VS); piece = piece.resize((piece.width, ph), Image.LANCZOS)
 im.paste(piece, (bb[0], bb[3] - ph), piece)
-spaced(640, TY + 172, "クジラの一生と深海　約6時間", 50, 0, FB)
+spaced(640, TY + 172, "クジラの一生と深海　6時間", 50, 0, FB)
 if mode == "b": pass
 fl = ImageFont.truetype(F, 26); fv = ImageFont.truetype(FB, 38); lab, val = "睡眠用・作業用", "-18 LUFS"; gap = 18
 wl = fl.getlength(lab); wv = fv.getlength(val); bw, bh = int(wl + gap + wv + 56), 64; bx, by = int(640 - bw / 2), TY + 246
