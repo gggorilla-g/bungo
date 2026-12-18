@@ -37,16 +37,17 @@ def whale(b, ids, cx, cy, col, sh=8, ang=0.0):
 # ---- イワシの群れ：1匹ずつ向きと速さが少しちがう。群れの形はゆっくりふくらんだり細長くなったりする。マグロが来るとよける ----
 R = np.random.default_rng(31); NF_ = 140
 FISH = np.c_[R.normal(0, 1, NF_), R.normal(0, 1, NF_), R.uniform(0, 6.28, NF_), R.uniform(.8, 1.2, NF_), R.uniform(-.15, .15, NF_)]
+def Lw(w): return 2 * math.pi * max(1, round(w * L / (2 * math.pi))) / L     # 192秒でぴったり元にもどる角速度に丸める
 def school(b, t, cx, cy, size, col, tunas=()):
-    a = 1 + .35 * math.sin(t * .21); bb = 1 / a; rot = .25 * math.sin(t * .13)
+    a = 1 + .35 * math.sin(t * Lw(.21)); bb = 1 / a; rot = .25 * math.sin(t * Lw(.13))
     m = np.zeros((H, W), np.uint8)
     for (fx, fy, ph, sp, dh) in FISH:
         x = fx * size * 3.2 * a; y = fy * size * 1.1 * bb;   # まばらに広げる（重なって塊に見えないように） x, y = x * math.cos(rot) - y * math.sin(rot), x * math.sin(rot) + y * math.cos(rot)
-        x += cx + size * .08 * math.sin(t * .18 * sp + ph); y += cy + size * .05 * math.sin(t * .22 * sp + ph * 1.3)
+        x += cx + size * .08 * math.sin(t * Lw(.18 * sp) + ph); y += cy + size * .05 * math.sin(t * Lw(.22 * sp) + ph * 1.3)
         for (tx, ty) in tunas:                                                # マグロからよける（近いほど強く押される）
             dx, dy = x - tx, y - ty; d = math.hypot(dx, dy) + 1; k = 9000 / (d * d) * size / 40
             x += dx / d * min(k, 120); y += dy / d * min(k, 120)
-        sh_, ho = C.sardine(t * .3 * sp + ph); C.draw(m, [p @ np.array([[math.cos(dh), math.sin(dh)], [-math.sin(dh), math.cos(dh)]]) for p in sh_], [], x, y, size * .9, flip=True)
+        sh_, ho = C.sardine(t * Lw(9 * .3 * sp) / 9 + ph); C.draw(m, [p @ np.array([[math.cos(dh), math.sin(dh)], [-math.sin(dh), math.cos(dh)]]) for p in sh_], [], x, y, size * .9, flip=True)
     K.layer(b, m, col, 2, .12)
 def critter(b, f, t, x, y, s, col, flip=True, sh=4):
     m = np.zeros((H, W), np.uint8); shp, ho = f(t); C.draw(m, shp, ho, x, y, s, flip); K.layer(b, m, col, sh, .3)
