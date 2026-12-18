@@ -18,7 +18,7 @@ def main():
     os.makedirs(f"{BD}/asm", exist_ok=True); D = {n: dur(f"{BD}/{n}.mp4") for n, _ in SEGS}
     lines = ["ffconcat version 1.0"]; total = 0.0
     st = os.path.abspath(f"{BD}/asm/start.mp4")                  # はじまり：黒から6秒でゆっくり明るく
-    if not os.path.exists(st): run("ffmpeg", "-v", "error", "-y", "-t", str(XF), "-i", f"{BD}/{SEGS[0][0]}.mp4", "-vf", f"fade=t=in:d={XF}", *ENC, st)
+    if not os.path.exists(st): run("ffmpeg", "-v", "error", "-y", "-t", str(XF), "-i", f"{BD}/{SEGS[0][0]}.mp4", "-vf", f"fade=t=in:d={XF}", *ENC, st + ".tmp.mp4"); os.replace(st + ".tmp.mp4", st)
     lines += [f"file '{st}'"]; total += XF
     for i, (n, rep) in enumerate(SEGS):
         f = os.path.abspath(f"{BD}/{n}.mp4"); d = D[n]
@@ -29,15 +29,17 @@ def main():
             m = SEGS[i + 1][0]; tr = os.path.abspath(f"{BD}/asm/tr_{i:02d}.mp4")
             if not os.path.exists(tr):
                 run("ffmpeg", "-v", "error", "-y", "-ss", f"{d - XF:.3f}", "-t", str(XF), "-i", f, "-t", str(XF), "-i", f"{BD}/{m}.mp4",
-                    "-filter_complex", f"[0:v]setpts=PTS-STARTPTS[a];[1:v]setpts=PTS-STARTPTS[b];[a][b]xfade=transition=fade:duration={XF}:offset=0[v]", "-map", "[v]", *ENC, tr)
+                    "-filter_complex", f"[0:v]setpts=PTS-STARTPTS[a];[1:v]setpts=PTS-STARTPTS[b];[a][b]xfade=transition=fade:duration={XF}:offset=0[v]", "-map", "[v]", *ENC, tr + ".tmp.mp4"); os.replace(tr + ".tmp.mp4", tr)
             lines += [f"file '{tr}'"]; total += XF
     open(f"{BD}/asm/list.ffconcat", "w").write("\n".join(lines) + "\n"); print("長さ", round(total / 3600, 3), "時間")
-    import kalimba as K                                          # 音：192秒でひとまわりする和音の持続音
-    ch = [(r - 12, r, f5) for (r, t3, f5) in K.CANON]; x = K.pad(ch, 24.0, 192 * 3, .06)[int(K.SR * 192):int(K.SR * 384)]
-    x = x / (np.abs(x).max() + 1e-9) * .5; import wave
-    with wave.open(f"{BD}/asm/pad.wav", "wb") as w:
-        w.setnchannels(2); w.setsampwidth(2); w.setframerate(K.SR); w.writeframes((np.repeat(x[:, None], 2, 1) * 32767).astype(np.int16).tobytes())
-    run("ffmpeg", "-v", "error", "-y", "-stream_loop", "-1", "-i", f"{BD}/asm/pad.wav", "-t", f"{total:.3f}", "-af", "afade=t=in:d=8,loudnorm=I=-18:TP=-2:LRA=7", "-c:a", "aac", "-b:a", "160k", f"{BD}/asm/pad.m4a")
-    run("ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{BD}/asm/list.ffconcat", "-i", f"{BD}/asm/pad.m4a", "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest", "-movflags", "+faststart", OUT)
+    padf = f"{BD}/asm/pad_{int(total)}.m4a"
+    if not os.path.exists(padf):
+        import kalimba as K                                          # 音：192秒でひとまわりする和音の持続音
+        ch = [(r - 12, r, f5) for (r, t3, f5) in K.CANON]; x = K.pad(ch, 24.0, 192 * 3, .06)[int(K.SR * 192):int(K.SR * 384)]
+        x = x / (np.abs(x).max() + 1e-9) * .5; import wave
+        with wave.open(f"{BD}/asm/pad.wav", "wb") as w:
+            w.setnchannels(2); w.setsampwidth(2); w.setframerate(K.SR); w.writeframes((np.repeat(x[:, None], 2, 1) * 32767).astype(np.int16).tobytes())
+        run("ffmpeg", "-v", "error", "-y", "-stream_loop", "-1", "-i", f"{BD}/asm/pad.wav", "-t", f"{total:.3f}", "-af", "afade=t=in:d=8,loudnorm=I=-18:TP=-2:LRA=7", "-c:a", "aac", "-b:a", "160k", padf + ".tmp.m4a"); os.replace(padf + ".tmp.m4a", padf)
+    run("ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{BD}/asm/list.ffconcat", "-i", padf, "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest", "-movflags", "+faststart", OUT + ".tmp.mp4"); os.replace(OUT + ".tmp.mp4", OUT)
     print(OUT, round(dur(OUT) / 3600, 3), "時間")
 if __name__ == "__main__": main()
