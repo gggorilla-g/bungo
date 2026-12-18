@@ -15,11 +15,13 @@ else:
     a = np.asarray(deep.resize((1500, 844)).crop((110, 60, 1390, 780))).astype(np.float32)
 im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im)
 FB = 'bigface/fonts/ZenOldMincho-Bold.ttf'; F = 'bigface/fonts/ZenOldMincho-SemiBold.ttf'; cream = (244, 238, 226); gold = (226, 204, 160)
+KERN = {("F", "A"): -16}                                              # 持ち主：F と A の間だけ少し詰める
 def spaced(cx, y, s, size, tr, font=FB, fill=cream, shadow=True):
-    f = ImageFont.truetype(font, size); w = sum(f.getlength(c) for c in s) + tr * (len(s) - 1); x = cx - w / 2
-    for c in s:
+    f = ImageFont.truetype(font, size); g = [tr + KERN.get((s[i], s[i + 1]), 0) for i in range(len(s) - 1)] + [0]
+    w = sum(f.getlength(c) for c in s) + sum(g[:-1]); x = cx - w / 2
+    for c, t in zip(s, g):
         if shadow: d.text((x + 3, y + 4), c, font=f, fill=(10, 16, 24))
-        d.text((x, y), c, font=f, fill=fill); x += f.getlength(c) + tr
+        d.text((x, y), c, font=f, fill=fill); x += f.getlength(c) + t
     return w
 TY = 196 if mode == "a" else 50
 VS = 1.6                                                              # 英字だけ長体：横幅と字間はそのまま、上へ VS 倍に伸ばす（下の線は動かさない）
