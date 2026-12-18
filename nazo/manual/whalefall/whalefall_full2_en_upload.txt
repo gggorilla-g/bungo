@@ -1,0 +1,15 @@
+【タイトル】
+WHALE FALL | The Life of a Whale and the Deep Sea | 6 Hours Ambient for Sleep & Work -18 LUFS
+
+【説明】
+The life of one humpback whale, told in paper-cut silhouettes. No text appears on screen.
+
+It is born, travels, feeds, sings, raises a calf, and grows old. Then it sinks to the seafloor, where its body feeds deep-sea life for decades. This is called a whale fall.
+The four deep-sea stages (mobile scavengers, enrichment opportunists, the sulfophilic stage, and the reef stage) follow the order seen in real whale falls. Every change happens slowly, and the animals gather and leave over time.
+At the end, its grown calf swims with a calf of its own, and the video returns to the beginning.
+
+Visuals and sound: original (made with Python).
+The sound is synthesized note by note by my own program from the score of Pachelbel's Canon. No AI music generator was used.
+
+【タグ】
+whale fall, humpback whale, deep sea, paper cut, ambient, sleep, study, work, Pachelbel Canon
