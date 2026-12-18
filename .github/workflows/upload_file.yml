@@ -32,6 +32,7 @@ jobs:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets[inputs.token] }}
+          YT_TOKEN_NAME: ${{ inputs.token }}
           VIDEO_LANG: ${{ inputs.lang }}
           NO_VOICE: ${{ inputs.no_voice }}
           MADE_FOR_KIDS: ${{ inputs.kids }}

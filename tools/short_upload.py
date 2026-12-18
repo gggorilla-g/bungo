@@ -15,6 +15,7 @@ def sec(name):
     m = re.search(r"【" + name + r"】\n(.*?)(?=\n【|\Z)", t, re.S)
     return m.group(1).strip() if m else ""
 title, desc, tags = sec("タイトル"), sec("説明"), [x.strip() for x in sec("タグ").split(",") if x.strip()]
+if os.environ.get("YT_TOKEN_NAME", "") == "YT_REFRESH_TOKEN_MOSO" and "ドパガキ" not in tags: tags.append("ドパガキ")   # 持ち主 12/19「全ての裏のキーワードにドパガキいれといて」（妄想ヒーリングの全動画）
 assert title and desc, "タイトルか説明が空"
 assert "VOICEVOX:" in desc or "Kokoro TTS" in desc or os.environ.get("NO_VOICE"), "声のクレジットがない（声なしの動画は NO_VOICE=1）"
 publish_at = os.environ.get("PUBLISH_AT", "").strip()   # 空ならすぐ公開
