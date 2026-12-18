@@ -8,7 +8,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 BD = "build_whalefall"; XF = 6; OUT = "output/whalefall_full.mp4"
 LIFE = [("life_A", 7), ("life_B", 1), ("life_C", 7), ("life_D", 7), ("life_E", 7), ("life_F", 7)]
-SEGS = LIFE + [("sink", 1), ("deep_1", 17), ("deep_2", 17), ("deep_3", 17), ("deep_4", 17), ("life_E", 3)]
+SEGS = LIFE + [("sink", 1), ("deep_1", 14), ("deep_12", 1), ("deep_2", 17), ("deep_3", 17), ("deep_4", 17), ("life_E", 3)]   # deep_12：体が少しずつ食べられて骨になる10分
 def dur(f): return float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]))
 def run(*a): subprocess.run(a, check=True)
 ENC = ["-c:v", "libx264", "-crf", "22", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-g", "60", "-r", "30"]
