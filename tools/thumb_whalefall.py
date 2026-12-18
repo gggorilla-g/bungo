@@ -22,7 +22,10 @@ def spaced(cx, y, s, size, tr, font=FB, fill=cream, shadow=True):
         d.text((x, y), c, font=f, fill=fill); x += f.getlength(c) + tr
     return w
 TY = 196 if mode == "a" else 50
-spaced(640, TY, "WHALE FALL", 150, 8)
+VS = 1.6                                                              # 英字だけ長体：横幅と字間はそのまま、上へ VS 倍に伸ばす（下の線は動かさない）
+lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d0 = d; d = ImageDraw.Draw(lay); spaced(640, TY, "WHALE FALL", 150, 8); d = d0
+bb = lay.getbbox(); piece = lay.crop(bb); ph = int(piece.height * VS); piece = piece.resize((piece.width, ph), Image.LANCZOS)
+im.paste(piece, (bb[0], bb[3] - ph), piece)
 spaced(640, TY + 172, "クジラの一生と深海　約6時間", 50, 0, FB)
 if mode == "b": pass
 fl = ImageFont.truetype(F, 26); fv = ImageFont.truetype(FB, 38); lab, val = "睡眠用・作業用", "-18 LUFS"; gap = 18
