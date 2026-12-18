@@ -28,8 +28,8 @@ def body_mask(scale=1.0, sink=0):
     m = np.zeros((H, W), np.uint8); d = cv2.resize(DEAD, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA); h, w = d.shape
     ys, xs = np.nonzero(d); d = d[ys.min():ys.max() + 1, xs.min():xs.max() + 1]; h, w = d.shape
     x0, y0 = CX - w // 2, FY + sink - h; m[max(0, y0):y0 + h, x0:x0 + w] = d[max(0, -y0):, :]; return m
-def bone_mask(L_=1560, bury=0):                               # ザトウクジラの骨（横から、頭が右）。頭骨・下あご・背骨と突起・肋骨・胸びれの骨
-    m = np.zeros((H * 2, W * 2), np.uint8); S = 2; sy = FY - 70 + bury; x0 = CX - L_ * .5        # x0：尾の先
+def bone_mask(L_=880, bury=0):                               # ザトウクジラの骨（横から、頭が右）。頭骨・下あご・背骨と突起・肋骨・胸びれの骨
+    m = np.zeros((H * 2, W * 2), np.uint8); S = 2; sy = FY - 55 + bury; x0 = CX - L_ * .5        # x0：尾の先
     P = lambda pts: (np.array(pts) * S).astype(np.int32)
     sk0 = x0 + L_ * .74                                                     # 頭骨のうしろ
     sk = [(sk0, sy - L_ * .045), (sk0 + L_ * .05, sy - L_ * .05), (sk0 + L_ * .12, sy - L_ * .03), (x0 + L_, sy - L_ * .006), (x0 + L_ - L_ * .004, sy + L_ * .004),
@@ -56,8 +56,8 @@ def bone_mask(L_=1560, bury=0):                               # ザトウクジ�
         for q in range(7): v0, v1 = q / 7, (q + .78) / 7; cv2.line(m, tuple(P((ax + (ex - ax) * v0, ay + (ey - ay) * v0 + d * 4))), tuple(P((ax + (ex - ax) * v1, ay + (ey - ay) * v1 + d * 4))), 255, max(2, int(L_ * .004 * S)), cv2.LINE_AA)
     return cv2.resize(m, (W, H), interpolation=cv2.INTER_AREA)
 R = np.random.default_rng(11)
-BODY0 = body_mask(1.0, 40); BONE = bone_mask(); BONE4 = bone_mask(bury=45)
-BODY = body_mask(1.72, 40)                                   # 体を骨の長さ（約14m）に合わせる（持ち主：骨へ少しずつ変わるとき、骨が体からはみ出さないように）
+BODY0 = body_mask(1.0, 30); BONE = bone_mask(); BONE4 = bone_mask(bury=30)
+BODY = BODY0                                   # 体を骨の長さ（約14m）に合わせる（持ち主：骨へ少しずつ変わるとき、骨が体からはみ出さないように）
 TOPE = np.array([np.argmax(BODY[:, x] > 0) if BODY[:, x].any() else H for x in range(W)])   # 体の上の輪郭
 def patches(mask, n, rmin, rmax, seed, keep=None):            # 骨や体の上の小さな紙片（細菌のマット・残った肉）
     r = np.random.default_rng(seed); m = np.zeros((H, W), np.uint8); ys, xs = np.nonzero(mask)
@@ -81,7 +81,7 @@ TOFF = 0.0; XF = 3.0                                           # 生き物のう
 SLOW = .3                                                      # 生き物の体の動き（うねり・脚）はゆっくり
 # 大きさ：クジラ（ザトウクジラ約14m）を画面で約1560px とし、1m ≒ 110px。大きい生き物は実寸どおり。
 #   ただし 10cm 以下の小さな生き物（巻貝・コシオリエビ・イガイ・イソギンチャク）は実寸だと数pxになるので、2〜3倍にして数を多くする
-PXM = 110
+PXM = 64                                                       # 持ち主「落ちたときも、落ちる前と同じくらいのサイズ感で」：クジラ約900px＝14m
 def many(b, f, items, col, sh=2):                              # 同じ種類をまとめて1枚の紙に（速い）
     m = np.zeros((H, W), np.uint8)
     for (tt, x, y, sz, fl) in items: shp, ho = f(tt); C.draw(m, shp, ho, x, y, sz, fl)

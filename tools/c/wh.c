@@ -14,7 +14,8 @@ static inline v3 nrm(v3 a) { float l = len(a); return mul(a, 1.0f / (l + 1e-9f))
 static inline float clampf(float x, float a, float b) { return x < a ? a : (x > b ? b : x); }
 static inline float mixf(float a, float b, float t) { return a + (b - a) * t; }
 static inline float smin(float a, float b, float k) { float h = clampf(.5f + .5f * (b - a) / k, 0, 1); return mixf(b, a, h) - k * h * (1 - h); }
-static float PH, AMP;   // 泳ぎの位相と、尾のゆれの大きさ
+static float PH, AMP; static float PREL = 0;   // PREL：胸びれの力を抜く（0 泳ぐ形 → 1 死んで体にそってだらりと下がる）
+void set_pec_relax(float r) { PREL = r; }   // 泳ぎの位相と、尾のゆれの大きさ
 // 長さにそった中心線の上下（尾ほど大きくゆれる。体の後ろ半分だけ）
 static float cy(float u) { float a = AMP * clampf((u - .45f) / .55f, 0, 1); a = a * a * 1.6f; return a * sinf(PH - 6.0f * u); }
 // 胴の太さ（高さ・幅）。頭は平たく、胴の前1/3がいちばん太い、尾の付け根で細い
@@ -43,7 +44,7 @@ static float sd_fluke(v3 p) {   // 尾びれ：xz 平面の、後ろへ流れた
 }
 static float sd_pec(v3 p, float side) {   // 胸びれ：体長の約1/3の細長い翼。下向き外向きに伸び、先へ細くなる。前の縁に小さなこぶ
   v3 o = V(-.25f, -.06f, side * .095f); v3 q = sub(p, o); q.z *= side; float sw = .16f * sinf(PH + 1.2f);   // 胸びれは尾の1往復に合わせて、ゆっくり大きくあおぐ（ループで切れないよう PH の周期）
-  v3 dir = nrm(V(.32f, -.42f - sw, .62f)); float Lp = .32f; float t = clampf(dot(q, dir), 0, Lp); v3 r = sub(q, mul(dir, t));
+  v3 d0 = V(.32f, -.42f - sw, .62f), d1 = V(.88f, -.24f, .20f); v3 dir = nrm(add(mul(d0, 1 - PREL), mul(d1, PREL))); float Lp = .32f; float t = clampf(dot(q, dir), 0, Lp); v3 r = sub(q, mul(dir, t));
   v3 wa = nrm(V(1, 0, 0)); wa = nrm(sub(wa, mul(dir, dot(wa, dir)))); v3 ta = V(dir.y * wa.z - dir.z * wa.y, dir.z * wa.x - dir.x * wa.z, dir.x * wa.y - dir.y * wa.x);
   float a = dot(r, wa), b = dot(r, ta); float f = t / Lp;
   float wdt = .042f * (1 - f) * (1 - .3f * f) + .006f; float knob = a < 0 ? .0018f * sinf(t * 75) : 0;   // 前の縁（-a 側）にこぶ

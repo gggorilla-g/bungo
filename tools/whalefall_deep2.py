@@ -33,18 +33,18 @@ def on_bone(x0=260, x1=1720):
             x = int(R.uniform(x0, x1))
             if TOPN[x] > 0: return x, TOPN[x] + 4
     g.bone = True; return g
-add("hagfish", C.hagfish, 16, 1.0 * PXM, (.52, .45, .46), "swim", around_body, (.45, .95), (1.25, 1.9), 50)
-add("rattail", C.rattail, 3, .7 * PXM, (.34, .40, .46), "swim", lambda i: ((240, 560), (420, 470), (1780, 610))[i], (.55, .95), (1.5, 2.3), 40, 3, "back")
-add("rattail", C.rattail, 1, .7 * PXM, (.34, .40, .46), "swim", lambda i: (1520, 520), (.6, .9), (99, 99), 60, 3, "back")
-add("crab", C.tanner_crab, 4, .9 * PXM, (.66, .44, .36), "walk", lambda i: ((230, FY + 12), (390, FY + 12), (1640, FY + 12), (1770, FY + 12))[i], (.5, .95), (1.7, 2.6), 40, 3)
+add("hagfish", C.hagfish, 16, 1.3 * PXM, (.52, .45, .46), "swim", around_body, (.45, .95), (1.25, 1.9), 50)
+add("rattail", C.rattail, 3, .9 * PXM, (.34, .40, .46), "swim", lambda i: ((240, 560), (420, 470), (1780, 610))[i], (.55, .95), (1.5, 2.3), 40, 3, "back")
+add("rattail", C.rattail, 1, .9 * PXM, (.34, .40, .46), "swim", lambda i: (1520, 520), (.6, .9), (99, 99), 60, 3, "back")
+add("crab", C.tanner_crab, 4, 1.1 * PXM, (.66, .44, .36), "walk", lambda i: ((230, FY + 12), (390, FY + 12), (1640, FY + 12), (1770, FY + 12))[i], (.5, .95), (1.7, 2.6), 40, 3)
 add("snail", C.snail, 26, 14, (.66, .56, .44), "walk", floor_x(), (1.35, 1.95), (3.2, 3.9), 10, 1)
 add("squat", C.squat_lobster, 22, 22, (.86, .46, .38), "climb", on_bone(), (1.45, 1.95), (3.2, 3.85), 6, 1)
 add("squat", C.squat_lobster, 8, 22, (.86, .46, .38), "climb", on_bone(), (2.2, 2.8), (99, 99), 6, 1)
 add("squat", C.squat_lobster, 4, 22, (.86, .46, .38), "climb", on_bone(600, 1500), (1.5, 1.9), (99, 99), 6, 1)
-add("isopod", C.isopod, 1, .4 * PXM, (.66, .64, .62), "walk", lambda i: (1660, FY + 14), (1.6, 1.85), (2.25, 2.5), 30, 2)
-add("octopus", C.octopus, 1, .7 * PXM, (.74, .44, .48), "walk", lambda i: (220, FY + 12), (1.65, 1.9), (2.3, 2.6), 30, 2)
+add("isopod", C.isopod, 1, .55 * PXM, (.66, .64, .62), "walk", lambda i: (1660, FY + 14), (1.6, 1.85), (2.25, 2.5), 30, 2)
+add("octopus", C.octopus, 1, .9 * PXM, (.74, .44, .48), "walk", lambda i: (220, FY + 12), (1.65, 1.9), (2.3, 2.6), 30, 2)
 add("mussel", C.mussel, 40, 22, (.44, .40, .50), "grow", on_bone(400, 1400), (2.25, 2.9), (3.25, 3.8), 0, 1)
-add("sponge", C.glass_sponge, 9, 60, (.64, .74, .72), "grow", floor_x(100, 1850), (3.25, 3.95), (99, 99), 0, 2)
+add("sponge", C.glass_sponge, 9, 48, (.64, .74, .72), "grow", floor_x(100, 1850), (3.25, 3.95), (99, 99), 0, 2)
 add("anemone", C.anemone, 22, 26, (.88, .66, .58), "grow", on_bone(200, 1500), (3.15, 3.9), (99, 99), 0, 1)
 for a in A:
     if a["kind"] == "sponge": a["y"] = FY + 18 + R.uniform(-2, 4)
@@ -85,7 +85,7 @@ TIS_EAT = (TIS_EAT - TIS_EAT.min()) / (TIS_EAT.max() - TIS_EAT.min())
 DEADM = D.DEAD
 def body_landing(q):                                               # 沈む場面の最後（中央・20°傾き・小さめ）から、底に横たわる体へ
     ys, xs = np.nonzero(DEADM); cy0, cx0 = (ys.min() + ys.max()) / 2, (xs.min() + xs.max()) / 2
-    sc = 1.0 + .72 * q; ang = -20 * (1 - q); by = np.nonzero(D.BODY.any(1))[0]; ty = (by.min() + by.max()) / 2
+    sc = 1.0; ang = -20 * (1 - q); by = np.nonzero(D.BODY.any(1))[0]; ty = (by.min() + by.max()) / 2
     cy = 540 + (ty - 540) * q; M = cv2.getRotationMatrix2D((cx0, cy0), ang, sc); M[0, 2] += 960 - cx0; M[1, 2] += cy - cy0
     return cv2.warpAffine(DEADM, M, (W, H), flags=cv2.INTER_LINEAR)
 def scene(b, p, t, tanim):
