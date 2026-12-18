@@ -27,7 +27,7 @@ def frame(u, t):                                                     # u：沈�
     b = np.zeros((H, W, 3), np.float32) + np.array(top, np.float32)
     for k in range(5):
         c = mixc(SHAL[k], DEEP[k], min(1, u * 1.2)); y0 = 120 + k * 200 - u * 900 + k * u * 120       # 層は上へ流れ去る
-        P.layer(b, Q.wave_band(y0, 18 - 2 * k, k * 1.7 + t * .1, t * (6 + 6 * k)), c, 5, .25 * (1 - u))
+        P.layer(b, Q.wave_band(y0, 18 - 2 * k, k * 1.7 + t * .02, t * (2 + 2 * k)), c, 5, .25 * (1 - u))
     rays = max(0, 1 - u * 2.2)
     if rays > 0:
         rm = np.zeros((H, W), np.uint8)
@@ -36,7 +36,7 @@ def frame(u, t):                                                     # u：沈�
             cv2.fillPoly(rm, [np.array([[x0, 0], [x0 + w0, 0], [x0 + w0 * 3.2 + 190, H], [x0 + 150, H]], np.int32)], 255, cv2.LINE_AA)
         b += (cv2.GaussianBlur(rm.astype(np.float32) / 255, (0, 0), 2) * np.linspace(.13, 0, H)[:, None] * rays)[..., None]
     sm = np.zeros((H, W), np.uint8)                                   # マリンスノー（上へ流れる。深いほど見える）
-    for x, y, s in zip(SN[:, 0], (SN[:, 1] - t * 40 * SN[:, 2]) % H, SN[:, 2]): cv2.circle(sm, (int(x * 4), int(y * 4)), int(s * 3.2), 255, -1, cv2.LINE_AA, 2)
+    for x, y, s in zip(SN[:, 0], (SN[:, 1] - t * 6 * SN[:, 2]) % H, SN[:, 2]): cv2.circle(sm, (int(x * 4), int(y * 4)), int(s * 3.2), 255, -1, cv2.LINE_AA, 2)
     b += (cv2.GaussianBlur(sm.astype(np.float32) / 255, (0, 0), .7) * (.05 + .10 * u))[..., None] * np.array([.75, .82, .85], np.float32)
     ang = -6 - 14 * u                                                  # ゆっくり頭が下がり、少しずつ傾く
     ids = DEAD; h, w = ids.shape; M = cv2.getRotationMatrix2D((w / 2, h / 2), ang, 1.0); r = cv2.warpAffine((ids > 0).astype(np.uint8) * 255, M, (w, h), flags=cv2.INTER_LINEAR)
@@ -44,6 +44,17 @@ def frame(u, t):                                                     # u：沈�
     mm[ys, xs] = r[ys.start - y0:ys.stop - y0, xs.start - x0:xs.stop - x0]
     P.layer(b, mm, mixc((.03, .08, .12), (.006, .012, .018), u), 8, .4 * (1 - u * .5))
     return np.clip(P.finish(b), 0, 1)
-if __name__ == "__main__":
+def clip(out, dur=600.0, fps=30):                                    # 10分。動きがゆっくりなので15コマ/秒で描き、1コマを2回ずつ流す
+    import subprocess
+    from multiprocessing import Pool
+    n = int(dur * 15); p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-",
+                                              "-c:v", "libx264", "-crf", "22", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-g", "60", out], stdin=subprocess.PIPE)
+    with Pool(2) as pool:
+        for im in pool.imap(_f, [(i / (n - 1), i / 15) for i in range(n)], chunksize=8): bb = im.tobytes(); p.stdin.write(bb); p.stdin.write(bb)
+    p.stdin.close(); p.wait()
+def _f(a): return (frame(*a) * 255).astype(np.uint8)
+
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "clip": clip(f"{BD}/sink.mp4"); print(f"{BD}/sink.mp4")
+elif __name__ == "__main__":
     ims = [cv2.resize((frame(u, u * 60)[..., ::-1] * 255).astype(np.uint8), (640, 360)) for u in (0, .25, .5, .75, 1.0, .9)]
     cv2.imwrite(f"{BD}/sink_sheet.jpg", np.vstack([np.hstack(ims[:3]), np.hstack(ims[3:])])); print(f"{BD}/sink_sheet.jpg")
