@@ -141,13 +141,19 @@ def loop_frame(p, t):                                              # 192秒の�
     return frame0(p, t, t)
 def _lf(a): return loop_frame(*a)
 def _tf(a): p0, t = a; return frame0(p0 + t / TR, t % L, t + L)
-def render(jobs, fn, out):                                         # ゆっくりなので15コマ/秒で描いて、1コマを2回ずつ流す
+def render(jobs, fn, out, seg=450):                               # 15コマ/秒で描いて1コマを2回ずつ。30秒ごとの小分けで書き出し、途中で止まっても続きから（.done のある分は飛ばす）
     from multiprocessing import Pool
-    pr = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                           "-c:v", "libx264", "-crf", "22", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-g", "60", out], stdin=subprocess.PIPE)
-    with Pool(2) as pool:
-        for im in pool.imap(fn, jobs, chunksize=8): bb = im.tobytes(); pr.stdin.write(bb); pr.stdin.write(bb)
-    pr.stdin.close(); pr.wait()
+    d = out[:-4] + "_seg"; os.makedirs(d, exist_ok=True); parts = []
+    for s0 in range(0, len(jobs), seg):
+        pf = f"{d}/{s0 // seg:04d}.mp4"; parts.append(pf)
+        if os.path.exists(pf + ".done"): continue
+        pr = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+                               "-c:v", "libx264", "-crf", "22", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-g", "60", pf], stdin=subprocess.PIPE)
+        with Pool(2) as pool:
+            for im in pool.imap(fn, jobs[s0:s0 + seg], chunksize=8): bb = im.tobytes(); pr.stdin.write(bb); pr.stdin.write(bb)
+        pr.stdin.close(); pr.wait(); open(pf + ".done", "w").close()
+    open(f"{d}/list.txt", "w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in parts))
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{d}/list.txt", "-c", "copy", out], check=True)
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "koma":

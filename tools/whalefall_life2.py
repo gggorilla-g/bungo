@@ -95,14 +95,21 @@ def tr_frame(name, i, n):
     return (K.finish(b) * 255).astype(np.uint8)
 DUR = {"RE": 384.0}
 def _tf(a): return tr_frame(*a)
-def render(name, out):
+def render(jobs, fn, out, seg=450):                               # 15コマ/秒で描いて1コマを2回ずつ。30秒ごとの小分けで書き出し、途中で止まっても続きから（.done のある分は飛ばす）
     from multiprocessing import Pool
-    n = int(DUR.get(name, L) * 15)
-    pr = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                           "-c:v", "libx264", "-crf", "22", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-g", "60", out], stdin=subprocess.PIPE)
-    with Pool(2) as pool:
-        for im in pool.imap(_tf, [(name, i, n) for i in range(n)], chunksize=8): bb = im.tobytes(); pr.stdin.write(bb); pr.stdin.write(bb)
-    pr.stdin.close(); pr.wait()
+    d = out[:-4] + "_seg"; os.makedirs(d, exist_ok=True); parts = []
+    for s0 in range(0, len(jobs), seg):
+        pf = f"{d}/{s0 // seg:04d}.mp4"; parts.append(pf)
+        if os.path.exists(pf + ".done"): continue
+        pr = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+                               "-c:v", "libx264", "-crf", "22", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-g", "60", pf], stdin=subprocess.PIPE)
+        with Pool(2) as pool:
+            for im in pool.imap(fn, jobs[s0:s0 + seg], chunksize=8): bb = im.tobytes(); pr.stdin.write(bb); pr.stdin.write(bb)
+        pr.stdin.close(); pr.wait(); open(pf + ".done", "w").close()
+    open(f"{d}/list.txt", "w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in parts))
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{d}/list.txt", "-c", "copy", out], check=True)
+def render_tr(name, out):
+    n = int(DUR.get(name, L) * 15); render([(name, i, n) for i in range(n)], _tf, out)
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "koma":
@@ -110,4 +117,4 @@ if __name__ == "__main__":
         for nm in names:
             n = int(DUR.get(nm, L) * 15); rows.append(np.hstack([cv2.resize(tr_frame(nm, int(u * (n - 1)), n)[..., ::-1], (480, 270)) for u in (0, .25, .5, .75, 1.0)]))
         cv2.imwrite(f"{BD}/l2_koma.jpg", np.vstack(rows)); print(f"{BD}/l2_koma.jpg")
-    elif cmd == "tr": nm = sys.argv[2]; out = f"{BD}/l2_{nm}.mp4"; render(nm, out); print(out)
+    elif cmd == "tr": nm = sys.argv[2]; out = f"{BD}/l2_{nm}.mp4"; render_tr(nm, out); print(out)
