@@ -25,7 +25,8 @@ yt = build("youtube", "v3", credentials=creds)
 body = {"snippet": {"title": title[:100], "description": desc, "tags": tags, "categoryId": "27",
                     "defaultLanguage": os.environ.get("VIDEO_LANG", "ja"), "defaultAudioLanguage": os.environ.get("VIDEO_LANG", "ja")},
         "status": {"selfDeclaredMadeForKids": os.environ.get("MADE_FOR_KIDS", "") == "1", "containsSyntheticMedia": False}}
-body["status"].update({"privacyStatus": "private", "publishAt": publish_at} if publish_at else {"privacyStatus": "public"})
+if publish_at == "unlisted": body["status"]["privacyStatus"] = "unlisted"          # 確認用の限定公開（持ち主が見てから公開を決める）
+else: body["status"].update({"privacyStatus": "private", "publishAt": publish_at} if publish_at else {"privacyStatus": "public"})
 req = yt.videos().insert(part="snippet,status", body=body,
                          media_body=MediaFileUpload(video, chunksize=8 * 1024 * 1024, resumable=True))
 res = None
