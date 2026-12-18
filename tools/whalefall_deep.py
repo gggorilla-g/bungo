@@ -18,7 +18,7 @@ def Lw(w): return 2 * math.pi * max(1, round(w * L / (2 * math.pi))) / L
 TOP, BOT = np.array([.055, .095, .155], np.float32), np.array([.025, .045, .080], np.float32)
 BG = (TOP[None, None] * (1 - np.linspace(0, 1, H)[:, None, None]) + BOT[None, None] * np.linspace(0, 1, H)[:, None, None]) * np.ones((1, W, 1), np.float32)
 yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-LAMP = np.exp(-(((xx - CX) / 900) ** 2 + ((yy - FY) / 420) ** 2))[..., None] * np.array([.05, .07, .08], np.float32)   # 見やすさのための、ごく淡い明るさ
+LAMP = np.exp(-(((xx - CX) / 1000) ** 2 + ((yy - FY) / 480) ** 2))[..., None] * np.array([.08, .11, .12], np.float32)   # 見やすさのための、ごく淡い明るさ
 BG = BG + LAMP
 FLOOR = [K.Band(FY - 10 + k * 70, 10 - 2 * k, (0, 0, 0), k=.003, seed=7 + k, shadow=6, sh_a=.35) for k in range(4)]
 FCOL = [(.16, .17, .19), (.13, .14, .16), (.10, .11, .13), (.075, .085, .10)]
@@ -62,7 +62,7 @@ def patches(mask, n, rmin, rmax, seed, keep=None):            # 骨や体の上�
     r = np.random.default_rng(seed); m = np.zeros((H, W), np.uint8); ys, xs = np.nonzero(mask)
     for i in r.integers(0, len(ys), n): cv2.ellipse(m, (int(xs[i]), int(ys[i])), (int(r.uniform(rmin, rmax)), int(r.uniform(rmin, rmax) * .45)), r.uniform(-15, 15), 0, 360, 255, -1, cv2.LINE_AA)
     return m & cv2.dilate(keep if keep is not None else mask, np.ones((7, 7), np.uint8))
-TISSUE = patches(BODY & (yy > FY - 160).astype(np.uint8) * 255, 60, 18, 60, 2, BODY)          # 段階2：下に残った肉
+TISSUE = patches(BODY & (yy > FY - 110).astype(np.uint8) * 255, 34, 14, 44, 2, BODY)          # 段階2：下に残った肉
 MAT3 = patches(BONE, 90, 6, 22, 3)                                                              # 段階3：白い細菌のマット
 MAT2 = np.zeros((H, W), np.uint8)                                                               # 段階2：泥に広がる白っぽいしみ
 for k in range(14): cv2.ellipse(MAT2, (int(CX + R.normal(0, 420)), int(FY + 12 + R.uniform(0, 30))), (int(R.uniform(40, 120)), int(R.uniform(5, 10))), 0, 0, 360, 255, -1, cv2.LINE_AA)
@@ -80,36 +80,36 @@ SLOW = .3                                                      # 生き物の体
 STG = {}
 def stage1(b, t):
     o = cross(t, 20, 150, W + 500, -900)                       # オンデンザメ：奥を1回、とてもゆっくり横切る（約18px/秒）
-    if o is not None: put(b, C.sleeper_shark, t * SLOW, o, 430, 520, (.08, .12, .17), True, 4)
-    for k in range(3): put(b, C.rattail, t * SLOW + k, loop_x(t, 300 + k * 650, 60, 1, k * 2), 560 + 40 * k % 80, 150, (.12, .16, .20), k % 2 == 0, 3)
-    K.layer(b, BODY, (.035, .05, .075), 8, .45)
+    if o is not None: put(b, C.sleeper_shark, t * SLOW, o, 430, 640, (.20, .26, .32), True, 4)
+    for k in range(3): put(b, C.rattail, t * SLOW + k, loop_x(t, 260 + k * 690, 60, 1, k * 2), 540 + (40 * k) % 80, 230, (.34, .40, .46), k % 2 == 0, 3)
+    K.layer(b, BODY, (.075, .095, .125), 8, .45)
     xs_ = np.nonzero(TOPE < H)[0]; xa, xb = xs_.min() + 120, xs_.max() - 160
-    for k in range(8):                                         # ヌタウナギ：体の上にはりつき、ゆっくり身をくねらせる
-        ph = k * 2.4; x = loop_x(t, xa + (xb - xa) * (k + .5) / 8, 25, 1, ph); xi = int(min(W - 1, max(0, x + 50)))
-        put(b, C.hagfish, t * SLOW + ph, x, TOPE[xi] + 14, 110, (.26, .22, .25), k % 2 == 0, 2)
-    for k, (x, fl) in enumerate(((330, False), (1560, True))): put(b, C.tanner_crab, t * SLOW + k, loop_x(t, x, 25, 1, k), FY + 12, 120, (.30, .22, .20), fl, 3)
+    for k in range(6):                                         # ヌタウナギ：体の上にはりつき、ゆっくり身をくねらせる
+        ph = k * 2.4; x = loop_x(t, xa + (xb - xa) * (k + .5) / 6, 25, 1, ph); xi = int(min(W - 1, max(0, x + 80)))
+        put(b, C.hagfish, t * SLOW + ph, x, TOPE[xi] + 22, 170, (.56, .46, .48), k % 2 == 0, 2)
+    for k, (x, fl) in enumerate(((330, False), (1560, True))): put(b, C.tanner_crab, t * SLOW + k, loop_x(t, x - 60 * (not fl), 25, 1, k), FY + 14, 190, (.66, .44, .36), fl, 3)
 def stage2(b, t):
     K.layer(b, MAT2, (.22, .24, .25), 2, .1)
-    K.layer(b, BONE, (.50, .50, .47), 5, .4); K.layer(b, TISSUE, (.10, .09, .11), 4, .3)
-    put(b, C.isopod, t * SLOW, loop_x(t, 1350, 60, 1), FY + 10, 110, (.40, .38, .40), True, 3)
-    for k in range(5): put(b, C.snail, t * SLOW + k, loop_x(t, 420 + k * 260, 18, 1, k), FY + 14, 44, (.38, .32, .26), k % 2 == 1, 2)
-    for k in range(4): put(b, C.squat_lobster, t * SLOW + k, loop_x(t, 560 + k * 270, 12, 1, k * 1.7), FY + 6 - (k % 2) * 40, 70, (.55, .28, .24), k % 2 == 0, 2)
-    put(b, C.octopus, t * SLOW, loop_x(t, 300, 40, 1, 1), FY - 10 + 10 * math.sin(2 * math.pi * t / L), 130, (.45, .26, .30), False, 3)
+    K.layer(b, BONE, (.50, .50, .47), 5, .4); K.layer(b, TISSUE, (.30, .19, .20), 3, .25)
+    put(b, C.isopod, t * SLOW, loop_x(t, 1700, 40, 1), FY + 14, 180, (.66, .64, .62), True, 3)
+    for k in range(4): put(b, C.snail, t * SLOW + k, loop_x(t, 360 + k * 330, 18, 1, k), FY + 16, 80, (.66, .56, .44), k % 2 == 1, 2)
+    for k in range(3): put(b, C.squat_lobster, t * SLOW + k, loop_x(t, 520 + k * 360, 12, 1, k * 1.7), FY + 10 - (k % 2) * 46, 130, (.84, .44, .36), k % 2 == 0, 2)
+    put(b, C.octopus, t * SLOW, loop_x(t, 150, 40, 1, 1), FY + 10 + 10 * math.sin(2 * math.pi * t / L), 210, (.74, .44, .48), False, 3)
 def stage3(b, t):
     K.layer(b, BONE, (.56, .56, .53), 5, .4); K.layer(b, MAT3, (.74, .74, .70), 1, .1)
     os_ = np.zeros((H, W), np.uint8); ys, xs = np.nonzero(BONE[:, ::1]); r = np.random.default_rng(5)
     for i in r.integers(0, len(ys), 150):                     # ホネクイハナムシ：骨から生える赤い羽。ごくゆっくりゆれる
         a = .35 * math.sin(2 * math.pi * t / 24 + i); x, y = int(xs[i]), int(ys[i]); cv2.line(os_, (x, y), (int(x + 7 * math.sin(a)), int(y - 11 * math.cos(a))), 255, 2, cv2.LINE_AA)
     K.layer(b, os_ & ~BONE, (.62, .16, .18), 1, .1)
-    for k in range(6): put(b, C.mussel, 0, 500 + k * 170, FY - 4, 60, (.20, .18, .22), k % 2 == 1, 2)
-    for k in range(5): put(b, C.squat_lobster, t * SLOW + k, loop_x(t, 470 + k * 230, 10, 1, k * 1.7), FY - 26 - (k % 3) * 30, 70, (.60, .30, .25), k % 2 == 0, 2)
-    for k in range(4): put(b, C.snail, t * SLOW + k, loop_x(t, 640 + k * 210, 15, 1, k), FY + 12, 40, (.40, .33, .27), k % 2 == 0, 2)
+    for k in range(5): put(b, C.mussel, 0, 470 + k * 200, FY + 4, 105, (.44, .40, .50), k % 2 == 1, 2)
+    for k in range(4): put(b, C.squat_lobster, t * SLOW + k, loop_x(t, 420 + k * 300, 10, 1, k * 1.7), FY - 20 - (k % 3) * 34, 130, (.86, .46, .38), k % 2 == 0, 2)
+    for k in range(3): put(b, C.snail, t * SLOW + k, loop_x(t, 300 + k * 520, 15, 1, k), FY + 16, 80, (.68, .58, .46), k % 2 == 0, 2)
 def stage4(b, t):
     K.layer(b, BONE4, (.40, .41, .40), 4, .35)
-    for k, x in enumerate((260, 560, 860, 1790)): put(b, C.glass_sponge, 0, x, FY + 20, 95 + 20 * (k % 2), (.40, .48, .47), k % 2 == 1, 3)
-    for k, x in enumerate((420, 700, 980, 1260, 1520)): put(b, C.anemone, t * SLOW + k, x, FY + 16, 90, (.70, .52, .46), k % 2 == 0, 2)
-    for k in range(3): put(b, C.squat_lobster, t * SLOW + k, loop_x(t, 650 + k * 300, 10, 1, k), FY + 2, 64, (.58, .30, .25), k % 2 == 1, 2)
-    put(b, C.rattail, t * SLOW, loop_x(t, 1500, 80, 1), 520, 150, (.12, .16, .20), True, 3)
+    for k, x in enumerate((160, 520, 1780)): put(b, C.glass_sponge, 0, x - 70, FY + 24, 190 + 40 * (k % 2), (.64, .74, .72), k % 2 == 1, 3)
+    for k, x in enumerate((360, 760, 1040, 1300)): put(b, C.anemone, t * SLOW + k, x - 60, FY + 20, 130, (.88, .66, .58), k % 2 == 0, 2)
+    for k in range(2): put(b, C.squat_lobster, t * SLOW + k, loop_x(t, 640 + k * 560, 10, 1, k), FY + 8, 120, (.84, .44, .36), k % 2 == 1, 2)
+    put(b, C.rattail, t * SLOW, loop_x(t, 1500, 80, 1), 500, 230, (.34, .40, .46), True, 3)
 STAGES = {1: stage1, 2: stage2, 3: stage3, 4: stage4}
 def frame(st, fi):
     t = (fi / FPS) % L; b = BG.copy()

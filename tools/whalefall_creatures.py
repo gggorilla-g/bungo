@@ -96,14 +96,19 @@ def anemone(t=0):          # イソギンチャク：柱の上に、ゆれる触
     out = [np.array([[.42, 0], [.58, 0], [.62, .40], [.38, .40]])]
     for k in range(13): a = math.pi * (.05 + .9 * k / 12); out.append(taper((.5 + .1 * math.cos(a), .40), (.5 + .30 * math.cos(a) + .03 * math.sin(t + k), .40 + .25 * math.sin(a) + .02), .03, .008, .15 * math.cos(a)))
     return out, []
-def glass_sponge(t=0):     # ガラス海綿：つぼの形に、格子の穴
-    out = [prof(lambda x: .5 + .18 * math.sin(math.pi * x * .8) + .1 * x, lambda x: .5 - .18 * math.sin(math.pi * x * .8) - .1 * x, 40)]
-    out[0] = out[0][:, ::-1] * [1, 1]; out[0] = np.column_stack([out[0][:, 0], out[0][:, 1]])
+def glass_sponge(t=0):     # ガラス海綿（カイロウドウケツの仲間）：少しそった筒、上はふた、根もとに細いひげ根。格子の壁
+    hw = lambda y: .07 + .06 * y ** 1.3; bend = lambda y: .05 * y * y
+    n = 40; ys = np.linspace(.08, 1, n); R_ = [(.5 + bend(y) + hw(y), y) for y in ys]; L_ = [(.5 + bend(y) - hw(y), y) for y in ys[::-1]]
+    cap = [(.5 + bend(1) + hw(1) * math.cos(a), 1 + .05 * math.sin(a)) for a in np.linspace(0, math.pi, 12)]
+    body = np.array([(x, y) for (x, y) in R_ + cap + L_])
+    out = [body]
+    for k in range(7): a = -.9 + k * .3; out.append(taper((.5, .1), (.5 + .14 * math.sin(a), .1 - .1 * math.cos(a)), .012, .004))   # ひげ根
     holes = []
-    for i in range(6):
-        for j in range(8):
-            y = .1 + j * .11; half = .18 * math.sin(math.pi * y * .8) + .1 * y - .04; x = .5 - half + (i + .5) * 2 * half / 6
-            if half > .05: holes.append(ell(x, y, .022, .03, 10))
+    for j in range(9):
+        y = .16 + j * .09
+        for i in range(4):
+            x = .5 + bend(y) - hw(y) + (i + .5 + .5 * (j % 2)) * 2 * hw(y) / 4.5
+            if abs(x - .5 - bend(y)) < hw(y) - .025: holes.append(np.array([[x, y - .03], [x + .02, y], [x, y + .03], [x - .02, y]]))
     return out, holes
 CAT = [("ヌタウナギ", hagfish, 1), ("オンデンザメ", sleeper_shark, 1), ("ソコダラ", rattail, 1), ("ズワイガニの仲間", tanner_crab, 1), ("タコ", octopus, 1), ("ダイオウグソクムシ", isopod, 1),
        ("コシオリエビ", squat_lobster, 3), ("巻貝", snail, 2), ("イガイの仲間", mussel, 3), ("ホネクイハナムシ", osedax, 3), ("イソギンチャク", anemone, 4), ("ガラス海綿", glass_sponge, 4)]
