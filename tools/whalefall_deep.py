@@ -56,13 +56,14 @@ def bone_mask(L_=1560, bury=0):                               # ザトウクジ�
         for q in range(7): v0, v1 = q / 7, (q + .78) / 7; cv2.line(m, tuple(P((ax + (ex - ax) * v0, ay + (ey - ay) * v0 + d * 4))), tuple(P((ax + (ex - ax) * v1, ay + (ey - ay) * v1 + d * 4))), 255, max(2, int(L_ * .004 * S)), cv2.LINE_AA)
     return cv2.resize(m, (W, H), interpolation=cv2.INTER_AREA)
 R = np.random.default_rng(11)
-BODY = body_mask(1.0, 40); BONE = bone_mask(); BONE4 = bone_mask(bury=45)
+BODY0 = body_mask(1.0, 40); BONE = bone_mask(); BONE4 = bone_mask(bury=45)
+BODY = body_mask(1.72, 40)                                   # 体を骨の長さ（約14m）に合わせる（持ち主：骨へ少しずつ変わるとき、骨が体からはみ出さないように）
 TOPE = np.array([np.argmax(BODY[:, x] > 0) if BODY[:, x].any() else H for x in range(W)])   # 体の上の輪郭
 def patches(mask, n, rmin, rmax, seed, keep=None):            # 骨や体の上の小さな紙片（細菌のマット・残った肉）
     r = np.random.default_rng(seed); m = np.zeros((H, W), np.uint8); ys, xs = np.nonzero(mask)
     for i in r.integers(0, len(ys), n): cv2.ellipse(m, (int(xs[i]), int(ys[i])), (int(r.uniform(rmin, rmax)), int(r.uniform(rmin, rmax) * .45)), r.uniform(-15, 15), 0, 360, 255, -1, cv2.LINE_AA)
     return m & cv2.dilate(keep if keep is not None else mask, np.ones((7, 7), np.uint8))
-TISSUE = patches(BODY & (yy > FY - 110).astype(np.uint8) * 255, 34, 14, 44, 2, BODY)          # 段階2：下に残った肉
+TISSUE = patches(BODY0 & (yy > FY - 110).astype(np.uint8) * 255, 34, 14, 44, 2, BODY0)   # 段階2（書き出し済み）と同じ形          # 段階2：下に残った肉
 MAT3 = patches(BONE, 90, 6, 22, 3)                                                              # 段階3：白い細菌のマット
 MAT2 = np.zeros((H, W), np.uint8)                                                               # 段階2：泥に広がる白っぽいしみ
 for k in range(14): cv2.ellipse(MAT2, (int(CX + R.normal(0, 420)), int(FY + 12 + R.uniform(0, 30))), (int(R.uniform(40, 120)), int(R.uniform(5, 10))), 0, 0, 360, 255, -1, cv2.LINE_AA)
@@ -168,3 +169,50 @@ if __name__ == "__main__":
             rows.append(np.hstack(ims)); print(st, round((time.time() - t0) / 3, 2), "秒/コマ", flush=True)
         cv2.imwrite(f"{BD}/deep_all.jpg", np.vstack(rows))
     elif cmd == "clip": st = int(sys.argv[2]); clip(st, f"{BD}/deep_{st}.mp4"); print(f"{BD}/deep_{st}.mp4")
+# ---- 段階1→2 のあいだ：体が少しずつ食べられて、骨が出てくる（持ち主「急に骨になっちゃってるから徐々に変化したい」「色々蠢いて」） ----
+#   d：0（体がそのまま）→1（段階2のはじめ：骨と、下に残った肉）。上から、まだらに食べられ、下の肉が最後まで残る
+_nz = cv2.GaussianBlur(np.random.default_rng(77).random((H // 8, W // 8)).astype(np.float32), (0, 0), 3); _nz = cv2.resize((_nz - _nz.min()) / (_nz.max() - _nz.min()), (W, H))
+_bys = np.nonzero(BODY.any(1))[0]; _yn = np.clip((yy - _bys.min()) / (_bys.max() - _bys.min()), 0, 1)
+EAT = (.3 * _nz + .7 * _yn)                                      # 小さいほど先に食べられる
+def mixc(a, b, u): return tuple(np.array(a) * (1 - u) + np.array(b) * u)
+SN12 = on_floor(26, 31); SQ12 = on_top(BONE, 22, 32, 300, 1700, dy=4)
+def stage12(b, t, d):
+    K.layer(b, MAT2, mixc((.12, .13, .15), (.22, .24, .25), d), 2, .1 * d)
+    ub = min(1, max(0, (d - .15) * 1.6))                           # 骨：体の外にはみ出す部分（泥ぎわの肋骨など）は、肉が減ってから少しずつ見える
+    if ub > 0: K.layer(b, BONE & ~BODY, mixc((.05, .08, .12), (.50, .50, .47), ub), 5, .4 * ub)
+    K.layer(b, BONE & BODY, (.50, .50, .47), 5, .4)
+    flesh = (BODY & ((EAT > d * 1.05) * 255).astype(np.uint8)) | (TISSUE if d > .6 else 0)
+    K.layer(b, flesh, mixc((.075, .095, .125), (.30, .19, .20), min(1, max(0, (d - .25) * 1.6))), 6, .4)
+    o = cross(t, 40, 150, W + 600, -900)
+    if o is not None and d < .4: put(b, C.sleeper_shark, (t + TOFF) * SLOW, o, 420, 4.0 * PXM, (.18, .23, .29), True, 4)
+    nh = int(round(len(HAG) * (1 - d) ** .7))                      # ヌタウナギは減り、カニ・巻貝・コシオリエビが増える
+    if nh:
+        m = np.zeros((H, W), np.uint8)
+        for (x, y, ph, fl, a) in HAG[:nh]:
+            shp, ho = C.hagfish((t + TOFF) * SLOW + ph); ang = a + .06 * math.sin(2 * math.pi * t / 32 + ph)
+            c_, s_ = math.cos(ang), math.sin(ang); R_ = np.array([[c_, s_], [-s_, c_]]); shp = [(np.array(p_) - .5) @ R_ + .5 for p_ in shp]; ho = [(np.array(p_) - .5) @ R_ + .5 for p_ in ho]
+            C.draw(m, shp, ho, loop_x(t, x, 50, 1, ph) - 55, y + 40 * d, 1.0 * PXM, fl)
+        K.layer(b, m, (.52, .45, .46), 2, .3)
+    many(b, C.tanner_crab, [((t + TOFF) * SLOW + k, loop_x(t, x, 15, 1, k), FY + 12, .9 * PXM, k % 2 == 1) for k, x in enumerate((230, 390, 1640, 1770)[:max(1, int(4 * (1 - d * .7)))])], (.66, .44, .36), 3)
+    ns, nq = int(len(SN12) * d), int(len(SQ12) * max(0, d * 1.3 - .3))
+    if ns: many(b, C.snail, [((t + TOFF) * SLOW + ph, loop_x(t, x, 6, 1, ph), y, 14, fl) for (x, y, ph, fl) in SN12[:ns]], (.66, .56, .44), 1)
+    if nq: many(b, C.squat_lobster, [((t + TOFF) * SLOW + ph, loop_x(t, x - 10, 5, 1, ph), y, 22, fl) for (x, y, ph, fl) in SQ12[:nq]], (.86, .46, .38), 1)
+    if d > .5: put(b, C.isopod, (t + TOFF) * SLOW, loop_x(t, 1660, 30, 1), FY + 14, .4 * PXM, mixc((.10, .11, .13), (.66, .64, .62), min(1, (d - .5) * 3)), True, 2)
+def frame12(i, n):
+    d = i / (n - 1); t = i / 15.0; b = BG.copy()
+    b += np.roll(SNOWF, int(t * H / L), 0) * .6
+    for k, bd in enumerate(FLOOR): bd.draw(b, 300 + k * 900, FCOL[k])
+    stage12(b, t, d)
+    for k in (1, 2, 3): FLOOR[k].draw(b, 300 + k * 900, FCOL[k])
+    return (K.finish(b) * 255).astype(np.uint8)
+def _f12(a): return frame12(*a)
+def clip12(out, dur=600.0):                                       # ゆっくりなので15コマ/秒で描いて、1コマを2回ずつ
+    from multiprocessing import Pool
+    n = int(dur * 15); p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+                                              "-c:v", "libx264", "-crf", "22", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-g", "60", out], stdin=subprocess.PIPE)
+    with Pool(2) as pool:
+        for im in pool.imap(_f12, [(i, n) for i in range(n)], chunksize=8): bb = im.tobytes(); p.stdin.write(bb); p.stdin.write(bb)
+    p.stdin.close(); p.wait()
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "clip12": clip12(f"{BD}/deep_12.mp4"); print(f"{BD}/deep_12.mp4")
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "koma12":
+    n = 9000; cv2.imwrite(f"{BD}/deep12_koma.jpg", np.vstack([np.hstack([cv2.resize(frame12(int(d * (n - 1)), n)[..., ::-1], (640, 360)) for d in r]) for r in ((0, .15, .3), (.45, .6, .75), (.85, .95, 1.0))]))
