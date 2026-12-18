@@ -44,7 +44,8 @@ def tanner_crab(t=0):      # ズワイガニの仲間：丸みのある甲羅、
     for k in range(4):
         for s in (-1, 1):
             a = .25 + k * .18; kx = .5 + s * (.17 + .10 * math.cos(a)); ky = .40 - .14 * k * .3
-            knee = (.5 + s * (.28 + .08 * k), .12 - .03 * k + .02 * math.sin(t * 2 + k)); foot = (.5 + s * (.40 + .09 * k), .60)
+            ph = t * 2 + k * 1.6 + (math.pi if s > 0 else 0)                       # 歩く：脚を順に持ち上げて、前後にふる
+            knee = (.5 + s * (.28 + .08 * k) + .02 * math.cos(ph), .12 - .03 * k - .05 * max(0, math.sin(ph))); foot = (.5 + s * (.40 + .09 * k) + .04 * math.cos(ph), .60 - .05 * max(0, math.sin(ph)))
             out += [taper((.5 + s * .12, .32), knee, .028, .022), taper(knee, foot, .022, .006)]
     for s in (-1, 1): out += [taper((.5 + s * .14, .26), (.5 + s * .22, .14), .03, .025), ell(.5 + s * .23, .12, .035, .022)]
     P = [np.column_stack([p[:, 0], .65 - p[:, 1]]) for p in out]; return P, [ell(.45, .43, .012, .012), ell(.55, .43, .012, .012)]
@@ -62,20 +63,23 @@ def isopod(t=0):           # ダイオウグソクムシ：背中が弓なり、
     top = lambda x: .03 + .17 * math.sin(math.pi * x) ** .8; bot = lambda x: -.02 - .02 * math.sin(math.pi * x)
     B = prof(top, bot); out = [B, taper((.98, .08), (1.18, .02), .02, .006, .1), taper((.97, .05), (1.08, -.04), .016, .006)]
     fan = np.array([[.02, .04], [-.10, .08], [-.12, -.01], [.02, -.03]]); out.append(fan)
-    for k in range(7): x = .15 + k * .11; out.append(taper((x, -.02), (x + .03 * math.sin(t * 3 + k), -.11), .022, .010))
+    for k in range(7): x = .15 + k * .11; ph = t * 3 - k * .9; out.append(taper((x, -.02), (x + .06 * math.sin(ph), -.11 + .02 * max(0, math.cos(ph))), .022, .010))   # 脚が前から後ろへ波のように動く
     holes = [np.array([[x, -.02], [x + .008, -.02], [x + .004 + .008, top(x) - .01], [x + .004, top(x) - .01]]) for x in np.linspace(.12, .86, 9)]
     return out, holes + [ell(.93, .09, .02, .02)]
 def squat_lobster(t=0):    # コシオリエビ：小さな体、前へのびるとても長いはさみの腕、尾は体の下へ折れる
     out = [ell(.35, .10, .12, .07), ell(.22, .04, .08, .05)]
-    for s, dy in ((1, .02), (-1, -.01)): out += [taper((.42, .10 + dy), (.75, .18 + dy), .025, .02), taper((.75, .18 + dy), (1.05, .16 + dy + .02 * math.sin(t + s)), .02, .014), ell(1.06, .16 + dy, .05, .018)]
-    for k in range(4): x = .28 + k * .06; out += [taper((x, .06), (x + .06, -.05), .014, .008), taper((x + .06, -.05), (x + .1, -.08), .008, .004)]
+    for s, dy in ((1, .02), (-1, -.01)): out += [taper((.42, .10 + dy), (.75, .18 + dy), .025, .02), taper((.75, .18 + dy), (1.05, .16 + dy + .05 * math.sin(t * .8 + s)), .02, .014), ell(1.06, .16 + dy + .05 * math.sin(t * .8 + s), .05, .018)]
+    for k in range(4):
+        x = .28 + k * .06; ph = t * 2.5 + k * 1.7; kx = x + .06 + .025 * math.cos(ph); ky = -.05 + .02 * max(0, math.sin(ph))
+        out += [taper((x, .06), (kx, ky), .014, .008), taper((kx, ky), (kx + .04, -.08 + .015 * max(0, math.sin(ph))), .008, .004)]
     out.append(taper((.46, .14), (.66, .30), .006, .002, .1)); return out, [ell(.43, .13, .01, .01)]
 def snail(t=0):            # 巻貝：らせんのからと、足
     out = [ell(.5, .05, .32, .05)]; P = []
     for k in range(60): a = k / 59 * 3.4 * math.pi; r = .22 * math.exp(-a / 6.0); P.append((.48 + r * math.cos(a) + .07 * (k / 59), .2 + r * math.sin(a) * .9 + .12 * k / 59))
     sh = ell(.48, .22, .22, .18); out.append(sh)
     holes = [taper(P[k], P[k + 1], .012, .012, n=2) for k in range(0, 58, 2)]
-    out.append(taper((.80, .06), (.92, .16), .02, .008, .1)); return out, holes
+    w = .03 * math.sin(t * 1.3); out.append(taper((.80, .06), (.92, .16 + w), .02, .008, .1)); out.append(taper((.78, .06), (.86, .17 - w), .016, .006, .1))   # 触角がゆっくりゆれる
+    out[0] = ell(.5 + .02 * math.sin(t * .9), .05, .32 + .02 * math.sin(t * .9 + 1), .05); return out, holes
 def mussel(t=0):           # イガイの仲間（深海のムール貝）：細長い二枚貝が骨にむらがる
     out = []; r = np.random.default_rng(2); holes = []
     for k in range(9):
@@ -94,7 +98,7 @@ def anemone(t=0):          # イソギンチャク：柱の上に、ゆれる触
     out = [prof(lambda x: .06 + .02 * x, lambda x: -.06 - .02 * x, 20) @ np.array([[0, 1], [1, 0]]) * [1, .45] + [.5, 0]]
     out[0] = np.column_stack([.5 + (out[0][:, 0] - .5), out[0][:, 1]])
     out = [np.array([[.42, 0], [.58, 0], [.62, .40], [.38, .40]])]
-    for k in range(13): a = math.pi * (.05 + .9 * k / 12); out.append(taper((.5 + .1 * math.cos(a), .40), (.5 + .30 * math.cos(a) + .03 * math.sin(t + k), .40 + .25 * math.sin(a) + .02), .03, .008, .15 * math.cos(a)))
+    for k in range(13): a = math.pi * (.05 + .9 * k / 12); out.append(taper((.5 + .1 * math.cos(a), .40), (.5 + .30 * math.cos(a) + .06 * math.sin(t * .8 + k * .7), .40 + .25 * math.sin(a) + .02 + .03 * math.cos(t * .8 + k * .7)), .03, .008, .15 * math.cos(a)))
     return out, []
 def glass_sponge(t=0):     # ガラス海綿（カイロウドウケツの仲間）：少しそった筒、上はふた、根もとに細いひげ根。格子の壁
     hw = lambda y: .07 + .06 * y ** 1.3; bend = lambda y: .05 * y * y
