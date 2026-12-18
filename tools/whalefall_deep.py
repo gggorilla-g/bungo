@@ -77,39 +77,52 @@ def loop_x(t, x0, amp, n, ph=0): return x0 + amp * math.sin(2 * math.pi * n * t 
 def cross(t, t0, dur, xa, xb):                                 # t0 から dur 秒で xa→xb。それ以外は画面の外
     u = ((t - t0) % L) / dur; return None if u > 1 else xa + (xb - xa) * u
 SLOW = .3                                                      # 生き物の体の動き（うねり・脚）はゆっくり
-STG = {}
+# 大きさ：クジラ（ザトウクジラ約14m）を画面で約1560px とし、1m ≒ 110px。大きい生き物は実寸どおり。
+#   ただし 10cm 以下の小さな生き物（巻貝・コシオリエビ・イガイ・イソギンチャク）は実寸だと数pxになるので、2〜3倍にして数を多くする
+PXM = 110
+def many(b, f, items, col, sh=2):                              # 同じ種類をまとめて1枚の紙に（速い）
+    m = np.zeros((H, W), np.uint8)
+    for (tt, x, y, sz, fl) in items: shp, ho = f(tt); C.draw(m, shp, ho, x, y, sz, fl)
+    K.layer(b, m, col, sh, .3)
+def on_top(mask, n, seed, x0=0, x1=W, dy=0):                   # mask の上の輪郭に沿った点
+    r = np.random.default_rng(seed); top = np.array([np.argmax(mask[:, x] > 0) if mask[:, x].any() else -1 for x in range(W)])
+    xs = np.nonzero((top >= 0) & (np.arange(W) >= x0) & (np.arange(W) < x1))[0]; pick = np.sort(r.choice(xs, n, replace=False))
+    return [(int(x), int(top[x]) + dy, r.uniform(0, 6.28), bool(r.integers(0, 2))) for x in pick]
+def on_floor(n, seed, x0=150, x1=W - 150, dy=14):
+    r = np.random.default_rng(seed); return [(int(x), FY + dy + int(r.uniform(-4, 8)), r.uniform(0, 6.28), bool(r.integers(0, 2))) for x in np.sort(r.uniform(x0, x1, n))]
+HAG = on_top(BODY, 26, 21, dy=10)
 def stage1(b, t):
-    o = cross(t, 20, 150, W + 500, -900)                       # オンデンザメ：奥を1回、とてもゆっくり横切る（約18px/秒）
-    if o is not None: put(b, C.sleeper_shark, t * SLOW, o, 430, 640, (.20, .26, .32), True, 4)
-    for k in range(3): put(b, C.rattail, t * SLOW + k, loop_x(t, 260 + k * 690, 60, 1, k * 2), 540 + (40 * k) % 80, 230, (.34, .40, .46), k % 2 == 0, 3)
+    o = cross(t, 20, 150, W + 600, -900)                       # オンデンザメ（約4m）：奥を1回、とてもゆっくり横切る
+    if o is not None: put(b, C.sleeper_shark, t * SLOW, o, 420, 4.0 * PXM, (.18, .23, .29), True, 4)
+    many(b, C.rattail, [(t * SLOW + k, loop_x(t, x, 40, 1, k), y, .7 * PXM, k % 2 == 0) for k, (x, y) in enumerate(((240, 560), (420, 470), (1650, 520), (1780, 610)))], (.34, .40, .46), 3)
     K.layer(b, BODY, (.075, .095, .125), 8, .45)
-    xs_ = np.nonzero(TOPE < H)[0]; xa, xb = xs_.min() + 120, xs_.max() - 160
-    for k in range(6):                                         # ヌタウナギ：体の上にはりつき、ゆっくり身をくねらせる
-        ph = k * 2.4; x = loop_x(t, xa + (xb - xa) * (k + .5) / 6, 25, 1, ph); xi = int(min(W - 1, max(0, x + 80)))
-        put(b, C.hagfish, t * SLOW + ph, x, TOPE[xi] + 22, 170, (.56, .46, .48), k % 2 == 0, 2)
-    for k, (x, fl) in enumerate(((330, False), (1560, True))): put(b, C.tanner_crab, t * SLOW + k, loop_x(t, x - 60 * (not fl), 25, 1, k), FY + 14, 190, (.66, .44, .36), fl, 3)
+    many(b, C.hagfish, [(t * SLOW + ph, loop_x(t, x - 30, 12, 1, ph), y + 6, .6 * PXM, fl) for (x, y, ph, fl) in HAG], (.58, .48, .50), 2)   # ヌタウナギ（約60cm）が体じゅうに群がる
+    many(b, C.tanner_crab, [(t * SLOW + k, loop_x(t, x, 15, 1, k), FY + 12, .9 * PXM, k % 2 == 1) for k, x in enumerate((230, 390, 1640, 1770))], (.66, .44, .36), 3)
+SN2 = on_floor(26, 31); SQ2 = on_top(BONE, 22, 32, 300, 1700, dy=4)
 def stage2(b, t):
     K.layer(b, MAT2, (.22, .24, .25), 2, .1)
     K.layer(b, BONE, (.50, .50, .47), 5, .4); K.layer(b, TISSUE, (.30, .19, .20), 3, .25)
-    put(b, C.isopod, t * SLOW, loop_x(t, 1700, 40, 1), FY + 14, 180, (.66, .64, .62), True, 3)
-    for k in range(4): put(b, C.snail, t * SLOW + k, loop_x(t, 360 + k * 330, 18, 1, k), FY + 16, 80, (.66, .56, .44), k % 2 == 1, 2)
-    for k in range(3): put(b, C.squat_lobster, t * SLOW + k, loop_x(t, 520 + k * 360, 12, 1, k * 1.7), FY + 10 - (k % 2) * 46, 130, (.84, .44, .36), k % 2 == 0, 2)
-    put(b, C.octopus, t * SLOW, loop_x(t, 150, 40, 1, 1), FY + 10 + 10 * math.sin(2 * math.pi * t / L), 210, (.74, .44, .48), False, 3)
+    put(b, C.isopod, t * SLOW, loop_x(t, 1660, 30, 1), FY + 14, .4 * PXM, (.66, .64, .62), True, 2)               # ダイオウグソクムシ（約40cm）
+    put(b, C.octopus, t * SLOW, loop_x(t, 220, 30, 1, 1), FY + 12, .7 * PXM, (.74, .44, .48), False, 2)          # 深海のタコ（腕を入れて約70cm）
+    many(b, C.snail, [(t * SLOW + ph, loop_x(t, x, 6, 1, ph), y, 14, fl) for (x, y, ph, fl) in SN2], (.66, .56, .44), 1)          # 巻貝（実寸の約3倍）
+    many(b, C.squat_lobster, [(t * SLOW + ph, loop_x(t, x - 10, 5, 1, ph), y, 22, fl) for (x, y, ph, fl) in SQ2], (.86, .46, .38), 1)   # コシオリエビ（実寸の約3倍）
+SQ3 = on_top(BONE, 30, 41, 250, 1750, dy=4); SN3 = on_floor(18, 42, 300, 1650); MU3 = on_top(BONE, 40, 43, 400, 1400, dy=10)
 def stage3(b, t):
     K.layer(b, BONE, (.56, .56, .53), 5, .4); K.layer(b, MAT3, (.74, .74, .70), 1, .1)
     os_ = np.zeros((H, W), np.uint8); ys, xs = np.nonzero(BONE[:, ::1]); r = np.random.default_rng(5)
-    for i in r.integers(0, len(ys), 150):                     # ホネクイハナムシ：骨から生える赤い羽。ごくゆっくりゆれる
-        a = .35 * math.sin(2 * math.pi * t / 24 + i); x, y = int(xs[i]), int(ys[i]); cv2.line(os_, (x, y), (int(x + 7 * math.sin(a)), int(y - 11 * math.cos(a))), 255, 2, cv2.LINE_AA)
+    for i in r.integers(0, len(ys), 220):                     # ホネクイハナムシ（1〜2cm、実寸の約3倍）：骨から生える赤い羽。ごくゆっくりゆれる
+        a = .35 * math.sin(2 * math.pi * t / 24 + i); x, y = int(xs[i]), int(ys[i]); cv2.line(os_, (x, y), (int(x + 4 * math.sin(a)), int(y - 7 * math.cos(a))), 255, 2, cv2.LINE_AA)
     K.layer(b, os_ & ~BONE, (.62, .16, .18), 1, .1)
-    for k in range(5): put(b, C.mussel, 0, 470 + k * 200, FY + 4, 105, (.44, .40, .50), k % 2 == 1, 2)
-    for k in range(4): put(b, C.squat_lobster, t * SLOW + k, loop_x(t, 420 + k * 300, 10, 1, k * 1.7), FY - 20 - (k % 3) * 34, 130, (.86, .46, .38), k % 2 == 0, 2)
-    for k in range(3): put(b, C.snail, t * SLOW + k, loop_x(t, 300 + k * 520, 15, 1, k), FY + 16, 80, (.68, .58, .46), k % 2 == 0, 2)
+    many(b, C.mussel, [(0, x - 10, y, 22, fl) for (x, y, ph, fl) in MU3], (.44, .40, .50), 1)                                   # イガイ（実寸の約3倍）
+    many(b, C.squat_lobster, [(t * SLOW + ph, loop_x(t, x - 10, 5, 1, ph), y, 22, fl) for (x, y, ph, fl) in SQ3], (.86, .46, .38), 1)
+    many(b, C.snail, [(t * SLOW + ph, loop_x(t, x, 6, 1, ph), y, 14, fl) for (x, y, ph, fl) in SN3], (.68, .58, .46), 1)
+AN4 = on_top(BONE4, 22, 51, 200, 1500, dy=6); SP4 = on_floor(9, 52, 120, 1850, dy=18); SQ4 = on_top(BONE4, 12, 53, 300, 1600, dy=4)
 def stage4(b, t):
     K.layer(b, BONE4, (.40, .41, .40), 4, .35)
-    for k, x in enumerate((160, 520, 1780)): put(b, C.glass_sponge, 0, x - 70, FY + 24, 190 + 40 * (k % 2), (.64, .74, .72), k % 2 == 1, 3)
-    for k, x in enumerate((360, 760, 1040, 1300)): put(b, C.anemone, t * SLOW + k, x - 60, FY + 20, 130, (.88, .66, .58), k % 2 == 0, 2)
-    for k in range(2): put(b, C.squat_lobster, t * SLOW + k, loop_x(t, 640 + k * 560, 10, 1, k), FY + 8, 120, (.84, .44, .36), k % 2 == 1, 2)
-    put(b, C.rattail, t * SLOW, loop_x(t, 1500, 80, 1), 500, 230, (.34, .40, .46), True, 3)
+    many(b, C.glass_sponge, [(0, x - 25, y, 55 + (i % 3) * 10, fl) for i, (x, y, ph, fl) in enumerate(SP4)], (.64, .74, .72), 2)    # ガラス海綿（約50cm）
+    many(b, C.anemone, [(t * SLOW + ph, x - 12, y, 26, fl) for (x, y, ph, fl) in AN4], (.88, .66, .58), 1)                     # イソギンチャク（実寸の約2倍）
+    many(b, C.squat_lobster, [(t * SLOW + ph, loop_x(t, x - 10, 5, 1, ph), y, 22, fl) for (x, y, ph, fl) in SQ4], (.84, .44, .36), 1)
+    put(b, C.rattail, t * SLOW, loop_x(t, 1520, 60, 1), 520, .7 * PXM, (.34, .40, .46), True, 2)
 STAGES = {1: stage1, 2: stage2, 3: stage3, 4: stage4}
 def frame(st, fi):
     t = (fi / FPS) % L; b = BG.copy()
