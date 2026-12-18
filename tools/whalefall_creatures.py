@@ -126,12 +126,14 @@ def sardine(t=0):          # イワシの仲間：紡錘形、二またの尾
     top = lambda x: .075 * math.sin(math.pi * min(1, max(0, (x - .12) / .88))) ** .7 + .012; bot = lambda x: -.065 * math.sin(math.pi * min(1, max(0, (x - .12) / .88))) ** .8 - .01
     B = wav(prof(top, bot, 40), .03, 7, t, 9); tail = wav(np.array([[.14, .0], [.0, .07], [.04, .0], [.0, -.07]]), .03, 7, t, 9)
     return [B, tail], [ell(.88, .02, .012, .012, 10)]
-def sea_turtle(t=0):       # ウミガメ：楕円のこうら、大きな前ひれ（羽ばたく）、小さな後ろひれ、頭
-    out = [ell(.5, .5, .26, .13), ell(.80, .52, .07, .05)]; f = math.sin(t * 1.6)
-    out.append(taper((.62, .45), (.46 + .05 * f, .18 - .12 * f), .09, .02, .25))
-    out.append(taper((.28, .46), (.14, .36 + .04 * f), .05, .015, .1))
-    holes = [taper((.36 + k * .09, .58), (.36 + k * .09, .42), .008, .008, n=2) for k in range(4)]
-    return out, holes
+def sea_turtle(t=0):       # ウミガメ：前が少し高い楕円のこうら、大きな前ひれ（ゆっくり羽ばたく）、小さな後ろひれ、頭
+    f = math.sin(t * 1.1)
+    shell = prof(lambda x: .13 * math.sin(math.pi * x) ** .7 + .01, lambda x: -.05 * math.sin(math.pi * x) ** .9, 40); shell[:, 0] = .22 + shell[:, 0] * .58
+    head = ell(.86, .035, .065, .042, 20)
+    fl = prof(lambda x: .16 * (1 - x) ** .6 * (.4 + .6 * math.sin(math.pi * min(1, x * 1.6 + .2))) + .008, lambda x: -.05 * (1 - x) - .008, 20); a = -.9 - .45 * f; c, s_ = math.cos(a), math.sin(a)
+    fl = fl * [.34, 1] @ np.array([[c, s_], [-s_, c]]) + [.64, .0]
+    bk = prof(lambda x: .04 * (1 - x) + .006, lambda x: -.02 * (1 - x) - .006, 10); a2 = -2.6 + .2 * f; c2, s2 = math.cos(a2), math.sin(a2); bk = bk * [.14, 1] @ np.array([[c2, s2], [-s2, c2]]) + [.26, .0]
+    return [shell, head, fl, bk], []
 def dolphin(t=0):          # イルカ：とがった口先、高い背びれ、横向きの尾びれ
     top = lambda x: (.11 * math.sin(math.pi * min(1, max(0, (x - .1) / .78))) ** .6 + .01) if x < .88 else .03 * (1 - (x - .88) / .12) + .012
     bot = lambda x: -(.09 * math.sin(math.pi * min(1, max(0, (x - .1) / .78))) ** .7 + .008) if x < .88 else -.012
@@ -139,3 +141,22 @@ def dolphin(t=0):          # イルカ：とがった口先、高い背びれ、
     dor = np.array([[.45, .10], [.52, .21], [.58, .10]]); pec = np.array([[.70, -.06], [.60, -.15], [.64, -.05]])
     return [B, fl, dor, pec], [ell(.86, .03, .008, .008, 10)]
 SHALLOW = [("イワシの仲間", sardine), ("ウミガメ", sea_turtle), ("イルカ", dolphin)]
+def tuna(t=0):             # マグロ：紡錘形、三日月の尾びれ、背と腹に並ぶ小さなひれ。体はほとんど曲げず、尾だけを速く振る
+    h = lambda x: .13 * math.sin(math.pi * min(1, max(0, (x - .10) / .90))) ** .62 + .014 * (1 - x)
+    B = prof(lambda x: h(x) + .006, lambda x: -.9 * h(x) - .006, 60); B[:, 0] = .12 + B[:, 0] * .88; sw = .05 * math.sin(t * 11)   # 尾の付け根は細いが、つながる太さ
+    up = np.array([[.15, .02], [.07, .07], [.0, .15], [-.04, .235], [.01, .215], [.06, .13], [.12, .05], [.16, .0]]); up[:, 1] += sw * up[:, 1] / .23
+    lo = up * [1, -1]; lo[:, 1] += 2 * sw * (-lo[:, 1]) / .23 * 0
+    tail = np.concatenate([up, lo[::-1]])   # 三日月の尾：上下の葉
+    out = [B, tail, np.array([[.56, .12], [.64, .23], [.70, .11]]), np.array([[.40, .10], [.45, .16], [.49, .08]]), np.array([[.42, -.08], [.46, -.15], [.50, -.07]]),
+           np.array([[.74, -.02], [.60, -.08], [.66, .0]])]
+    return out, [ell(.92, .03, .012, .012, 10)]
+def diver(t=0):            # ダイバー：水平に進む人の横顔、背中にタンク、腕は体にそわせ、足ひれをゆっくりあおる（泡は出さない）
+    k = math.sin(t * 1.2) * .05
+    body = prof(lambda x: .045 + .02 * math.sin(math.pi * x), lambda x: -.04 - .012 * math.sin(math.pi * x), 30); body[:, 0] = .32 + body[:, 0] * .50
+    tank = taper((.44, .09), (.72, .09), .05, .05, n=6)
+    out = [body, tank, ell(.44, .09, .025, .025, 10), ell(.72, .09, .025, .025, 10), ell(.86, .03, .05, .045, 20), np.array([[.86, .05], [.93, .055], [.93, .01], [.86, .015]]),
+           taper((.36, .01), (.20, .015 + k), .055, .04), taper((.36, -.01), (.20, -.02 - k), .055, .04),
+           np.array([[.21, .03 + k], [.02, .07 + 2.2 * k], [.0, .045 + 2.2 * k], [.20, .0 + k]]), np.array([[.21, -.03 - k], [.02, -.06 - 2.2 * k], [.0, -.035 - 2.2 * k], [.20, -.005 - k]]),
+           taper((.74, -.02), (.62, -.05), .03, .025)]
+    return out, []
+SHALLOW += [("マグロ", tuna), ("ダイバー", diver)]
