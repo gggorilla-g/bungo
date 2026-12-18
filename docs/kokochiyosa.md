@@ -93,3 +93,10 @@
 - ITU-R BT.1702 https://www.itu.int/rec/R-REC-BT.1702
 - YouTube の安全な範囲 https://services.google.com/fh/files/misc/universalsafezones-youtube.pdf
 - Wikipedia「Oddly satisfying videos」 https://en.wikipedia.org/wiki/Oddly_satisfying_videos
+
+## 字幕・テロップの文（持ち主 12/19）
+- 視聴者から「AIの文章っぽい」という指摘が多い。動画の中のキャプション・テロップでは、次の3つを使わない
+  - 読点（、）
+  - 倒置法（「そろう、全部が」のような語順の入れかえ）
+  - 体言止め（名詞で終わる文。「〜の玉」「〜整数回」など）。文は動詞・形容詞で終える
+- 公開済みのタイトルからも読点を外した（12/19）。説明文はそのまま

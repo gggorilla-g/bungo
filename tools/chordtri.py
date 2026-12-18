@@ -1,5 +1,6 @@
 # chordtri.py — chordorbit の通り道を円から正三角形に変えたもの（持ち主 12/19「三角形とかにするとどうなるの」→「作ってみて」）。
 #   玉の速さ・周回数・鳴るきまりは chordorbit と同じ。玉は三角形の周を一定の速さで進み、上の頂点を通るたびに鳴る
+#   字幕のきまり（持ち主 12/19）：読点・倒置法・体言止めは使わない。文は動詞で終える
 #   持ち主 12/18 のコメント対応：そろう瞬間を最後から2秒前に置く（始まりを2秒ずらす。36秒で全部が元にもどるのでループは切れない）
 # 元：カノン進行を、輪を回る光る玉で鳴らす。36秒後に全部そろう（持ち主 12/16、@infinitelaws の「THEY ALIGN IN 48 SECONDS」を見せて「こういうのでいいよな」）
 #   しくみは同じ型（同心の輪を回る玉、上の線を通ると鳴る、決まった秒数で全部そろう）。絵と音はうちのもの：暗い木、あたたかい色の光る玉、木の音、カノンの和音
@@ -43,14 +44,14 @@ def make_frame(fi):
         T.add_glow(buf, GLB, x, y, col(i), .42 + .5 * math.exp(-e_ / .25)); T.blit(buf, SPR[i], x, y)
     def draw(d):
         INK = (246, 238, 226, 255); left = CYC - t
-        T.fit_text(d, (W / 2, 168), T.tr("カノン進行を、三角形を回る光の玉で", "Pachelbel's Canon, on triangular orbits"), 60, 980, (255, 214, 128, 255))
-        T.fit_text(d, (W / 2, 252), T.tr(f"{CYC:g}秒後に、全部そろう", f"They all align in {CYC:g} seconds"), 66, 980, INK)
+        T.fit_text(d, (W / 2, 168), T.tr("三角形を回る光の玉がカノン進行を鳴らす", "Pachelbel's Canon, on triangular orbits"), 60, 980, (255, 214, 128, 255))
+        T.fit_text(d, (W / 2, 252), T.tr(f"{CYC:g}秒後に全部そろう", f"They all align in {CYC:g} seconds"), 66, 980, INK)
         if t < 1.3: s = T.tr("そろった", "Aligned"); c = (255, 226, 150, 255)
-        else: s = T.tr(f"そろうまで、あと {math.ceil(left)}秒", f"Aligning in {math.ceil(left)}s"); c = (232, 224, 210, 255)
+        else: s = T.tr(f"あと {math.ceil(left)}秒でそろう", f"Aligning in {math.ceil(left)}s"); c = (232, 224, 210, 255)
         d.text((W / 2, 350), s, font=T.fnt(46), fill=c, anchor="mm")
         names = ["D", "A", "Bm", "F#m", "G", "D", "G", "A"]; ci = chord_at(t)
-        d.text((W / 2, 1530), T.tr(f"いまの和音  {names[ci]}", f"Now: {names[ci]}"), font=T.fnt(38, False), fill=(214, 200, 180, 255), anchor="mm")
-        T.fit_text(d, (W / 2, 1790), T.tr(f"三角形の周を、外から {K0}周、{K0 + 1}周 … {K0 + NB - 1}周。{CYC:g}秒でちょうど整数回", f"From the outside: {K0}, {K0 + 1} … {K0 + NB - 1} laps in exactly {CYC:g} s"), 32, 980, (190, 178, 160, 255), bold=False)
+        d.text((W / 2, 1530), T.tr(f"いま {names[ci]} の和音が鳴っている", f"Now: {names[ci]}"), font=T.fnt(38, False), fill=(214, 200, 180, 255), anchor="mm")
+        T.fit_text(d, (W / 2, 1790), T.tr(f"外の玉は {K0}周して内の玉は {K0 + NB - 1}周する。{CYC:g}秒でどの玉もちょうど元にもどる", f"From the outside: {K0}, {K0 + 1} … {K0 + NB - 1} laps in exactly {CYC:g} s"), 32, 980, (190, 178, 160, 255), bold=False)
     return T.to_frame(buf, draw, grain=fi)
 def audio(path):
     a = T.Audio(DUR + 3, mat="wood", max_same=8, window=.012)
