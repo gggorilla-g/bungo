@@ -5,16 +5,19 @@ import os, sys, wave
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kalimba as K
-CH, STEP = 24.0, 3.0
-ORDER = [0, 1, 2, 3, 4, 3, 2, 1]                                   # 和音の中で低い音から4つ上がって、また下りる
+CH = 24.0
+#   持ち主「もう少し深い音のカノンがいいかも、恣意的にならんように」：音はカノンの楽譜の和音の並び（低音の進行）だけから出す
+#   和音が変わるたび（24秒ごと）に、その和音の根音を低く（D2〜A2）1つ。12秒後にもう一度、やわらかく。あわせて和音の3つの音を、下から順にゆっくり（0.4秒ずつ）一度だけ鳴らす
 def loop():
-    n = int(K.SR * 192); tot = int(K.SR * 192 * 3); arp = np.zeros(tot, np.float32)
+    n = int(K.SR * 192); tot = int(K.SR * 192 * 3); mel = np.zeros(tot, np.float32)
+    def put(t, m, v, g):
+        s_ = int(K.SR * t); x = K.note(m, vel=v); e = min(tot, s_ + len(x)); mel[s_:e] += x[:e - s_] * g
     for c in range(24):                                              # 3周ぶん作って、まんなかの1周を使う（鳴り終わりがつながる）
-        tones = K.canon_tones(c % 8, 62, 84)
-        for k, j in enumerate(ORDER):
-            s = int(K.SR * (c * CH + k * STEP)); x = K.note(tones[min(j, len(tones) - 1)], vel=.35); e = min(tot, s + len(x)); arp[s:e] += x[:e - s] * .5
+        r, t3, f5 = K.CANON[c % 8]; t0 = c * CH; root = r - 12 if r >= 45 else r     # 根音は D2(38)〜A2(45) あたり
+        put(t0, root, .30, .55); put(t0 + 12, root, .18, .35)
+        for k, m in enumerate(sorted((r, t3, f5))): put(t0 + .4 * k, m, .22, .30)
     ch = [(r - 12, r, f5) for (r, t3, f5) in K.CANON]; pad = K.pad(ch, CH, 192 * 3, .06)
-    m = (pad[:tot] + arp)[n:2 * n]; st = np.stack([m, m], 1).astype(np.float32); st = K.room(st, .14, 1.2)
+    m = (pad[:tot] + mel)[n:2 * n]; st = np.stack([m, m], 1).astype(np.float32); st = K.room(st, .18, 1.6)
     return st / (np.abs(st).max() + 1e-9) * .5
 if __name__ == "__main__":
     st = loop()
