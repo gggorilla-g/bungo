@@ -10,6 +10,7 @@ import thumb_canontalk2_shibui as S
 
 W, H = S.W, S.H
 Z = "assets/enc/parts/指差し_2_0.png"; M = "assets/enc/parts_metan/驚き_1_0.png"
+MAXW = 390   # 人物の幅の上限（「って何？」と額に重ならない）
 OUTD = os.environ.get("OUTD", "build_thumb"); os.makedirs(OUTD, exist_ok=True)
 
 
@@ -23,13 +24,12 @@ def preview_cut(box):
 
 def chara(path, h, crop=None, flip=False, pv=None):
     if os.path.exists(path):
-        im = Image.open(path).convert("RGBA")
-        if crop: im = im.crop((0, 0, im.width, int(im.height * crop)))
-        im = im.crop(im.getbbox())
+        im = Image.open(path).convert("RGBA"); im = im.crop(im.getbbox())          # 先に人物の外形で切ってから
+        if crop: im = im.crop((0, 0, im.width, int(im.height * crop))); im = im.crop(im.getbbox())   # 上から crop の割合（腰から上）
     else:
         im = preview_cut(pv)
     if flip: im = im.transpose(Image.FLIP_LEFT_RIGHT)
-    return im.resize((int(im.width * h / im.height), h), Image.LANCZOS)
+    k = min(h / im.height, MAXW / im.width); return im.resize((int(im.width * k), int(im.height * k)), Image.LANCZOS)
 
 
 def put(img, ch, x, y):
@@ -45,14 +45,14 @@ def make(kind):
         card = S.score_card(440, 152, (60, 300, 1860, 1080), warm=True); S.shadow_paste(img, card, (W - card.width) // 2, 500)
         S.kern(d, (W / 2, 296), "カノン進行", S.F(S.SERIF_K, 290, S.SKI), S.CREAM, [-86, -80, -33, -33])
         S.spaced(d, (W / 2, 458), "って何？", S.F(S.SERIF_K, 124, S.SKI), (225, 196, 140), -7, "ms")
-        z = chara(Z, 430, .62, pv=(0, 300, 330, 720)); m = chara(M, 410, .62, pv=(1070, 380, 1280, 720))
-        put(img, z, 18, H - z.height); put(img, m, W - m.width - 40, H - m.height)
+        z = chara(Z, 400, .6, pv=(0, 300, 330, 720)); m = chara(M, 380, .6, pv=(1070, 380, 1280, 720))
+        put(img, z, 10, H - z.height); put(img, m, W - m.width - 30, H - m.height)
     else:
         card = S.score_card(400, 138, (60, 300, 1860, 1080), warm=True); S.shadow_paste(img, card, (W - card.width) // 2, 520)
         S.kern(d, (W / 2, 262), "カノン進行", S.F(S.SERIF_K, 262, S.SKI), S.CREAM, [-78, -72, -30, -30])
         S.spaced(d, (W / 2, 418), "って何？", S.F(S.SERIF_K, 112, S.SKI), (225, 196, 140), -6, "ms")
-        z = chara(Z, 500, .62, pv=(0, 300, 330, 720)); m = chara(M, 480, .62, pv=(1070, 380, 1280, 720))
-        put(img, z, -6, H - z.height + 10); put(img, m, W - m.width - 20, H - m.height + 10)
+        z = chara(Z, 440, .6, pv=(0, 300, 330, 720)); m = chara(M, 420, .6, pv=(1070, 380, 1280, 720))
+        put(img, z, 0, H - z.height); put(img, m, W - m.width - 20, H - m.height)
     return img.convert("RGB")
 
 
