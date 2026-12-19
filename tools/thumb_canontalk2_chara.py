@@ -24,7 +24,9 @@ def preview_cut(box):
 
 def chara(path, h, crop=None, flip=False, pv=None):
     if os.path.exists(path):
-        im = Image.open(path).convert("RGBA"); im = im.crop(im.getbbox())          # 先に人物の外形で切ってから
+        im = Image.open(path).convert("RGBA")
+        a = im.getchannel("A").point(lambda v: 0 if v < 24 else v); im.putalpha(a)   # うすい透明の残りを消す（影が四角く出ていた）
+        im = im.crop(im.getbbox())          # 先に人物の外形で切ってから
         if crop: im = im.crop((0, 0, im.width, int(im.height * crop))); im = im.crop(im.getbbox())   # 上から crop の割合（腰から上）
     else:
         im = preview_cut(pv)
@@ -45,13 +47,13 @@ def make(kind):
         card = S.score_card(440, 152, (60, 300, 1860, 1080), warm=True); S.shadow_paste(img, card, (W - card.width) // 2, 500)
         S.kern(d, (W / 2, 296), "カノン進行", S.F(S.SERIF_K, 290, S.SKI), S.CREAM, [-86, -80, -33, -33])
         S.spaced(d, (W / 2, 458), "って何？", S.F(S.SERIF_K, 124, S.SKI), (225, 196, 140), -7, "ms")
-        z = chara(Z, 400, .6, pv=(0, 300, 330, 720)); m = chara(M, 380, .6, pv=(1070, 380, 1280, 720))
+        z = chara(Z, 420, .74, pv=(0, 300, 330, 720)); m = chara(M, 400, .74, pv=(1070, 380, 1280, 720))
         put(img, z, 10, H - z.height); put(img, m, W - m.width - 30, H - m.height)
     else:
         card = S.score_card(400, 138, (60, 300, 1860, 1080), warm=True); S.shadow_paste(img, card, (W - card.width) // 2, 520)
         S.kern(d, (W / 2, 262), "カノン進行", S.F(S.SERIF_K, 262, S.SKI), S.CREAM, [-78, -72, -30, -30])
         S.spaced(d, (W / 2, 418), "って何？", S.F(S.SERIF_K, 112, S.SKI), (225, 196, 140), -6, "ms")
-        z = chara(Z, 440, .6, pv=(0, 300, 330, 720)); m = chara(M, 420, .6, pv=(1070, 380, 1280, 720))
+        z = chara(Z, 460, .74, pv=(0, 300, 330, 720)); m = chara(M, 440, .74, pv=(1070, 380, 1280, 720))
         put(img, z, 0, H - z.height); put(img, m, W - m.width - 20, H - m.height)
     return img.convert("RGB")
 
@@ -63,3 +65,6 @@ if __name__ == "__main__":
     for i, im in enumerate(ims.values()):
         sheet.paste(im, (0, i * (H + 20))); sheet.paste(im.resize((360, 203), Image.LANCZOS), (W + 10, i * (H + 20)))
     sheet.save(f"{OUTD}/canontalk2_thumb_chara_sheet.jpg", quality=88); print("ok")
+    if os.path.exists(M):
+        for p in (Z, M):
+            im = Image.open(p); print(p, im.size, im.getbbox(), im.getchannel("A").point(lambda v: 0 if v < 24 else v).getbbox())
