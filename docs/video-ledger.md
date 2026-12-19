@@ -1080,3 +1080,5 @@
 | 2026-12-18 | wQTqyFUPqbw | MOSO | WHALE FALL（英語題、日本語は翻訳）6時間（限定公開・確認用） | tools/whalefall_assemble.py |
 | 2026-12-18 | ff2RwiIbvM8 | MOSO | WHALE FALL 6時間（少しずつ変わる版・限定公開。旧 wQTqyFUPqbw は非公開へ） | tools/whalefall_assemble.py |
 | 2026-12-19 | fTowZfxtKYU | MOSO | WHALE FALL 6時間 3版（沈んだあとも同じ大きさ・胸びれを下げる・低いカノンの音。限定公開。ff2RwiIbvM8 は非公開へ） | tools/whalefall_assemble.py |
+- 2026-12-19 妄想 chordtri1_ja NoTi3durJ3E（chordorbit の輪を正三角形に。上の角を通ると鳴る。そろう瞬間を最後の2秒前に。テロップは読点・倒置・体言止め・助詞止め・擬人化なし。12/21 21:00 JST 公開予約、-15.6 LUFS）
+- 2026-12-19 妄想 chorascore1_ja odWAnV8u05Q（バッハ BWV140 第7曲コラール、4声部に玉1つずつ。音は自作：ソプラノ＝カリンバ、アルト＝ハープ（弦の音程を直した版）、テノールとバス＝フェルトピアノ。持ち主「234ミックスで」。12/22 21:00 JST 公開予約、-14.0 LUFS）
