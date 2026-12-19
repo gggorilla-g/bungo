@@ -204,10 +204,10 @@ def make_frame(fi):
     tc = t - INTRO; bar = int(max(0, tc) / BEAT // 4) + 1
     def draw(d):
         cap = None
-        if tc < 6 * BEAT: cap = T.tr("4つの声に玉が1つずつつく", "Four voices, one ball each")
-        elif tc < 14 * BEAT: cap = T.tr("上の段でソプラノとアルトが歌う", "Soprano and alto on the upper staff")
-        elif tc < 22 * BEAT: cap = T.tr("下の段でテノールとバスが支える", "Tenor and bass below")
-        elif tc >= NB * BEAT: cap = T.tr("最後は4つの声がひとつの和音でそろう", "At last, four voices in one chord")
+        if tc < 6 * BEAT: cap = T.tr("4つの声部に玉が1つずつ割り当ててある", "Four voices, one ball each")
+        elif tc < 14 * BEAT: cap = T.tr("上の段にソプラノとアルトの音が並ぶ", "Soprano and alto on the upper staff")
+        elif tc < 22 * BEAT: cap = T.tr("下の段にテノールとバスの音が並ぶ", "Tenor and bass below")
+        elif tc >= NB * BEAT: cap = T.tr("最後は4つの音がひとつの和音になる", "At last, four voices in one chord")
         if cap: T.fit_text(d, (W / 2, 1640), cap, 54, 900, (246, 244, 238, 255))
         if tc > 0: d.text((W - 150, 1760), T.tr(f"{min(bar, NB // 4 + 1)} 小節目", f"bar {min(bar, NB // 4 + 1)}"), font=T.fnt(34, False), fill=(220, 222, 226, 200), anchor="rm")
     out = T.to_frame(np.clip(buf, 0, 1), draw, grain=fi); g = min(T.sstep(0, .3, t), 1 - T.sstep(DUR - .6, DUR, t))
@@ -217,16 +217,17 @@ def audio(path):
     """粒の立った音（持ち主 12/1「これがダメな理由は音がつぶだって無いからだ」）：1音ずつ、はじいた瞬間がはっきり聞こえる楽器（録音のナイロン弦）。
        長く鳴りつづける鐘の音と、部屋の響きをやめる。次の音が来たら前の音は短く消す（同じ声の中で音が重ならない）。音の時刻はずらさない（玉が着く瞬間と同じ）"""
     import pleasant as P
-    INST = os.environ.get("INST", "nylon"); mix = P.Mix(DUR); N_ = mix.N
+    from scipy.signal import butter, sosfilt; LPF = butter(4, 3000, fs=P.SR, output="sos")   # 12/19「ノイズ入ってるよ」→ ハープとカリンバのはじく瞬間のザラつき（2.5kHz より上）を落とす
+    INST = os.environ.get("INST", ""); VI = {"sop": "kalimba", "alto": "harp_pluck", "tenor": "felt", "bass": "felt"}; mix = P.Mix(DUR); N_ = mix.N
     pans = {"bass": .5, "tenor": .40, "alto": .60, "sop": .5}; vel = {"bass": .62, "tenor": .52, "alto": .56, "sop": .68}
     for name, (col, notes, s_, _) in VOICES.items():
         ns = sorted(notes)
         for k, (b, m, ln) in enumerate(ns):
             t = tb(b); nxt = tb(ns[k + 1][0]) if k + 1 < len(ns) else t + 2.5; hold = max(.16, nxt - t)       # 同じ声の次の音まで
-            x = P.tone(m, INST, vel[name]).astype(np.float64).copy(); n = min(len(x), int((hold + .06) * SR)); x = x[:n]; r = min(n, int(.06 * SR)); x[-r:] *= np.linspace(1, 0, r)
+            x = P.tone(m, INST or VI[name], vel[name]).astype(np.float64).copy(); x = sosfilt(LPF, x) if (INST or VI[name]) != "felt" else x; n = min(len(x), int((hold + .06) * SR)); x = x[:n]; r = min(n, int(.06 * SR)); x[-r:] *= np.linspace(1, 0, r)
             i = int(t * SR); k2 = min(n, N_ - i); g = .5 * vel[name] ** 1.3; pn = pans[name]
             if k2 > 0: mix.st[i:i + k2, 0] += x[:k2] * g * math.cos(pn * math.pi / 2); mix.st[i:i + k2, 1] += x[:k2] * g * math.sin(pn * math.pi / 2)
-    return mix.write(path, dur=DUR)
+    return mix.write(path, dur=DUR, texture=False)   # 12/19「ノイズ入ってるよ」→ 4声が重なると飽和(tanh)でにごるのでかけない
 def audio_old(path):
     N_ = int(SR * DUR); st = np.zeros((N_, 2), np.float32)
     def put(x, t, vel, pan):

@@ -44,7 +44,7 @@ def make_frame(fi):
         T.add_glow(buf, GLB, x, y, col(i), .42 + .5 * math.exp(-e_ / .25)); T.blit(buf, SPR[i], x, y)
     def draw(d):
         INK = (246, 238, 226, 255); left = CYC - t
-        T.fit_text(d, (W / 2, 168), T.tr("三角形を回る光の玉がカノン進行を鳴らす", "Pachelbel's Canon, on triangular orbits"), 60, 980, (255, 214, 128, 255))
+        T.fit_text(d, (W / 2, 168), T.tr("光の玉が三角形の上の角を通るとカノン進行の音が鳴る", "Pachelbel's Canon, on triangular orbits"), 60, 980, (255, 214, 128, 255))
         T.fit_text(d, (W / 2, 252), T.tr(f"{CYC:g}秒後に全部そろう", f"They all align in {CYC:g} seconds"), 66, 980, INK)
         if t < 1.3: s = T.tr("そろった", "Aligned"); c = (255, 226, 150, 255)
         else: s = T.tr(f"あと {math.ceil(left)}秒でそろう", f"Aligning in {math.ceil(left)}s"); c = (232, 224, 210, 255)

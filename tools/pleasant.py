@@ -79,14 +79,21 @@ def harp_pluck(m, vel=.7):
     f = mtof(m); v = float(np.clip(vel, .05, 1))
     L = min(6.0, float(np.clip(4.5 * (440 / f) ** .45, 1.5, 6))); n = int(SR * L)
     def string(fr, pos=.13):
-        d = SR / fr; bright = .35 + .25 * v; N = int(math.ceil(d + bright)); frac = N - d - bright   # 1周の遅れ＝N − bright − frac＝d（音程を正確に）
-        buf = np.interp(np.arange(N), [0, N * pos, N - 1], [0, 1, 0])           # 三角の形（弾く位置 13%）
-        buf = buf - buf.mean(); out = np.zeros(n); i = 0; fb = .9992 if fr < 220 else (.9986 if fr < 600 else .997)
-        while i < n:
-            k = min(N, n - i); out[i:i + k] = buf[:k]
-            nb = (1 - bright) * buf + bright * np.roll(buf, -1)                  # 弦の損失（上の倍音ほど早く消える）
-            buf = fb * ((1 - frac) * nb + frac * np.roll(nb, -1)); i += N
-        return out
+        # 12/19「ノイズ入ってるよ」→ 1周を整数サンプルに丸めていたので弦の音程が最大30セントずれ、正確な共鳴（オクターブ・5度）とうなってザラついていた。
+        #   1サンプルずつの弦（遅れ N ＋ 損失 ＋ 端数の遅れ、合計 d サンプル）を IIR で解き、音程を正確にする
+        from scipy.signal import lfilter
+        d = SR / fr; bright = .35 + .25 * v; N = int(d - bright - 1); frac = d - bright - N
+        fb = .9992 if fr < 220 else (.9986 if fr < 600 else .997)
+        # 端数の遅れは 1次オールパス（音色を変えずに遅らせる）
+        eta = (1 - frac) / (1 + frac) if frac < 1 else 0.0
+        if frac >= 1: N += 1; frac -= 1; eta = (1 - frac) / (1 + frac)
+        b_ap = np.array([eta, 1.0]); a_ap = np.array([1.0, eta])
+        num = np.convolve([1 - bright, bright], b_ap) * fb                       # 帰ってくる道：損失 × オールパス
+        # y = x + z^-N * num/a_ap * y  →  y (a_ap - z^-N num) = x a_ap
+        A = np.zeros(N + len(num)); A[:len(a_ap)] += a_ap; A[N:N + len(num)] -= num
+        ex = np.interp(np.arange(N), [0, N * pos, N - 1], [0, 1, 0]); ex = ex - ex.mean()   # 三角の形（弾く位置 13%）
+        x0 = np.zeros(n); x0[:N] = ex
+        return lfilter(a_ap, A, x0)
     x = string(f) + .7 * string(f * 2 ** (1.5 / 1200), .15)
     tt = np.arange(n) / SR
     x += .06 * np.sin(2 * np.pi * 2 * f * tt) * (1 - np.exp(-tt / .08)) * np.exp(-tt / (L * .4))     # オクターブ上の共鳴
