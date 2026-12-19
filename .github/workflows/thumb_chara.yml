@@ -1,0 +1,32 @@
+name: 立ち絵入りのサムネを作る（できた jpg だけを置く）
+# 立ち絵は再配布できないので、ここで復号して合成し、合成したサムネ（jpg）だけを枝に書き戻す。立ち絵の元ファイルは置かない
+on:
+  workflow_dispatch:
+    inputs:
+      script: { description: "サムネのスクリプト（tools/ の中）", default: "tools/thumb_canontalk2_chara.py" }
+      outd: { description: "書き出す場所", default: "nazo/manual/long" }
+permissions:
+  contents: write
+jobs:
+  thumb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: kaizo3d-fridge }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - env:
+          ASSET_KEY: ${{ secrets.ASSET_KEY }}
+        run: |
+          for i in 1 2 3; do timeout 300 sudo apt-get update -q && timeout 600 sudo apt-get install -y -q fonts-noto-cjk fonts-noto-cjk-extra && break; sleep 10; done
+          pip install -q pillow numpy
+          openssl enc -d -aes-256-cbc -pbkdf2 -in assets/enc/zunda_parts.tar.enc -out /tmp/p.tar -pass env:ASSET_KEY
+          tar xf /tmp/p.tar -C assets/enc && rm /tmp/p.tar
+          ls assets/enc/parts | head -5; ls assets/enc/parts_metan | head -5
+          OUTD="${{ inputs.outd }}" python "${{ inputs.script }}"
+          rm -rf assets/enc/parts assets/enc/parts_metan
+          git config user.name bot; git config user.email bot@users.noreply.github.com
+          git add "${{ inputs.outd }}"/*.jpg
+          git commit -qm "サムネ：${{ inputs.script }}" || exit 0
+          for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
