@@ -1079,3 +1079,4 @@
 - 2026-12-18 妄想 chordspring_apex_ja 7c9VPUH6NP8（回る光の玉を内側ほど高く積み、輪の高さが36秒で 山→平ら→すり鉢→平ら→山。持ち主「錐の頂点がゆっくり上下したら」「これで行こうかな」。カメラは35°で固定。12/20 21:00 JST 公開予約、-15.6 LUFS。関連動画は 持ち主の指示（12/18「バネのリンクは俯瞰のショートに」）で 2FCNntSFY_I（真上から見た回る光の玉）。説明文には1時間版のリンク。カメラが傾く版 chordspring1 は上げていない）
 | 2026-12-18 | wQTqyFUPqbw | MOSO | WHALE FALL（英語題、日本語は翻訳）6時間（限定公開・確認用） | tools/whalefall_assemble.py |
 | 2026-12-18 | ff2RwiIbvM8 | MOSO | WHALE FALL 6時間（少しずつ変わる版・限定公開。旧 wQTqyFUPqbw は非公開へ） | tools/whalefall_assemble.py |
+| 2026-12-19 | fTowZfxtKYU | MOSO | WHALE FALL 6時間 3版（沈んだあとも同じ大きさ・胸びれを下げる・低いカノンの音。限定公開。ff2RwiIbvM8 は非公開へ） | tools/whalefall_assemble.py |
