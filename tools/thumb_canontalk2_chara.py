@@ -10,6 +10,8 @@ import thumb_canontalk2_shibui as S
 
 W, H = S.W, S.H
 Z = "assets/enc/parts/指差し_2_0.png"; M = "assets/enc/parts_metan/驚き_1_0.png"
+# めたんの差分は今の暗号化ファイルに入っていない。12/4 にこの作業場の出力に置いた絵（リポジトリの外）があれば、そちらを使う
+LOCAL = {Z: "/mnt/user-data/outputs/thumb_canon2/zunda.png", M: "/mnt/user-data/outputs/thumb_canon2/metan.png"}
 MAXW = 390   # 人物の幅の上限（「って何？」と額に重ならない）
 OUTD = os.environ.get("OUTD", "build_thumb"); os.makedirs(OUTD, exist_ok=True)
 
@@ -23,6 +25,7 @@ def preview_cut(box):
 
 
 def chara(path, h, crop=None, flip=False, pv=None):
+    if not os.path.exists(path) and os.path.exists(LOCAL[path]): path, crop = LOCAL[path], (.56 if path == M else None)
     if os.path.exists(path):
         im = Image.open(path).convert("RGBA")
         a = im.getchannel("A").point(lambda v: 0 if v < 24 else v); im.putalpha(a)   # うすい透明の残りを消す（影が四角く出ていた）
@@ -65,6 +68,3 @@ if __name__ == "__main__":
     for i, im in enumerate(ims.values()):
         sheet.paste(im, (0, i * (H + 20))); sheet.paste(im.resize((360, 203), Image.LANCZOS), (W + 10, i * (H + 20)))
     sheet.save(f"{OUTD}/canontalk2_thumb_chara_sheet.jpg", quality=88); print("ok")
-    if os.path.exists(M):
-        for p in (Z, M):
-            im = Image.open(p); print(p, im.size, im.getbbox(), im.getchannel("A").point(lambda v: 0 if v < 24 else v).getbbox())
