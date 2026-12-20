@@ -10,11 +10,11 @@ import numpy as np
 
 SEGS = [
     dict(mod="chordwood", env={}, main="10個のボールが板の上ではねる", sub="左から12回 13回 … 21回はねる。18秒で全部そろう", align=18.9, y0=450),
-    dict(mod="chordwood_q", env={"Q": "many"}, main="ボールを40個にしてもそろう", sub="左から12回 … 51回はねる。そろうのはやはり18秒後", align=18.9, y0=450),
-    dict(mod="chordwood_q", env={"Q": "hundred"}, main="ボールを100個にしてもそろう", sub="左から12回 … 111回はねる。そろうのはやはり18秒後", align=18.9, y0=450),
+    dict(mod="chordwood_q", env={"Q": "many"}, main="ボールを40個にしてもそろう", sub="左から12回 … 51回はねる。やはり18秒で全部そろう", align=18.9, y0=450),
+    dict(mod="chordwood_q", env={"Q": "hundred"}, main="ボールを100個にしてもそろう", sub="左から12回 … 111回はねる。やはり18秒で全部そろう", align=18.9, y0=450),
     dict(mod="chordbreak", env={"MODE": "break"}, main="玉が重ねた板を1枚ずつ割っていく", sub="12枚 … 21枚の柱を18秒でちょうど割りきる", align=18.9, y0=410),
     dict(mod="chordorbit", env={}, shift=2, main="15個の光の玉が輪を回る", sub="外の玉は6周して内の玉は20周する。36秒で全部そろう", align=34, y0=450),
-    dict(mod="chordorbit", env={"NB": "100"}, shift=2, main="光の玉を100個にしてもそろう", sub="外から6周 … 105周する。そろうのはやはり36秒後", align=34, y0=450),
+    dict(mod="chordorbit", env={"NB": "100"}, shift=2, main="光の玉を100個にしてもそろう", sub="外から6周 … 105周する。やはり36秒で全部そろう", align=34, y0=450),
     dict(mod="chordtri", env={}, main="通り道を三角形にする", sub="上の角を通るたびに1音鳴る", align=34, y0=450),
     dict(mod="chordpath", env={"KIND": "square"}, main="通り道を四角にする", sub="上の辺のまん中を通るたびに1音鳴る", align=34, y0=450),
     dict(mod="chordpath", env={"KIND": "star"}, main="通り道を星の形にする", sub="いちばん上の角を通るたびに1音鳴る", align=34, y0=450),
