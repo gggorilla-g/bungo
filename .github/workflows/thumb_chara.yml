@@ -21,11 +21,12 @@ jobs:
         run: |
           for i in 1 2 3; do timeout 300 sudo apt-get update -q && timeout 600 sudo apt-get install -y -q fonts-noto-cjk fonts-noto-cjk-extra && break; sleep 10; done
           pip install -q pillow numpy
-          openssl enc -d -aes-256-cbc -pbkdf2 -in assets/enc/zunda_parts.tar.enc -out /tmp/p.tar -pass env:ASSET_KEY
-          tar xf /tmp/p.tar -C assets/enc && rm /tmp/p.tar
+          openssl enc -d -aes-256-cbc -pbkdf2 -in assets/enc/zunda_parts.tar.enc -out assets/enc/zunda_parts.tar -pass env:ASSET_KEY
+          for t in assets/enc/*.tar; do tar xf "$t" -C assets/enc; done; for t in assets/enc/*.tar; do tar xf "$t" -C assets/enc; done   # 中に入れ子の tar（めたん）があるので2回
+          ls assets/enc
           ls assets/enc/parts | head -5; ls assets/enc/parts_metan | head -5
           OUTD="${{ inputs.outd }}" python "${{ inputs.script }}"
-          rm -rf assets/enc/parts assets/enc/parts_metan
+          rm -rf assets/enc/parts assets/enc/parts_metan assets/enc/*.tar
           git config user.name bot; git config user.email bot@users.noreply.github.com
           git add "${{ inputs.outd }}"/*.jpg
           git commit -qm "サムネ：${{ inputs.script }}" || exit 0
