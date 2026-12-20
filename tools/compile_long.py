@@ -9,17 +9,17 @@ import math, os, sys, subprocess, json, wave
 import numpy as np
 
 SEGS = [
-    dict(mod="chordwood", env={}, main="10個のボールが板の上ではねる", sub="左から12回 13回 … 21回はねる。18秒で全部そろう", align=18.9, y0=450),
-    dict(mod="chordwood_q", env={"Q": "many"}, main="ボールを40個にしてもそろう", sub="左から12回 … 51回はねる。やはり18秒で全部そろう", align=18.9, y0=450),
-    dict(mod="chordwood_q", env={"Q": "hundred"}, main="ボールを100個にしてもそろう", sub="左から12回 … 111回はねる。やはり18秒で全部そろう", align=18.9, y0=450),
-    dict(mod="chordbreak", env={"MODE": "break"}, main="玉が重ねた板を1枚ずつ割っていく", sub="12枚 … 21枚の柱を18秒でちょうど割りきる", align=18.9, y0=410),
-    dict(mod="chordorbit", env={}, shift=2, main="15個の光の玉が輪を回る", sub="外の玉は6周して内の玉は20周する。36秒で全部そろう", align=34, y0=450),
-    dict(mod="chordorbit", env={"NB": "100"}, shift=2, main="光の玉を100個にしてもそろう", sub="外から6周 … 105周する。やはり36秒で全部そろう", align=34, y0=450),
-    dict(mod="chordtri", env={}, main="通り道を三角形にする", sub="上の角を通るたびに1音鳴る", align=34, y0=450),
-    dict(mod="chordpath", env={"KIND": "square"}, main="通り道を四角にする", sub="上の辺のまん中を通るたびに1音鳴る", align=34, y0=450),
-    dict(mod="chordpath", env={"KIND": "star"}, main="通り道を星の形にする", sub="いちばん上の角を通るたびに1音鳴る", align=34, y0=450),
-    dict(mod="chordpath", env={"KIND": "eight"}, main="通り道を8の字にする", sub="どの玉もまん中を通る", align=34, y0=450),
-    dict(mod="chordpath", env={"KIND": "rev"}, main="1本おきに逆向きに回す", sub="時計回りはあたたかい色で逆回りは青い色になる", align=34, y0=450),
+    dict(mod="chordwood", env={}, main="10個のボールが\n板の上ではねる", sub="左から12回 13回 … 21回はねる\n18秒で全部そろう", align=18.9, y0=450),
+    dict(mod="chordwood_q", env={"Q": "many"}, main="ボールを40個に\nしてもそろう", sub="左から12回 … 51回はねる\nやはり18秒で全部そろう", align=18.9, y0=450),
+    dict(mod="chordwood_q", env={"Q": "hundred"}, main="ボールを100個に\nしてもそろう", sub="左から12回 … 111回はねる\nやはり18秒で全部そろう", align=18.9, y0=450),
+    dict(mod="chordbreak", env={"MODE": "break"}, main="玉が重ねた板を\n1枚ずつ割っていく", sub="12枚 … 21枚の柱を18秒でちょうど割りきる", align=18.9, y0=410),
+    dict(mod="chordorbit", env={}, shift=2, main="15個の光の玉が\n輪を回る", sub="外の玉は6周して内の玉は20周する\n36秒で全部そろう", align=34, y0=450),
+    dict(mod="chordorbit", env={"NB": "100"}, shift=2, main="光の玉を100個に\nしてもそろう", sub="外から6周 … 105周する\nやはり36秒で全部そろう", align=34, y0=450),
+    dict(mod="chordtri", env={}, main="通り道を\n三角形にする", sub="上の角を通るたびに1音鳴る", align=34, y0=450),
+    dict(mod="chordpath", env={"KIND": "square"}, main="通り道を\n四角にする", sub="上の辺のまん中を通るたびに1音鳴る", align=34, y0=450),
+    dict(mod="chordpath", env={"KIND": "star"}, main="通り道を\n星の形にする", sub="いちばん上の角を通るたびに1音鳴る", align=34, y0=450),
+    dict(mod="chordpath", env={"KIND": "eight"}, main="通り道を\n8の字にする", sub="どの玉もまん中を通る", align=34, y0=450),
+    dict(mod="chordpath", env={"KIND": "rev"}, main="1本おきに\n逆向きに回す", sub="時計回りはあたたかい色で逆回りは青い色になる", align=34, y0=450),
     dict(mod="chordspring", env={"APEX": "1"}, shift=2, main="輪を山の形に積む", sub="頂点が下がってすり鉢になりまた山にもどる", align=34, y0=450),
     dict(mod="chordtilt", env={"FULL": "0"}, main="輪を縦の軸で傾ける", sub="内側の輪ほど大きく傾いて平らにもどる", align=34, y0=450),
     dict(mod="chordtilt", env={"FULL": "1"}, main="輪を1回転させる", sub="縦の軸のまわりでどの輪も36秒で360°回る", align=34, y0=450),
@@ -43,28 +43,34 @@ def seg(k, still=False):
     S = 1080; X0 = 100
     fm = np.ones((S, S), np.float32); e = 90
     r = np.minimum(np.arange(S), np.arange(S)[::-1]).astype(np.float32); w1 = np.clip(r / e, 0, 1); fm = np.minimum(w1[None, :], w1[:, None]); fm = (fm * fm * (3 - 2 * fm))[..., None]
-    f1, f2, f3, f4 = T.fnt(30, False), T.fnt(54), T.fnt(34, False), T.fnt(40)
+    fN, fNs, fS, fM, fB, fC, fCs = T.fnt(150), T.fnt(44), T.fnt(26, False), T.fnt(68), T.fnt(30, False), T.fnt(170), T.fnt(36)
     def compose(fi_out):
         t = fi_out / OFPS; src = int(round(((t + sh) % DUR) * FPS)) % NF
         fr = M.make_frame(src); y0 = s["y0"]; sq = fr[y0:y0 + S, :S].astype(np.float32)
         img = BG.copy(); reg = img[:, X0:X0 + S]; reg[:] = reg * (1 - fm) + sq * fm
-        im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im); xL = 1250
-        d.text((xL, 250), f"{k + 1:02d} / {len(SEGS)}", font=f1, fill=(190, 170, 140))
-        d.text((xL, 296), TITLE, font=f1, fill=(190, 170, 140))
-        def wrap(txt, font, maxw):
-            lines, cur = [], ""
-            for ch in txt:
-                if d.textlength(cur + ch, font=font) > maxw: lines.append(cur); cur = ch
-                else: cur += ch
-            return lines + [cur]
-        y = 380
-        for ln in wrap(s["main"], f2, 600): d.text((xL, y), ln, font=f2, fill=(255, 214, 128)); y += 74
-        y += 20
-        for ln in wrap(s["sub"], f3, 600): d.text((xL, y), ln, font=f3, fill=(232, 224, 210)); y += 50
-        left = s["align"] - t
-        if left > .05: msg, c = f"あと {math.ceil(left)}秒でそろう", (232, 224, 210)
-        else: msg, c = "全部そろった", (255, 226, 150)
-        d.text((xL, 780), msg, font=f4, fill=c)
+        im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im); xL = 1240; MW = 620
+        def wrap(txt, font):
+            out = []
+            for para in txt.split("\n"):
+                cur = ""
+                for ch in para:
+                    if d.textlength(cur + ch, font=font) > MW: out.append(cur); cur = ch
+                    else: cur += ch
+                out.append(cur)
+            return out
+        nb = f"{k + 1:02d}"; d.text((xL - 6, 70), nb, font=fN, fill=(255, 214, 128))
+        wn = d.textlength(nb, font=fN); d.text((xL + wn + 10, 70 + 150 - 62), f"/ {len(SEGS)}", font=fNs, fill=(150, 132, 108))
+        d.text((xL, 250), TITLE, font=fS, fill=(150, 132, 108))
+        y = 320
+        for ln in wrap(s["main"], fM): d.text((xL, y), ln, font=fM, fill=(255, 238, 205)); y += 88
+        y += 18
+        for ln in wrap(s["sub"], fB): d.text((xL, y), ln, font=fB, fill=(190, 178, 160)); y += 46
+        left = s["align"] - t; yb = 960
+        if left > .05:
+            n = str(math.ceil(left)); d.text((xL, yb), "あと", font=fCs, fill=(190, 178, 160), anchor="ls")
+            x = xL + d.textlength("あと", font=fCs) + 12; d.text((x, yb + 8), n, font=fC, fill=(255, 214, 128), anchor="ls")
+            x += d.textlength(n, font=fC) + 12; d.text((x, yb), "秒でそろう", font=fCs, fill=(190, 178, 160), anchor="ls")
+        else: d.text((xL, yb), "全部そろった", font=T.fnt(84), fill=(255, 226, 150), anchor="ls")
         return np.asarray(im)
     os.makedirs(BD, exist_ok=True)
     if still:
