@@ -32,7 +32,19 @@ if KIND == "rev":                                                        # 12/20
         u = i / (NB - 1); a, b = np.array([120, 170, 245.]), np.array([150, 232, 222.]); return tuple(int(x) for x in a + (b - a) * u)
 V3 = [(math.sin(a), -math.cos(a)) for a in (0, 2 * math.pi / 3, 4 * math.pi / 3)]   # 正三角形の頂点（上から時計回り）
 def tri(s, r): s = (s % 1.0) * 3; k = int(s); u = s - k; (x0, y0), (x1, y1) = V3[k % 3], V3[(k + 1) % 3]; return r * (x0 + (x1 - x0) * u), r * (y0 + (y1 - y0) * u)
+def _poly(n_, star):                                                     # 上の点から時計回りの頂点（star：外と内を交互に）
+    if star: return [((1 if k % 2 == 0 else .42) * math.sin(math.pi * k / 5), -(1 if k % 2 == 0 else .42) * math.cos(math.pi * k / 5)) for k in range(10)]
+    return [(0, -1), (1, -1), (1, 1), (-1, 1), (-1, -1)][:]                 # 四角：上の辺のまん中から
+POLY = {"square": _poly(4, False), "star": _poly(5, True)}
+def _along(V, s, closed_from_mid):
+    P = V + [V[0]] if not closed_from_mid else V + [V[0]]
+    L = [math.hypot(P[k + 1][0] - P[k][0], P[k + 1][1] - P[k][1]) for k in range(len(P) - 1)]; tot = sum(L); d = (s % 1) * tot
+    for k, l in enumerate(L):
+        if d <= l or k == len(L) - 1: u = d / l; return P[k][0] + (P[k + 1][0] - P[k][0]) * u, P[k][1] + (P[k + 1][1] - P[k][1]) * u
+        d -= l
 def path(s, r, i):
+    if KIND in POLY:
+        x, y = _along(POLY[KIND], s, KIND == "square"); k = .78 if KIND == "square" else 1.0; return r * k * x, r * k * y
     a = 2 * math.pi * s
     if KIND == "rev": a = a if i % 2 == 0 else -a; return r * math.sin(a), -r * math.cos(a)
     return r * .62 * math.sin(2 * a), -r * math.cos(a)                    # 8の字（上のはしから出て まん中を通る）
@@ -45,7 +57,7 @@ def make_bg():
     cv2.line(m, (int(CX), int(CY - 26)), (int(CX), int(CY - RAD[0] - 34)), 255, 2, cv2.LINE_AA)
     mf = m.astype(np.float32) / 255; b[:] = b * (1 - (mf * .22)[..., None]) + np.array([.86, .72, .52], np.float32) * (mf * .22)[..., None]; return b
 BG = make_bg(); SPR = [T.sprite(col(i), RB) for i in range(NB)]; GLB = T.glow(26 if not BIG else (15 if NB <= 50 else 9)); GLF = T.glow(60 if not BIG else (30 if NB <= 50 else 16)); LCOL = np.array([1.0, .93, .80], np.float32)
-HEAD = "1本おきに逆回りの光の玉でカノン進行を鳴らす" if KIND == "rev" else "8の字を回る光の玉でカノン進行を鳴らす"
+HEAD = {"rev": "1本おきに逆回りの光の玉でカノン進行を鳴らす", "eight": "8の字を回る光の玉でカノン進行を鳴らす", "square": "四角を回る光の玉でカノン進行を鳴らす", "star": "星の形を回る光の玉でカノン進行を鳴らす"}[KIND]
 def make_frame(fi):
     t = (fi / FPS + OFF) % CYC; buf = BG.copy(); P = [pos(i, t) for i in range(NB)]
     lm = np.zeros((H, W), np.uint8); cv2.polylines(lm, [np.array([[x * 16, y * 16] for x, y in P], np.float64).round().astype(np.int32)], False, 255, 2, cv2.LINE_AA, 4)
