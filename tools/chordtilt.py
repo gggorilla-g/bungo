@@ -13,8 +13,9 @@ import chordtri as TR
 W, H, FPS = T.W, T.H, T.FPS
 NB, CYC = O.NB, O.CYC; OFF = TR.OFF; DUR = CYC; NF = int(DUR * FPS)
 CX, CY = 540.0, 990.0; FOCAL = 2400.0
+FULL = os.environ.get("FULL", "1") == "1"   # 12/20 持ち主「もっとちゃんと360回転網羅したい」
 TMAX = [math.radians(165 * i / (NB - 1)) for i in range(NB)]             # 外の輪は傾かない。内ほど大きく
-def th(i, t): return TMAX[i] * math.sin(math.pi * t / CYC) ** 2
+def th(i, t): return 2 * math.pi * (t / CYC + i / NB) if FULL else TMAX[i] * math.sin(math.pi * t / CYC) ** 2   # FULL：どの輪も36秒で360°を1回転。始まりの向きを 360/15° ずつずらし、いつでも全方向を網羅する
 PH = math.radians(58)                                                    # 斜め上から見る（真上だと傾きが「つぶれ」に見えるため）
 def bp(i, a, t):
     r = O.RAD[i]; x, y = r * math.sin(a), r * math.cos(a); q = th(i, t); X, Z = x * math.cos(q), x * math.sin(q)
@@ -40,7 +41,7 @@ def make_frame(fi):
         T.add_glow(buf, O.GLB, x, y, O.col(i), (.42 + .5 * math.exp(-e_ / .25)) * dim); T.blit(buf, O.SPR[i], x, y)
     def draw(d):
         INK = (246, 238, 226, 255); left = CYC - t
-        T.fit_text(d, (W / 2, 168), T.tr("光の玉の輪をゆっくり傾けてカノン進行を鳴らす", "Pachelbel's Canon on tilting orbits"), 60, 980, (255, 214, 128, 255))
+        T.fit_text(d, (W / 2, 168), T.tr(("光の玉の輪をゆっくり1回転させてカノン進行を鳴らす" if FULL else "光の玉の輪をゆっくり傾けてカノン進行を鳴らす"), "Pachelbel's Canon on tilting orbits"), 60, 980, (255, 214, 128, 255))
         T.fit_text(d, (W / 2, 252), T.tr(f"{CYC:g}秒後に全部そろう", f"They all align in {CYC:g} seconds"), 66, 980, INK)
         s = T.tr("そろった", "Aligned") if t < 1.3 else T.tr(f"あと {math.ceil(left)}秒でそろう", f"Aligning in {math.ceil(left)}s")
         d.text((W / 2, 350), s, font=T.fnt(46), fill=(255, 226, 150, 255) if t < 1.3 else (232, 224, 210, 255), anchor="mm")
@@ -49,6 +50,6 @@ def make_frame(fi):
         T.fit_text(d, (W / 2, 1790), T.tr(f"外の玉は {O.K0}周して内の玉は {O.K0 + NB - 1}周する。{CYC:g}秒でどの玉もちょうど元にもどる", f"{O.K0} to {O.K0 + NB - 1} laps in exactly {CYC:g} seconds"), 32, 980, (190, 178, 160, 255))
     return T.to_frame(buf, draw, grain=fi)
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; BD = "build_chordtilt"; os.makedirs(BD, exist_ok=True)
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; BD = "build_chordtilt" + ("_full" if FULL else ""); os.makedirs(BD, exist_ok=True)
     if cmd == "stills": print(T.stills(NF, make_frame, f"{BD}/s", at=(.3 / DUR, 10 / DUR, 16 / DUR, 22.4 / DUR, 31 / DUR, 34.3 / DUR))); sys.exit()
-    out = f"output/chordtilt1_{T.LANG}.mp4"; TR.audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)
+    out = f"output/chordtilt{'_full' if FULL else '1'}_{T.LANG}.mp4"; TR.audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)
