@@ -82,7 +82,7 @@ def seg(k, still=False):
         x = np.roll(x, -int(sh * sr), axis=0); w = wave.open(wav, "wb"); w.setnchannels(c); w.setsampwidth(2); w.setframerate(sr); w.writeframes(x.tobytes()); w.close()
     out = f"{BD}/seg{k:02d}.mp4"; tmp = out + ".tmp.mp4"; fo = .5
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{OW}x{OH}", "-r", str(OFPS), "-i", "-", "-i", wav,
-                          "-vf", f"fade=t=in:st=0:d=.4,fade=t=out:st={nout / OFPS - fo}:d={fo}", "-af", f"afade=t=in:st=0:d=.15,afade=t=out:st={nout / OFPS - fo}:d={fo},apad",
+                          "-vf", f"fade=t=in:st=0:d=0.4,fade=t=out:st={nout / OFPS - fo}:d={fo}", "-af", f"afade=t=in:st=0:d=0.15,afade=t=out:st={nout / OFPS - fo}:d={fo},apad",
                           "-t", f"{nout / OFPS}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", tmp], stdin=subprocess.PIPE)
     for k2 in range(nout): p.stdin.write(compose(k2).tobytes())
     p.stdin.close(); p.wait(); os.replace(tmp, out); print(out)
