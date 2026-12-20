@@ -1,237 +1,103 @@
-# tools/compile_long.py — 既存ショートをつないだ総集編（横長1920x1080・30fps）を作る
-#   使い方: python tools/compile_long.py nazo/compile/<id>.json output/<id>.mp4 [--from 秒 --to 秒]
-#   組み方（2026-10-31 決定「ショート中心＋総集編」。15分未満、カスタムサムネが使えないのでどのコマでもサムネになる画面に）
-#   - ショートは縦のまま横長の真ん中に置き、左に章名、右に要点を大きく出す（b）
-#   - ショートの前後に、ずんだもんの短い導入と追加の小ネタ（a）。写真の代わりにショートのコマを使う
-#   - 1章目は導入なしでショートの頭（キラーワード）から始める
-#   描画の部品は tools/trivia_long.py を使う。BGM はショートと同じ曲（CIで復号）。無ければBGMなし。
-import json, math, os, subprocess, sys, wave
+# compile_long.py — 長尺の詰め合わせ「カノン進行で全部そろうしかけ」（横 1920×1080・30コマ）
+#   持ち主 12/20「長編バズは」→ 調べた結果（英語圏で 8〜9分の「N Satisfying Physics Simulations」が 23万〜230万回）→「詰め合わせでもじありで」
+#   ショートの切り貼りにはしない：各しかけの絵だけを、文字なしで横長の画面に描き直し、右に文字の欄を置く
+#     （元のショートの文字は消す。T.to_frame の文字書きを空にして、遊び場の正方形だけを切り出す）
+#   文字は共通ルール：読点・体言止め・助詞止め・倒置・擬人化なし
+#   1しかけ＝1区間。区間ごとに別のプロセスで描く（環境変数でしかけを切り替えるため・途中で落ちても続きから）
+#   python3 tools/compile_long.py seg K ／ still K ／ all（全区間→つなぐ）
+import math, os, sys, subprocess, json, wave
 import numpy as np
-from PIL import Image, ImageDraw
 
-sys.path.insert(0, "tools"); sys.path.insert(0, "nazo"); sys.path.insert(0, "src")
-import trivia_long as T                                    # noqa: E402
-import theme, se                                           # noqa: E402
+SEGS = [
+    dict(mod="chordwood", env={}, main="10個のボールが板の上ではねる", sub="左から12回 13回 … 21回はねる。18秒で全部そろう", align=18.9, y0=450),
+    dict(mod="chordwood_q", env={"Q": "many"}, main="ボールを40個にしてもそろう", sub="左から12回 … 51回はねる。そろうのはやはり18秒後", align=18.9, y0=450),
+    dict(mod="chordwood_q", env={"Q": "hundred"}, main="ボールを100個にしてもそろう", sub="左から12回 … 111回はねる。そろうのはやはり18秒後", align=18.9, y0=450),
+    dict(mod="chordbreak", env={"MODE": "break"}, main="玉が重ねた板を1枚ずつ割っていく", sub="12枚 … 21枚の柱を18秒でちょうど割りきる", align=18.9, y0=410),
+    dict(mod="chordorbit", env={}, shift=2, main="15個の光の玉が輪を回る", sub="外の玉は6周して内の玉は20周する。36秒で全部そろう", align=34, y0=450),
+    dict(mod="chordorbit", env={"NB": "100"}, shift=2, main="光の玉を100個にしてもそろう", sub="外から6周 … 105周する。そろうのはやはり36秒後", align=34, y0=450),
+    dict(mod="chordtri", env={}, main="通り道を三角形にする", sub="上の角を通るたびに1音鳴る", align=34, y0=450),
+    dict(mod="chordpath", env={"KIND": "square"}, main="通り道を四角にする", sub="上の辺のまん中を通るたびに1音鳴る", align=34, y0=450),
+    dict(mod="chordpath", env={"KIND": "star"}, main="通り道を星の形にする", sub="いちばん上の角を通るたびに1音鳴る", align=34, y0=450),
+    dict(mod="chordpath", env={"KIND": "eight"}, main="通り道を8の字にする", sub="どの玉もまん中を通る", align=34, y0=450),
+    dict(mod="chordpath", env={"KIND": "rev"}, main="1本おきに逆向きに回す", sub="時計回りはあたたかい色で逆回りは青い色になる", align=34, y0=450),
+    dict(mod="chordspring", env={"APEX": "1"}, shift=2, main="輪を山の形に積む", sub="頂点が下がってすり鉢になりまた山にもどる", align=34, y0=450),
+    dict(mod="chordtilt", env={"FULL": "0"}, main="輪を縦の軸で傾ける", sub="内側の輪ほど大きく傾いて平らにもどる", align=34, y0=450),
+    dict(mod="chordtilt", env={"FULL": "1"}, main="輪を1回転させる", sub="縦の軸のまわりでどの輪も36秒で360°回る", align=34, y0=450),
+]
+OW, OH, OFPS = 1920, 1080, 30
+BD = "build_compile"; OUT = "output/compile_canon1_ja.mp4"
+TITLE = "カノン進行で全部そろうしかけ"
 
-FPS = 30
-T.FPS = FPS
-W, H, SR = T.W, T.H, T.SR
-WORK = "build_compile"
-GAP, SEG_GAP = 0.24, 0.35
+def seg(k, still=False):
+    s = SEGS[k]; os.environ.update(s["env"]); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import importlib
+    import trendkit as T
+    from PIL import Image, ImageDraw
+    M = importlib.import_module(s["mod"])
+    _tf = T.to_frame; T.to_frame = lambda buf, draw, grain=0: _tf(buf, lambda d: None, grain=grain)   # 元の文字を書かない
+    FPS = T.FPS; NF = M.NF; DUR = NF / FPS; sh = s.get("shift", 0)
+    # 背景：暗い木の色の無地（遊び場のふちをなじませる）
+    bgc = np.array([30, 21, 15], np.float32)
+    yy, xx = np.mgrid[0:OH, 0:OW].astype(np.float32); vig = 1 - .45 * np.clip(np.hypot((xx - 640) / OW, (yy - 540) / OH) * 1.5, 0, 1) ** 1.6
+    BG = (bgc[None, None, :] * vig[..., None])
+    S = 1080; X0 = 100
+    fm = np.ones((S, S), np.float32); e = 90
+    r = np.minimum(np.arange(S), np.arange(S)[::-1]).astype(np.float32); w1 = np.clip(r / e, 0, 1); fm = np.minimum(w1[None, :], w1[:, None]); fm = (fm * fm * (3 - 2 * fm))[..., None]
+    f1, f2, f3, f4 = T.fnt(30, False), T.fnt(54), T.fnt(34, False), T.fnt(40)
+    def compose(fi_out):
+        t = fi_out / OFPS; src = int(round(((t + sh) % DUR) * FPS)) % NF
+        fr = M.make_frame(src); y0 = s["y0"]; sq = fr[y0:y0 + S, :S].astype(np.float32)
+        img = BG.copy(); reg = img[:, X0:X0 + S]; reg[:] = reg * (1 - fm) + sq * fm
+        im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im); xL = 1250
+        d.text((xL, 250), f"{k + 1:02d} / {len(SEGS)}", font=f1, fill=(190, 170, 140))
+        d.text((xL, 296), TITLE, font=f1, fill=(190, 170, 140))
+        def wrap(txt, font, maxw):
+            lines, cur = [], ""
+            for ch in txt:
+                if d.textlength(cur + ch, font=font) > maxw: lines.append(cur); cur = ch
+                else: cur += ch
+            return lines + [cur]
+        y = 380
+        for ln in wrap(s["main"], f2, 600): d.text((xL, y), ln, font=f2, fill=(255, 214, 128)); y += 74
+        y += 20
+        for ln in wrap(s["sub"], f3, 600): d.text((xL, y), ln, font=f3, fill=(232, 224, 210)); y += 50
+        left = s["align"] - t
+        if left > .05: msg, c = f"あと {math.ceil(left)}秒でそろう", (232, 224, 210)
+        else: msg, c = "全部そろった", (255, 226, 150)
+        d.text((xL, 780), msg, font=f4, fill=c)
+        return np.asarray(im)
+    os.makedirs(BD, exist_ok=True)
+    if still:
+        from PIL import Image
+        for tt in (1.0, s["align"] - 6, s["align"] + .2): Image.fromarray(compose(int(tt * OFPS))).save(f"{BD}/still_{k:02d}_{int(tt)}.jpg", quality=85)
+        return
+    nout = int(DUR * OFPS); wav = f"{BD}/seg{k:02d}.wav"
+    if s["mod"] in ("chordtri", "chordpath", "chordtilt"):
+        import chordtri as TR; TR.audio(wav)
+    elif s["mod"] == "chordspring":
+        import chordorbit as O; O.audio(wav)
+    else: M.audio(wav)
+    if sh:                                                             # 絵と同じだけ音もずらす
+        w = wave.open(wav); c = w.getnchannels(); sr = w.getframerate(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).reshape(-1, c); w.close()
+        x = np.roll(x, -int(sh * sr), axis=0); w = wave.open(wav, "wb"); w.setnchannels(c); w.setsampwidth(2); w.setframerate(sr); w.writeframes(x.tobytes()); w.close()
+    out = f"{BD}/seg{k:02d}.mp4"; tmp = out + ".tmp.mp4"; fo = .5
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{OW}x{OH}", "-r", str(OFPS), "-i", "-", "-i", wav,
+                          "-vf", f"fade=t=in:st=0:d=.4,fade=t=out:st={nout / OFPS - fo}:d={fo}", "-af", f"afade=t=in:st=0:d=.15,afade=t=out:st={nout / OFPS - fo}:d={fo},apad",
+                          "-t", f"{nout / OFPS}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", tmp], stdin=subprocess.PIPE)
+    for k2 in range(nout): p.stdin.write(compose(k2).tobytes())
+    p.stdin.close(); p.wait(); os.replace(tmp, out); print(out)
 
-
-def fr(t):
-    return math.ceil(t * FPS - 1e-6) / FPS
-
-
-def probe(p):
-    return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", p],
-                                capture_output=True, text=True).stdout.strip())
-
-
-def still(video, t, out, crop):
-    """ショートの1コマを写真の代わりに使う（縦型 short3 は絵の帯 y=250〜1210 を切り出す）"""
-    if not os.path.exists(out):
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", f"{t:.2f}", "-i", video, "-frames:v", "1", out + ".png"], check=True)
-        im = Image.open(out + ".png").convert("RGB")
-        x, y, w, h = crop or (0, 250, 1080, 960)
-        im.crop((x, y, x + w, y + h)).save(out, quality=92)
-        os.remove(out + ".png")
-    return out
-
-
-def side_panel(ch, no, n_all, out):
-    """ショートの左右：左に章番号と章名、右に要点（大きく）"""
-    img = T.background(ch["theme"], 0).convert("RGBA")
-    d = ImageDraw.Draw(img)
-    th = dict(theme.THEMES[ch["theme"]]); th["face"] = T.YEL; th["edge"] = T.BLK; th["side"] = (40, 40, 40)
-    lw = (W - ch["_vw"]) // 2
-    T.box(d, 40, 60, f"No.{no}", T.font(70), T.WHT, T.RED)
-    rows = ch["name_rows"]
-    szs = [min(170, int((lw - 60) / max(1, len(r)) * 0.98)) for r in rows]
-    y0 = H // 2 - (sum(szs) + 50 * (len(rows) - 1)) // 2 + 40
-    for j, r in enumerate(rows):
-        theme.extrude_text(img, lw // 2, y0 + szs[j] // 2, r, szs[j], th, angle=-3 if j % 2 == 0 else 3)
-        y0 += szs[j] + 50
-    x0 = W - lw + 30
-    y = 90
-    d.text((x0, y), "ポイント", font=T.font(52), fill=T.YEL, stroke_width=6, stroke_fill=T.BLK)
-    y += 100
-    for p in ch["points"]:
-        mx = max(len(s) for s in p.split("\n"))
-        f = T.font(min(68, int((W - x0 - 60) / max(1, mx))))     # 右の余白に収まる大きさ
-        for k, s in enumerate(p.split("\n")):
-            T.box(d, x0, y, s, f, T.BLK if k == 0 else T.BLK, T.WHT if k else T.YEL, 16, 8)
-            y += f.size + 30
-        y += 26
-    gx = W - 40 - n_all * 40                              # いま何章目か
-    for q in range(n_all):
-        d.rounded_rectangle([gx + q * 40, H - 40, gx + q * 40 + 30, H - 24], 6, fill=T.YEL if q < no else T.WHT, outline=T.BLK, width=3)
-    img.convert("RGB").save(out)
-    return out
-
-
-def build(spec_path, out, t_from=None, t_to=None):
-    spec = json.load(open(spec_path, encoding="utf-8"))
-    meta, chs = spec["meta"], spec["chapters"]
-    os.makedirs(WORK, exist_ok=True)
-    vv = meta["voice"]
-    # 1) 部品：ショートの長さ・コマ・声
-    sections = []
-    for ci, ch in enumerate(chs):
-        ch["_dur"] = probe(ch["video"])
-        cw, chh = (ch["crop"][2], ch["crop"][3]) if ch.get("crop") else (1080, 1920)
-        s = min(H / chh, (W - 2 * 600) / cw) if not ch.get("crop") else min((W - 1000) / cw, H / chh)
-        ch["_vw"], ch["_vh"] = int(cw * s) // 2 * 2, int(chh * s) // 2 * 2
-        lines = []
-        for part in ("intro", "extra"):
-            for li, ln in enumerate(ch.get(part, [])):
-                ln = dict(ln)
-                ln["_part"] = part
-                if not ln.get("img"):                         # 写真の指定がなければ、ショートの1コマ
-                    st = ln.get("still", ch.get("still", 1.0))
-                    ln["img"] = still(ch["video"], st, f"{WORK}/{ch['id']}_{st:.2f}.jpg", ch.get("crop_still"))
-                ln["_img"] = ln["img"]
-                fx = []
-                if ln.get("stamp"):
-                    fx.append(dict({"type": "stamp", "at": 0.25, "y": 0.25, "size": 150}, **ln["stamp"]))
-                if ln.get("count"):
-                    fx.append(dict({"type": "count", "at": 0.2, "dec": 0}, **ln["count"]))
-                ln["fx"] = fx
-                if part == "intro" and li == 0:
-                    ln["chapter"] = True
-                lines.append(ln)
-        sections.append({"id": ch["id"], "name": ch["short_name"], "theme": ch["theme"], "lines": lines, "_no": ci + 1})
-    data = {"sections": sections}
-    # 2) タイムライン（声の行とショートの枠）
-    rows, segs, chapters = [], [], []
-    t = 0.0
-    import hashlib
-    for ci, (ch, sc) in enumerate(zip(chs, sections)):
-        chapters.append((t, ch["chapter"]))
-        def talk(part):
-            nonlocal t
-            t0 = t
-            for li, ln in enumerate(sc["lines"]):
-                if ln["_part"] != part:
-                    continue
-                say = ln["say"]
-                for k_, v_ in meta.get("yomi_words", {}).items():
-                    say = say.replace(k_, v_)
-                p = f"{WORK}/v_" + hashlib.md5((say + json.dumps(vv, sort_keys=True)).encode()).hexdigest()[:12] + ".wav"
-                if not os.path.exists(p) or not os.path.exists(p + ".kana"):
-                    open(p + ".kana", "w").write(T.synth(vv, say, p))
-                x = T.load_wav(p)
-                hold = ln.get("hold", 0.0) + (0.1 if ln.get("up") else 0)
-                rows.append([t, t + len(x) / SR + hold, ci, li, x, T.env_of(x)])
-                t += len(x) / SR + hold + GAP
-            if t > t0:
-                t = fr(t + 0.1)
-                segs.append(("talk", t0, t, ci))
-        talk("intro")
-        d = fr(ch["_dur"])
-        segs.append(("short", t, t + d, ci))
-        t = fr(t + d + 0.05)
-        talk("extra")
-        t = fr(t + SEG_GAP)
-    total = t
-    print("全体の長さ", round(total, 2), "秒", f"({int(total // 60)}分{total % 60:.2f}秒)")
-    # 3) 音：声・効果音・BGM（話の部分だけ）・ショートの音
-    mix = np.zeros(int((total + 1) * SR), np.float32)
-    talk_mask = np.zeros(len(mix), np.float32)
-    ev = []
-    for t0, t1, ci, li, x, _ in rows:
-        ln = sections[ci]["lines"][li]
-        i = int(t0 * SR); mix[i:i + len(x)] += x * 0.9
-        if ln.get("chapter"):
-            ev += [("whoosh_l", t0, 0.5), ("boom", t0 + 0.3, 0.45)]
-        if ln.get("up"):
-            ev += [("boom", t0, 0.45)]
-        for f in ln["fx"]:
-            ev += {"stamp": [("pop_big", t0 + f["at"], 0.6)], "count": [("drumroll", t0 + f["at"], 0.5), ("ding", t0 + f["at"] + 0.9, 0.6)]}[f["type"]]
-    for name, at, k in ev:
-        s = se.sound(name)
-        s = np.interp(np.arange(int(len(s) * SR / se.SR)) * se.SR / SR, np.arange(len(s)), s).astype(np.float32)
-        i = int(at * SR); mix[i:i + len(s)] += s[:max(0, len(mix) - i)] * k
-    for kind, a, b, ci in segs:
-        if kind == "talk":
-            talk_mask[int(a * SR):int(b * SR)] = 1
-        else:
-            tw = f"{WORK}/sa_{ci}.wav"
-            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", chs[ci]["video"], "-vn", "-ac", "1", "-ar", str(SR), tw], check=True)
-            y = T.load_wav(tw) * 0.75                     # ショートは音圧を上げてあるので少し下げて声と合わせる
-            i = int(a * SR); n = min(len(y), int((b - a) * SR)); mix[i:i + n] += y[:n]
-    bgm = meta.get("bgm_file")
-    if bgm and os.path.exists(bgm):
-        bw = f"{WORK}/bgm.wav"
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-stream_loop", "-1", "-i", bgm, "-t", f"{total + 1:.2f}", "-ac", "1", "-ar", str(SR), bw], check=True)
-        y = T.load_wav(bw)[:len(mix)]
-        k = np.convolve(talk_mask, np.ones(int(0.3 * SR)) / int(0.3 * SR), "same")[:len(y)]   # ショートの間は止める（つなぎ目は0.3秒でなめらかに）
-        mix[:len(y)] += y * meta.get("bgm_vol", 0.14) * k
-        print("BGM:", bgm)
-    else:
-        print("BGM なし（暗号化された曲は CI でだけ使える）")
-    mix = mix / max(1e-6, np.abs(mix).max()) * 0.92
-    wav = f"{WORK}/mix.wav"
-    with wave.open(wav, "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
-        w.writeframes((mix * 32767).astype(np.int16).tobytes())
-    open(f"{WORK}/yomi.txt", "w", encoding="utf-8").write(
-        "\n".join(f"{sections[r[2]]['lines'][r[3]]['say']}\n  → {open(_vp(meta, sections[r[2]]['lines'][r[3]]['say']) + '.kana').read()}" for r in rows) + "\n")
-    # 4) 映像：話の部分は1コマずつ描き、ショートの部分は ffmpeg で左右の板に重ねる
-    starts = np.array([r[0] for r in rows])
-    vids = []
-    lo, hi = (t_from or 0), (t_to or total)
-    for si, (kind, a, b, ci) in enumerate(segs):
-        if b <= lo or a >= hi:
-            continue
-        o = f"{WORK}/seg{si:02d}.mp4"
-        n = int(round((b - a) * FPS))
-        enc = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-r", str(FPS)]
-        if kind == "talk":
-            p = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
-                                  "-i", "-"] + enc + [o], stdin=subprocess.PIPE)
-            for k in range(n):
-                p.stdin.write(T.frame(a + k / FPS, data, rows, starts).tobytes())
-            p.stdin.close(); p.wait()
-        else:
-            ch = chs[ci]
-            bg = side_panel(ch, ci + 1, len(chs), f"{WORK}/side_{ci}.png")
-            vf = (f"[1:v]fps={FPS},{'crop=%d:%d:%d:%d,' % (ch['crop'][2], ch['crop'][3], ch['crop'][0], ch['crop'][1]) if ch.get('crop') else ''}"
-                  f"scale={ch['_vw']}:{ch['_vh']},tpad=stop_mode=clone:stop_duration=2[v];"
-                  f"[0:v][v]overlay={(W - ch['_vw']) // 2}:{(H - ch['_vh']) // 2}[o]")
-            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-loop", "1", "-r", str(FPS), "-i", bg, "-i", ch["video"],
-                            "-filter_complex", vf, "-map", "[o]", "-frames:v", str(n)] + enc + [o], check=True)
-        vids.append((o, a, b))
-        print(" ", kind, ch_name(chs[ci]), f"{a:.1f}-{b:.1f}", flush=True)
-    open(f"{WORK}/v.txt", "w").write("\n".join(f"file '{os.path.basename(o)}'" for o, _, _ in vids))
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", "v.txt", "-c", "copy", "video.mp4"], check=True, cwd=WORK)
-    a0 = vids[0][1]; a1 = vids[-1][2]
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", f"{WORK}/video.mp4", "-ss", f"{a0:.3f}", "-t", f"{a1 - a0:.3f}", "-i", wav,
-                    "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000",
-                    "-c:a", "aac", "-b:a", "192k", "-shortest", out], check=True)
-    with open(out.replace(".mp4", "_chapters.txt"), "w", encoding="utf-8") as f:
-        for ct, name in chapters:
-            f.write(f"{int(ct // 60)}:{int(ct % 60):02d} {name}\n")
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", out, "-vf", "fps=1/10,scale=320:-1,tile=8x12", "-frames:v", "1",
-                    out.replace(".mp4", "_sheet.jpg")])
-    print(out, round(a1 - a0, 2), "s")
-
-
-def ch_name(ch):
-    return ch["chapter"]
-
-
-def _vp(meta, say0):
-    import hashlib
-    say = say0
-    for k_, v_ in meta.get("yomi_words", {}).items():
-        say = say.replace(k_, v_)
-    return f"{WORK}/v_" + hashlib.md5((say + json.dumps(meta["voice"], sort_keys=True)).encode()).hexdigest()[:12] + ".wav"
-
+def all_():
+    for k in range(len(SEGS)):
+        if not os.path.exists(f"{BD}/seg{k:02d}.mp4"): subprocess.run([sys.executable, __file__, "seg", str(k)], check=True)
+    with open(f"{BD}/list.txt", "w") as f:
+        for k in range(len(SEGS)): f.write(f"file 'seg{k:02d}.mp4'\n")
+    tmp = OUT + ".tmp.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{BD}/list.txt", "-c:v", "copy", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", tmp], check=True)
+    os.replace(tmp, OUT); print(OUT)
 
 if __name__ == "__main__":
-    a = sys.argv[1:]
-    tf = float(a[a.index("--from") + 1]) if "--from" in a else None
-    tt_ = float(a[a.index("--to") + 1]) if "--to" in a else None
-    build(a[0], a[1], tf, tt_)
+    cmd = sys.argv[1]
+    if cmd == "seg": seg(int(sys.argv[2]))
+    elif cmd == "still": seg(int(sys.argv[2]), still=True)
+    else: all_()
