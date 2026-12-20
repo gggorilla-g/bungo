@@ -24,9 +24,14 @@ def tones(ci): tt = K.canon_tones(ci, 50, 110); return [tt[min(len(tt) - 1, i if
 def col(i):
     u = i / (NB - 1); a, b, c = np.array([238, 128, 150.]), np.array([246, 170, 104.]), np.array([240, 214, 112.])
     v = a + (b - a) * (u / .5) if u < .5 else b + (c - b) * ((u - .5) / .5); return tuple(int(x) for x in v)
+KIND = os.environ.get("KIND", "rev")
+if KIND == "rev":                                                        # 12/20 持ち主「回転の向きごとに色変えたら」：時計回り＝あたたかい色、逆回り＝つめたい色
+    _warm = col
+    def col(i):
+        if i % 2 == 0: return _warm(i)
+        u = i / (NB - 1); a, b = np.array([120, 170, 245.]), np.array([150, 232, 222.]); return tuple(int(x) for x in a + (b - a) * u)
 V3 = [(math.sin(a), -math.cos(a)) for a in (0, 2 * math.pi / 3, 4 * math.pi / 3)]   # 正三角形の頂点（上から時計回り）
 def tri(s, r): s = (s % 1.0) * 3; k = int(s); u = s - k; (x0, y0), (x1, y1) = V3[k % 3], V3[(k + 1) % 3]; return r * (x0 + (x1 - x0) * u), r * (y0 + (y1 - y0) * u)
-KIND = os.environ.get("KIND", "rev")
 def path(s, r, i):
     a = 2 * math.pi * s
     if KIND == "rev": a = a if i % 2 == 0 else -a; return r * math.sin(a), -r * math.cos(a)
