@@ -1088,3 +1088,4 @@
 - 2026-12-20 妄想 ずらし4本（回る光の玉の核は残し軸を1つ変える。持ち主「いいね全部」）：chordpath_rev_ja G-1IaTUqaTw（1本おきに逆回り・向きで色分け）12/22 21:00／chordtilt_full_ja KoMwAOo-5dE（輪が36秒で360°1回転・向きを24°ずつずらす）12/23 21:00／chordpath_eight_ja cKVhkAbIpm0（8の字）12/24 21:00／chordtilt1_ja g_cBosSCKRo（輪を0→最大165°→0に傾ける）12/25 21:00。球の版 chordsphere1 は意図とちがったので上げない
 - 2026-12-20 妄想 chordbreak_break_ja UEbeUaFwdfo（落ちるボール原本＋板を割る：12〜21枚の柱を18秒でちょうど割りきり全部同時に土台へ。海外の「Will the ball break through the wood?」1,470万回の型にうちの核をのせた）12/26 21:00 JST。chordbreak_chord（Dの和音だけ）は持ち主「微妙いらない」で上げない
 - 2026-12-20 持ち主「どんどん上げていんじゃね」→ 1日2本（12:00 と 21:00 JST）。妄想 chordpath_square_ja fTGUMOi9GMk（四角の道）12/21 12:00／chordpath_star_ja KW9Vlz4xudI（星の形の道）12/22 12:00。似た題名は dupcheck に止められるので題名の形を変えた
+- 2026-12-20 持ち主「今すぐあげていい。今日あげてないんだから」→ fTGUMOi9GMk（四角の道）を予約から公開に切り替え（12/20 16時台 JST）。12/21 12:00 の枠は空いた
