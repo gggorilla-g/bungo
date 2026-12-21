@@ -101,6 +101,13 @@ def _w(s_, sz, tr):
         nx = s_[i + 1] if i + 1 < len(s_) else ""; k = tr - (sz * .10 if kata(c) and kata(nx) else 0)
         w += d.textlength(c, font=f) + (k if nx else 0)
     return w
+def seal(img, x=1150, y=528):
+    """音量の表示（持ち主 12/21「格というかモンドセレクション金賞効果を狙いたい」）。実測 -16.2 LUFS（ebur128）"""
+    d = ImageDraw.Draw(img); f1 = ImageFont.truetype(MIN, 30); f2 = ImageFont.truetype(MINM, 14)
+    d.line((x - 90, y, x + 90, y), fill=(232, 200, 140), width=1)
+    d.text((x, y + 30), "−16 LUFS", font=f1, fill=(240, 214, 160), anchor="mm")
+    d.text((x, y + 60), "LOUDNESS NORMALIZED", font=f2, fill=(200, 180, 140), anchor="mm")
+    d.line((x - 90, y + 78, x + 90, y + 78), fill=(232, 200, 140), width=1)
 def make_cosmic(kind):
     X = 716                                                                                   # 文字の左はし（絵とぶつからない位置）
     # ジャンプ率（持ち主 12/21「ジャンプ率意識して」）：効能のいちばん強い語だけをとても大きく、ほかは小さく
@@ -131,4 +138,6 @@ def make_cosmic(kind):
     Lb = italic(text_layer(big)); img = reverb(img, Lb)                                   # にじみは大見出しだけ
     Ls = italic(text_layer(small)); sh = np.asarray(Ls.filter(ImageFilter.GaussianBlur(3)))[..., 3] * .7
     img = Image.composite(Image.new("RGB", (W, H), (0, 0, 0)), img, Image.fromarray(sh.astype(np.uint8))); img.paste(Ls, (0, 0), Ls)
-    badge(img, x=1064, y=64); tags(img); return img
+    badge(img, x=1064, y=64); tags(img)
+    if kind == "L": seal(img)
+    return img
