@@ -106,7 +106,7 @@ def make_cosmic(kind):
     # 12/21「やりすぎ」→ 語は割らずに2行。主役の行だけ大きく、上の行と下の小見出しは控えめ
     if kind == "L":                                                                          # 12/21 持ち主「頭が空っぽやめて」「見て気持ちいい／カノン進行」を大きいタイトルに
         img = cosmic_base("build_thumb/c14/orb100_33.5.png")
-        top, hero = ("見て気持ちいい", 76), ("カノン進行", 124)
+        top, hero = ("見て気持ちいい", 92), ("カノン進行", 142)
         subs = [("聴くだけで整う", 60, (255, 236, 200, 255))]
     elif kind == "J":
         img = cosmic_base("build_thumb/c14/orb100_33.5.png")
@@ -116,11 +116,12 @@ def make_cosmic(kind):
         img = cosmic_base("build_thumb/c14/orb100_28.png")
         top, hero = ("耳も目も", 80), ("気持ちいい", 118)
         subs = [("聴くだけで頭が空っぽになる", 38, (255, 236, 200, 255)), ("光の玉でカノン進行を鳴らす", 32, (206, 198, 222, 255))]
-    Y0 = 290 if kind == "L" else 318
+    Y0 = 300 if kind == "L" else 318
+    if kind == "L": X = 686                                                          # 大きくしたぶん左へ（右はしに余白を残す）
     cap = [] if kind == "L" else [("カノン進行で全部そろう", 44, (232, 222, 242, 255), X + 4, 212, -3)]
     lines = cap + [
-             (top[0], top[1], (255, 244, 222, 255), X, Y0, -top[1] * .1),
-             (hero[0], hero[1], (255, 214, 140, 255), X - 12, Y0 + hero[1] * 1.12, -hero[1] * .14)]
+             (top[0], top[1], (255, 244, 222, 255), X, Y0, -top[1] * (.18 if kind == "L" else .1)),
+             (hero[0], hero[1], (255, 214, 140, 255), X - 12, Y0 + hero[1] * (1.02 if kind == "L" else 1.12), -hero[1] * (.2 if kind == "L" else .14))]
     y = lines[-1][4] + 30 + subs[0][1]
     subs = subs + [("物理 ／ 数学 ／ 和音", 30, (240, 214, 160, 255))]                     # 12/21 持ち主「物理数学和音」
     for j, (t_, sz, col) in enumerate(subs):
