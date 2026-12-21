@@ -16,7 +16,7 @@ import kalimba as K
 import chordwood as C
 
 W, H, FPS = T.W, T.H, T.FPS
-NB, CYC, K0 = int(os.environ.get("NB", "15")), 36.0, 6; BIG = NB > 30   # NB=100：持ち主 12/16「これ100個でやると？」
+NB, CYC, K0 = int(os.environ.get("NB", "15")), float(os.environ.get("CYC", "36")), int(os.environ.get("K0", "6")); BIG = NB > 30   # CYC・K0：12/21 視聴者リクエスト「ゆっくりで百個の五角形」→ NB=100 CYC=60 K0=1   # NB=100：持ち主 12/16「これ100個でやると？」
 DUR = CYC; NF = int(DUR * FPS); CHL = CYC / 8
 LAPS = [K0 + i for i in range(NB)]; CX, CY = 540.0, 990.0; RAD = [440 - i * (364 if not BIG else 412) / (NB - 1) for i in range(NB)]; RB = 13 if not BIG else (8 if NB <= 50 else 5); MATS3 = ("wood", "bamboo", "hollow")
 def chord_at(t): return int(math.floor(t / CHL + 1e-6)) % 8
@@ -35,7 +35,7 @@ def tri(s, r): s = (s % 1.0) * 3; k = int(s); u = s - k; (x0, y0), (x1, y1) = V3
 def _poly(n_, star):                                                     # 上の点から時計回りの頂点（star：外と内を交互に）
     if star: return [((1 if k % 2 == 0 else .42) * math.sin(math.pi * k / 5), -(1 if k % 2 == 0 else .42) * math.cos(math.pi * k / 5)) for k in range(10)]
     return [(0, -1), (1, -1), (1, 1), (-1, 1), (-1, -1)][:]                 # 四角：上の辺のまん中から
-POLY = {"square": _poly(4, False), "star": _poly(5, True)}
+POLY = {"square": _poly(4, False), "star": _poly(5, True), "penta": [(math.sin(2 * math.pi * k / 5), -math.cos(2 * math.pi * k / 5)) for k in range(5)]}   # penta：正五角形（上の頂点から時計回り）
 def _along(V, s, closed_from_mid):
     P = V + [V[0]] if not closed_from_mid else V + [V[0]]
     L = [math.hypot(P[k + 1][0] - P[k][0], P[k + 1][1] - P[k][1]) for k in range(len(P) - 1)]; tot = sum(L); d = (s % 1) * tot
@@ -57,7 +57,7 @@ def make_bg():
     cv2.line(m, (int(CX), int(CY - 26)), (int(CX), int(CY - RAD[0] - 34)), 255, 2, cv2.LINE_AA)
     mf = m.astype(np.float32) / 255; b[:] = b * (1 - (mf * .22)[..., None]) + np.array([.86, .72, .52], np.float32) * (mf * .22)[..., None]; return b
 BG = make_bg(); SPR = [T.sprite(col(i), RB) for i in range(NB)]; GLB = T.glow(26 if not BIG else (15 if NB <= 50 else 9)); GLF = T.glow(60 if not BIG else (30 if NB <= 50 else 16)); LCOL = np.array([1.0, .93, .80], np.float32)
-HEAD = {"rev": "1本おきに逆回りの光の玉でカノン進行を鳴らす", "eight": "8の字を回る光の玉でカノン進行を鳴らす", "square": "四角を回る光の玉でカノン進行を鳴らす", "star": "星の形を回る光の玉でカノン進行を鳴らす"}[KIND]
+HEAD = {"rev": "1本おきに逆回りの光の玉でカノン進行を鳴らす", "eight": "8の字を回る光の玉でカノン進行を鳴らす", "square": "四角を回る光の玉でカノン進行を鳴らす", "star": "星の形を回る光の玉でカノン進行を鳴らす", "penta": "五角形を回る光の玉でカノン進行を鳴らす"}[KIND]
 def make_frame(fi):
     t = (fi / FPS + OFF) % CYC; buf = BG.copy(); P = [pos(i, t) for i in range(NB)]
     lm = np.zeros((H, W), np.uint8); cv2.polylines(lm, [np.array([[x * 16, y * 16] for x, y in P], np.float64).round().astype(np.int32)], False, 255, 2, cv2.LINE_AA, 4)
@@ -88,7 +88,7 @@ def audio(path):
     x *= .8 / max(.8, float(np.abs(x).max()))
     w = wave.open(path, "wb"); w.setnchannels(c); w.setsampwidth(2); w.setframerate(T.SR); w.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes()); w.close()
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; BD = f"build_chordpath_{KIND}"; os.makedirs(BD, exist_ok=True)
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; BD = f"build_chordpath_{KIND}{NB if NB != 15 else ''}"; os.makedirs(BD, exist_ok=True)
     print("長さ", DUR, "音", len(EV))
-    if cmd == "stills": print(T.stills(NF, make_frame, f"{BD}/s", at=(.3 / DUR, 10 / DUR, 16 / DUR, 22.4 / DUR, 31 / DUR, 34.3 / DUR))); sys.exit()
-    out = f"output/chordpath_{KIND}_{T.LANG}.mp4"; audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)
+    if cmd == "stills": print(T.stills(NF, make_frame, f"{BD}/s", at=(.3 / DUR, .28, .44, .62, .86, (CYC - 1.7) / DUR))); sys.exit()
+    out = f"output/chordpath_{KIND}{NB if NB != 15 else ''}_{T.LANG}.mp4"; audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)
