@@ -12,6 +12,7 @@ import numpy as np, cv2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import trendkit as T
 import chordtri as TR
+import enaccent as EA
 
 W, H, FPS = T.W, T.H, T.FPS
 NB, CYC, OFF = TR.NB, TR.CYC, TR.OFF; DUR = CYC; NF = int(DUR * FPS)
@@ -47,6 +48,9 @@ def make_frame(fi):
         T.fit_text(d, (W / 2, 252), "上から見て横から見る", 66, 980, INK)
         s = "そろった" if t < 1.3 else f"あと {math.ceil(left)}秒でそろう"
         d.text((W / 2, 350), s, font=T.fnt(46), fill=(255, 226, 150, 255) if t < 1.3 else (232, 224, 210, 255), anchor="mm")
+        tc = (tv + OFF) % CYC; ce = tc % (CYC / 8)                                 # 英語のあしらい（12/22 全動画に）
+        EA.draw(d, W, "PACHELBEL  CANON  IN  D", "WILL THEY ALL LINE UP AGAIN?", f"{NB} BALLS  /  {TR.K0} TO {TR.K0 + NB - 1} LAPS  /  {CYC:g} SEC",
+                prog=tc / CYC if tc > 1.3 else 1.0, chord_pulse=math.exp(-ce / .35), jolt=tc, ymid=420, ybot=1712)
         T.fit_text(d, (W / 2, 1790), f"外から {TR.K0}周 … {TR.K0 + NB - 1}周。4つの面がどれも正三角形になる高さに積んである", 32, 980, (190, 178, 160, 255), bold=False)
     return T.to_frame(buf, draw, grain=fi)
 if __name__ == "__main__":
