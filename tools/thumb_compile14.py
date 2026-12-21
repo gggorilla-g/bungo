@@ -138,6 +138,6 @@ def make_cosmic(kind):
     Lb = italic(text_layer(big)); img = reverb(img, Lb)                                   # にじみは大見出しだけ
     Ls = italic(text_layer(small)); sh = np.asarray(Ls.filter(ImageFilter.GaussianBlur(3)))[..., 3] * .7
     img = Image.composite(Image.new("RGB", (W, H), (0, 0, 0)), img, Image.fromarray(sh.astype(np.uint8))); img.paste(Ls, (0, 0), Ls)
-    badge(img, x=1064, y=64); tags(img)
+    badge(img, x=1064, y=64); tags(img, y=(154 if kind == "L" else 76))   # L は札を印と同じ高さへ（12/21「睡眠用作業用だけ下げる」）
     if kind == "L": seal(img)
     return img
