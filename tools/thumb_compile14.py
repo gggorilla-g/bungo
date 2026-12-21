@@ -63,20 +63,20 @@ def cosmic_base(src):
     a = np.asarray(Image.open(src).convert("RGB")).astype(np.float32)[450:1530, 0:1080]
     lum = a.mean(2, keepdims=True); m = np.clip((lum - 40) / 60, 0, 1)
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    r = np.hypot((xx - 360) / 900, (yy - 330) / 700)
+    r = np.hypot((xx - 340) / 900, (yy - 360) / 700)
     sky = (np.array([22, 20, 52], np.float32) * np.clip(1 - r, 0, 1)[..., None] ** 1.3 + np.array([4, 5, 12], np.float32))
-    fig = cv2.resize(a * m, (860, 860), interpolation=cv2.INTER_AREA); M_ = cv2.resize(m, (860, 860))[..., None] if m.ndim == 3 else cv2.resize(m, (860, 860))
+    S_ = 800; fig = cv2.resize(a * m, (S_, S_), interpolation=cv2.INTER_AREA); M_ = cv2.resize(m, (S_, S_))
     if M_.ndim == 2: M_ = M_[..., None]
-    fx = np.clip((800 - xx[:, :800]) / 200, 0, 1)[..., None]                                                 # 絵の右はしをなじませる
-    img = sky.copy(); reg = img[:, :800]; Mm = M_[70:70 + H, 60:860] * fx; reg[:] = reg * (1 - Mm) + fig[70:70 + H, 60:860] * fx
+    fx = np.clip((740 - xx[:, :740]) / 170, 0, 1)[..., None]                                                 # 絵の右はしをなじませる
+    img = sky.copy(); reg = img[:, :740]; Mm = M_[40:40 + H, 60:800] * fx; reg[:] = reg * (1 - Mm) + fig[40:40 + H, 60:800] * fx
     small = cv2.resize(img, (W // 8, H // 8)); neb = cv2.resize(cv2.GaussianBlur(small, (0, 0), 6), (W, H))   # 絵の光を大きくぼかして全体へ
     tint = np.array([1.0, .78, 1.15], np.float32)                                                             # 少し紫寄りに
     img = img + neb * .55 * tint
     rng = np.random.default_rng(7); n = 260
     for x, y, br in zip(rng.uniform(0, W, n), rng.uniform(0, H, n), rng.uniform(.15, .55, n)):
         cv2.circle(img, (int(x), int(y)), 1, (255 * br, 240 * br, 225 * br), -1, cv2.LINE_AA)
-    g = cv2.resize(cv2.GaussianBlur(cv2.resize(a, (270, 270)), (0, 0), 9), (860, 860))[70:70 + H, 60:860]
-    img[:, :800] += g * .55 * fx
+    g = cv2.resize(cv2.GaussianBlur(cv2.resize(a, (270, 270)), (0, 0), 9), (S_, S_))[40:40 + H, 60:800]
+    img[:, :740] += g * .55 * fx
     return Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
 def reverb(img, L, col=(255, 200, 120)):
     """文字のにじみ：ぼかした光と、左上へ薄く伸びる残響（同じ文字を少しずつずらして薄く重ねる）"""
@@ -88,24 +88,30 @@ def reverb(img, L, col=(255, 200, 120)):
         gl = np.asarray(Image.fromarray((A * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255 * al
         a = a + (255 - a) * gl[..., None] * (np.array(col) / 255)
     out = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)); out.paste(L, (0, 0), L); return out
+def tags(img, words=("睡眠用", "作業用"), x=724, y=76):
+    """睡眠用・作業用の札（持ち主 12/21「睡眠作業用とかは入れて。初見でもクリックしたくなるような」）"""
+    d = ImageDraw.Draw(img); f = ImageFont.truetype(MIN, 34)
+    for w_ in words:
+        tw = d.textlength(w_, font=f); d.rounded_rectangle((x, y, x + tw + 36, y + 56), 28, fill=(240, 214, 160))
+        d.text((x + 18 + tw / 2, y + 29), w_, font=f, fill=(20, 16, 36), anchor="mm"); x += tw + 52
 def make_cosmic(kind):
-    X = 690
+    X = 716                                                                                   # 文字の左はし（絵とぶつからない位置）
     if kind == "J":
         img = cosmic_base("build_thumb/c14/orb100_33.5.png")
-        lines = [("カノン進行で全部そろう", 32, (226, 214, 236, 255), X + 10, 176, -1),
-                 ("頭が", 128, (255, 244, 222, 255), X, 318, -10),
-                 ("空っぽになる", 110, (255, 214, 140, 255), X - 20, 452, -16),
-                 ("聴くだけで整う", 50, (255, 236, 200, 255), X, 548, -4),
+        lines = [("カノン進行で全部そろう", 30, (226, 214, 236, 255), X + 8, 200, -1),
+                 ("頭が", 124, (255, 244, 222, 255), X, 338, -10),
+                 ("空っぽになる", 100, (255, 214, 140, 255), X - 8, 462, -15),
+                 ("聴くだけで整う", 46, (255, 236, 200, 255), X, 552, -4),
                  ("耳も目も気持ちいい", 28, (196, 188, 214, 255), X + 4, 606, 0)]
     else:
         img = cosmic_base("build_thumb/c14/orb100_28.png")
-        lines = [("カノン進行で全部そろう", 32, (226, 214, 236, 255), X + 10, 176, -1),
-                 ("耳も目も", 120, (255, 244, 222, 255), X, 318, -12),
-                 ("気持ちいい", 120, (255, 214, 140, 255), X - 20, 452, -16),
-                 ("聴くだけで頭が空っぽになる", 40, (255, 236, 200, 255), X, 540, -3),
+        lines = [("カノン進行で全部そろう", 30, (226, 214, 236, 255), X + 8, 200, -1),
+                 ("耳も目も", 112, (255, 244, 222, 255), X, 334, -12),
+                 ("気持ちいい", 112, (255, 214, 140, 255), X - 8, 462, -16),
+                 ("聴くだけで頭が空っぽになる", 36, (255, 236, 200, 255), X, 548, -3),
                  ("光の玉でカノン進行を鳴らす", 28, (196, 188, 214, 255), X + 4, 600, 0)]
     big = [l for l in lines if l[1] >= 80]; small = [l for l in lines if l[1] < 80]
     Lb = italic(text_layer(big)); img = reverb(img, Lb)                                   # にじみは大見出しだけ
     Ls = italic(text_layer(small)); sh = np.asarray(Ls.filter(ImageFilter.GaussianBlur(3)))[..., 3] * .7
     img = Image.composite(Image.new("RGB", (W, H), (0, 0, 0)), img, Image.fromarray(sh.astype(np.uint8))); img.paste(Ls, (0, 0), Ls)
-    badge(img, x=1060, y=60); return img
+    badge(img, x=1064, y=64); tags(img); return img
