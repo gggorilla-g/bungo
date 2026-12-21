@@ -4,6 +4,7 @@
 #   足したのは高さだけ：輪（三角形）の高さを「正四面体になる高さ」にした。高さ＝√2 ×（いちばん外の半径 − その輪の半径）
 #     → 外の三角形が底面、内へ行くほど高く小さくなり、横の3面も正三角形になる（4面とも正三角形）
 #   カメラは chordspring と同じ：36秒で 上→横→上 と傾く。玉の動きそのものは変えない
+#   12/21 持ち主「100個で」「ゆっくりで」→ NB=100 CYC=60 K0=1（外から 1周 … 100周、60秒でそろう）
 #   12/21 持ち主「100個で」→ NB=100（外から 6周 … 105周）
 #   python3 tools/chordtetra.py stills ／ all → output/chordtetra1_ja.mp4
 import math, os, sys
@@ -49,6 +50,6 @@ def make_frame(fi):
         T.fit_text(d, (W / 2, 1790), f"外から {TR.K0}周 … {TR.K0 + NB - 1}周。4つの面がどれも正三角形になる高さに積んである", 32, 980, (190, 178, 160, 255), bold=False)
     return T.to_frame(buf, draw, grain=fi)
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; BD = "build_chordtetra" + (str(NB) if TR.BIG else ""); os.makedirs(BD, exist_ok=True)
-    if cmd == "stills": print(T.stills(NF, make_frame, f"{BD}/s", at=(.5 / DUR, 8 / DUR, 14 / DUR, 18 / DUR, 24 / DUR, 34.3 / DUR))); sys.exit()
-    out = f"output/chordtetra{NB if TR.BIG else 1}_ja.mp4"; TR.audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; BD = "build_chordtetra" + (str(NB) if TR.BIG else "") + ("_slow" if CYC != 36 else ""); os.makedirs(BD, exist_ok=True)
+    if cmd == "stills": print(T.stills(NF, make_frame, f"{BD}/s", at=(.5 / DUR, .22, .39, .5, .67, (CYC - 1.7) / DUR))); sys.exit()
+    out = f"output/chordtetra{NB if TR.BIG else 1}{'_slow' if CYC != 36 else ''}_ja.mp4"; TR.audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)
