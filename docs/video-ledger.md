@@ -1092,3 +1092,5 @@
 - 2026-12-20 KW9Vlz4xudI（星の形の道）を 12/22 12:00 → 12/20 21:00 JST に前倒し（持ち主「そうして」）。12/21・12/22 の 12:00 枠は空き
 - 2026-12-21 MOSO 長尺 compile_canon1_ja EjKJWQjXWPE 「カノン進行で全部そろうしかけ 14選」7:28 即公開（持ち主OK）
 - 2026-12-21 MOSO chordbreak_break UEbeUaFwdfo 予約を 12/26 21:00 → 12/22 12:00 JST に前倒し（持ち主OK）
+- 2026-12-21 MOSO chordbreak_break UEbeUaFwdfo を非公開に（線が切れていた・全部割れた後も破片が出ていた）
+- 2026-12-21 MOSO chordbreak_break_en_ja rXZu6fHshGM 12/22 12:00 JST 予約（英語あしらい版・持ち主OK）
