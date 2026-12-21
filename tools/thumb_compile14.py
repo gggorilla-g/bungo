@@ -116,6 +116,7 @@ def make_cosmic(kind):
              (top[0], top[1], (255, 244, 222, 255), X, 318, -top[1] * .1),
              (hero[0], hero[1], (255, 214, 140, 255), X - 12, 318 + hero[1] * 1.12, -hero[1] * .14)]
     y = lines[-1][4] + 74
+    subs = subs + [("物理 ／ 数学 ／ 和音", 30, (240, 214, 160, 255))]                     # 12/21 持ち主「物理数学和音」
     for t_, sz, col in subs: lines.append((t_, sz, col, X, y, -2 if sz >= 36 else -1)); y += sz + 20
     big = [l for l in lines if l[1] >= 70]; small = [l for l in lines if l[1] < 70]
     Lb = italic(text_layer(big)); img = reverb(img, Lb)                                   # にじみは大見出しだけ
