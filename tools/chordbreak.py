@@ -15,6 +15,7 @@ W, H, FPS = T.W, T.H, T.FPS
 MODE = os.environ.get("MODE", "break")
 NB, CYC, INTRO, OUTRO = 10, float(os.environ.get("CYC", "18")), .9, 2.8   # CYC=36：全体をゆっくり（持ち主 12/16「カノンボールを全体遅くして、ゆっくり奏でられるバージョン」）。高さは同じで、重力だけ弱くなる
 SEC = f"{CYC:g}"; SLOW = CYC != 18.0
+EN = os.environ.get("EN") == "1"                                       # 英語のあしらい（持ち主 12/21「音や動きに合わせて英語も反応する」「目立ちすぎないように」）
 DUR = INTRO + CYC + OUTRO; NF = int(DUR * FPS)
 PER = [CYC / (12 + i) for i in range(NB)]; HMAX = 760.0 if MODE == "chord" else 560.0; G = 8 * HMAX / PER[0] ** 2; HT = [G * p * p / 8 for p in PER]
 XL, XR, PADY = 72, 1008, 1330; DX = (XR - XL) / NB; RB = 25; MATS3 = ("wood", "bamboo", "hollow")
@@ -129,8 +130,29 @@ def make_frame(fi):
             a0 = (INTRO + CYC / 2 - .3) if tc < CYC * 2 / 3 else (INTRO + CYC - .15); a = int(255 * min(1, (t - a0) / .25))
             T.fit_text(d, (W / 2, 1640), cap, 54, 980, (255, 226, 150, a))
         T.fit_text(d, (W / 2, 1790), (T.tr(f"左から 12枚 13枚 … 21枚。どの玉も{SEC}秒でちょうど割りきる", f"From left: 12, 13 … 21 boards, all broken in exactly {SEC} s") if MODE == "break" else T.tr(f"左から 12回 13回 … 21回。{SEC}秒でちょうど整数回はねる", f"From left: 12, 13 … 21 bounces in exactly {SEC} s")), 32, 980, (190, 178, 160, 255), bold=False)
+        if EN and MODE == "break" and T.LANG == "ja": en_accent(d, t)
     out = T.to_frame(buf, draw, grain=fi); g = min(T.sstep(0, .3, t), 1 - T.sstep(DUR - .5, DUR, t))
     return out if g >= .999 else (out.astype(np.float32) * g).astype(np.uint8)
+
+# ---------- 英語のあしらい（動きは玉と板のきまりから出す。新しい動きは足さない） ----------
+#   上：PACHELBEL CANON IN D … 和音が変わるたびに少しだけ明るくなって戻る
+#   中：WILL THEY ALL HIT THE BOTTOM TOGETHER? … 割れた板の割合だけ左から文字が明るくなる（全部割れると全部明るい）
+#   下：LAYERS LEFT nnn … 残りの板の数。板が割れるたびに数字が少しだけ明るくなって戻る
+FENB = lambda s_: __import__("PIL.ImageFont", fromlist=["x"]).truetype("/usr/share/fonts/truetype/freefont/FreeSansBold.ttf", s_)
+EF1, EF2, EF3 = FENB(24), FENB(34), FENB(24); NTOT = sum(NL)
+def _trk(d, y, s_, f, cols, track):
+    w = sum(d.textlength(c, font=f) for c in s_) + track * (len(s_) - 1); x = W / 2 - w / 2
+    for c, cl in zip(s_, cols): d.text((x, y), c, font=f, fill=cl, anchor="lm"); x += d.textlength(c, font=f) + track
+def _mix(a, b, u): return tuple(int(a[j] + (b[j] - a[j]) * u) for j in range(3)) + (255,)
+def en_accent(d, t):
+    DIM, BR, GOLD = (150, 136, 116), (240, 230, 212), (255, 214, 128)
+    tc = t - INTRO; ec = math.exp(-((tc % CHL) if tc >= 0 else 9) / .35) * .45
+    s1 = "PACHELBEL  CANON  IN  D"; _trk(d, 96, s1, EF1, [_mix(DIM, BR, ec)] * len(s1), 7)
+    nb = sum(nbroken(k, t) for k in range(NB)); pr = nb / NTOT; s2 = "WILL THEY ALL HIT THE BOTTOM TOGETHER?"; n2 = len(s2)
+    cols = [_mix(DIM, GOLD if pr >= 1 else BR, float(np.clip(pr * (n2 + 3) - j, 0, 1))) for j in range(n2)]
+    _trk(d, 440, s2, EF2, cols, 3)
+    past = TE[(TE <= t) & (TE >= INTRO)]; pk = min(1.0, float(np.exp(-(t - past[-1]) / .18)) * .6) if len(past) else 0.0
+    s3 = f"10 BALLS  /  LAYERS LEFT  {NTOT - nb:3d}  /  {SEC} SEC"; _trk(d, 1716, s3, EF3, [_mix(DIM, BR, pk)] * len(s3), 6)
 
 def audio(path):
     a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
@@ -144,4 +166,4 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; BD = "build_chordbreak_" + MODE; os.makedirs(BD, exist_ok=True)
     print("長さ", round(DUR, 2), "着地", len(EV))
     if cmd == "stills": print(T.stills(NF, make_frame, f"{BD}/s", at=(.03, .2, (INTRO + CYC / 2) / DUR, .6, (INTRO + CYC + .2) / DUR))); sys.exit()
-    out = f"output/chordbreak_{MODE}_{T.LANG}.mp4"; audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)
+    out = f"output/chordbreak_{MODE}{'_en' if EN else ''}_{T.LANG}.mp4"; audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)
