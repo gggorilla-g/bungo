@@ -98,7 +98,8 @@ def make_frame(fi):
         if MODE == "break":
             st = STACK[i]; rem = NL[i] - nb
             if rem > 0: T.paste(buf, st[nb * TH:], int(x - st.shape[1] / 2), int(PADY - rem * TH + dip))
-            if nb > 0 and e_ < .9:                                                                    # 割れた板：左右に分かれて落ちる
+            kk = int(round((t - e_ - INTRO) / PER[i])) if e_ < 9 else 0                                # いまの破片を出した着地が何回目か
+            if nb > 0 and e_ < .9 and 1 <= kk <= NL[i]:                                               # 板が残っていた着地だけ破片を出す（持ち主 12/21「全部外れた後のバウンドなのに木の破片が出るのはおかしい」）                                                                    # 割れた板：左右に分かれて落ちる
                 piece = st[(nb - 1) * TH:nb * TH]; hw = piece.shape[1] // 2; fy = PADY - (rem + 1) * TH + 1400 * e_ * e_ / 2 * 1.0
                 al = max(0.0, 1 - e_ / .9)
                 for sgn, part in ((-1, piece[:, :hw]), (1, piece[:, hw:])):
