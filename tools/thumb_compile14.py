@@ -58,20 +58,33 @@ if __name__ == "__main__":
 
 # ---- 宇宙版（12/21 持ち主「コズミック」「文字もブラーっぽく・リバーブ感」「スピギリギリ」「クリックしてもらえる強度と密度」） ----
 def cosmic_base(src):
+    """背景：中心が少し明るい深い紺→黒。玉の絵を大きくぼかした光を画面全体にうすく広げる（星雲のような色むら）。ごく小さい星をまばらに置く"""
     import cv2
     a = np.asarray(Image.open(src).convert("RGB")).astype(np.float32)[450:1530, 0:1080]
-    lum = a.mean(2, keepdims=True); m = np.clip((lum - 40) / 60, 0, 1); sky = np.array([8, 10, 22], np.float32)
-    a = a * m + sky * (1 - m); g = cv2.resize(cv2.GaussianBlur(cv2.resize(a, (270, 270)), (0, 0), 9), (1080, 1080)); a = np.clip(a + g * 1.1, 0, 255)
-    img = np.zeros((H, W, 3), np.float32) + sky; big = cv2.resize(a, (860, 860), interpolation=cv2.INTER_AREA); img[:, :800] = big[70:70 + H, 60:860]
-    xx = np.mgrid[0:H, 0:W][1]; v = np.clip((xx - 600) / 240, 0, 1)[..., None]; img = img * (1 - v) + sky * v
-    return Image.fromarray(img.astype(np.uint8))
+    lum = a.mean(2, keepdims=True); m = np.clip((lum - 40) / 60, 0, 1)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    r = np.hypot((xx - 360) / 900, (yy - 330) / 700)
+    sky = (np.array([22, 20, 52], np.float32) * np.clip(1 - r, 0, 1)[..., None] ** 1.3 + np.array([4, 5, 12], np.float32))
+    fig = cv2.resize(a * m, (860, 860), interpolation=cv2.INTER_AREA); M_ = cv2.resize(m, (860, 860))[..., None] if m.ndim == 3 else cv2.resize(m, (860, 860))
+    if M_.ndim == 2: M_ = M_[..., None]
+    fx = np.clip((800 - xx[:, :800]) / 200, 0, 1)[..., None]                                                 # 絵の右はしをなじませる
+    img = sky.copy(); reg = img[:, :800]; Mm = M_[70:70 + H, 60:860] * fx; reg[:] = reg * (1 - Mm) + fig[70:70 + H, 60:860] * fx
+    small = cv2.resize(img, (W // 8, H // 8)); neb = cv2.resize(cv2.GaussianBlur(small, (0, 0), 6), (W, H))   # 絵の光を大きくぼかして全体へ
+    tint = np.array([1.0, .78, 1.15], np.float32)                                                             # 少し紫寄りに
+    img = img + neb * .55 * tint
+    rng = np.random.default_rng(7); n = 260
+    for x, y, br in zip(rng.uniform(0, W, n), rng.uniform(0, H, n), rng.uniform(.15, .55, n)):
+        cv2.circle(img, (int(x), int(y)), 1, (255 * br, 240 * br, 225 * br), -1, cv2.LINE_AA)
+    g = cv2.resize(cv2.GaussianBlur(cv2.resize(a, (270, 270)), (0, 0), 9), (860, 860))[70:70 + H, 60:860]
+    img[:, :800] += g * .55 * fx
+    return Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
 def reverb(img, L, col=(255, 200, 120)):
     """文字のにじみ：ぼかした光と、左上へ薄く伸びる残響（同じ文字を少しずつずらして薄く重ねる）"""
     a = np.asarray(img).astype(np.float32); A = np.asarray(L).astype(np.float32)[..., 3] / 255
-    for k, (dx, al, bl) in enumerate(((-10, .34, 2), (-22, .22, 4), (-38, .14, 7), (-58, .08, 11))):
+    for k, (dx, al, bl) in enumerate(((-8, .14, 2), (-18, .07, 4))):
         e = np.asarray(Image.fromarray((A * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(bl))).astype(np.float32) / 255
         e = np.roll(e, (dx // 3, dx), (0, 1)) * al; a = a + (255 - a) * e[..., None] * (np.array(col) / 255)
-    for r, al in ((18, .55), (42, .35)):
+    for r, al in ((14, .32), (36, .18)):
         gl = np.asarray(Image.fromarray((A * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255 * al
         a = a + (255 - a) * gl[..., None] * (np.array(col) / 255)
     out = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)); out.paste(L, (0, 0), L); return out
@@ -91,4 +104,8 @@ def make_cosmic(kind):
                  ("気持ちいい", 120, (255, 214, 140, 255), X - 20, 452, -16),
                  ("聴くだけで頭が空っぽになる", 40, (255, 236, 200, 255), X, 540, -3),
                  ("光の玉でカノン進行を鳴らす", 28, (196, 188, 214, 255), X + 4, 600, 0)]
-    L = italic(text_layer(lines)); img = reverb(img, L); badge(img, x=1060, y=60); return img
+    big = [l for l in lines if l[1] >= 80]; small = [l for l in lines if l[1] < 80]
+    Lb = italic(text_layer(big)); img = reverb(img, Lb)                                   # にじみは大見出しだけ
+    Ls = italic(text_layer(small)); sh = np.asarray(Ls.filter(ImageFilter.GaussianBlur(3)))[..., 3] * .7
+    img = Image.composite(Image.new("RGB", (W, H), (0, 0, 0)), img, Image.fromarray(sh.astype(np.uint8))); img.paste(Ls, (0, 0), Ls)
+    badge(img, x=1060, y=60); return img
