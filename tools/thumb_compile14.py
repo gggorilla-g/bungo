@@ -101,13 +101,13 @@ def _w(s_, sz, tr):
         nx = s_[i + 1] if i + 1 < len(s_) else ""; k = tr - (sz * .10 if kata(c) and kata(nx) else 0)
         w += d.textlength(c, font=f) + (k if nx else 0)
     return w
-def seal(img, x=1150, y=528):
-    """音量の表示（持ち主 12/21「格というかモンドセレクション金賞効果を狙いたい」）。実測 -16.2 LUFS（ebur128）"""
-    d = ImageDraw.Draw(img); f1 = ImageFont.truetype(MIN, 30); f2 = ImageFont.truetype(MINM, 14)
-    d.line((x - 90, y, x + 90, y), fill=(232, 200, 140), width=1)
-    d.text((x, y + 30), "−16 LUFS", font=f1, fill=(240, 214, 160), anchor="mm")
-    d.text((x, y + 60), "LOUDNESS NORMALIZED", font=f2, fill=(200, 180, 140), anchor="mm")
-    d.line((x - 90, y + 78, x + 90, y + 78), fill=(232, 200, 140), width=1)
+def seal(img, x=1139, y=150):
+    """音量の表示（持ち主 12/21「格というかモンドセレクション金賞効果を狙いたい」）。実測 -16.2 LUFS（ebur128）。14選の札の真下"""
+    d = ImageDraw.Draw(img); f1 = ImageFont.truetype(MIN, 28); f2 = ImageFont.truetype(MINM, 13)
+    d.line((x - 75, y, x + 75, y), fill=(232, 200, 140), width=1)
+    d.text((x, y + 24), "−16 LUFS", font=f1, fill=(240, 214, 160), anchor="mm")
+    d.text((x, y + 50), "LOUDNESS NORMALIZED", font=f2, fill=(200, 180, 140), anchor="mm")
+    d.line((x - 75, y + 64, x + 75, y + 64), fill=(232, 200, 140), width=1)
 def make_cosmic(kind):
     X = 716                                                                                   # 文字の左はし（絵とぶつからない位置）
     # ジャンプ率（持ち主 12/21「ジャンプ率意識して」）：効能のいちばん強い語だけをとても大きく、ほかは小さく
@@ -124,7 +124,7 @@ def make_cosmic(kind):
         img = cosmic_base("build_thumb/c14/orb100_28.png")
         top, hero = ("耳も目も", 80), ("気持ちいい", 118)
         subs = [("聴くだけで頭が空っぽになる", 38, (255, 236, 200, 255)), ("光の玉でカノン進行を鳴らす", 32, (206, 198, 222, 255))]
-    Y0 = 300 if kind == "L" else 318
+    Y0 = 336 if kind == "L" else 318
     if kind == "L": X = 686                                                          # 大きくしたぶん左へ（右はしに余白を残す）
     cap = [] if kind == "L" else [("カノン進行で全部そろう", 44, (232, 222, 242, 255), X + 4, 212, -3)]
     lines = cap + [
