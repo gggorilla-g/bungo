@@ -85,7 +85,8 @@ def make_frame(fi):
         ks = [e[0] for e in EV if e[1] == i and e[0] <= t]; e_ = t - ks[-1] if ks else 9.0
         ST.append((e_, 6 * math.exp(-e_ / .07) * math.sin(math.pi * min(1, e_ / .14)) if e_ < .4 else 0.0, ypos(i, t) + floor(i, t)))
     # ボールどうしをつなぐ線（持ち主 11/28「球同士を繋ぐ線はあったほうがいい」。元の chord1 と同じく、となりのボールの中心を順につなぐ。そろうと1本のまっすぐな線になる）
-    y0 = int(PADY - HMAX - 90); lm = np.zeros((PADY + 30 - y0, W), np.uint8)
+    # 線を引く範囲は、板の柱の高さぶんも上までとる（持ち主 12/21「1番左の球の紐が外れてる」：柱の上の玉が範囲からはみ出していた）
+    y0 = int(PADY - HMAX - (max(NL) * TH if MODE == "break" else 0) - 90); lm = np.zeros((PADY + 30 - y0, W), np.uint8)
     pts = np.array([[(XL + (i + .5) * DX) * 16, (PADY + ST[i][1] - ST[i][2] - RB - y0) * 16] for i in range(NB)], np.float64).round().astype(np.int32)
     cv2.polylines(lm, [pts], False, 255, 3, cv2.LINE_AA, 4); lf = lm.astype(np.float32) / 255; lg = cv2.GaussianBlur(lf, (0, 0), 7)
     reg = buf[y0:PADY + 30]; reg[:] = 1 - (1 - reg) * (1 - (lg * .34)[..., None] * LCOL); reg[:] = reg * (1 - (lf * .82)[..., None]) + LCOL * (lf * .82)[..., None]
@@ -140,6 +141,7 @@ def make_frame(fi):
 #   下：LAYERS LEFT nnn … 残りの板の数。板が割れるたびに数字が少しだけ明るくなって戻る
 FENB = lambda s_: __import__("PIL.ImageFont", fromlist=["x"]).truetype("/usr/share/fonts/truetype/freefont/FreeSansBold.ttf", s_)
 EF1, EF2, EF3 = FENB(24), FENB(34), FENB(24); NTOT = sum(NL)
+BT = sorted(INTRO + k * PER[i] for i in range(NB) for k in range(1, NL[i] + 1))   # 板が1枚割れる時刻（全部）
 def _trk(d, y, s_, f, cols, track, amps=None):
     w = sum(d.textlength(c, font=f) for c in s_) + track * (len(s_) - 1); x = W / 2 - w / 2
     for j, (c, cl) in enumerate(zip(s_, cols)):
@@ -156,7 +158,11 @@ def en_accent(d, t):
     s1 = "PACHELBEL  CANON  IN  D"; _trk(d, 96, s1, EF1, [_mix(DIM, BR, ec)] * len(s1), 7, [jt(2)] * len(s1))
     nb = sum(nbroken(k, t) for k in range(NB)); pr = nb / NTOT; s2 = "WILL THEY ALL HIT THE BOTTOM TOGETHER?"; n2 = len(s2)
     us = [float(np.clip(pr * (n2 + 3) - j, 0, 1)) for j in range(n2)]; cols = [_mix(DIM, GOLD if pr >= 1 else BR, u) for u in us]
-    _trk(d, 440, s2, EF2, cols, 3, [jt(3.5)] * n2)
+    def lit(j):                                                        # j 文字目が明るくなりはじめた時刻：その文字の分だけ板が割れた瞬間
+        need = int(j * NTOT / (n2 + 3)) + 1; return BT[min(need, NTOT) - 1]
+    def jc(j):
+        e_ = t - lit(j); return 4 * math.exp(-e_ / .07) * math.sin(math.pi * min(1, e_ / .14)) if 0 <= e_ < .4 else 0.0
+    _trk(d, 440, s2, EF2, cols, 3, [jt(3.5) + jc(j) for j in range(n2)])   # 明るくなりはじめた文字が1文字ずつ「トン」と沈む（持ち主 12/21「オーバラップに合わせて1文字ずつはびっくりして欲しい」）
     pk = min(1.0, float(np.exp(-(t - past[-1]) / .18)) * .6) if len(past) else 0.0
     s3 = f"10 BALLS  /  LAYERS LEFT  {NTOT - nb:3d}  /  {SEC} SEC"; _trk(d, 1716, s3, EF3, [_mix(DIM, BR, pk)] * len(s3), 6, [jt(2.5)] * len(s3))
 
