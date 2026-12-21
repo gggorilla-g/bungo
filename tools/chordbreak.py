@@ -23,6 +23,24 @@ CHL = CYC / 8                                                          # 和音1
 NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 def chord_at(t): return int(math.floor((t - INTRO + 1e-6) / CHL)) % 8 if t >= INTRO - 1e-6 else 0
 def tones(ci): return K.canon_tones(0 if MODE == "chord" else ci, 52, 110)[:NB]          # 低い方から10音（およそ E3〜F#6）
+# ---- ジングルベル版（JINGLE=1。持ち主 12/21「A」＝板を割る型のまま曲をジングルベルに替える） ----
+#   曲：ジングルベル（J. ピアポント、1857年。パブリックドメイン）のサビ前半8小節（32拍）を18秒に。1小節＝2.25秒（約107BPM）
+#   板の音は jinglewood と同じ決まり：左3つ＝今の和音の土台、残り7つ＝今の旋律の音をオクターブちがいで。どの玉が着地しても旋律の音が鳴る
+JINGLE = os.environ.get("JINGLE") == "1"
+if JINGLE:
+    J_CH = {"C": (48, 52, 55), "F": (41, 45, 48, 53), "G7": (43, 47, 50, 53), "D7": (38, 42, 45, 48)}
+    J_PROG = ["C", "C", "C", "C", "F", "C", "D7", "G7"]
+    J_MEL = [("E", 1), ("E", 1), ("E", 2), ("E", 1), ("E", 1), ("E", 2), ("E", 1), ("G", 1), ("C", 1.5), ("D", .5), ("E", 4),
+             ("F", 1), ("F", 1), ("F", 1.5), ("F", .5), ("F", 1), ("E", 1), ("E", 1), ("E", .5), ("E", .5), ("E", 1), ("D", 1), ("D", 1), ("E", 1), ("D", 2), ("G", 2)]
+    assert abs(sum(d_ for _, d_ in J_MEL) - 32) < 1e-9
+    J_MIDI = {"C": 72, "D": 74, "E": 76, "F": 77, "G": 79}; J_BT = CHL / 4; J_MT = []; _a = 0.0
+    for n_, d_ in J_MEL: J_MT.append(INTRO + _a * J_BT); _a += d_
+    def tones_t(t):
+        tt = INTRO + ((t - INTRO) % CYC) if t >= INTRO else INTRO
+        r = J_CH[J_PROG[chord_at(tt)]]; k = max(0, int(np.searchsorted(J_MT, tt + 1e-6, "right")) - 1); m = J_MIDI[J_MEL[k][0]]
+        base = [r[0] - 12 if r[0] >= 48 else r[0], r[2] if len(r) > 2 else r[1], r[0] + 12]
+        return base + [m - 24, m - 12, m - 12, m, m, m + 12, m + 12]
+    tones = lambda ci: tones_t(INTRO + ci * CHL)
 def col(i):                                                            # やわらかい色：桃 → 橙 → 黄
     u = i / (NB - 1); a, b, c = np.array([238, 128, 150.]), np.array([246, 170, 104.]), np.array([240, 214, 112.])
     return tuple(int(v) for v in (a + (b - a) * min(1, u * 2) if u < .5 else b + (c - b) * (u * 2 - 1)))
@@ -113,7 +131,7 @@ def make_frame(fi):
     def draw(d):
         INK = (246, 238, 226, 255)
         if MODE == "break":
-            T.fit_text(d, (W / 2, 168), T.tr("カノン進行の板を玉が割っていく", "Balls break wooden layers to Pachelbel's Canon"), 66, 980, (255, 214, 128, 255))
+            T.fit_text(d, (W / 2, 168), (T.tr("ジングルベルの板を玉が割っていく", "Balls break wooden layers to Jingle Bells") if JINGLE else T.tr("カノン進行の板を玉が割っていく", "Balls break wooden layers to Pachelbel's Canon")), 66, 980, (255, 214, 128, 255))
             T.fit_text(d, (W / 2, 252), T.tr("全部同時に底に着く？", "Will they all hit the bottom together?"), 66, 980, INK)
             d.text((W / 2, 344), T.tr(f"割れた板 {sum(nbroken(k, t) for k in range(NB))}", f"Boards broken {sum(nbroken(k, t) for k in range(NB))}"), font=T.fnt(44), fill=(232, 224, 210, 255), anchor="mm")
         else:
@@ -122,7 +140,7 @@ def make_frame(fi):
             d.text((W / 2, 344), T.tr(f"鳴った音 {nland}", f"Notes played {nland}"), font=T.fnt(44), fill=(232, 224, 210, 255), anchor="mm")
         for i in range(NB):
             x = XL + (i + .5) * DX; d.text((x, PADY + 80), NOTE[tn[i] % 12], font=f_note, fill=(236, 226, 210, 255), anchor="mm")
-        names = ["D", "A", "Bm", "F#m", "G", "D", "G", "A"]
+        names = J_PROG if JINGLE else ["D", "A", "Bm", "F#m", "G", "D", "G", "A"]
         if MODE == "chord": d.text((W / 2, PADY + 156), T.tr("どの玉も D の和音の音だけを鳴らす", "Every ball plays only a note of D major"), font=T.fnt(38, False), fill=(214, 200, 180, 255), anchor="mm")
         elif t >= INTRO: d.text((W / 2, PADY + 156), T.tr(f"いまの和音  {names[ci]}", f"Now: {names[ci]}"), font=T.fnt(38, False), fill=(214, 200, 180, 255), anchor="mm")
         cap = None; tc = t - INTRO
@@ -156,7 +174,7 @@ def en_accent(d, t):
     tz = [z for z in (INTRO, INTRO + CYC) if z <= t]; el = (t - tz[-1]) if tz else 9.0
     jt = lambda a: a * math.exp(-el / .07) * math.sin(math.pi * min(1, el / .14)) if el < .4 else 0.0
     tc = t - INTRO; ec = math.exp(-((tc % CHL) if tc >= 0 else 9) / .35) * .45
-    s1 = "PACHELBEL  CANON  IN  D"; _trk(d, 96, s1, EF1, [_mix(DIM, BR, ec)] * len(s1), 7, [jt(2)] * len(s1))
+    s1 = "JINGLE  BELLS  IN  C" if JINGLE else "PACHELBEL  CANON  IN  D"; _trk(d, 96, s1, EF1, [_mix(DIM, BR, ec)] * len(s1), 7, [jt(2)] * len(s1))
     nb = sum(nbroken(k, t) for k in range(NB)); pr = nb / NTOT; s2 = "WILL THEY ALL HIT THE BOTTOM TOGETHER?"; n2 = len(s2)
     us = [float(np.clip(pr * (n2 + 3) - j, 0, 1)) for j in range(n2)]; cols = [_mix(DIM, GOLD if pr >= 1 else BR, u) for u in us]
     def lit(j):                                                        # j 文字目が明るくなりはじめた時刻：その文字の分だけ板が割れた瞬間
@@ -169,14 +187,21 @@ def en_accent(d, t):
 
 def audio(path):
     a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
-    for (t, i) in EV:
-        m = tones(chord_at(t))[i]; a.note(t, m, vel=.62 + .25 * (1 - i / NB), pan=.15 + .7 * i / (NB - 1), mat=MATS3[i % 3])
-    under = K.pad([(r, r + 12, f5 + 12) for (r, t3, f5) in (K.CANON[:1] * 8 if MODE == "chord" else K.CANON)], CHL, DUR + .5, .035)
+    seen = set()
+    for (t, i) in sorted(EV):
+        m = (tones_t(t) if JINGLE else tones(chord_at(t)))[i]; v = .62 + .25 * (1 - i / NB)
+        if JINGLE and t >= INTRO and i >= 3:                            # 旋律の音が変わってから最初の着地だけ強く（「ジン・グル・ベー・ル」の刻みが浮かぶ。jinglewood と同じ決まり）
+            tt = INTRO + ((t - INTRO) % CYC); k = max(0, int(np.searchsorted(J_MT, tt + 1e-6, "right")) - 1) + 1000 * int((t - INTRO) // CYC)
+            if k not in seen: seen.add(k); v = 1.0
+            else: v *= .7
+        a.note(t, m, vel=v, pan=.15 + .7 * i / (NB - 1), mat=MATS3[i % 3])
+    chs = [J_CH[c][:3] for c in J_PROG] if JINGLE else (K.CANON[:1] * 8 if MODE == "chord" else K.CANON)
+    under = K.pad([(r, r + 12, f5 + 12) for (r, t3, f5) in chs], CHL, DUR + .5, .035)
     under = np.concatenate([np.zeros(int(T.SR * INTRO), np.float32), under])[: int(T.SR * DUR)]
     return a.write(path, room=(.14, 1.1), under=under)
 
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; BD = "build_chordbreak_" + MODE; os.makedirs(BD, exist_ok=True)
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; BD = "build_chordbreak_" + MODE + ("_jingle" if JINGLE else ""); os.makedirs(BD, exist_ok=True)
     print("長さ", round(DUR, 2), "着地", len(EV))
     if cmd == "stills": print(T.stills(NF, make_frame, f"{BD}/s", at=(.03, .2, (INTRO + CYC / 2) / DUR, .6, (INTRO + CYC + .2) / DUR))); sys.exit()
-    out = f"output/chordbreak_{MODE}{'_en' if EN else ''}_{T.LANG}.mp4"; audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)
+    out = f"output/chordbreak_{MODE}{'_jingle' if JINGLE else ''}{'_en' if EN else ''}_{T.LANG}.mp4"; audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)
