@@ -140,28 +140,25 @@ def make_frame(fi):
 #   下：LAYERS LEFT nnn … 残りの板の数。板が割れるたびに数字が少しだけ明るくなって戻る
 FENB = lambda s_: __import__("PIL.ImageFont", fromlist=["x"]).truetype("/usr/share/fonts/truetype/freefont/FreeSansBold.ttf", s_)
 EF1, EF2, EF3 = FENB(24), FENB(34), FENB(24); NTOT = sum(NL)
-def _trk(d, y, s_, f, cols, track, t=None, amp=0.0):
+def _trk(d, y, s_, f, cols, track, amps=None):
     w = sum(d.textlength(c, font=f) for c in s_) + track * (len(s_) - 1); x = W / 2 - w / 2
-    for c, cl in zip(s_, cols):
-        cw = d.textlength(c, font=f); dy = _jolt(t, x + cw / 2, amp) if amp else 0.0
+    for j, (c, cl) in enumerate(zip(s_, cols)):
+        cw = d.textlength(c, font=f); dy = amps[j] if amps else 0.0
         d.text((x, y + dy), c, font=f, fill=cl, anchor="lm"); x += cw + track
-def _jolt(t, xc, amp):
-    """文字の真下の玉が着地したときだけ、その文字が板と同じ形で少し沈む（持ち主 12/21「ほんの少し落ちるたびにびっくりするような動き」）"""
-    i = int(np.clip((xc - XL) / DX, 0, NB - 1))
-    if t < INTRO: return 0.0
-    e_ = (t - INTRO) % PER[i]
-    return amp * math.exp(-e_ / .07) * math.sin(math.pi * min(1, e_ / .14)) if e_ < .4 else 0.0
 def _mix(a, b, u): return tuple(int(a[j] + (b[j] - a[j]) * u) for j in range(3)) + (255,)
 def en_accent(d, t):
     DIM, BR, GOLD = (150, 136, 116), (240, 230, 212), (255, 214, 128)
     past = TE[(TE <= t) & (TE >= INTRO)]
+    # 全部の玉が同時に着地した瞬間（最初と18秒後）だけ、英語が「トン」と少し沈む。ばらばらの着地では動かさない（持ち主 12/21「バラバラになってくるとノイズになる」）
+    tz = [z for z in (INTRO, INTRO + CYC) if z <= t]; el = (t - tz[-1]) if tz else 9.0
+    jt = lambda a: a * math.exp(-el / .07) * math.sin(math.pi * min(1, el / .14)) if el < .4 else 0.0
     tc = t - INTRO; ec = math.exp(-((tc % CHL) if tc >= 0 else 9) / .35) * .45
-    s1 = "PACHELBEL  CANON  IN  D"; _trk(d, 96, s1, EF1, [_mix(DIM, BR, ec)] * len(s1), 7, t, 3)
+    s1 = "PACHELBEL  CANON  IN  D"; _trk(d, 96, s1, EF1, [_mix(DIM, BR, ec)] * len(s1), 7, [jt(2)] * len(s1))
     nb = sum(nbroken(k, t) for k in range(NB)); pr = nb / NTOT; s2 = "WILL THEY ALL HIT THE BOTTOM TOGETHER?"; n2 = len(s2)
-    cols = [_mix(DIM, GOLD if pr >= 1 else BR, float(np.clip(pr * (n2 + 3) - j, 0, 1))) for j in range(n2)]
-    _trk(d, 440, s2, EF2, cols, 3, t, 5)
+    us = [float(np.clip(pr * (n2 + 3) - j, 0, 1)) for j in range(n2)]; cols = [_mix(DIM, GOLD if pr >= 1 else BR, u) for u in us]
+    _trk(d, 440, s2, EF2, cols, 3, [jt(3.5)] * n2)
     pk = min(1.0, float(np.exp(-(t - past[-1]) / .18)) * .6) if len(past) else 0.0
-    s3 = f"10 BALLS  /  LAYERS LEFT  {NTOT - nb:3d}  /  {SEC} SEC"; _trk(d, 1716, s3, EF3, [_mix(DIM, BR, pk)] * len(s3), 6, t, 3)
+    s3 = f"10 BALLS  /  LAYERS LEFT  {NTOT - nb:3d}  /  {SEC} SEC"; _trk(d, 1716, s3, EF3, [_mix(DIM, BR, pk)] * len(s3), 6, [jt(2.5)] * len(s3))
 
 def audio(path):
     a = T.Audio(DUR, mat="wood", max_same=6, window=.012)
