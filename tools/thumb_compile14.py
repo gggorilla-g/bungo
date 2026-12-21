@@ -94,23 +94,31 @@ def tags(img, words=("睡眠用", "作業用"), x=724, y=76):
     for w_ in words:
         tw = d.textlength(w_, font=f); d.rounded_rectangle((x, y, x + tw + 36, y + 56), 28, fill=(240, 214, 160))
         d.text((x + 18 + tw / 2, y + 29), w_, font=f, fill=(20, 16, 36), anchor="mm"); x += tw + 52
+def _w(s_, sz, tr):
+    f = ImageFont.truetype(MIN if sz >= 40 else MINM, sz); d = ImageDraw.Draw(Image.new("L", (1, 1))); w = 0
+    for i, c in enumerate(s_):
+        nx = s_[i + 1] if i + 1 < len(s_) else ""; k = tr - (sz * .10 if kata(c) and kata(nx) else 0)
+        w += d.textlength(c, font=f) + (k if nx else 0)
+    return w
 def make_cosmic(kind):
     X = 716                                                                                   # 文字の左はし（絵とぶつからない位置）
+    # ジャンプ率（持ち主 12/21「ジャンプ率意識して」）：効能のいちばん強い語だけをとても大きく、ほかは小さく
     if kind == "J":
         img = cosmic_base("build_thumb/c14/orb100_33.5.png")
-        lines = [("カノン進行で全部そろう", 30, (226, 214, 236, 255), X + 8, 200, -1),
-                 ("頭が", 124, (255, 244, 222, 255), X, 338, -10),
-                 ("空っぽになる", 100, (255, 214, 140, 255), X - 8, 462, -15),
-                 ("聴くだけで整う", 46, (255, 236, 200, 255), X, 552, -4),
-                 ("耳も目も気持ちいい", 28, (196, 188, 214, 255), X + 4, 606, 0)]
+        top, hero, tail = ("頭が", 72), ("空っぽ", 178), ("になる", 86)
+        subs = [("聴くだけで整う", 34, (255, 236, 200, 255)), ("耳も目も気持ちいい", 24, (196, 188, 214, 255))]
     else:
         img = cosmic_base("build_thumb/c14/orb100_28.png")
-        lines = [("カノン進行で全部そろう", 30, (226, 214, 236, 255), X + 8, 200, -1),
-                 ("耳も目も", 112, (255, 244, 222, 255), X, 334, -12),
-                 ("気持ちいい", 112, (255, 214, 140, 255), X - 8, 462, -16),
-                 ("聴くだけで頭が空っぽになる", 36, (255, 236, 200, 255), X, 548, -3),
-                 ("光の玉でカノン進行を鳴らす", 28, (196, 188, 214, 255), X + 4, 600, 0)]
-    big = [l for l in lines if l[1] >= 80]; small = [l for l in lines if l[1] < 80]
+        top, hero, tail = ("耳も目も", 72), ("気持ち", 176), ("いい", 110)
+        subs = [("聴くだけで頭が空っぽになる", 32, (255, 236, 200, 255)), ("光の玉でカノン進行を鳴らす", 24, (196, 188, 214, 255))]
+    hw = _w(hero[0], hero[1], -hero[1] * .08); tw = _w(tail[0], tail[1], -tail[1] * .08)
+    lines = [("カノン進行で全部そろう", 24, (226, 214, 236, 255), X + 8, 190, 0),
+             (top[0], top[1], (255, 244, 222, 255), X, 276, -top[1] * .08),
+             (hero[0], hero[1], (255, 214, 140, 255), X - 14, 276 + hero[1] * .86, -hero[1] * .08),
+             (tail[0], tail[1], (255, 236, 200, 255), X - 14 + hw - tw - 20, 276 + hero[1] * .86 + tail[1] * .98, -tail[1] * .08)]
+    y = lines[-1][4] + 58
+    for t_, sz, col in subs: lines.append((t_, sz, col, X, y, -1 if sz >= 30 else 0)); y += sz + 22
+    big = [l for l in lines if l[1] >= 70]; small = [l for l in lines if l[1] < 70]
     Lb = italic(text_layer(big)); img = reverb(img, Lb)                                   # にじみは大見出しだけ
     Ls = italic(text_layer(small)); sh = np.asarray(Ls.filter(ImageFilter.GaussianBlur(3)))[..., 3] * .7
     img = Image.composite(Image.new("RGB", (W, H), (0, 0, 0)), img, Image.fromarray(sh.astype(np.uint8))); img.paste(Ls, (0, 0), Ls)
