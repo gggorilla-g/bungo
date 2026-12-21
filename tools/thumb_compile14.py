@@ -18,6 +18,7 @@ def text_layer(lines):
             k = tr
             if kata(c) and kata(nx): k -= sz * .10
             if nx == "。": k = 0
+            if c == "気" and nx == "持": k += sz * .07                      # 12/21 持ち主「気と持だけちょい離して」
             x += d.textlength(c, font=f) + k
     return L
 def italic(L, sh=.16):
