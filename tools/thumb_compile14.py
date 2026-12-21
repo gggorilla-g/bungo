@@ -107,17 +107,18 @@ def make_cosmic(kind):
     if kind == "J":
         img = cosmic_base("build_thumb/c14/orb100_33.5.png")
         top, hero = ("頭が", 80), ("空っぽになる", 102)
-        subs = [("聴くだけで整う", 44, (255, 236, 200, 255)), ("耳も目も気持ちいい", 32, (206, 198, 222, 255))]
+        subs = [("聴くだけで整う", 60, (255, 236, 200, 255)), ("耳も目も気持ちいい", 32, (206, 198, 222, 255))]
     else:
         img = cosmic_base("build_thumb/c14/orb100_28.png")
         top, hero = ("耳も目も", 80), ("気持ちいい", 118)
         subs = [("聴くだけで頭が空っぽになる", 38, (255, 236, 200, 255)), ("光の玉でカノン進行を鳴らす", 32, (206, 198, 222, 255))]
-    lines = [("カノン進行で全部そろう", 32, (226, 214, 236, 255), X + 8, 206, -1),
+    lines = [("カノン進行で全部そろう", 44, (232, 222, 242, 255), X + 4, 212, -3),
              (top[0], top[1], (255, 244, 222, 255), X, 318, -top[1] * .1),
              (hero[0], hero[1], (255, 214, 140, 255), X - 12, 318 + hero[1] * 1.12, -hero[1] * .14)]
-    y = lines[-1][4] + 74
+    y = lines[-1][4] + 30 + subs[0][1]
     subs = subs + [("物理 ／ 数学 ／ 和音", 30, (240, 214, 160, 255))]                     # 12/21 持ち主「物理数学和音」
-    for t_, sz, col in subs: lines.append((t_, sz, col, X, y, -2 if sz >= 36 else -1)); y += sz + 20
+    for j, (t_, sz, col) in enumerate(subs):
+        lines.append((t_, sz, col, X, y, -2 if sz >= 36 else -1)); y += (subs[j + 1][1] if j + 1 < len(subs) else 0) + 22
     big = [l for l in lines if l[1] >= 70]; small = [l for l in lines if l[1] < 70]
     Lb = italic(text_layer(big)); img = reverb(img, Lb)                                   # にじみは大見出しだけ
     Ls = italic(text_layer(small)); sh = np.asarray(Ls.filter(ImageFilter.GaussianBlur(3)))[..., 3] * .7
