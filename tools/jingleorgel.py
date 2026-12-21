@@ -35,7 +35,11 @@ CX, CY = 540, 1010; RR = [180, 252, 314, 376, 438, 500]                  # 輪�
 def col(r):
     u = r / 5; a, b, c = np.array([238, 128, 150.]), np.array([246, 170, 104.]), np.array([240, 214, 112.])
     return tuple(int(v) for v in (a + (b - a) * min(1, u * 2) if u < .5 else b + (c - b) * (u * 2 - 1)))
-def ang(tp, t): return math.pi / 2 + 2 * math.pi * (tp - t) / REV        # 星の角度（真上＝π/2。時計回りに回って上へ来る）
+LAPS = [int(v) for v in os.environ.get("LAPS", "1,2,3,4,5,6").split(",")]   # 32秒で何周するか（輪ごとにちがう。持ち主 12/21「動きがつけばな。物理数学的な転換が欲しい」）
+#   ふつうのオルゴールは円盤が1枚で全部の輪が同じ速さ。ここでは輪ごとに速さを変え、そのぶん星の角度も速さに合わせて打ち直す
+#   （星の角度＝その輪の速さ×鳴る時刻）。速さがばらばらでも、どの星も自分の時刻ぴったりに線を通るので曲はくずれない
+#   どの輪も32秒でちょうど整数回まわるので、32秒たつと最初の並びにもどる
+def ang(tp, t, r=0): return math.pi / 2 + 2 * math.pi * LAPS[r] * (tp - t) / REV   # 星の角度（真上＝π/2。時計回りに回って上へ来る）
 
 DARK = (np.array([.30, .20, .13], np.float32), np.array([.22, .14, .09], np.float32))
 def make_bg():
@@ -68,7 +72,7 @@ TP = np.array([p[0] for p in PINS])
 def make_frame(fi):
     t = fi / FPS; buf = BG.copy()
     for (tp, r, m) in PINS:
-        a = ang(tp, t); x = CX + RR[r] * math.cos(a); y = CY - RR[r] * math.sin(a); e_ = t - tp
+        a = ang(tp, t, r); x = CX + RR[r] * math.cos(a); y = CY - RR[r] * math.sin(a); e_ = t - tp
         c = np.array(col(r), np.float32) / 255; sz = 18 if r else 22
         if 0 <= e_ < .5: T.add_glow(buf, GL, x, y, col(r), .9 * math.exp(-e_ / .12)); sz *= 1 + .5 * math.exp(-e_ / .08)
         R = int(sz * 1.6) + 2; x0, y0 = int(x) - R, int(y) - R                    # 星のまわりの小さい範囲だけ描く（速さのため）
@@ -82,16 +86,16 @@ def make_frame(fi):
     def draw(d):
         INK = (246, 238, 226, 255)
         T.fit_text(d, (W / 2, 168), "ジングルベルをオルゴールで鳴らす", 66, 980, (255, 214, 128, 255))
-        T.fit_text(d, (W / 2, 252), "星が上の線を通ると音が鳴る", 60, 980, INK)
+        T.fit_text(d, (W / 2, 252), "輪ごとに回る速さがちがっても曲はくずれない", 56, 980, INK)
         d.text((W / 2, 344), f"鳴った音 {played}", font=T.fnt(44), fill=(232, 224, 210, 255), anchor="mm")
         for r, nm in enumerate(RINGS):
             d.text((CX + 14, CY - RR[r] + 18), nm, font=T.fnt(28, False), fill=(214, 200, 180, 255), anchor="lm")
         if t >= TFIN - .05:
             a_ = int(255 * min(1, (t - TFIN + .05) / .25)); T.fit_text(d, (W / 2, 1620), "最後の和音で星が上にそろった", 54, 980, (255, 226, 150, a_))
-        T.fit_text(d, (W / 2, 1790), "星の並びは旋律のリズムと同じ形をしている", 32, 980, (190, 178, 160, 255), bold=False)
+        T.fit_text(d, (W / 2, 1790), "内側から 1周 2周 … 6周。どの星も自分の時刻ぴったりに線を通る", 32, 980, (190, 178, 160, 255), bold=False)
         if EN:
             _trk(d, 96, "JINGLE  BELLS   /   MUSIC  BOX", EF1, (176, 160, 136, 255), 7)
-            _trk(d, 1716, f"{len(PINS)} PINS  /  1 TURN  {REV:g} SEC  /  {BPM:g} BPM", EF3, (176, 160, 136, 255), 6)
+            _trk(d, 1716, f"{len(PINS)} PINS  /  1 TO 6 TURNS IN {REV:g} SEC  /  {BPM:g} BPM", EF3, (176, 160, 136, 255), 6)
     return T.to_frame(buf, draw, grain=fi)
 
 def audio(path):
@@ -105,4 +109,4 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; BD = "build_jingleorgel"; os.makedirs(BD, exist_ok=True)
     print("長さ", round(DUR, 2), "ピン", len(PINS))
     if cmd == "stills": print(T.stills(NF, make_frame, f"{BD}/s", at=(.03, .2, .5, .8, (TFIN + .2) / DUR))); sys.exit()
-    out = "output/jingleorgel1_ja.mp4"; audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)
+    out = "output/jingleorgel2_ja.mp4"; audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)
