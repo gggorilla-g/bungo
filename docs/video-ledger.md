@@ -1095,3 +1095,4 @@
 - 2026-12-21 MOSO chordbreak_break UEbeUaFwdfo を非公開に（線が切れていた・全部割れた後も破片が出ていた）
 - 2026-12-21 MOSO chordbreak_break_en_ja rXZu6fHshGM 12/22 12:00 JST 予約（英語あしらい版・持ち主OK）
 - 2026-12-21 方針：英語チャンネル（Make It Work 3D）はゼリー以外の更新を一旦やめる（持ち主）。英語の視聴は妄想ヒーリング側でとる
+- 2026-12-21 MOSO EjKJWQjXWPE サムネを thumb J（宇宙版・頭が空っぽになる）に差し替え
