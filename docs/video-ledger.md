@@ -1101,3 +1101,4 @@
 - 2026-12-21 MOSO EjKJWQjXWPE サムネ確定：thumb L（見て気持ちいい／カノン進行・聴くだけで整う・物理／数学／和音・睡眠用作業用・14選・−16 LUFS）
 - 2026-12-21 MOSO zcomment3_ja → s85ldEh0gSg（今週12/15〜12/21のコメント返し、1分13秒、-21.5 LUFS、すぐ公開。持ち主「いいよ」。neko_mi62 さんだけ名前つき（12/8 のいちこめ）。キット nazo/manual/zcomment/zcomment3_ja_upload.txt）
 - 2026-12-21 MOSO chordpath_penta100_ja → B95t0Sqvxms（視聴者リクエスト「ゆっくりで百個の五角形」、100個・60秒、すぐ公開。持ち主「今すぐアップしていい」）
+- 2026-12-22 MOSO EjKJWQjXWPE サムネの「聴くだけで整う」を「見るだけでストレス解消」に（持ち主。差し替え前 CTR 2.1%・1日3時間で534回）
