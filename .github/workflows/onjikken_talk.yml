@@ -1,0 +1,35 @@
+name: 長尺 音楽実験室（掛け合い）
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency: { group: onjikken_talk, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: kaizo3d-fridge }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/cache@v4
+        with: { path: vv_assets, key: vv-assets-0.16.4 }
+      - env:
+          ASSET_KEY: ${{ secrets.ASSET_KEY }}   # 立ち絵は再配布できないので、暗号化して置き、制作時だけ開ける
+        run: |
+          for i in 1 2 3; do timeout 300 sudo apt-get update -q && timeout 600 sudo apt-get install -y -q ffmpeg fonts-noto-cjk fonts-noto-cjk-extra fonts-freefont-ttf && break; sleep 10; done
+          pip install -q -r requirements.txt
+          pip install -q opencv-python-headless pillow scipy
+          python src/setup_voicevox.py
+          openssl enc -d -aes-256-cbc -pbkdf2 -in assets/enc/zunda_parts.tar.enc -out assets/enc/zunda_parts.tar -pass env:ASSET_KEY
+          for k in 1 2; do for t in assets/enc/*.tar; do tar xf "$t" -C assets/enc; done; done
+          ls assets/enc; ls assets/enc/parts | wc -l; ls assets/enc/parts_metan | wc -l
+          mkdir -p output; python tools/onjikken_talk.py stills; python tools/onjikken_talk.py all 2> >(tee err.txt >&2) || { tail -n 8 err.txt | sed "s/^/::error::/"; exit 1; }
+      - name: 暗号化して受け渡し用の枝に置く（公開の場所に、開けられる形では置かない）
+        run: |
+          openssl rand -hex 32 > k.txt; mkdir /tmp/o; tar cf /tmp/v.tar output/onjikken_talk.mp4 build_onjikken_talk/m.jpg
+          openssl enc -aes-256-cbc -pbkdf2 -in /tmp/v.tar -out /tmp/v.enc -pass file:k.txt; split -b 90m /tmp/v.enc /tmp/o/v.enc.
+          openssl pkeyutl -encrypt -pubin -inkey tools/onj_out_pub.pem -in k.txt -out /tmp/o/k.enc
+          cd /tmp/o && git init -q && git add . && git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm out
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/out-onjikken-talk
