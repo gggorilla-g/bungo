@@ -1,9 +1,9 @@
 # goldcanon.py — Golden Spiral Canon（18秒ループ・文字なし）
 #   持ち主 12/23 の制作指示：「途切れた軌道が玉の進行に合わせて完成していく快感と、黄金比によって永遠に同じ現象が続く不思議さを中心に」
-#   きまり（θ＝90°ぶんの進み。1枚＝2.25秒）：
+#   きまり（θ＝90°ぶんの進み。1枚＝2.75秒。12/23 持ち主「もう少し窪んでて、さらにもう少しゆっくりでもいいかも」で溝を深く・遅く）：
 #     ・溝は正確な対数らせん r = r0·φ^(-θ/90°)。黄金長方形から切りとった正方形のブロックを順に通る
-#     ・ブロック n は、玉が入る直前（0.03枚ぶん手前）に床の高さへ着く。玉が出ると沈む。2枚あとの玉のためにまた上がる＝周期2枚
-#     ・玉は2枚おきに続く（カノン）。画面には3つぶん：小さい真ちゅう＝旋律、大きい銀＝2和音おくれの下の声、画面の外の3つめ＝低音
+#     ・ブロック n は、玉より少し遅れて上がる（12/23 持ち主「落ちちゃうくらいの感じ」）。玉は縁から外れて落ちかけ、上がってくるブロックに受け止められる。2つめの玉が渡ってから沈む
+#     ・玉は2つが1枚おくれで続く（カノン）。小さい真ちゅう＝旋律、大きい銀＝1和音おくれの下の声
 #     ・カメラは1枚ごとに90°回りながら φ 倍に寄る。だから玉は画面で止まって見え、床のほうが流れる。1枚進むと絵は自分自身に重なる
 #     ・ブロックがつながる瞬間と、玉が鋲を通る瞬間に音が鳴る。8枚＝カノン進行1周＝ループ
 #   python3 tools/goldcanon.py stills|audio|all → output/goldcanon.mp4
@@ -12,8 +12,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cv2
 from PIL import Image
 import trendkit as T, kalimba as K
-W, H, FPS, SR = T.W, T.H, T.FPS, T.SR; ST = 2.25; NS = 8; DUR = ST * NS; NF = int(DUR * FPS); PH = (1 + 5 ** .5) / 2; BD = "build_goldcanon"; os.makedirs(BD, exist_ok=True); SS = 4
-P0 = (1 + 1j) / (1 + 1j / PH); XC = .24; E0 = XC - P0; R0, A0 = abs(E0), math.atan2(E0.imag, E0.real); GW = .100; NBL = 3; SPIN = 17; RB = R0 * math.hypot(math.log(PH), math.pi / 2) * NS / (2 * math.pi * SPIN); DOWN = .46
+W, H, FPS, SR = T.W, T.H, T.FPS, T.SR; ST = 2.75; NS = 8; DUR = ST * NS; NF = int(DUR * FPS); PH = (1 + 5 ** .5) / 2; BD = "build_goldcanon"; os.makedirs(BD, exist_ok=True); SS = 4
+P0 = (1 + 1j) / (1 + 1j / PH); XC = .24; E0 = XC - P0; R0, A0 = abs(E0), math.atan2(E0.imag, E0.real); GW = .108; NBL = 2; SPIN = 17; RB = R0 * math.hypot(math.log(PH), math.pi / 2) * NS / (2 * math.pi * SPIN); DOWN = .62
 def lib():
     so = f"{BD}/gc.so"; src = "tools/goldcanon.c"
     if not os.path.exists(so) or os.path.getmtime(so) < os.path.getmtime(src): subprocess.run(["gcc", "-O3", "-march=native", "-ffast-math", "-shared", "-fPIC", src, "-o", so, "-lm"], check=True)
@@ -33,24 +33,26 @@ def tex():
         while m[-1].shape[0] > 1: m.append(cv2.resize(m[-1], None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA))
         out.append(np.concatenate([q.reshape(-1) for q in m]))
     return np.concatenate(out).astype(np.uint8)
-LIB = lib(); TEX = tex(); PIT, YAW, DIST, LOOK = math.radians(52), A0 + math.radians(8), 5.7, .98
+LIB = lib(); TEX = tex(); PIT, YAW, DIST, LOOK = math.radians(52), A0 + math.radians(38), 4.2, .10
 F_ = np.array([math.cos(PIT) * math.cos(YAW), math.cos(PIT) * math.sin(YAW), -math.sin(PIT)]); R_ = np.array([math.sin(YAW), -math.cos(YAW), 0]); U_ = np.cross(R_, F_); LGT = R_ * -.80 + np.array([F_[0], F_[1], 0]) * .60 + np.array([0, 0, 1.15])
-_d = -E0 / R0; CAM = np.array([*(np.array([_d.real * LOOK, _d.imag * LOOK, 0]) - F_ * DIST), *F_, *R_, *U_, 1640, 960, *LGT], np.float32)
+_d = -E0 / R0; CAM = np.array([*(np.array([_d.real * LOOK, _d.imag * LOOK, 0]) - R_ * .13 - F_ * DIST), *F_, *R_, *U_, 1640, 1130, *LGT], np.float32)
 sst = lambda a, b, x: (lambda u: u * u * u * (u * (6 * u - 15) + 10))(min(1, max(0, (x - a) / (b - a))))
+UP1, SPD, DEEP, GR = .25, .52, 1.15, 14.0
+def drop(x):
+    """玉が縁から外れて落ちかけた深さ（x＝境目を通ってからの進み）。上がってくるブロックに受け止められ、そのまま床の高さまで持ち上がる"""
+    return max(-GR * x * x, height(x)) if 0 < x < UP1 else 0.0
 def height(x):
-    """ブロックの上の面（自分の大きさ=1）。x＝玉がこのブロックに入る時刻からの進み（枚）。先頭の玉より前（x<0）はまだ沈んでいる。そのあとは2枚ごとにくり返す"""
-    if x > 0: x %= 2.0
-    if x > 1.5: x -= 2.0
-    if x < -.44: return -DOWN
-    if x < -.03: return -DOWN * (1 - sst(-.44, -.03, x))
-    if x < 1.09: return 0.0
-    return -DOWN * sst(1.09, 1.50, x)
+    """ブロックの上の面（自分の大きさ=1）。x＝先頭の玉が入る時刻からの進み（枚）
+    12/23 持ち主「競り上がってくる感じ。なんかポコポコしてる感じではなくて」：短く上下させない。2枚半かけて同じ速さで押し上がり、最後だけ止まる。2つめの玉（2枚おくれ）が渡りきるまで沈まない"""
+    if x < UP1:
+        d = UP1 - x; e = .05; q = d - e / 2 if d > e else d * d / (2 * e); return -min(DEEP, SPD * q) * PH ** -x          # 深さは画面の大きさで測る＝奥ほど深く下りる階段
+    return -.13 * sst(2.12, 4.6, x)
 def spin(j, tau):
     """玉の回転：溝の向きに対して横の軸。8枚でちょうど SPIN 回転"""
-    t = (1j * -1) * (-math.log(PH) - 1j * math.pi / 2) * E0 * (-1) ** j; t = (-math.log(PH) - 1j * math.pi / 2) * E0 * (-1) ** j; t /= abs(t); a = 2 * math.pi * SPIN * tau / NS + j; ax = np.array([-t.imag, t.real, 0]); x, y, z = ax; c, s = math.cos(a), math.sin(a); Q = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]]); Rm = np.eye(3) + s * Q + (1 - c) * Q @ Q; tv = np.array([t.real, t.imag, 0]); b = np.array([ax * .25 + np.array([0, 0, 1]) * .97, tv, np.cross(ax * .25 + np.array([0, 0, 1]) * .97, tv)]); b = np.array([b[1], b[2], b[0]]); return b @ Rm.T
+    t = (-math.log(PH) - 1j * math.pi / 2) * E0 * 1j ** j; t /= abs(t); a = 2 * math.pi * SPIN * tau / NS + j; ax = np.array([-t.imag, t.real, 0]); x, y, z = ax; c, s = math.cos(a), math.sin(a); Q = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]]); Rm = np.eye(3) + s * Q + (1 - c) * Q @ Q; tv = np.array([t.real, t.imag, 0]); b = np.array([ax * .25 + np.array([0, 0, 1]) * .97, tv, np.cross(ax * .25 + np.array([0, 0, 1]) * .97, tv)]); b = np.array([b[1], b[2], b[0]]); return b @ Rm.T
 def frame(fi):
     fi %= NF; tau = fi / FPS / ST; im = np.zeros((H, W, 3), np.uint8); p = lambda a, t: a.ctypes.data_as(ctypes.POINTER(t)); o = []
-    for j in range(NBL): k = PH ** (2 * j); e = E0 * k * (-1) ** j; o += [e.real, e.imag, RB * .76 * k, RB * k, *spin(j, tau).reshape(-1).tolist()]
+    for j in range(NBL): k = PH ** j; e = E0 * k * 1j ** j; o += [e.real, e.imag, RB * .47 * k + (drop(tau % 1) * PH ** (tau % 1) if j == 0 else 0), RB * k, *spin(j, tau).reshape(-1).tolist()]
     b = np.array(o, np.float32); pr = np.array([ST, GW, math.log(R0), A0], np.float32); hh = np.array([height(tau - (k - 24)) for k in range(64)], np.float32)
     LIB.render(p(im, ctypes.c_uint8), W, H, 0, H, p(TEX, ctypes.c_uint8), ctypes.c_double(tau), 0, p(CAM, ctypes.c_float), p(b, ctypes.c_float), NBL, p(pr, ctypes.c_float), p(hh, ctypes.c_float), SS); return im
 def glock(m, L=2.2): t = np.arange(int(L * SR)) / SR; f = 440 * 2 ** ((m - 69) / 12); return sum(a * np.sin(2 * np.pi * f * r * t) * np.exp(-t / d) for r, a, d in ((1, 1, .75), (2.76, .30, .28), (5.40, .10, .10), (8.93, .04, .04)) if f * r < 18000) * np.minimum(1, t / .0012)
@@ -73,7 +75,7 @@ def audio(path):
         while rr < 32: rr += 12
         for q, m in enumerate(pat(MEL[c], near)):                                   # 小さい玉：旋律（グロッケンと木琴）
             v = (1, .50, .62, .48, .72, .50, .66, .54)[q]; add(rn(glock(m + 12)), t + q * ST / 8, .23 * v, .40); add(rn(K.knock(m, .7, "wood", q % 3)), t + q * ST / 8, .40 * v, .42)
-        for q, m in enumerate(pat(near(MEL[(c - 2) % 8] - 12), near)):              # 大きい玉：2和音おくれの下の声（やわらかいピアノと低い木琴）
+        for q, m in enumerate(pat(near(MEL[(c - 2) % 8] - 12), near)):              # 大きい玉：1和音おくれの下の声（やわらかいピアノと低い木琴）
             v = (1, 0, .55, 0, .70, 0, .60, 0)[q]
             if v: add(rn(piano(m, 2.4, .86)), t + q * ST / 8, .36 * v, .60); add(rn(K.knock(m, .7, "hollow", q % 3)), t + q * ST / 8, .20 * v, .62)
         for m, g in ((rr, .40), (rr + 12, .26), (near(rr + 19), .15), (near(rr + 24), .12)): add(rn(piano(m, 3.4, .74)), t, g, .5)     # 画面の外の玉：低音
