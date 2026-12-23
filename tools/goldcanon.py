@@ -2,7 +2,7 @@
 #   持ち主 12/23 の制作指示：「途切れた軌道が玉の進行に合わせて完成していく快感と、黄金比によって永遠に同じ現象が続く不思議さを中心に」
 #   きまり（θ＝90°ぶんの進み。1枚＝2.75秒。12/23 持ち主「もう少し窪んでて、さらにもう少しゆっくりでもいいかも」で溝を深く・遅く）：
 #     ・溝は正確な対数らせん r = r0·φ^(-θ/90°)。黄金長方形から切りとった正方形のブロックを順に通る
-#     ・ブロック n は、玉より少し遅れて上がる（12/23 持ち主「落ちちゃうくらいの感じ」）。玉は縁から外れて落ちかけ、上がってくるブロックに受け止められる。2つめの玉が渡ってから沈む
+#     ・ブロック n は、玉より少し遅れて上がる（12/23 持ち主「落ちちゃうくらいの感じ」）。玉は縁から外れて落ちかけ、上がってくるブロックに受け止められる。上がった床はそのまま平らに残る
 #     ・玉は2つが1枚おくれで続く（カノン）。小さい真ちゅう＝旋律、大きい銀＝1和音おくれの下の声
 #     ・カメラは1枚ごとに90°回りながら φ 倍に寄る。だから玉は画面で止まって見え、床のほうが流れる。1枚進むと絵は自分自身に重なる
 #     ・ブロックがつながる瞬間と、玉が鋲を通る瞬間に音が鳴る。8枚＝カノン進行1周＝ループ
@@ -33,9 +33,9 @@ def tex():
         while m[-1].shape[0] > 1: m.append(cv2.resize(m[-1], None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA))
         out.append(np.concatenate([q.reshape(-1) for q in m]))
     return np.concatenate(out).astype(np.uint8)
-LIB = lib(); TEX = tex(); PIT, YAW, DIST, LOOK = math.radians(52), A0 + math.radians(38), 4.2, .10
+LIB = lib(); TEX = tex(); PIT, YAW, DIST, LOOK = math.radians(52), A0 + math.radians(-6), 6.0, .42
 F_ = np.array([math.cos(PIT) * math.cos(YAW), math.cos(PIT) * math.sin(YAW), -math.sin(PIT)]); R_ = np.array([math.sin(YAW), -math.cos(YAW), 0]); U_ = np.cross(R_, F_); LGT = R_ * -.80 + np.array([F_[0], F_[1], 0]) * .60 + np.array([0, 0, 1.15])
-_d = -E0 / R0; CAM = np.array([*(np.array([_d.real * LOOK, _d.imag * LOOK, 0]) - R_ * .13 - F_ * DIST), *F_, *R_, *U_, 1640, 1130, *LGT], np.float32)
+_d = -E0 / R0; CAM = np.array([*(np.array([_d.real * LOOK, _d.imag * LOOK, 0]) - R_ * .10 - F_ * DIST), *F_, *R_, *U_, 1640, 985, *LGT], np.float32)
 sst = lambda a, b, x: (lambda u: u * u * u * (u * (6 * u - 15) + 10))(min(1, max(0, (x - a) / (b - a))))
 UP1, SPD, DEEP, GR = .25, .52, 1.15, 14.0
 def drop(x):
@@ -46,7 +46,7 @@ def height(x):
     12/23 持ち主「競り上がってくる感じ。なんかポコポコしてる感じではなくて」：短く上下させない。2枚半かけて同じ速さで押し上がり、最後だけ止まる。2つめの玉（2枚おくれ）が渡りきるまで沈まない"""
     if x < UP1:
         d = UP1 - x; e = .05; q = d - e / 2 if d > e else d * d / (2 * e); return -min(DEEP, SPD * q) * PH ** -x          # 深さは画面の大きさで測る＝奥ほど深く下りる階段
-    return -.13 * sst(2.12, 4.6, x)
+    return 0.0                                                               # 12/23 持ち主「周りの石と段差のある感じがいや」：上がった床はもう沈まない。まわりは全部平ら
 def spin(j, tau):
     """玉の回転：溝の向きに対して横の軸。8枚でちょうど SPIN 回転"""
     t = (-math.log(PH) - 1j * math.pi / 2) * E0 * 1j ** j; t /= abs(t); a = 2 * math.pi * SPIN * tau / NS + j; ax = np.array([-t.imag, t.real, 0]); x, y, z = ax; c, s = math.cos(a), math.sin(a); Q = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]]); Rm = np.eye(3) + s * Q + (1 - c) * Q @ Q; tv = np.array([t.real, t.imag, 0]); b = np.array([ax * .25 + np.array([0, 0, 1]) * .97, tv, np.cross(ax * .25 + np.array([0, 0, 1]) * .97, tv)]); b = np.array([b[1], b[2], b[0]]); return b @ Rm.T
