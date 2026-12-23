@@ -42,7 +42,7 @@ for k in range(2 * NS + 1):
         N = int((ST / 8 + .10) * SR); e = rng.normal(0, 1, N) * (.6 + .4 * np.abs(lfilter([.004], [1, -.996], rng.normal(0, 1, N))) * 14); w = np.minimum(1, np.arange(N) / (.03 * SR)) * np.minimum(1, (N - np.arange(N)) / (.09 * SR)); add("roll", rn(bp(e, 500, 4200)) * w, u, .10 * v, .46)      # 転がる音
     add("catch", stone(m0, rng, 1.6, .30), t + CATCH, 1.0, .56)
     N = int(1.6 * SR); to = np.arange(N) / SR; th = np.sin(2 * np.pi * np.cumsum(52 + 70 * np.exp(-to / .016)) / SR) * np.exp(-to / .17); cr = np.zeros(N); h = (rng.exponential(.035, 26) * SR).astype(int); cr[h[h < N]] = rng.normal(0, 1, (h < N).sum()); cr = bp(cr, 500, 6500)
-    md = [near(v) for v in (62, 66, 69)]; add("lock", rn(rn(sum(g * stone(m, rng, 1.4, .26) for m, g in zip(sorted(set(md)), (1, .8, .7)))) + .22 * rn(cr)), t + .25 * ST, .95)      # 上がりきって止まる。12/23 持ち主「低いバスっぽい音もいらない」：低い音（th と低い根音）は使わず、中くらいの高さの和音だけ
+    md = [near(v) for v in (62, 66, 69)]; add("lock", rn(rn(sum(g * stone(m, rng, 1.6, .26) for m, g in zip(sorted(set(md)), (1, .8, .7)))) + .22 * rn(cr)), t + .25 * ST, .95)      # 上がりきって止まる。12/23 持ち主「低いバスっぽい音もいらない」：低い音（th と低い根音）は使わず、中くらいの高さの和音だけ
 y = B["catch"] * .30 + B["lock"] * .60      # 12/23 持ち主「石が擦れる音がいらない」「bgmもうるさい」：擦れる音・転がる音・鋲ごとの連打（hit）は混ぜない。1枚に2つだけ：玉が受け止められる小さな音と、床が止まる音（和音はここに残る）
 rng = np.random.default_rng(5); Q = int(3.0 * SR); ir = rng.normal(0, 1, (Q, 2)) * np.exp(-np.arange(Q) / SR / .60)[:, None]; ir = sosfilt(butter(1, [160, 3600], "band", fs=SR, output="sos"), ir, axis=0); ir /= np.sqrt((ir ** 2).sum(0)); y = y + np.stack([oaconvolve(y[:, q], ir[:, q])[:n] for q in range(2)], -1) * .15       # 石の部屋の響き
 y = sosfilt(butter(4, 190, "high", fs=SR, output="sos"), y, axis=0)[int(DUR * SR):int(2 * DUR * SR)]; P = f"{BD}/stone.wav"
