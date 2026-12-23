@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from scipy.signal import butter, sosfilt, oaconvolve, iirpeak, lfilter
 import kalimba as K
-SR, ST, NS = 48000, 2.75, 8; DUR = ST * NS; BD = "build_goldcanon"; n = int((DUR * 2 + 5) * SR); hz = lambda m: 440 * 2 ** ((m - 69) / 12); rn = lambda x: x / (np.abs(x).max() + 1e-9); bp = lambda x, a, b: sosfilt(butter(2, [a, b], "band", fs=SR, output="sos"), x)
+SRC = sys.argv[1] if len(sys.argv) > 1 else "output/goldcanon.mp4"; SR, ST, NS = 48000, 3.0, 8; DUR = ST * NS; BD = "build_goldcanon"; n = int((DUR * 2 + 5) * SR); hz = lambda m: 440 * 2 ** ((m - 69) / 12); rn = lambda x: x / (np.abs(x).max() + 1e-9); bp = lambda x, a, b: sosfilt(butter(2, [a, b], "band", fs=SR, output="sos"), x)
 B = {k: np.zeros((n, 2), np.float32) for k in ("rub", "roll", "hit", "lock", "catch")}
 def add(b, x, t, g, pan=.5):
     i = int(t * SR); m = min(len(x), n - i)
@@ -52,4 +52,4 @@ def w(z):
 y = y / np.abs(y).max()
 for _ in range(3): I, s = w(y); y = y * 10 ** ((-24 - I) / 20); y = np.where(np.abs(y) > .55, np.sign(y) * (.55 + .29 * np.tanh((np.abs(y) - .55) / .29)), y)
 I, s = w(y); print(" ".join(s.split()), "つなぎ目", np.abs(y[-1] - y[0]).max())
-subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", "output/goldcanon.mp4", "-i", P, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "224k", "-movflags", "+faststart", "output/goldcanon_tap.mp4"], check=True)
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", SRC, "-i", P, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "224k", "-movflags", "+faststart", SRC.replace(".mp4", "_tap.mp4")], check=True)

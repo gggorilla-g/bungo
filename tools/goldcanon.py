@@ -1,10 +1,10 @@
 # goldcanon.py — Golden Spiral Canon（18秒ループ・文字なし）
 #   持ち主 12/23 の制作指示：「途切れた軌道が玉の進行に合わせて完成していく快感と、黄金比によって永遠に同じ現象が続く不思議さを中心に」
-#   きまり（θ＝90°ぶんの進み。1枚＝2.75秒。12/23 持ち主「もう少し窪んでて、さらにもう少しゆっくりでもいいかも」で溝を深く・遅く）：
+#   きまり（θ＝90°ぶんの進み。1枚＝3秒。12/23 持ち主「もう少し窪んでて、さらにもう少しゆっくりでもいいかも」で溝を深く・遅く）：
 #     ・溝は正確な対数らせん r = r0·φ^(-θ/90°)。黄金長方形から切りとった正方形のブロックを順に通る
 #     ・ブロック n は、玉より少し遅れて上がる（12/23 持ち主「落ちちゃうくらいの感じ」）。玉は縁から外れて落ちかけ、上がってくるブロックに受け止められる。上がった床はそのまま平らに残る
 #     ・玉は2つが1枚おくれで続く（カノン）。小さい真ちゅう＝旋律、大きい銀＝1和音おくれの下の声
-#     ・カメラは1枚ごとに90°回りながら φ 倍に寄る。だから玉は画面で止まって見え、床のほうが流れる。1枚進むと絵は自分自身に重なる
+#     ・カメラは回らず、1枚ごとに φ 倍に寄る。玉はらせんに沿って画面の中を回る（2周でループ）
 #     ・ブロックがつながる瞬間と、玉が鋲を通る瞬間に音が鳴る。8枚＝カノン進行1周＝ループ
 #   python3 tools/goldcanon.py stills|audio|all → output/goldcanon.mp4
 import os, sys, math, subprocess, ctypes
@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cv2
 from PIL import Image
 import trendkit as T, kalimba as K
-W, H, FPS, SR = T.W, T.H, T.FPS, T.SR; ST = 2.75; NS = 8; DUR = ST * NS; NF = int(DUR * FPS); PH = (1 + 5 ** .5) / 2; BD = "build_goldcanon"; os.makedirs(BD, exist_ok=True); SS = 4
+DR = bool(os.environ.get("DRAFT")); W, H, FPS, SR = T.W // (1 + DR), T.H // (1 + DR), T.FPS, T.SR; ST = 3.0; NS = 8; DUR = ST * NS; NF = int(DUR * FPS); PH = (1 + 5 ** .5) / 2; BD = "build_goldcanon"; os.makedirs(BD, exist_ok=True); SS = 2 if DR else 4
 P0 = (1 + 1j) / (1 + 1j / PH); XC = .24; E0 = XC - P0; R0, A0 = abs(E0), math.atan2(E0.imag, E0.real); GW = .108; NBL = 2; SPIN = 17; RB = R0 * math.hypot(math.log(PH), math.pi / 2) * NS / (2 * math.pi * SPIN); DOWN = .62
 def lib():
     so = f"{BD}/gc.so"; src = "tools/goldcanon.c"
@@ -33,9 +33,14 @@ def tex():
         while m[-1].shape[0] > 1: m.append(cv2.resize(m[-1], None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA))
         out.append(np.concatenate([q.reshape(-1) for q in m]))
     return np.concatenate(out).astype(np.uint8)
-LIB = lib(); TEX = tex(); PIT, YAW, DIST, LOOK = math.radians(52), A0 + math.radians(-6), 6.0, .42
+LIB = lib(); TEX = tex(); PIT, YAW, DIST, LOOK = math.radians(52), A0 + math.radians(-6), 5.6, .10
 F_ = np.array([math.cos(PIT) * math.cos(YAW), math.cos(PIT) * math.sin(YAW), -math.sin(PIT)]); R_ = np.array([math.sin(YAW), -math.cos(YAW), 0]); U_ = np.cross(R_, F_); LGT = R_ * -.80 + np.array([F_[0], F_[1], 0]) * .60 + np.array([0, 0, 1.15])
 _d = -E0 / R0; CAM = np.array([*(np.array([_d.real * LOOK, _d.imag * LOOK, 0]) - R_ * .10 - F_ * DIST), *F_, *R_, *U_, 1640, 985, *LGT], np.float32)
+def camera(tau):
+    """12/23 持ち主「なんか酔う」：カメラは床に対して回さない（まっすぐ寄るだけ）。計算の座標は1枚ごとに90°回るので、そのぶんカメラを戻す。8枚＝2周でもとの向き"""
+    a = math.pi / 2 * tau; c, s = math.cos(a), math.sin(a); o = CAM.copy()
+    for k in (0, 3, 6, 9, 14): x, y = CAM[k], CAM[k + 1]; o[k], o[k + 1] = x * c - y * s, x * s + y * c
+    o[12] *= W / 1080; o[13] *= W / 1080; return o
 sst = lambda a, b, x: (lambda u: u * u * u * (u * (6 * u - 15) + 10))(min(1, max(0, (x - a) / (b - a))))
 UP1, SPD, DEEP, GR = .25, .52, 1.15, 14.0
 def drop(x):
@@ -53,8 +58,8 @@ def spin(j, tau):
 def frame(fi):
     fi %= NF; tau = fi / FPS / ST; im = np.zeros((H, W, 3), np.uint8); p = lambda a, t: a.ctypes.data_as(ctypes.POINTER(t)); o = []
     for j in range(NBL): k = PH ** j; e = E0 * k * 1j ** j; o += [e.real, e.imag, RB * .47 * k + (drop(tau % 1) * PH ** (tau % 1) if j == 0 else 0), RB * k, *spin(j, tau).reshape(-1).tolist()]
-    b = np.array(o, np.float32); pr = np.array([ST, GW, math.log(R0), A0], np.float32); hh = np.array([height(tau - (k - 24)) for k in range(64)], np.float32)
-    LIB.render(p(im, ctypes.c_uint8), W, H, 0, H, p(TEX, ctypes.c_uint8), ctypes.c_double(tau), 0, p(CAM, ctypes.c_float), p(b, ctypes.c_float), NBL, p(pr, ctypes.c_float), p(hh, ctypes.c_float), SS); return im
+    b = np.array(o, np.float32); cam = camera(tau); pr = np.array([ST, GW, math.log(R0), A0], np.float32); hh = np.array([height(tau - (k - 24)) for k in range(64)], np.float32)
+    LIB.render(p(im, ctypes.c_uint8), W, H, 0, H, p(TEX, ctypes.c_uint8), ctypes.c_double(tau), 0, p(cam, ctypes.c_float), p(b, ctypes.c_float), NBL, p(pr, ctypes.c_float), p(hh, ctypes.c_float), SS); return im
 def glock(m, L=2.2): t = np.arange(int(L * SR)) / SR; f = 440 * 2 ** ((m - 69) / 12); return sum(a * np.sin(2 * np.pi * f * r * t) * np.exp(-t / d) for r, a, d in ((1, 1, .75), (2.76, .30, .28), (5.40, .10, .10), (8.93, .04, .04)) if f * r < 18000) * np.minimum(1, t / .0012)
 def piano(m, L=3.0, br=1.0):
     t = np.arange(int(L * SR)) / SR; f = 440 * 2 ** ((m - 69) / 12); x = 0
@@ -102,4 +107,4 @@ if __name__ == "__main__":
     if sys.argv[1] == "all":
         import multiprocessing as mp
         ps = [mp.Process(target=part, args=(q,)) for q in range(2)]; [p.start() for p in ps]; [p.join() for p in ps]; open(f"{BD}/l.txt", "w").write("file 'v0.mp4'\nfile 'v1.mp4'\n")
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-i", f"{BD}/l.txt", "-i", f"{BD}/a.wav", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "output/goldcanon.mp4"], check=True); print("書き出し")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-i", f"{BD}/l.txt", "-i", f"{BD}/a.wav", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "output/goldcanon" + ("_draft" if DR else "") + ".mp4"], check=True); print("書き出し")
