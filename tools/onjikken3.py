@@ -64,7 +64,7 @@ def audio(path):
     lev = (.16 + .84 * g ** 1.5) * (.35 + .65 * m_); dry = (out * 1.25 + .9 * sosfilt(butter(1, 700, "high", fs=SR, output="sos"), out, axis=0).astype(np.float32) * 2.2) * lev[:, None] + ORG * (.55 + .45 * g)[:, None] * (.75 + .25 * m_)[:, None] + LOW * (.24 + .34 * m_ * g)[:, None] + HIT
     a = T.Audio(TOT, max_same=6, window=.012)                                  # 玉が1周した音（右端を通る瞬間）
     for q in range(2):
-        for t, i in EV: c = int((t % CYC + 1e-6) // CHL) % 8; to = K.canon_tones(c, 50, 100); a.note(q * DUR + t, to[min(i, len(to) - 1)], vel=.62 + .2 * (i == 0), pan=.5 + .35 * (-1) ** i * i / NV, mat="hollow" if i < 3 else "wood")
+        for t, i in EV: c = int((t + 1e-6) // CHL) % 8; to = K.canon_tones(c, 50, 100); a.note(q * DUR + t, to[min(i, len(to) - 1)], vel=.62 + .2 * (i == 0), pan=.5 + .35 * (-1) ** i * i / NV, mat="hollow" if i < 3 else "wood")
     a.write(path + ".n.wav", room=(.05, .6), under=np.zeros(n, np.float32)); rd = lambda p: np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", p, "-f", "f32le", "-ac", "2", "-ar", str(SR), "-"], capture_output=True, check=True).stdout, np.float32).reshape(-1, 2)
     nt = rd(path + ".n.wav")[:n]; nt = np.pad(nt, ((0, n - len(nt)), (0, 0))); nt = nt / np.abs(nt).max(); dry = dry / np.percentile(np.abs(dry), 99.9)
     dry = dry + nt * .30; IR = rng.normal(0, 1, (int(4.2 * SR), 2)) * np.exp(-np.arange(int(4.2 * SR)) / SR / .95)[:, None]; IR = sosfilt(butter(1, [180, 4200], "band", fs=SR, output="sos"), IR, axis=0); IR /= np.sqrt((IR ** 2).sum(0)); wet = np.stack([fftconvolve(dry[:, q], IR[:, q])[:n] for q in range(2)], -1)
@@ -73,12 +73,12 @@ def audio(path):
     z = y * 10 ** ((-15.0 - I) / 20); print("山（おさえる前）", round(float(np.abs(z).max()), 2)); z = np.where(np.abs(z) > .6, np.sign(z) * (.6 + .24 * np.tanh((np.abs(z) - .6) / .24)), z); z.astype(np.float32).tofile(path + ".f32"); subprocess.run(["ffmpeg", "-v", "error", "-y", *src, path], check=True)
 
 # ---------- 絵 ----------
-R1 = 134.0; REACH = R1 * float((1 / N).sum()); CX0, X00, AX0 = 392, 392 + REACH, 400; VX = 82.0; LY = lambda i: 772 + 34 * i; BG = None
+ZK, ZP = .42, (150, 210); R1 = 134.0; REACH = R1 * float((1 / N).sum()); CX0, X00, AX0 = 392, 392 + REACH, 400; VX = 82.0; LY = lambda i: 772 + 34 * i; BG = None
 def frame(fi):
     global BG
     if BG is None: BG = O.mkbg()
     t = (fi / FPS) % DUR; G = np.array([float(grow(i, t)) for i in range(NV)]); g = float(np.clip(tip(t) / 1.85, -1, 1)) * .5 + .5; m_ = G.sum() / NV; im = BG if False else cv2.convertScaleAbs(BG, alpha=1 + .55 * g * m_)
-    z = 1 + .42 * (1 - S(0, PEAK - 6, t) + S(PEAK + 1, DUR, t)); cx, ax = CX0 + (z - 1) * 150, AX0 + (z - 1) * 210; x0 = cx + REACH * z; r = R1 * z / N; w = 2 * math.pi * N / CYC; ly = lambda i: ax + (LY(i) - AX0) * z
+    z = 1 + ZK * (1 - S(0, PEAK - 6, t) + S(PEAK + 1, DUR, t)); cx, ax = CX0 + (z - 1) * ZP[0], AX0 + (z - 1) * ZP[1]; x0 = cx + REACH * z; r = R1 * z / N; w = 2 * math.pi * N / CYC; ly = lambda i: ax + (LY(i) - AX0) * z
     C, Q = [], []; c = np.array([cx, ax])
     for i in range(NV): a = w[i] * t; u = np.array([math.cos(a), math.sin(a)]); C.append(c.copy()); c = c + u * r[i] * G[i]; Q.append(c.copy())
     tt = np.linspace(t - CYC * .985, t, 900); P = np.zeros((900, 2)) + [cx, ax]                     # 先端の道すじ
@@ -92,7 +92,7 @@ def frame(fi):
         if G[i] < .02 and i: continue
         base = base + G[i] * r[i] * np.sin(w[i] * ts); q = np.stack([x0 + xs, ax + base], -1)
         if i < L: poly(im, q, mix(COL[i], .22 + .20 * (1 - G[min(NV - 1, i + 1)])), 2)
-    al = 1 - np.clip((x0 + xs - 1500) / 420, 0, 1) * .5
+    al = 1 - np.clip((x0 + xs - W + 420) / 420, 0, 1) * .5
     for a in range(0, len(xs) - 1, 60): poly(im, np.stack([x0 + xs, ax + base], -1)[a:a + 61], mix((255, 236, 214), al[a]), 4)
     d = t % CYC; k = float(sum(grow(i, max(0, t - d - .01)) for i in range(NV)) / NV) if t > 1 else 0; h = math.exp(-d / .55) * k     # 一撃：縦線が光る
     poly(im, np.array([[x0, ax - 268 * z], [x0, ly(NV - 1) + 24 * z]]), mix((255, 240, 220), .42 + .58 * h), 2 + int(round(5 * h)))
@@ -104,7 +104,7 @@ def frame(fi):
         for q in range(int(math.floor((t - .9) / p)), int((t + (W - x0) / (VX * z)) / p) + 1):
             te = q * p; x = x0 + (te - t) * VX * z
             if not live(i, te) or x < x0 - 80: continue
-            b = (.80 if x > x0 else 1) * max(0, 1 - max(0, x0 - x) / 78) * vis ** .5 * (1 - S(1740, 1930, x)); e = math.exp(-(t - te) / .18) if te <= t else 0
+            b = (.80 if x > x0 else 1) * max(0, 1 - max(0, x0 - x) / 78) * vis ** .5 * (1 - S(W - 180, W + 10, x)); e = math.exp(-(t - te) / .18) if te <= t else 0
             if b > .02: cv2.circle(im, (int(x * 16), int(y * 16)), int((8 + 5 * e) * z ** .5 * 16), mix(COL[i], b), -1, cv2.LINE_AA, 4)
     for i in range(NV):
         if G[i] < .05: continue
