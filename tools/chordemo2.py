@@ -37,18 +37,18 @@ TAB = {
  30: dict(w="B", fx="osc", s=[(0, "sine", [69], .16, 1.6)], d=1.5), 35: dict(w="B", fx="ruler", s=[(i * .25, "mar", [72], .12, .3) for i in range(9)], d=2.1), 40: dict(w="B", fx="sweep", s=[(0, "gliss", [48, 84], .15, 1.9)], d=1.9, tel=[]),
  45: dict(w="B", fx="a4", s=[(0, "sine", [69], .18, 1.7)], d=1.6), 50: dict(w="B", fx="oct", s=[(0, "sine", [69], .17, .8), (.85, "sine", [81], .13, 1.0)], d=1.8), 55: dict(w="B", fx="align", s=[(0, "sine", [69], .13, 1.6), (0, "sine", [81], .09, 1.6)], d=1.6, o="m"),
  60: dict(w="B", fx="ratio", s=[(0, "felt", [60, 72], .28, .9), (.9, "felt", [60, 67], .28, .9), (1.8, "felt", [60, 65], .28, 1.6)], d=2.9, tel=[]), 65: dict(w="K", fx="run", s=arp([60, 64, 67, 72, 76, 72, 67, 64, 60], .17, "mar"), d=1.7, tel=["MATHEMATICS", "× MUSIC"], bg=CRE),
- 70: dict(w="A", n=[60], bg=WHI, s=C3([60]), d=1.4), 75: dict(w="A", n=[60], bg=WHI, fx="ripple", s=[], tel=[]), 80: dict(w="A", n=[60, 64], bg=WHI, s=C3([60, 64]), d=1.7), 85: dict(w="A", n=[60, 64], bg=lp(WHI, YEL, .25), fx="ripple", s=C3([60, 64]), o="m", d=1.5, tel=[]),
+ 70: dict(w="A", n=[60], bg=WHI, s=C3([60]), d=1.4), 75: dict(w="A", n=[60], bg=WHI, fx="ripple", s=[(1.85, "felt", [60], .30, 3.0)], tel=[]), 80: dict(w="A", n=[60, 64], bg=WHI, s=C3([60, 64]), d=1.7), 85: dict(w="A", n=[60, 64], bg=lp(WHI, YEL, .25), fx="ripple", s=C3([60, 64]), o="m", d=1.5, tel=[]),
  90: dict(w="A", n=[60, 64, 67], bg=lp(WHI, YEL, .5), s=C3([60, 64, 67]), d=1.9), 95: dict(w="A", n=[60, 64, 67], bg=YEL, s=arp([60, 64, 67, 72, 67, 64], .2) + [(1.3, "felt", [60, 64, 67], .28, 2.4)], d=2.6), 100: dict(w="B", fx="sum3", s=arp([60, 64, 67], .45, L=.9) + [(1.5, "felt", [60, 64, 67], .3, 2.2)], d=2.9),
  105: dict(w="A", n=[60, 64, 67], bg=CRE, fx="labels", s=arp([60, 64, 67], .3, "mar"), d=1.1, tel=["TRIAD", "三和音"]), 110: dict(w="A", n=[60, 64, 67], bg=CRE, fx="labels", s=arp([67, 72], .22, "mar"), d=.7, tel=[]), 115: dict(w="A", n=[60, 64, 67], bg=CHA, fx="third", s=C3([64]), d=1.6),
  120: dict(w="K", fx="count4", bg=CRE, s=mel([60, 61, 62, 63, 64], .3, "mar"), d=1.6, tel=["4 SEMITONES", "半音4つ"]), 125: dict(w="K", fx="count3", bg=CRE, s=mel([64, 65, 66, 67], .3, "mar") + [(1.35, "felt", [60, 64, 67], .3, 2.2)], d=2.9), 130: dict(w="A", tel=["MAJOR", "0・4・7"], n=[60, 64, 67], bg=YEL, fx="dist", s=C3([60, 64, 67]), d=1.7, o="m"),
  135: dict(w="A", n=[60, 63, 67], bg=PUR, s=[(-.6, "gliss", [64, 63], .15, .6), (0, "felt", [60, 63, 67], .3, 2.6)], d=2.0, tel=[]), 140: dict(w="A", tel=["MINOR", "0・3・7"], n=[60, 63, 67], bg=PUR, fx="dist rain", s=C3([60, 63, 67]), d=1.7, o="m"), 145: dict(w="A", pair=1, bg=CRE, fx="dist", s=[(k * 1.0, "felt", [60, 63 if k % 2 else 64, 67], .3, 1.3) for k in range(4)], d=4.0, tel=["MAJOR 4 + 3　MINOR 3 + 4"]),
  150: dict(w="B", fx="swap", s=[(0, "felt", [60, 64, 67], .28, 1.1), (1.1, "felt", [60, 63, 67], .28, 1.8)], d=2.5, tel=[]), 155: dict(w="A", n=[60, 64, 67], bg=DUSK, s=[(0, "felt", [48, 60, 64, 67], .2, 3.6)], d=2.3, tel=[]), 160: dict(w="B", fx="words", s=[(0, "felt", [60, 64, 67], .28, .9), (.9, "mar", [60, 64, 67], .24, .9), (1.8, "soft", [60, 64, 67], .16, 1.5)], d=3.0, tel=[]), 165: dict(w="P", fx="palette", bg=CRE, s=arp([72, 76, 79, 84], .16, "mar", .16), d=1.2),
- 170: dict(w="P", fx="ring", bg=CHA, s=arp([60, 64, 67, 71, 74], .14, "mar", .2), d=1.2), 175: dict(w="A", n=ch("C"), bg=YEL, fx="open", s=C3(ch("C")), d=2.0), 180: dict(w="A", n=ch("Cm"), bg=BLU, s=C3(ch("Cm")), d=2.0), 185: dict(w="A", n=ch("Cdim"), bg=NIG, fx="wobble", s=C3(ch("Cdim")), d=2.0), 190: dict(w="A", n=ch("Cdim"), bg=NIG, fx="wobble", s=[], tel=[]),
+ 170: dict(w="P", fx="ring", bg=CHA, s=arp([60, 64, 67, 71, 74], .14, "mar", .2), d=1.2), 175: dict(w="A", n=ch("C"), bg=YEL, fx="open", s=C3(ch("C")), d=2.0), 180: dict(w="A", n=ch("Cm"), bg=BLU, s=C3(ch("Cm")), d=2.0), 185: dict(w="A", n=ch("Cdim"), bg=NIG, fx="wobble", s=C3(ch("Cdim")), d=2.0), 190: dict(w="A", n=ch("Cdim"), bg=NIG, fx="wobble", s=[(2.1, "felt", ch("Cdim"), .20, 2.8)], tel=[]),
  195: dict(w="A", n=ch("Caug"), bg=GRN, fx="float", s=C3(ch("Caug")), d=2.0), 200: dict(w="A", n=ch("Caug"), bg=GRN, fx="float", s=arp(ch("Caug") + [72, 68, 64], .24), d=2.0, tel=[]), 205: dict(w="A", n=ch("Csus4"), bg=ROSE, s=C3(ch("Csus4")), d=2.0), 210: dict(w="A", n=ch("Csus4"), bg=ROSE, fx="hang", s=C3(ch("Csus4"), 3.2), d=1.8, o="m", tel=[]),
  215: dict(w="A", tel=["sus4", "→ Major"], n=ch("C"), bg=YEL, s=C3(ch("C"), 3), d=2.0, pre="Csus4"), 220: dict(w="A", n=ch("Csus2"), bg=SKY, s=C3(ch("Csus2")), d=2.0), 225: dict(w="A", n=ch("Csus2"), bg=SKY, fx="open", s=C3(ch("Csus2"), 3), d=1.7, o="m", tel=[]),
  230: dict(w="A", tel=["3 NOTES", "→ 4 NOTES"], n=ch("C"), bg=CRE, fx="slot", s=C3(ch("C")), d=1.7), 235: dict(w="A", n=ch("Cmaj7"), bg=ROSE, s=C3(ch("Cmaj7")), d=2.1), 240: dict(w="A", n=ch("Cmaj7"), bg=hx("6b5380"), s=arp([48, 60, 64, 67, 71, 76, 71, 67], .2), d=2.2, tel=[]), 245: dict(w="K", fx="seventh", bg=CRE, s=[(0, "felt", [60], .3, .7), (.6, "felt", [71], .3, .8), (1.3, "felt", ch("Cmaj7"), .27, 2.2)], d=2.8),
  250: dict(w="A", n=ch("Cm7"), bg=BLU, s=C3(ch("Cm7")), d=2.1), 255: dict(w="A", n=ch("Cm7"), bg=BLU, fx="sway", s=C3(ch("Cm7"), 3), d=1.7, o="m", tel=[]), 260: dict(w="A", n=ch("C7"), bg=DUSK, s=C3(ch("C7")), d=2.1), 265: dict(w="A", n=ch("C7"), bg=DUSK, fx="tension", s=C3([64, 70]), d=1.8),
- 270: dict(w="A", n=[60, 65, 69], bg=GRN, s=[(-1.1, "felt", ch("C7"), .28, 1.2), (0, "felt", [53, 60, 65, 69], .28, 3)], d=2.4, lead=1.1), 275: dict(w="A", n=[60, 65, 69], bg=GRN, fx="open", s=[], tel=[]), 280: dict(w="B", fx="spring", s=[(0, "felt", ch("C7"), .28, 1.3), (1.2, "felt", [53, 60, 65, 69], .28, 2.6)], d=3.0), 285: dict(w="B", fx="expect", s=mel([67, 69, 71], .4, "felt"), d=1.6, tel=[]),
+ 270: dict(w="A", n=[60, 65, 69], bg=GRN, s=[(-1.1, "felt", ch("C7"), .28, 1.2), (0, "felt", [53, 60, 65, 69], .28, 3)], d=2.4, lead=1.1), 275: dict(w="A", n=[60, 65, 69], bg=GRN, fx="open", s=[(2.6, "felt", [60, 65, 69], .20, 2.3)], tel=[]), 280: dict(w="B", fx="spring", s=[(0, "felt", ch("C7"), .28, 1.3), (1.2, "felt", [53, 60, 65, 69], .28, 2.6)], d=3.0), 285: dict(w="B", fx="expect", s=mel([67, 69, 71], .4, "felt"), d=1.6, tel=[]),
  290: dict(w="C", b=["C", "F", "G", "C"], bg=CRE, s=mel([72, 72, 72, 72], .3, "mar", .14), d=1.2), 295: dict(w="C", b=["C", "F", "G", "C"], bg=CRE, hop=[0, 1, 2, 3], st=.95, s=seq(["C", "F", "G", "C"]), d=4.6), 300: dict(w="C", b=["C", "F", "G", "C"], bg=lp(CRE, YEL, .4), s=C3(voi("C"), 3.2, .24), d=1.6),
  305: dict(w="C", b=["F", "C", "G"], bg=CRE, hop=[1], st=1, s=C3(voi("C"), 2.6, .24), d=1.6), 310: dict(w="C", b=["F", "C", "G"], bg=GRN, hop=[1, 0], st=.9, s=seq(["C", "F"], .9), d=2.4), 315: dict(w="C", b=["F", "C", "G"], bg=DUSK, hop=[2], st=1, s=C3(voi("G7"), 2.6, .24), d=1.8), 320: dict(w="C", b=["F", "C", "G"], bg=DUSK, fx="hover", s=C3(voi("G7"), 4.6, .24), d=1.4, o="m", tel=[]),
  325: dict(w="C", b=["F", "C", "G"], bg=YEL, hop=[1], st=1, s=C3(voi("C") + [72], 4.4, .27), d=4.4, bloom=1), 330: dict(w="C", b=["C", "F", "G7"], lay="ring", bg=CRE, hop=[0, 1, 2, 0], st=.8, s=seq(["C", "F", "G7", "C"], .8), d=3.9, o="m", tel=[]), 335: dict(w="C", b=CANON, lay="row", bg=CHA, s=arp([60, 62, 64, 67, 72], .12, "mar", .2), d=1.0),
@@ -78,7 +78,7 @@ def seg(t): return max((i for i, s in enumerate(SEG) if s["t"] <= t), default=0)
 def ren(cam, env, sph, box):
     c = Q.camv(cam); C = np.concatenate([*c, [Q.F0]]).astype(np.float32); s = np.array([[x, y, z, r, *col, e] for x, y, z, r, col, e in sph], np.float32).reshape(-1, 8); b = np.array([[*a, *q, *col, e] for a, q, col, e in box], np.float32).reshape(-1, 10); en = np.array([*env[0], *env[1], env[2], env[3]], np.float32); im = np.zeros((H, W, 3), np.uint8); p = lambda a: a.ctypes.data_as(Q.ctypes.POINTER(Q.ctypes.c_float))
     Q.LIB.render(im.ctypes.data_as(Q.ctypes.POINTER(Q.ctypes.c_uint8)), W, H, 0, H, p(C), p(s), len(s), p(b), len(b), p(en), Q.SS); return im, c
-def envof(bg): lum = float(bg @ np.array([.3, .59, .11])); return (bg, bg * .84, .62, .48 if lum > .35 else .42)
+def envof(bg): lum = float(bg @ np.array([.3, .59, .11])); return (bg, bg * .84, .62, .42 + .06 * min(1, max(0, (lum - .32) / .05)))
 def ink(bg): return DARK if float(bg @ np.array([.3, .59, .11])) > .52 else WHT
 def pul(t, s, m=None, d=.6):
     """この区間で鳴った音による光り。m＝音の高さ（None なら全部）"""
@@ -116,7 +116,7 @@ def A(t, i):
         y = 0; z = hg + R0 + dz
         if wb: x += wb * .050 * math.sin(t * 9.3 + q * 2.1) * (1 + .4 * math.sin(t * 2.3)); z += wb * .018 * math.sin(t * 13 + q)
         if fl: an = t * .55 + 2 * math.pi * q / 3; z += fl * (.95 + .10 * math.sin(t * 1.7 + q * 2.1)); x = lp(x, 1.55 * math.cos(an), fl * .0) ; y = fl * .25 * math.sin(an)
-        if "sway" in fx: z += .10 * math.sin(t * 2.0 - q * .9) + .10
+        sw = ss(s["t"], s["t"] + .6, t); z += (sw if "sway" in fx else 1 - sw if prev and "sway" in prev.get("fx", "") else 0) * (.10 * math.sin(t * 2.0 - q * .9) + .10)
         if "hang" in fx and q == 1: z += .55 * ss(s["t"], s["t"] + .8, t) + .12 * math.sin(t * 2.4) * ss(s["t"] + .4, s["t"] + 1.2, t)
         if i > 0 and prev and "hang" in prev.get("fx", "") and q == 1: z += .55 * (1 - u) + .12 * math.sin(t * 2.4) * (1 - u)
         dim = third * (0 if q == 1 else 1); col = lp(lp(WHT, c, .84), bg * .9, .78 * dim)
@@ -163,7 +163,7 @@ def hops(i):
         q = SEG[j]; o += [(q["m0"] + k * q["st"], b) for k, b in enumerate(q.get("hop", []))]; j += 1
     return o
 def C_(t, i):
-    s = SEG[i]; prev = SEG[i - 1] if i and SEG[i - 1]["w"] == "C" else None; same = prev and len(prev["b"]) == len(s["b"]); u = ss(s["t"], s["t"] + .9, t); P1 = bpos(s); P0 = bpos(prev) if same else P1; bg = lp(prev["bg"], s["bg"], ss(s["t"], s["t"] + .8, t)) if prev else s["bg"]; sph, box, lab = [], [], []; hp = hops(i); fx = s.get("fx", ""); n = len(P1); hw = .72 if n <= 4 else .56
+    s = SEG[i]; prev = SEG[i - 1] if i and SEG[i - 1]["w"] == "C" else None; same = prev and s["a"] != 330 and len(prev["b"]) == len(s["b"]); u = ss(s["t"], s["t"] + .9, t); P1 = bpos(s); P0 = bpos(prev) if same else P1; bg = lp(prev["bg"], s["bg"], ss(s["t"], s["t"] + .8, t)) if prev else s["bg"]; sph, box, lab = [], [], []; hp = hops(i); fx = s.get("fx", ""); n = len(P1); hw = .72 if n <= 4 else .56
     act = None; last = [h for h in hp if h[0] <= t]; nxt = [h for h in hp if h[0] > t]
     if last: act = last[-1]
     pp = [tuple(lp(P0[k], P1[k], u)) for k in range(n)]
@@ -191,6 +191,11 @@ def C_(t, i):
     return cam, envof(bg), sph, box, [("C", lab, pp, s, bg, t)], bg
 def Cpost(im, c, lab, pp, s, bg, t):
     a = ss(s["t"] + .35, s["t"] + .9, t) if s["a"] not in (300, 310, 315, 320, 325, 345, 350, 360, 370, 420, 430, 440) else 1
+    i = next(k for k, v in enumerate(SEG) if v is s)
+    if joined(i):                                                              # 同じ並びなら名前は出したまま。並びが変わるなら前の名前を消してから出す
+        if SEG[i - 1]["b"] == s["b"]: a = 1
+        elif t < s["t"] + .3: a = 1 - ss(s["t"], s["t"] + .3, t); lab = [(*q[:3], SEG[i - 1]["b"][k], *q[4:]) for k, q in enumerate(lab)]
+        else: a = ss(s["t"] + .35, s["t"] + .9, t)
     for x, y, h, l, e, y0 in sorted(lab, key=lambda q: -q[1]):
         if not l: continue
         lx, ly = [float(v[0]) for v in Q.project(c, np.array([[x, y - .01, max(.18, h * .5)]]))[:2]]; hid = False
@@ -221,7 +226,7 @@ def K(t, i):
     if k < 0: p[2] += 3.5 * (1 - ss(tm[0] - .5, tm[0], t))
     elif k + 1 < len(path): d = tm[k + 1] - tm[k]; q = min(1, max(0, (t - tm[k + 1] + min(d, .28)) / min(d, .28))); p = lp(p, at(path[k + 1]), q); p[2] += .55 * 4 * q * (1 - q) * .6
     if s["fx"] == "seventh": 
-        for n in (60, 64, 67, 71): v = ss(s["m0"] + 1.1, s["m0"] + 1.3, t) if n in (64, 67) else ss((s["m0"] if n == 60 else s["m0"] + .6) - .4, s["m0"] if n == 60 else s["m0"] + .6, t); q = at(n); q[2] += 3 * (1 - v); v > .02 and sph.append((*q, .28, lp(WHT, NC[n % 12], .86), .1 + .3 * pul(t, s, n)))
+        for n in (60, 64, 67, 71): v = ss(s["m0"] + 1.1, s["m0"] + 1.3, t) if n in (64, 67) else ss((s["m0"] if n == 60 else s["m0"] + .6) - .4, s["m0"] if n == 60 else s["m0"] + .6, t); q = at(n); q[2] += 3 * (1 - v); v > .02 and sph.append((*q, .28 * min(1, v * 6), lp(WHT, NC[n % 12], .86), .1 + .3 * pul(t, s, n)))
     else:
         sph.append((*p, .28, lp(WHT, NC[path[max(k, 0)] % 12], .8), .15))
         if s["fx"].startswith("count"): sph.append((*at(60 if s["fx"] == "count4" else 64), .16, lp(WHT, NC[0 if s["fx"] == "count4" else 4], .86), .1)) if k > 0 else 0
@@ -331,7 +336,10 @@ def draw(t, i):
     s = SEG[i]
     if s["w"] == "B": im, bg = B(t, i)
     else:
-        cam, env, sph, box, post, bg = {"A": A, "C": C_, "K": K, "P": P_}[s["w"]](t, i); im, c = ren(cam, env, sph, box)
+        cam, env, sph, box, post, bg = {"A": A, "C": C_, "K": K, "P": P_}[s["w"]](t, i)
+        if joined(i) and t < s["t"] + 1.0:                                       # 場面が続くときは、前の場面の終わりのカメラからなめらかに移る
+            f = {"A": A, "C": C_}[s["w"]]; k = 1 - ss(s["t"], s["t"] + 1.0, t); e = f(s["t"] - 1e-4, i - 1)[0]; b = f(s["t"] + 1e-4, i)[0]; cam = tuple(tuple(v + (p - q) * k for v, p, q in zip(cam[j], e[j], b[j])) for j in (0, 1))
+        im, c = ren(cam, env, sph, box)
         for p in post:
             if p[0] == "A": Apost(im, c, *p[1:])
             elif p[0] == "C": Cpost(im, c, *p[1:])
@@ -341,10 +349,11 @@ def draw(t, i):
                 for x0, d in ((-2.75, (4, 3)), (2.75, (3, 4))):
                     z = [.3 + .43, .3 + d[0] * U + .43, .3 + 7 * U + .43]; [(lambda A_, B_, v: (line(im, [[A_[0], A_[1]], [A_[0], B_[1]]], DARK, 4), word(im, str(v), A_[0] - 34, (A_[1] + B_[1]) / 2, 50, DARK)))([float(q[0]) for q in Q.project(c, np.array([[x0 + X, 0, z[k]]]))], [float(q[0]) for q in Q.project(c, np.array([[x0 + X, 0, z[k + 1]]]))], d[k]) for k, X in ((0, -.72), (1, .72))]
     telop(im, s, bg, t); return im
-def joined(i): return i > 0 and SEG[i]["w"] == SEG[i - 1]["w"] and SEG[i]["w"] in "AC" and "pair" not in SEG[i] and "pair" not in SEG[i - 1] and (SEG[i]["w"] == "A" or len(SEG[i]["b"]) == len(SEG[i - 1]["b"]))
+def joined(i): return i > 0 and SEG[i]["w"] == SEG[i - 1]["w"] and SEG[i]["w"] in "AC" and "pair" not in SEG[i] and "pair" not in SEG[i - 1] and SEG[i]["a"] != 330 and (SEG[i]["w"] == "A" or len(SEG[i]["b"]) == len(SEG[i - 1]["b"]))
+def gone(i): p, s = SEG[i - 1], SEG[i]; return s["w"] == "C" and (p["b"] != s["b"] or ("mel" in p and p["mel"][0] != s.get("mel", [0])[0]))   # 前の球が消える場面は、溶かして消す
 def frame(fi):
     t = fi / FPS; i = seg(t); s = SEG[i]; im = draw(t, i); X = .34
-    if i and not joined(i) and t - s["t"] < X: k = ss(0, X, t - s["t"]); im = cv2.addWeighted(draw(s["t"] - 1e-3, i - 1), 1 - k, im, k, 0)
+    if i and (not joined(i) or gone(i)) and t - s["t"] < X: k = ss(0, X, t - s["t"]); im = cv2.addWeighted(draw(s["t"] - 1e-3, i - 1), 1 - k, im, k, 0)
     if t > DUR - 1.2: im = cv2.convertScaleAbs(im, alpha=max(0, (DUR - t) / 1.2))
     if i == 0 and t < .5: im = cv2.convertScaleAbs(im, alpha=ss(0, .5, t))
     return im
