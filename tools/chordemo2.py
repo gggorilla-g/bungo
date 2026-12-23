@@ -62,16 +62,7 @@ TAB = {
  450: dict(w="B", fx="context", s=[(0, "felt", [64], .3, 3)], d=1.6), 455: dict(w="B", fx="vib", s=[(0, "sine", [60], .16, 1.8)], d=1.6), 460: dict(w="B", fx="harm", s=arp([60, 64, 67, 71], .4, L=1.4) + [(1.8, "felt", ch("Cmaj7"), .27, 2.6)], d=3.4), 465: dict(w="B", fx="formula", s=[(i * .42, "felt", voi(c), .15, .75) for i, c in enumerate(CANON)], d=3.6), 470: dict(w="P", fx="ringlit", bg=CHA, s=[(i * .4, "felt", ch(c), .22, .7) for i, c in enumerate("C Cm Cdim Caug Csus4 Csus2 Cmaj7 Cm7 C7".split())], d=3.9, tel=[]),
  475: dict(w="A", n=[60, 64, 67], bg=YEL, s=[(0, "felt", [48, 60, 64, 67], .3, 5)], d=4.2, tel=["WHAT IS YOUR", "FAVORITE CHORD？"])}
 CELL = {c["a"]: c for c in CS.cells()}; LINEFIX = {}
-# 「あの曲か」の場面（12/24 持ち主「何曲か入れれば」）：進行を鳴らしながら、使っている曲の名前を出す。鳴らすのは和音だけ（権利の残る旋律は使わない）。カノンの旋律だけは権利の切れた原曲から
-def pump(cs, st): return [(i * st + j * st / 2, "felt", (voi(c) if isinstance(c, str) else c)[j:], .24 - .11 * j, st * .55 + .3) for i, c in enumerate(cs) for j in (0, 1)]
-def song(b, hop, st, names, **k): n = len(hop) // len(names); return dict(w="C", b=b, hop=hop, st=st, songs=[(q * n * st, (q + 1) * n * st, *x) for q, x in enumerate(names)], **k)
-TAB[356] = song(CANON, list(range(8)), .6, [("カノン", "パッヘルベル")], lay="ring", bg=CHA, m0=.85, d=5.65, s=seq(CANON, .6, last=.85) + [(i * .6, "mar", [m], g, 1.2) for l, g in (([76, 74, 72, 71, 69, 67, 69, 71], .34), ([72, 71, 69, 67, 65, 64, 65, 67], .20)) for i, m in enumerate(l)], tel=["CANON PROGRESSION"])
-TAB[357] = song(CANON, list(range(8)) * 3, .5, [("マリーゴールド", "あいみょん"), ("愛をこめて花束を", "Superfly"), ("クリスマス・イブ", "山下達郎")], lay="ring", bg=CHA, m0=0, d=13.4, s=pump(CANON * 3, .5) + [(12.0, "felt", voi("C"), .24, 1.6)], tel=["カノン進行を使った曲"]); TAB[357]["hop"] = TAB[357]["hop"] + [0]
-TAB[376] = song(POP, [0, 1, 2, 3] * 3, .8, [("Let It Be", "The Beatles"), ("With or Without You", "U2"), ("Someone Like You", "Adele")], lay="row", bg=lp(CRE, SKY, .5), m0=.85, d=10.75, s=pump(POP * 3, .8), tel=["同じ進行の曲"])
-TAB[386] = song(ROY, [0, 1, 2, 3] * 3, .8, [("怪物", "YOASOBI"), ("HANABI", "Mr.Children"), ("Never Gonna Give You Up", "Rick Astley")], lay="row", bg=ROSE, m0=.85, d=10.75, s=pump(ROY * 3, .8), tel=["同じ進行の曲"])
-TAB[391] = song(["Dm7", "G7", "CM7"], [0, 1, 2] * 2, 1.2, [("枯葉", "ジョゼフ・コズマ"), ("Sunday Morning", "Maroon 5")], lay="row", bg=NIG, m0=.85, d=8.45, s=pump(JAZ * 2, 1.2), tel=["同じ進行の曲"])
-for a in (356, 357, 376, 386, 391): CELL[a] = dict(CELL[a // 5 * 5], a=a, who=None, line="", telop="")
-T = 0.0; SEG = []; OFF = 0.0                                             # OFF＝あとから足した場面の長さ（カメラのゆれを足す前とそろえる）
+T = 0.0; SEG = []
 for a in sorted(TAB):
     c, k = CELL[a], TAB[a]; dv = DUR_.get(str(a), 0); d = k.get("d", 0); lead = k.get("lead", 0)
     if not c["who"]: m0, v0, L = k.get("m0", .3), None, max(4.8 if "m0" in k else 5.0, d)
@@ -80,7 +71,7 @@ for a in sorted(TAB):
     else: v0 = .2; m0 = .2 + dv + .35 + lead + (.35 if a == 135 else 0) if d else 0.0; L = max(5.0, (m0 + d if d else v0 + dv) + .35)
     if a == 340: L = max(2.6, .2 + dv + .5)
     tel = k["tel"] if "tel" in k else [x for l in c["telop"].split("\n") if l for x in l.split(" / ")]
-    SEG.append(dict(off=OFF, a=a, t=T, L=L, m0=T + m0, v0=None if v0 is None else T + v0, dv=dv, mus=bool(d), tel=tel, **{q: v for q, v in k.items() if q not in ("tel", "m0")})); T += L; OFF += L if "songs" in k else 0
+    SEG.append(dict(a=a, t=T, L=L, m0=T + m0, v0=None if v0 is None else T + v0, dv=dv, mus=bool(d), tel=tel, **{q: v for q, v in k.items() if q not in ("tel", "m0")})); T += L
 DUR = T; NF = int(round(DUR * FPS))
 def seg(t): return max((i for i, s in enumerate(SEG) if s["t"] <= t), default=0)
 # ---------- 3D の土台 ----------
@@ -196,7 +187,7 @@ def C_(t, i):
     if "mel" in s:
         ms, st = s["mel"]; m = len(ms); xs = [(k - (m - 1) / 2) * (6.2 / max(4, m - 1)) for k in range(m)]; zs = [2.62 + (v - 64) * .072 for v in ms]; g = 1 if prev and "mel" in prev and len(prev["mel"][0]) == m and prev["mel"][0] == ms else ss(s["t"] + .1, s["t"] + .8, t); it = [s["m0"] + k * st for k in range(m)] if st else []
         for k in range(m): e = math.exp(-(t - it[k]) / .35) if it and t >= it[k] else 0; sph.append((xs[k], .2, zs[k], (.15 + .07 * e) * g, lp(WHT, NC[ms[k] % 12], .75), .15 + .7 * e))
-    ring = s.get("lay") in ("ring", "stair"); d = {3: 9.6, 4: 10.4}.get(n, 13.2) if not ring else (14.6 if n > 4 else 10.5); hz_ = 6.6 if ring and n > 4 else 3.9; pr = prev and prev.get("lay") in ("ring", "stair") and n > 4; q = u if prev else 1; hz0 = 6.6 if pr else 3.9; d0 = d if not prev else ({3: 9.6, 4: 10.4}.get(len(prev["b"]), 13.2) if not prev.get("lay") in ("ring", "stair") else (14.6 if len(prev["b"]) > 4 else 10.5)); tz = 1.75 if "mel" in s else .95; tz0 = tz if not prev else (1.75 if "mel" in prev else .95); cam = ((.35 * math.sin((t - s["off"]) * .16), -lp(d0, d, q), lp(hz0, hz_, q)), (0, 0, lp(tz0, tz, q) + (.35 if not ring else .1)))
+    ring = s.get("lay") in ("ring", "stair"); d = {3: 9.6, 4: 10.4}.get(n, 13.2) if not ring else (14.6 if n > 4 else 10.5); hz_ = 6.6 if ring and n > 4 else 3.9; pr = prev and prev.get("lay") in ("ring", "stair") and n > 4; q = u if prev else 1; hz0 = 6.6 if pr else 3.9; d0 = d if not prev else ({3: 9.6, 4: 10.4}.get(len(prev["b"]), 13.2) if not prev.get("lay") in ("ring", "stair") else (14.6 if len(prev["b"]) > 4 else 10.5)); tz = 1.75 if "mel" in s else .95; tz0 = tz if not prev else (1.75 if "mel" in prev else .95); cam = ((.35 * math.sin(t * .16), -lp(d0, d, q), lp(hz0, hz_, q)), (0, 0, lp(tz0, tz, q) + (.35 if not ring else .1)))
     return cam, envof(bg), sph, box, [("C", lab, pp, s, bg, t)], bg
 def Cpost(im, c, lab, pp, s, bg, t):
     a = ss(s["t"] + .35, s["t"] + .9, t) if s["a"] not in (300, 310, 315, 320, 325, 345, 350, 360, 370, 420, 430, 440) else 1
@@ -219,7 +210,7 @@ def Cpost(im, c, lab, pp, s, bg, t):
             for r, v in enumerate(sorted(cm)): g = ss(s["t"] + .5 + .12 * k, s["t"] + 1.0 + .12 * k, t); q = np.linspace(0, g, 30); X = A_[0][0] + (B_[0][0] - A_[0][0]) * q; Y = A_[1][0] + (B_[1][0] - A_[1][0]) * q - np.sin(q * math.pi) * (56 + 30 * r); line(im, np.stack([X, Y], -1), NC[v], 5, .95) if g > .02 else 0
     if s.get("fx") == "mix":
         rg = np.random.default_rng(8); m = 90; ph = rg.random((m, 3)); q = ss(s["t"], s["t"] + 3.5, t)
-        for k in range(m): sd = k % 2; x0 = W * (.02 + .30 * ph[k, 0]) if sd else W * (.68 + .30 * ph[k, 0]); x1 = W * (.1 + .8 * ph[k, 2]); dot(im, x0 + (x1 - x0) * q, H * (.08 + .40 * ph[k, 1]) + 14 * math.sin((t - s["off"]) * 1.3 + k), 6 + 5 * ph[k, 2], (YEL if sd else hx("6f8fe0")))
+        for k in range(m): sd = k % 2; x0 = W * (.02 + .30 * ph[k, 0]) if sd else W * (.68 + .30 * ph[k, 0]); x1 = W * (.1 + .8 * ph[k, 2]); dot(im, x0 + (x1 - x0) * q, H * (.08 + .40 * ph[k, 1]) + 14 * math.sin(t * 1.3 + k), 6 + 5 * ph[k, 2], (YEL if sd else hx("6f8fe0")))
 # ---------- K：鍵盤 ----------
 WP = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16]
 def kx(n):
@@ -331,8 +322,6 @@ def B(t, i):
     tl = s["tel"]; return im, bgc
 # ---------- 文字と合成 ----------
 def telop(im, s, bg, t):
-    for a, b, n, w_ in s.get("songs", []):
-        q = t - s["m0"]; k = ss(a - .04, a + .16, q) * (1 - ss(b - .14, b - .02, q) if b < s["songs"][-1][1] else 1 - ss(s["t"] + s["L"] - .25, s["t"] + s["L"], t)); word(im, n, W / 2, 922, 96, ink(bg), k, 3); word(im, w_, W / 2, 1012, 48, lp(ink(bg), bg, .15), k, 2)
     if not s["tel"] or s["fx" if "fx" in s else "w"] in ("a4",): return
     a0 = s["m0"] if s["mus"] and s.get("o") != "m" and s["w"] == "A" else s["t"] + .3
     if s["a"] in (345, 350): a0 = s["t"]
