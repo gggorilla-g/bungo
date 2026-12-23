@@ -71,8 +71,8 @@ def scene(t):
     else:                                                                      # 5・6の前半：床と光だけ（球は粒で描く）
         u = t - T5; a = ss(0, 1.0, u); bg = lp(CRE, CHA, a); q = ss(0, .8, u)
         if q < 1:
-            for k in range(7): x = KX(k); h = .40 - 1.2 * q; box.append(((x - .35, -1.7, -2), (x + .35, 1.7, h), WHT, 0))
-            for k, _ in BKS: x = KX(k) + .37; h = .70 - 1.5 * q; box.append(((x - .21, -.35, -2), (x + .21, 1.7, h), hx("2b2a2e"), 0))
+            for k in range(7): x = KX(k); h = .40 - .39 * q; box.append(((x - .35, -1.7, -2), (x + .35, 1.7, h), lp(WHT, bg * 1.02, ss(0, .8, q)), 0))
+            for k, _ in BKS: x = KX(k) + .37; h = .70 - .69 * q; box.append(((x - .21, -.35, -2), (x + .21, 1.7, h), lp(hx("2b2a2e"), bg * 1.02, ss(0, .8, q)), 0))
         m = ss(.25, 1.15, u)
         if t < T5 + 1.15:
             for i, (x0, y0, z0, col) in enumerate(((KX(0), -1.05, .70, CC), (KX(1) + .37, .15, 1.0, CF), (KX(4), -1.05, .70, CG))): an = math.pi * (.5 + 2 * i / 3); sph.append((lp(x0, .42 * math.cos(an), m), lp(y0, 0, m), lp(z0, 1.9 + .42 * math.sin(an), m), lp(.30, .34, m), lp(WHT, col, .86), .10 + .25 * m))
