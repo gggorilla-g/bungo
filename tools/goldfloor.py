@@ -31,7 +31,7 @@ def tex():
         while m[-1].shape[0] > 1: m.append(cv2.resize(m[-1], None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA))
         out.append(np.concatenate([q.reshape(-1) for q in m]))
     return np.concatenate(out).astype(np.uint8)
-LIB = lib(); TEX = tex(); PIT, YAW, DIST = math.radians(58), math.radians(90), 6.9
+LIB = lib(); TEX = tex(); PIT, YAW, DIST = math.radians(58), math.radians(90), 7.25
 F_ = np.array([math.cos(PIT) * math.cos(YAW), math.cos(PIT) * math.sin(YAW), -math.sin(PIT)]); R_ = np.array([math.sin(YAW), -math.cos(YAW), 0]); U_ = np.cross(R_, F_); LGT = R_ * -.85 + np.array([F_[0], F_[1], 0]) * .55 + np.array([0, 0, 1.15])
 CAM = np.array([*(-F_ * DIST), *F_, *R_, *U_, 1640, 1075, *LGT], np.float32)
 def at(u):
