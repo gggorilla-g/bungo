@@ -26,9 +26,9 @@ def rub(L, notes, rng, rough=1.0):
     N = int(L * SR); u = np.arange(N) / N; v = np.minimum(1, u / .10) * np.minimum(1, (1 - u) / .012) * (.42 + .58 * u ** 1.6) * (1 + .10 * np.sin(2 * np.pi * 3.1 * u + rng.uniform(0, 6))); tail = int(.35 * SR); wob = np.interp(u, np.linspace(0, 1, 40), rng.uniform(.6, 1.15, 40)); rate = (22 + 190 * v) * wob; ph = np.cumsum(rate / SR + rng.normal(0, .0016, N)); hit = np.flatnonzero(np.diff(np.floor(np.maximum.accumulate(ph))) > 0); e = np.zeros(N + tail); e[hit] = rng.lognormal(0, .7, len(hit)) * (.15 + v[hit]) * rng.choice([-1, 1], len(hit)); vv = np.concatenate([v * wob, np.zeros(tail)]); nz = rng.normal(0, 1, N + tail)
     e = lfilter([1], [1, -.55], e); dust = bp(nz, 1500, 7500) * vv * (.45 + .55 * np.clip(lfilter([.02], [1, -.98], np.abs(e)) * 9, 0, 1)); ex = e + nz * vv * .10; low = bp(ex, 55, 210); grit = bp(ex, 450, 3800)
     return rn(rn(ring(ex, notes)) * 1.0 + rn(grit) * 1.3 * rough + rn(dust) * 1.1 * rough + rn(low) * .35)
-def stone(m, rng, L=.9, d=.16):
+def stone(m, rng, L=1.4, d=.26):
     """石を打つ音：にごった倍音がすぐ消える＋こつんという粒"""
-    t = np.arange(int(L * SR)) / SR; f = hz(m); x = sum(a * np.sin(2 * np.pi * f * r * t + r) * np.exp(-t / (d * k)) for r, a, k in ((1, 1, 1.5), (1.006, .5, 1.3), (2.32, .42, .55), (3.91, .24, .30), (6.1, .12, .16)) if f * r < 15000); c = bp(rng.normal(0, 1, len(t)), 1400, 8000) * np.exp(-t / .006); return rn(rn(x) * np.minimum(1, t / .0008) + rn(c) * .75)
+    t = np.arange(int(L * SR)) / SR; f = hz(m); x = sum(a * np.sin(2 * np.pi * f * r * t + r) * np.exp(-t / (d * k)) for r, a, k in ((1, 1, 1.5), (1.006, .5, 1.3), (2.32, .42, .55), (3.91, .24, .30), (6.1, .12, .16)) if f * r < 15000); c = bp(rng.normal(0, 1, len(t)), 1400, 8000) * np.exp(-t / .006); return rn(rn(x) * np.minimum(1, t / .0008) + rn(c) * .30)
 CATCH = .078 * ST      # 落ちかけた玉をブロックが受け止める瞬間（goldcanon.py の drop と height が交わる所）
 MEL = [78, 76, 74, 73, 71, 69, 71, 73]
 for k in range(2 * NS + 1):
@@ -38,11 +38,11 @@ for k in range(2 * NS + 1):
     pat = lambda m: [m, near(m - 9), near(m - 5), near(m - 9), near(m - 2), near(m - 5), near(m + 4), near(m - 5)]; low = pat(near(MEL[(c - 1) % 8] - 12))
     for q, m in enumerate(pat(m0)):
         v = (1, .50, .62, .48, .74, .50, .68, .54)[q]; u = t + (q * ST / 8 if q else CATCH); add("hit", stone(m, rng), u, .60 * v, .42)
-        if q % 2 == 0: add("hit", stone(low[q], rng, 1.2, .24), u, .55 * v, .60)
+        if q % 2 == 0: add("hit", stone(low[q], rng, 1.8, .36), u, .55 * v, .60)
         N = int((ST / 8 + .10) * SR); e = rng.normal(0, 1, N) * (.6 + .4 * np.abs(lfilter([.004], [1, -.996], rng.normal(0, 1, N))) * 14); w = np.minimum(1, np.arange(N) / (.03 * SR)) * np.minimum(1, (N - np.arange(N)) / (.09 * SR)); add("roll", rn(bp(e, 500, 4200)) * w, u, .10 * v, .46)      # 転がる音
     N = int(1.6 * SR); to = np.arange(N) / SR; th = np.sin(2 * np.pi * np.cumsum(52 + 70 * np.exp(-to / .016)) / SR) * np.exp(-to / .17); cr = np.zeros(N); h = (rng.exponential(.035, 26) * SR).astype(int); cr[h[h < N]] = rng.normal(0, 1, (h < N).sum()); cr = bp(cr, 500, 6500)
-    add("lock", rn(rn(th) + .95 * rn(cr) + .75 * rn(sum(g * stone(m, rng, 1.6, .42) for m, g in ((a, 1), (near(a + 7), .6), (near(a + 16), .5), (m0 - 12, .6))))), t + .25 * ST, .95)      # 上がりきって止まる
-rb = B["rub"]; rb = np.tanh(rb / np.percentile(np.abs(rb), 97) * .9); y = rb * .80 + B["roll"] * .45 + B["hit"] * .50 + B["lock"] * .62
+    add("lock", rn(rn(th) + .30 * rn(cr) + .75 * rn(sum(g * stone(m, rng, 1.6, .42) for m, g in ((a, 1), (near(a + 7), .6), (near(a + 16), .5), (m0 - 12, .6))))), t + .25 * ST, .95)      # 上がりきって止まる
+y = B["hit"] * .85 + B["lock"] * .55      # 12/23 持ち主「石が擦れる音がいらない」：擦れる音（rub）と転がる音（roll）は混ぜない。残すのは石を打つ音と、床が止まる音
 rng = np.random.default_rng(5); Q = int(3.0 * SR); ir = rng.normal(0, 1, (Q, 2)) * np.exp(-np.arange(Q) / SR / .60)[:, None]; ir = sosfilt(butter(1, [160, 3600], "band", fs=SR, output="sos"), ir, axis=0); ir /= np.sqrt((ir ** 2).sum(0)); y = y + np.stack([oaconvolve(y[:, q], ir[:, q])[:n] for q in range(2)], -1) * .15       # 石の部屋の響き
 y = sosfilt(butter(2, 32, "high", fs=SR, output="sos"), y, axis=0)[int(DUR * SR):int(2 * DUR * SR)]; P = f"{BD}/stone.wav"
 def w(z):
