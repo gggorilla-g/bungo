@@ -1,0 +1,62 @@
+# thumb_chordemo4.py — 「そもそもコードって何？」サムネ5案（持ち主の指示書 12/24）。左＝Cメジャー（暖色）、右＝Cマイナー（寒色）、下に鍵盤、ゴシック極太
+import sys; sys.argv = ["x", "i"]; sys.path.insert(0, "tools")
+import numpy as np, cv2, math, chordemo2 as C
+from PIL import Image, ImageDraw, ImageFont
+Q = C.Q; W, H = 1280, 720; K = W / Q.W; FB = "/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc"; hx = C.hx
+NAVY, NAVY2 = hx("0d1230"), hx("05071a"); GOLD, AMB, ORG = hx("ffc93c"), hx("ffa62b"), hx("ff7a3c"); BLU, VIO, CYA = hx("5b7cff"), hx("9a6bff"), hx("4fc3ff"); YEL = (255, 214, 40); WH = (255, 255, 255)
+ZUN = "/mnt/user-data/outputs/thumb_solar/assets/zunda_驚き_2_0.png"; MET = "/mnt/user-data/outputs/thumb_canon2/metan.png"
+KW = .62; WI = {0: 0, 2: 1, 4: 2, 5: 3, 7: 4, 9: 5, 11: 6}
+def kx(n, x0):
+    o, p = divmod(n, 12); return x0 + ((WI[p] if p in WI else WI[p - 1] + .5) + 7 * o + .5) * KW, p not in WI
+def keys(x0, noct, lit, y0=-2.3, y1=-.3):
+    b = []
+    for o in range(noct):
+        for p in range(12):
+            n = o * 12 + p; x, bl = kx(n, x0); c = lit.get(n)
+            if not bl: b.append(((x - KW / 2 + .02, y0, -.2), (x + KW / 2 - .02, y1, .26), c if c is not None else hx("e9e6df"), .55 if c is not None else 0))
+            else: b.append(((x - KW * .28, y0 + .85, -.2), (x + KW * .28, y1, .50), c if c is not None else hx("17171c"), .6 if c is not None else 0))
+    return b
+def render(sph, box, cam, bg=NAVY):
+    im, c = C.ren(cam, (bg, NAVY2, .50, .30), sph, box); g = cv2.resize(im, (480, 270), interpolation=cv2.INTER_AREA); m = np.clip(g.astype(np.float32).max(2, keepdims=True) - 150, 0, 105) / 105; gl = cv2.GaussianBlur((g * m).astype(np.uint8), (0, 0), 9); im = cv2.add(im, cv2.resize(cv2.convertScaleAbs(gl, alpha=.42), (Q.W, Q.H))); return cv2.resize(im, (W, H), interpolation=cv2.INTER_AREA), c
+def P(c, p): x, y, s = Q.project(c, np.array([p], float)); return float(x[0]) * K, float(y[0]) * K, float(s[0]) * K
+def text(im, s, sz, cx, cy, cols, st=10, tr=-.02, anchor="m"):
+    f = ImageFont.truetype(FB, sz, index=0); ws = [f.getlength(ch) + sz * tr for ch in s]; x = cx - sum(ws) / 2 if anchor == "m" else cx; m = Image.new("L", (W, H), 0); d = ImageDraw.Draw(m); L = []
+    for ch, w in zip(s, ws): d.text((x, cy), ch, font=f, fill=255, anchor="lm"); L.append((x, w)); x += w
+    a = np.asarray(m); e = cv2.GaussianBlur(cv2.dilate(a, cv2.getStructuringElement(2, (2 * st + 1,) * 2)), (0, 0), 1.2)[..., None] / 255.; sh = cv2.GaussianBlur(np.roll(np.asarray(m), (8, 0), (0, 1)), (0, 0), 10)[..., None] / 255.; im = im * (1 - .55 * sh); im = im * (1 - e) + np.array((6, 8, 24)) * e
+    for (x0, w), col in zip(L, cols if isinstance(cols, list) else [cols] * len(s)): q = np.zeros((H, W, 1), np.float32); a0, a1 = int(max(0, x0 - 2)), int(min(W, x0 + w + 2)); q[:, a0:a1, 0] = a[:, a0:a1] / 255.; im = im * (1 - q) + np.array(col) * q
+    return im.astype(np.uint8)
+def arrow(im, a, b, col=WH, w=26):
+    a, b = np.array(a, float), np.array(b, float); d = b - a; L = np.linalg.norm(d); u = d / L; n = np.array([-u[1], u[0]]); hd = w * 1.55; pts = np.array([a + n * w / 2, b - u * hd + n * w / 2, b - u * hd + n * w * 1.25, b, b - u * hd - n * w * 1.25, b - u * hd - n * w / 2, a - n * w / 2])
+    for cc, k in (((6, 8, 24), 9), (col, 0)):
+        q = pts.copy()
+        if k: cv2.polylines(im, [np.round(q * 16).astype(np.int32)], True, cc, k * 2, cv2.LINE_AA, 4)
+        cv2.fillPoly(im, [np.round(q * 16).astype(np.int32)], cc, cv2.LINE_AA, 4)
+def chara(im, path, h, x, y, flip=False):
+    p = Image.open(path).convert("RGBA"); p = p.resize((int(p.width * h / p.height), h), Image.LANCZOS); p = p.transpose(Image.FLIP_LEFT_RIGHT) if flip else p; a = np.asarray(p).astype(np.float32); al = a[..., 3]; ed = cv2.GaussianBlur(cv2.dilate(al, cv2.getStructuringElement(2, (9, 9))), (0, 0), 1); x, y = int(x), int(y); x = min(x, W - p.width); cut = max(0, -x); a = a[:, cut:]; al = al[:, cut:]; ed = ed[:, cut:]; x = max(0, x); p = p.crop((cut, 0, p.width, p.height)); y1 = min(H, y + h); hh = y1 - y; r = im[y:y1, x:x + p.width].astype(np.float32); e = ed[:hh, :, None] / 255; r = r * (1 - e) + 255 * e; q = al[:hh, :, None] / 255; r = r * (1 - q) + a[:hh, :, :3] * q; im[y:y1, x:x + p.width] = r.astype(np.uint8)
+def chord(x0, mid, cols, zb=1.55, r=.46, dz=.17, e=.55, y=-.15): return [(kx(n, x0)[0], y, zb + dz * n, r, c, e) for n, c in zip((0, mid, 7), cols)]
+WARM, COOL = [ORG, GOLD, AMB], [BLU, VIO, CYA]
+def base(cam=((0, -11.6, 4.3), (0, 0, 1.9)), xl=-4.55, xr=.21, arrow_=True, r=.46, zb=1.55, dz=.17):
+    box = keys(xl, 1, {0: ORG, 4: GOLD, 7: AMB}) + keys(xr, 1, {0: BLU, 3: VIO, 7: CYA}); sph = chord(xl, 4, WARM, zb, r, dz) + chord(xr, 3, COOL, zb, r, dz); im, c = render(sph, box, cam)
+    if arrow_: xe = kx(4, xr)[0]; x3 = kx(3, xr)[0]; a = P(c, (xe + .05, -.15, zb + dz * 4 + .1)); cv2.circle(im, (int(a[0]), int(a[1])), int(r * a[2] * .98), (150, 160, 215), 3, cv2.LINE_AA); b = P(c, (x3, -.15, zb + dz * 3)); arrow(im, (b[0] + 2, b[1] - r * b[2] - 70), (b[0] + 2, b[1] - r * b[2] - 5), YEL, 26)
+    return im, c
+def v1():   # 指示書どおり
+    im, c = base(); im = text(im, "コードの正体", 150, 640, 96, [WH] * 4 + [YEL] * 2); chara(im, ZUN, 205, -42, 520); chara(im, MET, 290, 1150, 436); return im
+def v2():   # 1つの和音に寄る。まん中の玉が半音だけ下がる
+    x0 = -2.17; zb, dz, r = 1.15, .2, .55; box = keys(x0, 1, {0: ORG, 3: VIO, 7: AMB}); xm = (kx(3, x0)[0] + kx(4, x0)[0]) / 2; sph = [(kx(0, x0)[0] - .5, -.15, zb, r, ORG, .5), (xm, -.15, zb + dz * 4 - .75, r, VIO, .6), (kx(7, x0)[0] + .5, -.15, zb + dz * 7, r, AMB, .5), (xm, .5, zb + dz * 4 + .62, r, C.lp(NAVY, GOLD, .5), .1)]
+    im, c = render(sph, box, ((0, -9.6, 3.9), (0, 0, 2.5))); a = P(c, sph[3][:3]); b = P(c, sph[1][:3]); cv2.circle(im, (int(a[0]), int(a[1])), int(r * a[2]), (200, 190, 150), 3, cv2.LINE_AA); arrow(im, (a[0], a[1] - 14), (b[0], b[1] - r * b[2] * .2), YEL, 34)
+    im = text(im, "半音だけで", 104, 640, 72, WH, 8); im = text(im, "暗くなる", 150, 640, 196, YEL, 10); return im
+def v3():   # 問いかけ。左右対比＋ずんだもん
+    im, c = base(); im = text(im, "コードって何？", 150, 640, 96, [WH] * 5 + [YEL] * 2); chara(im, ZUN, 205, -42, 520); return im
+def v4():   # 明るい／切ない を玉の上に置く。鍵盤なしで玉を大きく
+    r = .78; sph = [(x, 0, z, r, c, .55) for x, z, c in ((-4.7, 1.0, ORG), (-3.0, 1.75, GOLD), (-1.3, 2.45, AMB), (1.3, 1.0, BLU), (3.0, 1.45, VIO), (4.7, 2.45, CYA))]; im, c = render(sph, [], ((0, -11.4, 2.3), (0, 0, 2.15)))
+    a = P(c, (3.0, 0, 1.75)); cv2.circle(im, (int(a[0]), int(a[1])), int(r * a[2]), (150, 160, 215), 3, cv2.LINE_AA); b = P(c, (3.0, 0, 1.45)); arrow(im, (a[0], a[1] - r * a[2] - 70), (b[0], b[1] - r * b[2] - 4), YEL, 26)
+    im = text(im, "明るい", 150, 320, 100, [(255, 214, 40)] * 3, 10); im = text(im, "切ない", 150, 960, 100, [(150, 170, 255)] * 3, 10); im = text(im, "ちがいは1音だけ", 76, 640, 660, WH, 7); return im
+def v5():   # 鍵盤に寄った低い目線。3つの鍵盤から玉が立ち上がる
+    xl, xr = -4.55, .21; box = keys(xl, 1, {0: ORG, 4: GOLD, 7: AMB}, -2.6, -.2) + keys(xr, 1, {0: BLU, 3: VIO, 7: CYA}, -2.6, -.2); sph = chord(xl, 4, WARM, 1.5, .5, .2, .6, -.6) + chord(xr, 3, COOL, 1.5, .5, .2, .6, -.6)
+    for (x, y, z, r, col, e) in list(sph): box.append(((x - .05, y - .05, .26), (x + .05, y + .05, z - r), C.lp(NAVY, col, .7), .5))
+    im, c = render(sph, box, ((0, -10.2, 2.0), (0, 0, 1.9))); im = text(im, "3つの音の正体", 132, 640, 90, [YEL] + [WH] * 4 + [YEL] * 2); return im
+if __name__ == "__main__":
+    R = []
+    for k, f in enumerate((v1, v2, v3, v4, v5)):
+        im = f(); Image.fromarray(im).save(f"build_thumb/ce2/v{k + 1}.jpg", quality=93); S = np.full((H, 1660, 3), 255, np.uint8); S[:, :W] = im; S[:203, 1290:1650] = cv2.resize(im, (360, 203), interpolation=cv2.INTER_AREA); S[230:324, 1290:1458] = cv2.resize(im, (168, 94), interpolation=cv2.INTER_AREA); cv2.putText(S, str(k + 1), (1300, 480), 0, 5, (0, 0, 0), 8); R.append(S)
+    Image.fromarray(np.vstack(R[:3])).save("build_thumb/ce2/s1.jpg", quality=86); Image.fromarray(np.vstack(R[3:])).save("build_thumb/ce2/s2.jpg", quality=86)
