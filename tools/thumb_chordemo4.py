@@ -13,8 +13,8 @@ def keys(x0, noct, lit, y0=-2.3, y1=-.3):
     for o in range(noct):
         for p in range(12):
             n = o * 12 + p; x, bl = kx(n, x0); c = lit.get(n)
-            if not bl: b.append(((x - KW / 2 + .02, y0, -.2), (x + KW / 2 - .02, y1, .26), c if c is not None else hx("e9e6df"), .55 if c is not None else 0))
-            else: b.append(((x - KW * .28, y0 + .85, -.2), (x + KW * .28, y1, .50), c if c is not None else hx("17171c"), .6 if c is not None else 0))
+            if not bl: b.append(((x - KW / 2 + .02, y0, -.2), (x + KW / 2 - .02, y1, .26), c if c is not None else hx("f4f1ea"), .55 if c is not None else .12))
+            else: b.append(((x - KW * .28, y0 + .85, -.2), (x + KW * .28, y1, .50), c if c is not None else hx("2a2a33"), .6 if c is not None else 0))
     return b
 def render(sph, box, cam, bg=NAVY):
     im, c = C.ren(cam, (bg, NAVY2, .50, .30), sph, box); g = cv2.resize(im, (480, 270), interpolation=cv2.INTER_AREA); m = np.clip(g.astype(np.float32).max(2, keepdims=True) - 150, 0, 105) / 105; gl = cv2.GaussianBlur((g * m).astype(np.uint8), (0, 0), 9); im = cv2.add(im, cv2.resize(cv2.convertScaleAbs(gl, alpha=.42), (Q.W, Q.H))); return cv2.resize(im, (W, H), interpolation=cv2.INTER_AREA), c
@@ -60,3 +60,21 @@ if __name__ == "__main__":
     for k, f in enumerate((v1, v2, v3, v4, v5)):
         im = f(); Image.fromarray(im).save(f"build_thumb/ce2/v{k + 1}.jpg", quality=93); S = np.full((H, 1660, 3), 255, np.uint8); S[:, :W] = im; S[:203, 1290:1650] = cv2.resize(im, (360, 203), interpolation=cv2.INTER_AREA); S[230:324, 1290:1458] = cv2.resize(im, (168, 94), interpolation=cv2.INTER_AREA); cv2.putText(S, str(k + 1), (1300, 480), 0, 5, (0, 0, 0), 8); R.append(S)
     Image.fromarray(np.vstack(R[:3])).save("build_thumb/ce2/s1.jpg", quality=86); Image.fromarray(np.vstack(R[3:])).save("build_thumb/ce2/s2.jpg", quality=86)
+def v6(cam=((0, -12.6, 4.4), (0, 0, 2.95))):   # 持ち主のコピー「で、コードって結局／何なの？」
+    im, c = base(cam, arrow_=False, r=.5); im = text(im, "で、コードって結局", 112, 640, 74, WH, 9); im = text(im, "何なの？", 196, 640, 212, YEL, 12); return im
+if __name__ == "__main__":
+    im = v6(); Image.fromarray(im).save("build_thumb/ce2/v6.jpg", quality=93); S = np.full((H, 1660, 3), 255, np.uint8); S[:, :W] = im; S[:203, 1290:1650] = cv2.resize(im, (360, 203), interpolation=cv2.INTER_AREA); S[230:324, 1290:1458] = cv2.resize(im, (168, 94), interpolation=cv2.INTER_AREA); Image.fromarray(S).save("build_thumb/ce2/s6.jpg", quality=88)
+def v7(cam=((3.0, -8.6, 4.3), (2.6, 0, 1.6)), x0=3.2, R=.74, zs=(1.15, 1.7, 2.25), bach=(948, 158, 1.7)):   # 12/24 持ち主の修正指示：文字は左上、玉は3個で大きく（C・E・G）、鍵盤は下から見切れ、立体物のまわりだけ光
+    box = keys(x0, 2, {0: GOLD, 4: GOLD, 7: GOLD}, -3.4, -.3); sph = [(kx(n, x0)[0], -.9, z, R, C.lp(GOLD, AMB, .45), .55) for n, z in zip((0, 4, 7), zs)]; im, c = C.ren(cam, (hx("141a40"), NAVY2, .60, .30), sph, box); im0 = im
+    yy, xx = np.mgrid[0:Q.H, 0:Q.W].astype(np.float32); g = np.exp(-(((xx - Q.W * .66) / (Q.W * .34)) ** 2 + ((yy - Q.H * .42) / (Q.H * .46)) ** 2)); dark = np.clip(1 - im.max(2).astype(np.float32) / 90, 0, 1) * np.clip((Q.H * .66 - yy) / (Q.H * .08), 0, 1); im = np.clip(im + (g * dark)[..., None] * np.array([40, 54, 112], np.float32), 0, 255).astype(np.uint8)
+    if bach:                                                                # バッハの肖像（ハウスマン 1748、権利切れ）を右上の奥に置く。玉と鍵盤は手前
+        cx, cy, sc = bach; b = cv2.cvtColor(cv2.imread("assets_pd/bach_haussmann_1748.jpg"), cv2.COLOR_BGR2RGB); k = sc * Q.W / W; b = cv2.resize(b, None, fx=k, fy=k, interpolation=cv2.INTER_LANCZOS4); b = cv2.detailEnhance(b, sigma_s=6, sigma_r=.12) if False else b; bf = b.astype(np.float32) * np.array([.86, .90, 1.06], np.float32) * 1.05
+        ox, oy = int(cx / K - 262 * k), int(cy / K - 172 * k); lay = np.zeros((Q.H, Q.W, 3), np.float32); mk = np.zeros((Q.H, Q.W), np.float32); x0_, y0_ = max(0, ox), max(0, oy); x1_, y1_ = min(Q.W, ox + b.shape[1]), min(Q.H, oy + b.shape[0]); lay[y0_:y1_, x0_:x1_] = bf[y0_ - oy:y1_ - oy, x0_ - ox:x1_ - ox]; mk[y0_:y1_, x0_:x1_] = 1
+        mk *= np.clip((xx - (ox + 30 * k)) / (150 * k), 0, 1) * np.clip((Q.H * .70 - yy) / (Q.H * .16), 0, 1); obj = np.clip((im.max(2).astype(np.float32) - 70) / 40, 0, 1) * np.clip((yy - Q.H * .60) / (Q.H * .06), 0, 1); mk *= 1 - obj; im = np.clip(im * (1 - mk[..., None]) + lay * mk[..., None], 0, 255).astype(np.uint8); keep0 = im
+    pr = [Q.project(c, np.array([q[:3]], float)) for q in sph]; pr = [(float(a[0]), float(b[0]), float(k[0])) for a, b, k in pr]; keep = im0.copy(); ln = im.copy()    # 3つを1本の線でつなぐ（線は玉のうしろ）
+    for w, col in ((26, (120, 84, 20)), (12, (255, 214, 90))): cv2.polylines(ln, [np.round(np.array([q[:2] for q in pr]) * 16).astype(np.int32)], False, col, w, cv2.LINE_AA, 4)
+    m = np.zeros(im.shape[:2], np.uint8); [cv2.circle(m, (int(round(x)), int(round(y))), int(R * k) + 1, 255, -1, cv2.LINE_AA) for x, y, k in pr]; m = (m[..., None] / 255.); im = (ln * (1 - m) + keep * m).astype(np.uint8)
+    q = cv2.resize(im, (480, 270), interpolation=cv2.INTER_AREA); mm = np.clip(q.astype(np.float32).max(2, keepdims=True) - 150, 0, 105) / 105; gl = cv2.GaussianBlur((q * mm).astype(np.uint8), (0, 0), 10); im = cv2.add(im, cv2.resize(cv2.convertScaleAbs(gl, alpha=.5), (Q.W, Q.H))); im = cv2.resize(im, (W, H), interpolation=cv2.INTER_AREA)
+    P_ = Image.fromarray(im); d = ImageDraw.Draw(P_)
+    for (x, y, z, r, col, e), l in zip(sph, "CEG"): px, py, sc = P(c, (x, y, z)); d.text((px, py), l, font=ImageFont.truetype(FB, int(r * sc * 1.05)), fill=(74, 40, 6), anchor="mm")
+    im = np.asarray(P_).copy(); im = text(im, "コードって", 104, 56, 86, WH, 8, anchor="l"); im = text(im, "何なの？", 176, 44, 244, YEL, 11, anchor="l"); return im
