@@ -108,6 +108,7 @@ def gold(x, y, r):   # 磨いた金の球（左上の窓明かり＋下の鍵盤
     yy, xx = np.mgrid[0:H * 2, 0:W * 2].astype(np.float32); u = (xx / 2 + .25 - x) / r; v = -(yy / 2 + .25 - y) / r; q = u * u + v * v; z = np.sqrt(np.clip(1 - q, 0, 1)); S = lambda a, b, t: (lambda k: k * k * (3 - 2 * k))(np.clip((t - a) / (b - a), 0, 1))
     rx, ry, rz = 2 * z * u, 2 * z * v, 2 * z * z - 1; li = np.array([-.52, .62, .59]); li /= np.linalg.norm(li); dif = np.clip(u * li[0] + v * li[1] + z * li[2], 0, 1); s1 = np.clip(rx * li[0] + ry * li[1] + rz * li[2], 0, 1); k = .20 + .78 * dif ** 1.1 + .26 * S(.72, .97, s1) + .55 * S(.965, .995, s1); k += .20 * S(-.25, -.62, ry) * S(-1, -.75, ry) * (.6 + .4 * np.sin(rx * 9)); k *= 1 - .45 * S(.80, 1.0, np.sqrt(q)); k += .16 * S(.90, .99, np.sqrt(q)) * np.clip(u * .8 - v * .2, 0, 1)
     c = np.clip(k, 0, 1.4)[..., None]; col = np.array([255, 190, 82], np.float32) * c ** np.array([.86, 1.06, 1.42], np.float32); col = np.where(c > 1, col + (c - 1) * 160, col); a = np.clip((1 - np.sqrt(q)) * r + .5, 0, 1).astype(np.float32); return cv2.resize(np.clip(col, 0, 255).astype(np.float32), (W, H), interpolation=cv2.INTER_AREA), cv2.resize(a, (W, H), interpolation=cv2.INTER_AREA)[..., None]
+NAVB = ((6, 8, 24), (11, 14, 34))
 def v9(xc=-3.3, kw=1.3, cam=((0, -17.2, 6.6), (0, 0, 1.98)), zs=(1.16, 1.72, 2.30), R=.72, face=(1106, 214, 1.60), F=3500.0):
     """12/24 格：明朝・沈めた紺・磨いた金・象牙と黒檀。構図は v8 のまま"""
     y0, y1 = -2.9, .5; box = []; wx = lambda n: xc + ((WI[n % 12] if n % 12 in WI else WI[n % 12 - 1] + .5) + 7 * (n // 12)) * kw; lit = {0, 4, 7}
@@ -116,7 +117,7 @@ def v9(xc=-3.3, kw=1.3, cam=((0, -17.2, 6.6), (0, 0, 1.98)), zs=(1.16, 1.72, 2.3
         if n % 12 in WI: box.append(((x - kw / 2 + .02, y0, -.2), (x + kw / 2 - .02, y1, .30), hx("e2a83c") if on else hx("efe6d2"), .30 if on else 0))
         else: box.append(((x - kw * .29, y0 + 1.25, -.2), (x + kw * .29, y1, .62), hx("16141a"), 0))
     F_, Q.F0 = Q.F0, F; sph = [(wx(n), -2.05, z, R, C.lp(GOLD, AMB, .6), 0) for n, z in zip((0, 4, 7), zs)]; im, c = C.ren(cam, (hx("0e1330"), hx("05071a"), .98, .30), sph, box); pr = [P(c, q[:3]) for q in sph]; yb = P(c, (0, y1, .62))[1]; Q.F0 = F_; im = cv2.resize(im, (W, H), interpolation=cv2.INTER_AREA).astype(np.float32)
-    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); kb = np.clip((yy - yb) / 6, 0, 1)[..., None]; im = im * (1.08 - .30 * np.clip((yy - 600) / 120, 0, 1) - .22 * np.clip(np.abs(xx - 700) / 640 - .45, 0, 1))[..., None] * np.array([1.04, 1.0, .92]); base_ = np.zeros((H, W, 3), np.float32) + np.array([6, 8, 24]); g = np.exp(-(((xx - 780) / 470) ** 2 + ((yy - 330) / 270) ** 2)); base_ += g[..., None] * np.array([11, 14, 34]); blue = np.clip((im[..., 2] - im[..., 0] - 8) / 10, 0, 1)[..., None]; im = im * (1 - blue) + np.array([7, 6, 9]) * blue; im = im * kb + base_ * (1 - kb)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); kb = np.clip((yy - yb) / 6, 0, 1)[..., None]; im = im * (1.08 - .30 * np.clip((yy - 600) / 120, 0, 1) - .22 * np.clip(np.abs(xx - 700) / 640 - .45, 0, 1))[..., None] * np.array([1.04, 1.0, .92]); base_ = np.zeros((H, W, 3), np.float32) + np.array(NAVB[0]); g = np.exp(-(((xx - 780) / 470) ** 2 + ((yy - 330) / 270) ** 2)); base_ += g[..., None] * np.array(NAVB[1]); blue = np.clip((im[..., 2] - im[..., 0] - 8) / 10, 0, 1)[..., None]; im = im * (1 - blue) + np.array([7, 6, 9]) * blue; im = im * kb + base_ * (1 - kb)
     cx, cy, k = face; b = cv2.cvtColor(cv2.imread("assets_pd/bach_haussmann_1748.jpg"), cv2.COLOR_BGR2RGB); M = np.float32([[k, 0, cx - 262 * k], [0, k, cy - 172 * k]]); lay = cv2.warpAffine(b, M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE).astype(np.float32); sm = cv2.GaussianBlur(lay, (0, 0), 2.2); lay = np.clip(lay + .45 * (lay - sm), 0, 255); lay = 255 * np.clip(lay / 255, 0, 1) ** 1.10 * np.array([1.02, .97, .90])
     mk = np.clip((xx - (cx - 262 * k + 15 * k)) / (105 * k), 0, 1); mk = mk * mk * (3 - 2 * mk) * np.clip((yb + 2 - yy) / 10, 0, 1); im = im * (1 - mk[..., None]) + lay * mk[..., None]
     for (x, y, s), l in zip(pr, "CEG"):
@@ -131,10 +132,23 @@ KUMI = [("で", "G", 46, 52, 70, IVO, 0), ("、", "G", 46, 1, 72, IVO, 0), ("結
 def kumi(im, K=None):
     m0 = {}; x = 0; box = []
     for ch, ft, sz, dx, yb, col, wt in (K or KUMI):
-        f = ImageFont.truetype(FM if ft == "M" else FB, sz * 2); t_ = Image.new("L", (sz * 4, sz * 4), 0); ImageDraw.Draw(t_).text((sz, sz), ch, font=f, fill=255, stroke_width=wt * 2, stroke_fill=255); l, t, r_, b = [v - sz for v in t_.getbbox()]; absx = dx > 30; x = dx if absx else x + dx; h = (b - t) / 2
+        f = ImageFont.truetype(FM if ft == "M" else FB, sz * 2); tate = ch == "|"; t_ = Image.new("L", (sz * 4, sz * 4), 0); ImageDraw.Draw(t_).text((sz, sz), "ー" if tate else ch, font=f, fill=255, stroke_width=wt * 2, stroke_fill=255); t_ = t_.crop(t_.getbbox()); t_ = t_.transpose(Image.TRANSPOSE) if tate else t_; l, t, (r_, b) = 0, 0, t_.size; absx = dx > 30; x = dx if absx else x + dx; h = (b - t) / 2
         if yb is None: y_ = box[-1][3] - (box[-1][3] - box[-1][1]) / 2 + h / 2
         else: y_ = yb
-        m = m0.setdefault(col, Image.new("L", (W * 2, H * 2), 0)); ImageDraw.Draw(m).text((x * 2 - l, y_ * 2 - b), ch, font=f, fill=255, stroke_width=wt * 2, stroke_fill=255); box.append((x, y_ - h, x + (r_ - l) / 2, y_)); print(ch, [round(v) for v in box[-1]], end=" "); x = box[-1][2]
+        m = m0.setdefault(col, Image.new("L", (W * 2, H * 2), 0)); z_ = Image.new("L", m.size, 0); z_.paste(t_, (int(round(x * 2)), int(round(y_ * 2 - b)))); m.paste(255, (0, 0), z_); box.append((x, y_ - h, x + (r_ - l) / 2, y_)); print(ch, [round(v) for v in box[-1]], end=" "); x = box[-1][2]
     print(); A_ = {c: np.asarray(m.resize((W, H), Image.LANCZOS)) for c, m in m0.items()}; al = np.maximum.reduce(list(A_.values())); e = cv2.GaussianBlur(cv2.dilate(al, cv2.getStructuringElement(2, (5, 5))), (0, 0), 4)[..., None] / 255. * .55; im = im * (1 - e) + np.array((4, 5, 16)) * e
     for c, a in A_.items(): q = a[..., None] / 255.; im = im * (1 - q) + np.array(c) * q
     return im.astype(np.uint8)
+
+KS = {   # 組み方ちがい（12/24 持ち主「この感じでもう何案か」）
+ "a": [("で", "G", 42, 50, 62, IVO, 0), ("、", "G", 42, 1, 64, IVO, 0), ("結", "G", 42, 2, 62, IVO, 0), ("局", "G", 42, 0, 62, IVO, 0), ("コ", "M", 104, 190, 90, IVO, 2), ("ー", "M", 104, -2, None, IVO, 2), ("ド", "M", 104, -3, 98, IVO, 2), ("っ", "G", 42, 396, 96, IVO, 0), ("て", "G", 42, 0, 96, IVO, 0),
+       ("何", "M", 372, 40, 446, GLD, 6), ("な", "G", 72, 2, 350, GLD, 0), ("の", "G", 72, -1, 349, GLD, 0), ("？", "M", 324, 0, 364, GLD, 5)],
+ "b": [("コ", "M", 312, 40, 246, GLD, 5), ("ー", "M", 312, -4, None, GLD, 5), ("ド", "M", 312, -8, 290, GLD, 5), ("で", "G", 58, 262, 78, IVO, 0), ("、", "G", 58, 1, 80, IVO, 0), ("結", "G", 78, 340, 84, IVO, 0), ("局", "G", 78, 0, 84, IVO, 0), ("っ", "G", 86, 608, 290, IVO, 0), ("て", "G", 86, 0, 290, IVO, 0),
+       ("何", "M", 172, 46, 436, IVO, 3), ("な", "G", 62, 2, 428, IVO, 0), ("の", "G", 62, -1, 427, IVO, 0), ("？", "M", 160, 2, 430, IVO, 3)],
+ "c": [("で", "G", 34, 806, 66, IVO, 0), ("、", "G", 34, 830, 82, IVO, 0), ("結", "G", 40, 804, 128, IVO, 0), ("局", "G", 40, 804, 168, IVO, 0), ("コ", "M", 196, 650, 142, IVO, 3), ("|", "M", 176, 706, 306, IVO, 3), ("ド", "M", 196, 672, 466, IVO, 3), ("っ", "G", 50, 594, 298, IVO, 0), ("て", "G", 50, 584, 344, IVO, 0),
+       ("何", "M", 352, 240, 356, GLD, 6), ("な", "G", 86, 128, 112, GLD, 0), ("の", "G", 86, 130, 192, GLD, 0), ("？", "M", 290, 104, 432, GLD, 5)],
+ "d": [("で", "G", 46, 52, 70, IVO, 0), ("、", "G", 46, 1, 72, IVO, 0), ("結", "G", 62, 50, 138, IVO, 0), ("局", "G", 62, 1, 138, IVO, 0), ("コ", "M", 204, 180, 146, IVO, 4), ("ー", "M", 204, -4, None, IVO, 4), ("ド", "M", 204, -6, 178, IVO, 4), ("っ", "G", 60, 546, 164, IVO, 0), ("て", "G", 60, 0, 164, IVO, 0),
+       ("何", "M", 318, 44, 446, IVO, 5), ("な", "G", 100, 5, 352, IVO, 0), ("の", "G", 100, 0, 350, IVO, 0), ("？", "M", 246, 2, 364, (214, 52, 40), 4)]}
+def an(k):
+    global KUMI, NAVB
+    KUMI = KS[k]; NAVB = ((13, 10, 9), (22, 17, 13)) if k == "d" else ((6, 8, 24), (11, 14, 34)); return v9(face=(1090, 236, 1.86)) if k == "d" else v9()
