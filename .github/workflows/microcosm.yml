@@ -16,7 +16,7 @@ jobs:
           for i in 1 2 3; do timeout 300 sudo apt-get update -q && timeout 600 sudo apt-get install -y -q ffmpeg fonts-noto-cjk fonts-noto-cjk-extra fonts-freefont-ttf && break; sleep 10; done
           pip install -q numpy scipy opencv-python-headless pillow
           python tools/microcosm.py check | head -3; P=${{ matrix.p }}; mkdir o
-          for q in 0 1 2 3; do K=$((P*4+q)); python tools/microcosm.py part $((1800*K/80)) $((1800*(K+1)/80)) o/$(printf %02d $K).mp4 & done; wait; ls -la o
+          for q in 0 1 2 3; do K=$((P+20*q)); python tools/microcosm.py part $((1800*K/80)) $((1800*(K+1)/80)) o/$(printf %02d $K).mp4 & done; wait; ls -la o
           openssl rand -hex 32 > k.txt; tar cf v.tar o; mkdir /tmp/o; openssl enc -aes-256-cbc -pbkdf2 -in v.tar -out /tmp/o/v.enc -pass file:k.txt; openssl pkeyutl -encrypt -pubin -inkey tools/onj_out_pub.pem -in k.txt -out /tmp/o/k.enc
           cd /tmp/o && git init -q && git add . && git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm out
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/out-micro-$P
