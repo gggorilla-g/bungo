@@ -21,6 +21,9 @@ static float sd(const float *p, V x) {
     case 2: { V d = sub(x, P3(q)), U = P3(q+6), W = P3(q+9), N = crs(U, W); float r = q[12]; float a = fabsf(dot(d, U)) - q[3] + r, b = fabsf(dot(d, W)) - q[4] + r, c = fabsf(dot(d, N)) - q[5] + r; float ma = fmaxf(a, 0), mb = fmaxf(b, 0), mc = fmaxf(c, 0); return sqrtf(ma*ma+mb*mb+mc*mc) + fminf(fmaxf(a, fmaxf(b, c)), 0) - r; }
     case 3: { V a = P3(q), ba = sub(P3(q+3), a), pa = sub(x, a); float L = len(ba); V n = mul(ba, 1/L); float h = dot(pa, n), r = q[7]; float R = sqrtf(fmaxf(dot(pa, pa) - h*h, 0)); float dx = R - q[6] + r, dy = fabsf(h - L/2) - L/2 + r; float mx = fmaxf(dx, 0), my = fmaxf(dy, 0); return sqrtf(mx*mx+my*my) + fminf(fmaxf(dx, dy), 0) - r; }
     case 4: { V d = sub(x, P3(q)), n = P3(q+3); float h = dot(d, n), R = sqrtf(fmaxf(dot(d, d) - h*h, 0)) - q[6]; return sqrtf(R*R + h*h) - q[7]; }
+    case 7: { V d = sub(x, P3(q)), n = P3(q+3), U = P3(q+6), W = crs(n, U); float h = dot(d, n), a = dot(d, U), b = dot(d, W), R = sqrtf(a*a+b*b), Rc = cl(R, q[11], q[10]), A = q[13], m = q[12], kr = q[14]; float top = q[9] + A*cosf(m*atan2f(b, a) + kr*Rc), c = 1/sqrtf(1 + A*A*(m*m/fmaxf(Rc*Rc, 1e-6f) + kr*kr)); return fmaxf(fmaxf((h - top)*c, -h), fmaxf(R - q[10], q[11] - R))*.8f; }   // 波うつ円盤（正面カム）
+    case 8: { V d = sub(x, P3(q)), n = P3(q+3), U = P3(q+6), W = crs(n, U); float h = dot(d, n), a = fabsf(dot(d, U)), b = fabsf(dot(d, W)), R = sqrtf(a*a+b*b), D = q[14]; float s_ = (a+b)*.70710678f, t_ = fabsf(a-b)*.70710678f; float sl = s_ < q[11] ? sqrtf((s_-q[11])*(s_-q[11]) + t_*t_) - q[13] : t_ - q[13]; float mx_ = fmaxf(a, b), mn_ = fminf(a, b), ar = q[12] - sqrtf((mx_-D)*(mx_-D) + mn_*mn_); return fmaxf(fmaxf(fmaxf(R - q[10], -sl), ar), fabsf(h - q[9]*.5f) - q[9]*.5f); }   // ゼネバの従動車（溝4本）
+    case 9: { V d = sub(x, P3(q)), n = P3(q+3), U = P3(q+6), W = crs(n, U); float h = dot(d, n), a = dot(d, U), b = dot(d, W), R = sqrtf(a*a+b*b); float ar = q[11] - sqrtf((a-q[14])*(a-q[14]) + b*b); return fmaxf(fmaxf(R - q[10], ar), fabsf(h - q[9]*.5f) - q[9]*.5f); }   // 欠けのある円盤
     case 5: { V d = sub(x, P3(q)), n = P3(q+3), U = P3(q+6), W = crs(n, U); float L = q[9], h = dot(d, n), a = dot(d, U), b = dot(d, W), R = sqrtf(a*a+b*b); float k = cl(h/L, 0, 1), r = q[10] + (q[11]-q[10])*k, th_ = q[13]*.5f*(r/fmaxf(q[10], q[11])), m_ = .7f; if (R > r - 1.6f*th_ && R < r + 2.2f*th_) { float sl = th_*2.4f*q[12]/R; m_ = 1/sqrtf(1.6f + sl*sl); r += th_*cl(2.4f*cosf(q[12]*atan2f(b, a)), -1, 1); } else if (R > r) r += th_; else r -= th_; float dx = R - r, dy = fabsf(h - L/2) - L/2; return (fmaxf(dx, dy) > 0 ? sqrtf(powf(fmaxf(dx, 0), 2) + powf(fmaxf(dy, 0), 2)) : fmaxf(dx, dy))*m_; }
     }
     return 1e9f;
@@ -79,10 +82,10 @@ static V loc(const float *p, V x, float *R) {   // 部品ごとの座標（太�
     const float *q = p + 3; int t = (int)p[0]; V c = P3(q), d = sub(x, c);
     if (t == 0) { *R = q[3]; return mul(d, 1/q[3]); }
     if (t == 2) { V U = P3(q+6), W = P3(q+9), N = crs(U, W); float m = fmaxf(fminf(q[3], fminf(q[4], q[5])), 1e-6f); *R = m; return v(dot(d,U)/m, dot(d,W)/m, dot(d,N)/m); }
-    V n = t == 4 ? P3(q+3) : t == 5 ? P3(q+3) : nrm(sub(P3(q+3), c)); V U = fabsf(n.y) < .9f ? nrm(crs(n, v(0,1,0))) : nrm(crs(n, v(1,0,0))), W = crs(n, U); if (t == 5) { U = P3(q+6); W = crs(n, U); }
+    V n = t >= 4 ? P3(q+3) : nrm(sub(P3(q+3), c)); V U = fabsf(n.y) < .9f ? nrm(crs(n, v(0,1,0))) : nrm(crs(n, v(1,0,0))), W = crs(n, U); if (t >= 5) { U = P3(q+6); W = crs(n, U); }
     float a = dot(d, U), b = dot(d, W), h = dot(d, n);
     if (t == 4) { float r = q[7]; *R = r; return v(sqrtf(a*a+b*b)/r - q[6]/r, h/r, atan2f(b, a)*q[6]/r); }
-    float r = t == 5 ? q[10]*.25f : q[6]; *R = r; return v(a/r, b/r, h/r);
+    float r = t >= 5 ? q[10]*.25f : q[6]; *R = r; return v(a/r, b/r, h/r);
 }
 static V alb(const float *m, V l, int ty, float *rg) {   // 色と粗さ
     V C = P3(m); float k = m[6]; *rg = .55f - .45f*m[3];
@@ -144,7 +147,7 @@ void dof(const float *col, const float *dep, float *out, int W, int H, float f0,
     float *cc = malloc((long)W*H*4), *mxn = malloc((long)W*H*4); for (long o = 0; o < (long)W*H; o++) { float z = fminf(dep[o], 30), c = k*(1 - f0/z); cc[o] = cl(c, -mx, mx*.55f); }
     int B = 8, bw = (W+B-1)/B, bh = (H+B-1)/B; float *bn = calloc(bw*bh, 4), *b2 = calloc(bw*bh, 4); for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { float c = fabsf(cc[(long)y*W+x]); int b = y/B*bw+x/B; if (c > bn[b]) bn[b] = c; }
     int rr = (int)(mx/B) + 1; for (int y = 0; y < bh; y++) for (int x = 0; x < bw; x++) { float m = 0; for (int j = -rr; j <= rr; j++) for (int i = -rr; i <= rr; i++) { int u = x+i, v_ = y+j; if (u < 0 || v_ < 0 || u >= bw || v_ >= bh) continue; float q = bn[v_*bw+u]; float ds = (sqrtf((float)(i*i+j*j)) - 1.5f)*B; if (q > ds && q > m) m = q; } b2[y*bw+x] = m; }
-    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { long o = (long)y*W+x; float R = b2[y/B*bw+x/B]; if (R < .8f) { for (int j = 0; j < 3; j++) out[o*3+j] = col[o*3+j]; continue; } float c0 = cc[o], z0 = dep[o]; float s[3] = {col[o*3], col[o*3+1], col[o*3+2]}, w = 1; float rt = hsh(x, y, 7)*6.2832f, cr = cosf(rt), sr = sinf(rt);
+    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { long o = (long)y*W+x; float R = b2[y/B*bw+x/B]; if (R < 1.5f) { for (int j = 0; j < 3; j++) out[o*3+j] = col[o*3+j]; continue; } float c0 = cc[o], z0 = dep[o]; float s[3] = {col[o*3], col[o*3+1], col[o*3+2]}, w = 1; float rt = hsh(x, y, 7)*6.2832f, cr = cosf(rt), sr = sinf(rt);
         for (int i = 0; i < N; i++) { float ax = (ox[i]*cr - oy[i]*sr)*R, ay = (ox[i]*sr + oy[i]*cr)*R; int u = x + (int)lrintf(ax), v_ = y + (int)lrintf(ay); if (u < 0 || v_ < 0 || u >= W || v_ >= H) continue; long q = (long)v_*W+u; float d = sqrtf(ax*ax+ay*ay), c = fabsf(cc[q]); if (dep[q] > z0) c = fminf(c, fabsf(c0)); float a = cl(c - d + 1, 0, 1); if (a <= 0) continue; s[0] += col[q*3]*a; s[1] += col[q*3+1]*a; s[2] += col[q*3+2]*a; w += a; }
         for (int j = 0; j < 3; j++) out[o*3+j] = s[j]/w; }
     free(cc); free(mxn); free(bn); free(b2);
