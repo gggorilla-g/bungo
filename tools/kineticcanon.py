@@ -48,7 +48,7 @@ def static():
     b.rod((XB - .03, YL2 - r - .014, ZL2), (XB - .2, YL2 - r - .014, ZL2), .006, BLK); b.rod((XB - .2, 0, ZL2), (XB - .2, YL2 - r - .01, ZL2), .009, WAL); b.end()
     b.box((XW + .010, RB1.y0 + .28, ZF), (.009, .31, .085), WAL); b.rod((XW + .012, 0, ZF - .07), (XW + .012, RB1.y0, ZF - .07), .008, WAL); b.end()
     for x in (XW - .18, .15, -.45): y = RB1.y1 + (x - XC) * RB1.tan - .05; b.rod((x, 0, ZF - .06), (x, y, ZF - .028), .006, WAL)
-    b.end(); b.rod((.9, 0, .62), (.4, 0, .62), .001, WAL); b.end()
+    b.end();
     # 円A の軸・モーター・軸受け
     zb = ZBw; b.cyl((XA, YA, .10), (XA, YA, zb + .13), .014, BRS); b.cyl((XA, YA, -.34), (XA, YA, -.60), .085, WAL, rr=.02); b.cyl((XA, YA, -.335), (XA, YA, -.325), .06, BRS); b.box((XA, YA / 2 - .03, -.47), (.030, YA / 2 - .04, .055), WAL); b.box((XA, .012, -.47), (.16, .012, .18), WAL); b.end()
     b.cyl((XA - .09, YA, zb), (-1.13, YA, zb), .014, BRS); b.box((-.80, YA, zb), (.022, .035, .030), WAL); b.rod((-.80, 0, zb), (-.80, YA, zb), .013, WAL); b.box((XA, YA, zb + .20), (.030, .035, .022), WAL); b.rod((XA, 0, zb + .20), (XA, YA, zb + .20), .013, WAL); b.end()
