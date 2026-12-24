@@ -44,7 +44,7 @@ def station(b, p, j, t, lod, ex):   # 1基。lod 2＝寄り、1＝中間、0＝�
         if j % 8 == 4 and ty == 0:      # 振り子：枠の端に押されて、自然な周期のまま揺れる
             L = LPEN[0]; q = math.asin(EE * math.sin(ph) / L); pv = S - u * (RE + .085) + v * .145 + Y3 * (YB_ + L); bob = pv + u * L * math.sin(q) - Y3 * L * math.cos(q); qd = pv - u * .24; b.rod(np.array([qd[0], .02, qd[2]]), qd, .012, WAL); b.rod(qd, pv, .010, WAL); b.rod(pv, bob, .0055, BLK); b.ball(bob, .036, GOLD, em_(en, .14, .5)); b.rod(bi + v * .145, bi + v * .145 - u * .073 + Y3 * .03, .007, WAL)
     return bead, f + Y3 * (YPL + y + RBL), hit
-SP, CO = 20.0, .0      # 同じ機械が、同じ1本の軸に縦へ並ぶ（段の間隔、柱の向き）
+SP, CO = 20.0, math.radians(20)      # 同じ機械が、同じ1本の軸に縦へ並ぶ（段の間隔。柱はカメラの前を一番細く横切る向き）
 def tier(b, t, q):   # 遠くの段：軸への取り付けの向きが30度ずつ違うだけの、同じ機械
     o = math.radians(30) * q; ps = psi(t) + o; y = Y3 * SP * q; b.cone(y - Y3 * .20, Y3, dirv(W_(NSUN) * t + SO + o), .40, RS_, RS_, ZS, .42, GOLD); b.ring(y, (0, 1, 0), RR0 + .62, .20, WAL); b.ring(y, (0, 1, 0), RR0 + .36, .15, BRS); b.end()
     for p in range(NP):
