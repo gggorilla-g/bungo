@@ -97,3 +97,44 @@ def v8(xc=-3.3, kw=1.3, cam=((0, -17.2, 6.6), (0, 0, 1.98)), zs=(1.16, 1.72, 2.3
     hal = sum(np.exp(-np.maximum(0, np.hypot(xx - x, yy - y) - R * s) / 26) for x, y, s in pr)[..., None] * .22; im = im + hal * np.array([255, 176, 60]) * (1 - m); im = np.clip(im * (1 - m) + keep * m, 0, 255).astype(np.uint8); P_ = Image.fromarray(im); dr = ImageDraw.Draw(P_)
     for (x, y, s), l in zip(pr, "CEG"): dr.text((x, y), l, font=ImageFont.truetype(FB, int(R * s * 1.05)), fill=(74, 40, 6), anchor="mm")
     im = np.asarray(P_).copy(); im = flat(im, "コードって", 120, 52, 98, WH); return flat(im, "何なの？", 202, 40, 262, YEL)
+FM = "bigface/fonts/ZenOldMincho-Bold.ttf"
+def mincho(im, s, sz, x, cy, col, w=None, st=2, wt=0, tr=.95):   # 明朝。カタカナどうしは詰める。w を渡すと右端がそろうように字間を割りふる
+    f = ImageFont.truetype(FM, sz); kata = lambda c: "ァ" <= c <= "ー"; adv = []
+    for a, b in zip(s, s[1:] + " "): adv.append(sz * (.52 if a == "、" else .84 if kata(a) and kata(b) else tr))
+    bb = lambda c: f.getbbox(c, anchor="lm", stroke_width=wt); l0 = bb(s[0])[0]; r1 = bb(s[-1])[2]; tot = sum(adv[:-1]) + r1 - l0; ex = 0 if w is None else (w - tot) / (len(s) - 1); m = Image.new("L", (W * 2, H * 2), 0); d = ImageDraw.Draw(m); F2 = ImageFont.truetype(FM, sz * 2); px = x - l0
+    for ch, a in zip(s, adv): d.text((px * 2, cy * 2), ch, font=F2, fill=255, anchor="lm", stroke_width=wt * 2, stroke_fill=255); px += a + ex
+    a = np.asarray(m.resize((W, H), Image.LANCZOS)); e = cv2.GaussianBlur(cv2.dilate(a, cv2.getStructuringElement(2, (2 * st + 1,) * 2)), (0, 0), 3)[..., None] / 255. * .6; im = im * (1 - e) + np.array((4, 5, 16)) * e; q = a[..., None] / 255.; yy = np.nonzero(a.max(1) > 99)[0]; xx = np.nonzero(a.max(0) > 99)[0]; print(s, "x", xx[0], xx[-1], "y", yy[0], yy[-1], "字間の足し", round(ex, 1)); return (im * (1 - q) + np.array(col) * q).astype(np.uint8)
+def gold(x, y, r):   # 磨いた金の球（左上の窓明かり＋下の鍵盤の映りこみ）
+    yy, xx = np.mgrid[0:H * 2, 0:W * 2].astype(np.float32); u = (xx / 2 + .25 - x) / r; v = -(yy / 2 + .25 - y) / r; q = u * u + v * v; z = np.sqrt(np.clip(1 - q, 0, 1)); S = lambda a, b, t: (lambda k: k * k * (3 - 2 * k))(np.clip((t - a) / (b - a), 0, 1))
+    rx, ry, rz = 2 * z * u, 2 * z * v, 2 * z * z - 1; li = np.array([-.52, .62, .59]); li /= np.linalg.norm(li); dif = np.clip(u * li[0] + v * li[1] + z * li[2], 0, 1); s1 = np.clip(rx * li[0] + ry * li[1] + rz * li[2], 0, 1); k = .20 + .78 * dif ** 1.1 + .26 * S(.72, .97, s1) + .55 * S(.965, .995, s1); k += .20 * S(-.25, -.62, ry) * S(-1, -.75, ry) * (.6 + .4 * np.sin(rx * 9)); k *= 1 - .45 * S(.80, 1.0, np.sqrt(q)); k += .16 * S(.90, .99, np.sqrt(q)) * np.clip(u * .8 - v * .2, 0, 1)
+    c = np.clip(k, 0, 1.4)[..., None]; col = np.array([255, 190, 82], np.float32) * c ** np.array([.86, 1.06, 1.42], np.float32); col = np.where(c > 1, col + (c - 1) * 160, col); a = np.clip((1 - np.sqrt(q)) * r + .5, 0, 1).astype(np.float32); return cv2.resize(np.clip(col, 0, 255).astype(np.float32), (W, H), interpolation=cv2.INTER_AREA), cv2.resize(a, (W, H), interpolation=cv2.INTER_AREA)[..., None]
+def v9(xc=-3.3, kw=1.3, cam=((0, -17.2, 6.6), (0, 0, 1.98)), zs=(1.16, 1.72, 2.30), R=.72, face=(1106, 214, 1.60), F=3500.0):
+    """12/24 格：明朝・沈めた紺・磨いた金・象牙と黒檀。構図は v8 のまま"""
+    y0, y1 = -2.9, .5; box = []; wx = lambda n: xc + ((WI[n % 12] if n % 12 in WI else WI[n % 12 - 1] + .5) + 7 * (n // 12)) * kw; lit = {0, 4, 7}
+    for n in range(-12, 24):
+        x = wx(n); on = n in lit
+        if n % 12 in WI: box.append(((x - kw / 2 + .02, y0, -.2), (x + kw / 2 - .02, y1, .30), hx("e2a83c") if on else hx("efe6d2"), .30 if on else 0))
+        else: box.append(((x - kw * .29, y0 + 1.25, -.2), (x + kw * .29, y1, .62), hx("16141a"), 0))
+    F_, Q.F0 = Q.F0, F; sph = [(wx(n), -2.05, z, R, C.lp(GOLD, AMB, .6), 0) for n, z in zip((0, 4, 7), zs)]; im, c = C.ren(cam, (hx("0e1330"), hx("05071a"), .98, .30), sph, box); pr = [P(c, q[:3]) for q in sph]; yb = P(c, (0, y1, .62))[1]; Q.F0 = F_; im = cv2.resize(im, (W, H), interpolation=cv2.INTER_AREA).astype(np.float32)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); kb = np.clip((yy - yb) / 6, 0, 1)[..., None]; im = im * (1.08 - .30 * np.clip((yy - 600) / 120, 0, 1) - .22 * np.clip(np.abs(xx - 700) / 640 - .45, 0, 1))[..., None] * np.array([1.04, 1.0, .92]); base_ = np.zeros((H, W, 3), np.float32) + np.array([6, 8, 24]); g = np.exp(-(((xx - 780) / 470) ** 2 + ((yy - 330) / 270) ** 2)); base_ += g[..., None] * np.array([11, 14, 34]); blue = np.clip((im[..., 2] - im[..., 0] - 8) / 10, 0, 1)[..., None]; im = im * (1 - blue) + np.array([7, 6, 9]) * blue; im = im * kb + base_ * (1 - kb)
+    cx, cy, k = face; b = cv2.cvtColor(cv2.imread("assets_pd/bach_haussmann_1748.jpg"), cv2.COLOR_BGR2RGB); M = np.float32([[k, 0, cx - 262 * k], [0, k, cy - 172 * k]]); lay = cv2.warpAffine(b, M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE).astype(np.float32); sm = cv2.GaussianBlur(lay, (0, 0), 2.2); lay = np.clip(lay + .45 * (lay - sm), 0, 255); lay = 255 * np.clip(lay / 255, 0, 1) ** 1.10 * np.array([1.02, .97, .90])
+    mk = np.clip((xx - (cx - 262 * k + 15 * k)) / (105 * k), 0, 1); mk = mk * mk * (3 - 2 * mk) * np.clip((yb + 2 - yy) / 10, 0, 1); im = im * (1 - mk[..., None]) + lay * mk[..., None]
+    for (x, y, s), l in zip(pr, "CEG"):
+        sh = np.exp(-(np.maximum(0, np.hypot(xx - x - 10, yy - y - 12) - R * s) / 16) ** 1.2)[..., None] * .42; im *= 1 - sh * (1 - .5 * kb); co, a = gold(x, y, R * s); im = im * (1 - a) + co * a
+        m = Image.new("L", (W, H), 0); ImageDraw.Draw(m).text((x, y), l, font=ImageFont.truetype(FM, int(R * s * 1.12)), fill=255, anchor="mm", stroke_width=2, stroke_fill=255); m = np.asarray(m).astype(np.float32) / 255; lo = np.roll(m, (2, 2), (0, 1)); im = im + (np.clip(lo - m, 0, 1) * 70)[..., None] * np.array([1, .85, .5]); im = im * (1 - m[..., None] * .94) + m[..., None] * .94 * np.array([38, 20, 6])
+    return kumi(np.clip(im, 0, 255).astype(np.uint8))
+IVO, GLD = (248, 243, 230), (248, 204, 82)
+# 1文字ずつ、墨の外形で置く：(字, 書体 M明朝/G極太ゴシック, 大きさ, 左端x, 下端y, 色, 太らせ)。x が None なら前の字の右端＋詰め
+KUMI = [("で", "G", 46, 52, 70, IVO, 0), ("、", "G", 46, 1, 72, IVO, 0), ("結", "G", 62, 50, 138, IVO, 0), ("局", "G", 62, 1, 138, IVO, 0),
+        ("コ", "M", 204, 180, 146, IVO, 4), ("ー", "M", 204, -4, None, IVO, 4), ("ド", "M", 204, -6, 178, IVO, 4), ("っ", "G", 60, 546, 164, IVO, 0), ("て", "G", 60, 0, 164, IVO, 0),
+        ("何", "M", 318, 44, 446, GLD, 5), ("な", "G", 100, 5, 352, GLD, 0), ("の", "G", 100, 0, 350, GLD, 0), ("？", "M", 246, 2, 364, GLD, 4)]
+def kumi(im, K=None):
+    m0 = {}; x = 0; box = []
+    for ch, ft, sz, dx, yb, col, wt in (K or KUMI):
+        f = ImageFont.truetype(FM if ft == "M" else FB, sz * 2); t_ = Image.new("L", (sz * 4, sz * 4), 0); ImageDraw.Draw(t_).text((sz, sz), ch, font=f, fill=255, stroke_width=wt * 2, stroke_fill=255); l, t, r_, b = [v - sz for v in t_.getbbox()]; absx = dx > 30; x = dx if absx else x + dx; h = (b - t) / 2
+        if yb is None: y_ = box[-1][3] - (box[-1][3] - box[-1][1]) / 2 + h / 2
+        else: y_ = yb
+        m = m0.setdefault(col, Image.new("L", (W * 2, H * 2), 0)); ImageDraw.Draw(m).text((x * 2 - l, y_ * 2 - b), ch, font=f, fill=255, stroke_width=wt * 2, stroke_fill=255); box.append((x, y_ - h, x + (r_ - l) / 2, y_)); print(ch, [round(v) for v in box[-1]], end=" "); x = box[-1][2]
+    print(); A_ = {c: np.asarray(m.resize((W, H), Image.LANCZOS)) for c, m in m0.items()}; al = np.maximum.reduce(list(A_.values())); e = cv2.GaussianBlur(cv2.dilate(al, cv2.getStructuringElement(2, (5, 5))), (0, 0), 4)[..., None] / 255. * .55; im = im * (1 - e) + np.array((4, 5, 16)) * e
+    for c, a in A_.items(): q = a[..., None] / 255.; im = im * (1 - q) + np.array(c) * q
+    return im.astype(np.uint8)
