@@ -73,11 +73,10 @@ def bell(seed):   # 鈴（そり）：高い部分音を何個かと細かい粒
     return x / 7 * np.minimum(1, t / .002)
 def audio(path):
     import pleasant as Q
-    mix = Q.Mix(TT * 3)
-    for c in range(3):
-        for tp, q, m, s in PINS:
-            if q: mix.add(c * TT + tp, m, "orgel", .78 if q > 1 else .58, pan=.32 + .06 * q, human=False)
-    mix.write(path + ".3.wav", reverb=.12, dur=TT * 3, texture=False); raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path + ".3.wav", "-f", "f32le", "-ac", "2", "-ar", str(SR), "-"], capture_output=True).stdout; y = np.frombuffer(raw, np.float32).reshape(-1, 2); n = round(TT * SR); y = y[n:2 * n].astype(np.float64); y /= np.abs(y).max(); b = np.zeros(n)
+    n = round(TT * SR); y = np.zeros((n, 2)); b = np.zeros(n)   # 余韻は短く（櫛の歯に止め具がある形）。長いとミとファが濁って重なる
+    for tp, q, m, s in PINS:
+        if q: x = Q.orgel(m, .7); tt = np.arange(len(x)) / SR; x = x / np.abs(x).max() * np.exp(-tt / (.55 if q > 1 else .8)) * (.80 if q > 1 else .50); i = (np.arange(len(x)) + round(tp * SR)) % n; pan = .32 + .06 * q; np.add.at(y[:, 0], i, x * math.cos(pan * math.pi / 2)); np.add.at(y[:, 1], i, x * math.sin(pan * math.pi / 2))
+    rg = np.random.default_rng(5); L = int(1.2 * SR); ir = rg.normal(0, 1, (L, 2)) * np.exp(-np.arange(L) / SR / .28)[:, None]; F = np.fft.rfft(y, axis=0) * np.fft.rfft(np.vstack([ir, np.zeros((n - L, 2))]), axis=0); fr = np.fft.rfftfreq(n, 1 / SR); wet = np.fft.irfft(F * (1 / (1 + (fr / 3000) ** 2) * (fr > 160))[:, None], n, axis=0); y += wet * (.09 * np.sqrt((y ** 2).mean()) / np.sqrt((wet ** 2).mean())); y /= np.abs(y).max()
     for k, (tp, q, _, _) in enumerate(PINS):
         if q == 0: x = bell(k); i = (np.arange(len(x)) + round(tp * SR)) % n; b[i] += x * (.17 if round(tp / BT) % 4 == 1 else .13)
     y += b[:, None]; y = np.roll(y, round(LEAD * SR), 0); y /= np.abs(y).max()
