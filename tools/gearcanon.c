@@ -17,6 +17,7 @@ void compose(float *H, float *C, int W, int Ht, const float *bg, const float *g,
 }
 static inline float hs(const float *H, int W, int Ht, float x, float y) { x *= S; y *= S; int i = (int)x, j = (int)y; if (i < 0 || j < 0 || i >= W-1 || j >= Ht-1) return 0; float p = x - i, q = y - j; const float *h = H + (long)j*W + i; return (h[0]*(1-p) + h[1]*p)*(1-q) + (h[W]*(1-p) + h[W+1]*p)*q; }
 // ball: x,y,z,r,明るさ,ρ,回る向き,今の角度（8個ずつ）  tr=残光の濃さ
+static int BSH = 0; void set_bsh(int v) { BSH = v; }   // 1＝玉の影を盤に落とす（はねる玉用）
 void render(uint8_t *out, int ow, int oh, int ss, const float *H, const float *C, const float *AO, int W, int Ht, const float *g, const float *b, int ng, float tilt, float D, float yc, float vc, float tr, int r0, int r1) {
     float st = sinf(tilt), ct = cosf(tilt); float E[3] = {ow/2.f, yc + D*st, D*ct}, L[3] = {-.46f, -.50f, .735f}; const float ZM = 74;
     for (int py = r0; py < r1; py++) for (int px = 0; px < ow; px++) {
@@ -30,6 +31,7 @@ void render(uint8_t *out, int ow, int oh, int ss, const float *H, const float *C
             else {
                 float x = E[0]+d[0]*t, y = E[1]+d[1]*t, z = E[2]+d[2]*t; int ix = cl(x*S, 2, W-3), iy = cl(y*S, 2, Ht-3); long o = (long)iy*W + ix; const float *c = C + o*5; float hh = hs(H, W, Ht, x, y); if (hh < 3 && z > 3) z = z; float gx = (hs(H,W,Ht,x+.7f,y) - hs(H,W,Ht,x-.7f,y))/1.4f, gy = (hs(H,W,Ht,x,y+.7f) - hs(H,W,Ht,x,y-.7f))/1.4f; float l = 1/sqrtf(1 + gx*gx + gy*gy), n[3] = {-gx*l, -gy*l, l};
                 float nl = cl(n[0]*L[0]+n[1]*L[1]+n[2]*L[2], 0, 1); float sh = 1; if (nl > 0) for (int i = 1; i <= 14; i++) { float s = 2.f + i*i*.36f; float zz = z + 1.2f + L[2]*s; if (zz > 44) break; float dd = hs(H,W,Ht,x+L[0]*s,y+L[1]*s) - zz; if (dd > 0) sh = fminf(sh, cl(1 - dd/(1.f + s*.10f), 0, 1)); if (sh < .02f) break; }
+                if (BSH) for (int k = 0; k < ng; k++) { const float *q = b + k*8; float ox = q[0]-x, oy = q[1]-y, oz = q[2]-z, a = ox*L[0]+oy*L[1]+oz*L[2]; if (a > 0) { float d2 = ox*ox+oy*oy+oz*oz-a*a, w = 2.f + a*.05f; float v = cl((sqrtf(fmaxf(d2,0)) - q[3] + w)/(2*w), 0, 1); sh *= .12f + .88f*v; } }
                 float ao = AO[((long)(iy/8))*(W/8) + ix/8]; float ac = cl(1 - cl(ao - z, 0, 34)*.024f, .28f, 1); float met = c[3]; int id = (int)(c[4] + .5f); float V[3]; float dl = 1/sqrtf(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]); for (int e = 0; e < 3; e++) V[e] = -d[e]*dl; float h[3] = {L[0]+V[0], L[1]+V[1], L[2]+V[2]}; float hl = 1/sqrtf(h[0]*h[0]+h[1]*h[1]+h[2]*h[2]); for (int e = 0; e < 3; e++) h[e] *= hl; float nh = cl(n[0]*h[0]+n[1]*h[1]+n[2]*h[2], 0, 1);
                 float spec = powf(nh, 34)*.10f*(1-met); float dif = .92f*nl*sh + .26f*ac*(.6f + .4f*n[2]);
                 if (met > .05f && id > 0) { const float *q = g + (id-1)*4; float rx = x - q[0], ry = y - q[1], rl = 1/sqrtf(rx*rx+ry*ry+1); float tx = -ry*rl, ty = rx*rl; float ht = (h[0]*tx + h[1]*ty)/.10f, hn = (1 - nh)/.10f; float l2x = .55f, l2y = -.25f; float ht2 = (l2x*tx + l2y*ty)/.30f; spec += met*(1.05f*expf(-ht*ht)*expf(-hn)*(.25f + .75f*sh) + .22f*expf(-ht2*ht2)*n[2]*ac + .10f*ac); dif *= 1 - .45f*met; }

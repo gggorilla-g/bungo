@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cv2
 import gearcanon as G, trendkit as T, enaccent as EA
 from PIL import Image, ImageDraw
-BD = "build_jgear"; os.makedirs(BD, exist_ok=True); G.BD = BD; W, H, FPS, SR = G.W, G.H, 60, G.SR
+BD = "build_jgear"; os.makedirs(BD, exist_ok=True); G.BD = BD; G.TILT = math.radians(31); W, H, FPS, SR = G.W, G.H, 60, G.SR
 BT = .4; TT = 64 * BT; LEAD = .25; NF = round(TT * FPS)
 Z = [140, 28, 35, 20, 28]; NG = 5; R = [G.MOD * z / 2 for z in Z]; CX, CY = [540.0], [-96.0]
 def put(i, deg): a = math.radians(deg); d = R[i] + R[i + 1]; CX.append(CX[i] + d * math.cos(a)); CY.append(CY[i] + d * math.sin(a))
@@ -29,7 +29,8 @@ for k, c in enumerate(PROG): PINS.append((4 * k * BT, 1, ROOT[c], 23))
 PINS += [((2 * k + 1) * BT, 0, 0, 8.5) for k in range(32)]
 PINS += [(60 * BT, 4, 76, 25), (60 * BT, 6, 79, 25)]; PINS.sort()
 star = lambda cx, cy, r, rot: [(cx + (r if k % 2 == 0 else r * .47) * math.cos(rot + k * math.pi / 5), cy + (r if k % 2 == 0 else r * .47) * math.sin(rot + k * math.pi / 5)) for k in range(10)]
-def loc(tp, r): a = -math.pi / 2 - 2 * math.pi * tp / TT; return RR[r] * math.cos(a), RR[r] * math.sin(a), a   # 円盤に固定した位置
+BP = [(-100, -101), (103, -176)] + [(x, math.sqrt(RR[k + 2] ** 2 - x * x)) for k, x in enumerate((-256, -140, 0, 146, 296))]; PH = [math.atan2(v, u) for u, v in BP]   # 玉の場所（輪ごとに1つ。手前に左から ド・レ・ミ・ファ・ソ）
+def loc(tp, r): a = PH[r] - 2 * math.pi * tp / TT; return RR[r] * math.cos(a), RR[r] * math.sin(a), a   # 円盤に固定した位置
 _g = G.gmap
 def disc():
     r = R[0]; n = int(2 * (r + G.MOD + 6)) * 2; yy, xx = np.mgrid[0:n, 0:n].astype(np.float32); x, y = (xx + .5 - n / 2) / 2, (yy + .5 - n / 2) / 2; rr = np.hypot(x, y); sd = G.tooth_sd(0, rr, np.arctan2(y, x)); h = np.clip(sd / .5 + .5, 0, 1) * (32 - np.clip(2.2 - sd, 0, 2.2) * .9)
@@ -49,8 +50,15 @@ def gmap(i):
 G.gmap = gmap; G.ang = ang
 fp, P, f_ = G.fp, G.P, G.f_
 def base(t):
-    lib, M, bg, Hm, Cm = G.setup(); g = np.array([[CX[i], CY[i] + G.PADY, ang(i, t) % (2 * math.pi), 0] for i in range(NG)], np.float32); hp, cp = (fp * NG)(*[P(m[0]) for m in M]), (fp * NG)(*[P(m[1]) for m in M]); sz = np.array([m[0].shape[0] for m in M], np.int32); lib.compose(P(Hm), P(Cm), G.MW, G.MH, P(bg), P(g), NG, hp, cp, sz.ctypes.data_as(ctypes.POINTER(ctypes.c_int)))
-    ao = np.ascontiguousarray(cv2.GaussianBlur(cv2.resize(Hm, (G.MW // 8, G.MH // 8), interpolation=cv2.INTER_AREA), (0, 0), 2.4)); b = np.array([[-9e3, -9e3, 0, .01, 0, 9e3, 1, 0]] * NG, np.float32); out = np.zeros((H, W, 3), np.uint8); lib.render(out.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)), W, H, G.SS, P(Hm), P(Cm), P(ao), G.MW, G.MH, P(g), P(b), NG, f_(G.TILT), f_(G.DIST), f_(G.PADY), f_(G.VC), f_(0), 0, H); return out
+    lib, M, bg, Hm, Cm = G.setup(); g = np.array([[CX[i], CY[i] + G.PADY, ang(i, t) % (2 * math.pi), 0] for i in range(NG)], np.float32); hp, cp = (fp * NG)(*[P(m[0]) for m in M]), (fp * NG)(*[P(m[1]) for m in M]); sz = np.array([m[0].shape[0] for m in M], np.int32); g = np.vstack([g, np.zeros((2, 4), np.float32)]); lib.compose(P(Hm), P(Cm), G.MW, G.MH, P(bg), P(g), NG, hp, cp, sz.ctypes.data_as(ctypes.POINTER(ctypes.c_int)))
+    ao = np.ascontiguousarray(cv2.GaussianBlur(cv2.resize(Hm, (G.MW // 8, G.MH // 8), interpolation=cv2.INTER_AREA), (0, 0), 2.4)); b = balls(t); lib.set_bsh(1); out = np.zeros((H, W, 3), np.uint8); lib.render(out.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)), W, H, G.SS, P(Hm), P(Cm), P(ao), G.MW, G.MH, P(g), P(b), 7, f_(G.TILT), f_(G.DIST), f_(G.PADY), f_(G.VC), f_(0), 0, H); return out
+# 玉：線の上の決まった場所にいて、下を星が通る瞬間にはね上がる（その瞬間に鳴る）。重力は一定で、飛んでいる時間は音の長さの .84 倍＝長い音（大きい星）ほど高い
+DUR_ = {9.5: .5, 14: 1, 16: 1.5, 19: 2, 25: 4, 23: 4, 8.5: 1}; HK = 38.0; BR = [12, 25, 25, 25, 25, 25, 25]
+def balls(t):
+    o = []
+    for q in range(7):
+        es = [((t - tp + 1e-7) % TT, s) for tp, k, _, s in PINS if k == q]; e, s = min(es); T_ = .84 * DUR_[s] * BT; u = e / T_; z = 4 * HK * DUR_[s] ** 2 * u * (1 - u) if u < 1 else 0; v = 2 * math.pi / TT * RR[q]; lift = max(8 * math.exp(-(min(x, TT - x) * v / c) ** 2) for x, c in es); o.append([CX[0] + RR[q] * math.cos(PH[q]), CY[0] + G.PADY + RR[q] * math.sin(PH[q]), 26 + BR[q] + max(z, lift), BR[q], .80 + .46 * math.exp(-e / .16), 9e3, 1, 0])
+    return np.array(o, np.float32)
 GLD, INK = G.GLD, G.INK; DO = ["ド", "レ", "ミ", "ファ", "ソ"]
 def frame(fi):
     t = fi / FPS - LEAD; im = base(t); a0 = ang(0, t); ca, sa = math.cos(a0), math.sin(a0); lm = np.zeros((H, W), np.uint8); gl = np.zeros((H // 4, W // 4), np.float32); hit = 0; nt = [0.0] * 7
@@ -61,10 +69,11 @@ def frame(fi):
         p = np.array([G.proj(CX[0] + u * ca - v * sa, CY[0] + G.PADY + u * sa + v * ca, 35) for u, v in pts]); tmp = np.zeros((H, W), np.uint8) if k > .02 else None
         if tmp is None: continue
         x0, y0 = p.min(0).astype(int) - 3; x1, y1 = p.max(0).astype(int) + 4; loc_ = np.zeros((y1 - y0, x1 - x0), np.uint8); cv2.fillPoly(loc_, [np.round((p - (x0, y0)) * 16).astype(np.int32)], 255, cv2.LINE_AA, 4); lm[y0:y1, x0:x1] = np.maximum(lm[y0:y1, x0:x1], (loc_ * k).astype(np.uint8)); c = p.mean(0) / 4; cv2.circle(gl, (int(c[0] * 16), int(c[1] * 16)), int(max(2.5, s / 4) * 16), float(max(k, gl[int(c[1]), int(c[0])])), -1, cv2.LINE_AA, 4)
-    x0, y0 = G.proj(540, CY[0] + G.PADY - R[0] - 40, 52); _, y1 = G.proj(540, CY[0] + G.PADY - 112, 52)
-    f = im.astype(np.float32); g2 = cv2.resize(cv2.GaussianBlur(gl, (0, 0), 6), (W, H)) + .6 * cv2.resize(cv2.GaussianBlur(gl, (0, 0), 14), (W, H)); f += g2[..., None] * np.array([255, 176, 84], np.float32) * .62; m = lm[..., None].astype(np.float32) / 255; f = f * (1 - m * .92) + np.array([255, 232, 170], np.float32) * m * .98; ly = np.zeros((H, W), np.uint8); cv2.line(ly, (540 * 16, int(y0 * 16)), (540 * 16, int(y1 * 16)), 255, 2, cv2.LINE_AA, 4); a = ly[:, 534:547, None].astype(np.float32) / 255 * min(1, .50 + .35 * hit); f[:, 534:547] = f[:, 534:547] * (1 - a) + np.array([255, 226, 168]) * a; im = np.clip(f, 0, 255).astype(np.uint8)
-    for y in (y0, y1): cv2.circle(im, (540 * 16, int(y * 16)), 7 * 16, (196, 146, 74), -1, cv2.LINE_AA, 4); cv2.circle(im, (538 * 16, int((y - 2) * 16)), 2 * 16, (255, 232, 180), -1, cv2.LINE_AA, 4)
-    p = Image.fromarray(im); d = ImageDraw.Draw(p, "RGBA"); T.fit_text(d, (W / 2, 164), "ジングルベルを歯車のオルゴールで鳴らすと？", 60, 980, INK + (255,)); T.fit_text(d, (W / 2, 248), "星が線を通るたびに1音鳴る", 64, 960, GLD + (255,))
+    f = im.astype(np.float32); g2 = cv2.resize(cv2.GaussianBlur(gl, (0, 0), 6), (W, H)) + .6 * cv2.resize(cv2.GaussianBlur(gl, (0, 0), 14), (W, H)); f += g2[..., None] * np.array([255, 176, 84], np.float32) * .62; bm = np.zeros((H, W), np.uint8); [cv2.circle(bm, tuple(int(v * 16) for v in G.proj(*w[:3])), int((w[3] * (1 + w[2] / 5200)) * 16), 255, -1, cv2.LINE_AA, 4) for w in balls(t)]; m = np.minimum(lm, 255 - bm)[..., None].astype(np.float32) / 255; f = f * (1 - m * .92) + np.array([255, 232, 170], np.float32) * m * .98; bl = balls(t); ly = np.zeros((H, W), np.float32)
+    for w in bl:   # 玉を通した針金（盤に垂直。上にいくほど薄い）
+        x0, y0 = G.proj(w[0], w[1], 30); x1, y1 = G.proj(w[0], w[1], 30 + (690 if w[3] > 20 else 130)); one = np.zeros((H, W), np.uint8); cv2.line(one, (int(x0 * 16), int(y0 * 16)), (int(x1 * 16), int(y1 * 16)), 255, 2, cv2.LINE_AA, 4); ya, yb = int(y1), int(y0) + 2; ly[ya:yb] = np.maximum(ly[ya:yb], one[ya:yb] * (np.linspace(0, 1, yb - ya) ** .7 * .55)[:, None])
+    ly *= 1 - bm.astype(np.float32) / 255; a = ly[..., None] / 255; f = f * (1 - a) + np.array([255, 222, 160]) * a; im = np.clip(f, 0, 255).astype(np.uint8)
+    p = Image.fromarray(im); d = ImageDraw.Draw(p, "RGBA"); T.fit_text(d, (W / 2, 164), "ジングルベルを回る星とボールで鳴らすと？", 60, 980, INK + (255,)); T.fit_text(d, (W / 2, 248), "玉が星に当たるたびに1音鳴る", 64, 960, GLD + (255,))
     for k, nm in enumerate(DO): v = nt[k + 2]; d.text((540 + (k - 2) * 130, 1752), nm, font=T.fnt(44), fill=tuple(int(u + (w - u) * v) for u, w in zip((132, 114, 94), GLD)) + (255,), anchor="mm")
     EA.draw(d, W, top="JINGLE BELLS MUSIC BOX", bottom=None, jolt=None, ytop=92, ybot=1640); return np.asarray(p)
 def bell(seed):   # 鈴（そり）：高い部分音を何個かと細かい粒
