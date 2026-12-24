@@ -38,7 +38,7 @@ def frame(fi):
     for i in range(NB - 1, -1, -1): T.blit(buf, SPR[i], p[i][0], p[i][1])
     left = 0 if t < 1.4 else math.ceil(CYC - t)
     def draw(d):
-        T.fit_text(d, (W / 2, 176), "長さだけちがう振り子10個でカノン進行を鳴らす", 60, 960, (246, 238, 226, 255)); T.fit_text(d, (W / 2, 266), "全部そろった" if left == 0 else f"あと{left}秒で全部そろう", 74, 960, (255, 214, 128, 255))
+        T.fit_text(d, (W / 2, 176), "長さだけちがう振り子10個でカノン進行を鳴らす", 60, 960, (246, 238, 226, 255)); T.fit_text(d, (W / 2, 266), "全部そろった" if left == 0 else "1つおきに逆向きでそろった" if not BOARD and 11.9 <= t < 13.1 else f"あと{left}秒で全部そろう", 74, 960, (255, 214, 128, 255))
         for i in range(NB): BOARD and d.text((62, YB[i]), NOTE[tn[i] % 12], font=T.fnt(int(24 + 14 * (1 - i / (NB - 1)))), fill=(255, 226, 150, 255) if e[i] < .18 else (226, 214, 196, 255), anchor="mm")
         d.text((W / 2, 1572), "  ".join(NAMES), font=T.fnt(1), fill=(0, 0, 0, 0), anchor="mm")
         for k, nm in enumerate(NAMES): d.text((232 + k * 88, 1574), nm, font=T.fnt(42 if k == ci else 32, k == ci), fill=(255, 226, 150, 255) if k == ci else (150, 136, 118, 255), anchor="mm")
