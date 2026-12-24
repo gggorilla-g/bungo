@@ -1116,3 +1116,4 @@
 - 2026-12-24 MOSO gearline_ja d-4zU43glD4 12/27 21:00 JST 予約（歯車を大きさ順に並べて玉を線で結ぶ。30秒後に1本の直線。持ち主の案「ギアを大きさ順に並べて玉を線でむすぶの良さそう」→「ほい」）。作り方 tools/gearline.py。説明文は Claude
 - 2026-12-24 geartooth_ja（歯を1枚減らす。全部そろうのは20分30秒後）は見本を送って返事待ち。未投稿
 - 2026-12-24 MOSO kineticcanon_ja lwx5zAAegMw 12/28 21:00 JST 予約（KINETIC CANON：円→往復→振り子→放物→昇降機の立体装置。248音・30秒ループ・-15.5 LUFS。指示書は持ち主。「英語入れていい」「あげていい」）。作り方 tools/kinetic_phys.py・kinetic.c・kineticcanon.py。題名と説明文は Claude
+- 2026-12-24 22:30 MOSO lwx5zAAegMw（KINETIC CANON）12/28 の予約をやめてすぐ公開に変更（Studio。持ち主「今公開して」「きね」）。このとき登録者 1,970
