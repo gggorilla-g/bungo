@@ -6,6 +6,7 @@
 #include <stdint.h>
 #define PN 22
 typedef struct { float x, y, z; } V;
+static int FLOOR = 1; static float FG0 = 1e8f, FG1 = 2e8f; void set_env(int fl, float f0, float f1) { FLOOR = fl; FG0 = f0; FG1 = f1; }   // 床の有無、奥の霞（距離）
 static inline V v(float a, float b, float c) { V r = {a, b, c}; return r; }
 static inline V add(V a, V b) { return v(a.x+b.x, a.y+b.y, a.z+b.z); } static inline V sub(V a, V b) { return v(a.x-b.x, a.y-b.y, a.z-b.z); } static inline V mul(V a, float s) { return v(a.x*s, a.y*s, a.z*s); }
 static inline float dot(V a, V b) { return a.x*b.x+a.y*b.y+a.z*b.z; } static inline V crs(V a, V b) { return v(a.y*b.z-a.z*b.y, a.z*b.x-a.x*b.z, a.x*b.y-a.y*b.x); } static inline float len(V a) { return sqrtf(dot(a, a)); } static inline V nrm(V a) { return mul(a, 1/len(a)); }
@@ -35,12 +36,12 @@ static void seg(const float *p, V *a, V *b, float *r) {   // 部品を包む丸�
 }
 typedef struct { const float *p; int n; int ng; int *g0; V *gc; float *gr; V *pc; float *pr; } S;
 static float map(const S *s, V x, int *id) {   // 床 y=0 と全部の部品。組ごとの包む球で飛ばす
-    float d = x.y; int k = -1;
+    float d = FLOOR ? x.y : 1e3f; int k = -1;
     for (int g = 0; g < s->ng; g++) { float e = len(sub(x, s->gc[g])) - s->gr[g]; if (e >= d) continue;
         for (int i = s->g0[g]; i < s->g0[g+1]; i++) { V c = sub(x, s->pc[i]); float t = d + s->pr[i]; if (t < 0 || dot(c, c) >= t*t) continue; float q = sd(s->p + i*PN, x); if (q < d) { d = q; k = i; } } }
     if (id) *id = k; return d;
 }
-static float mapl(const S *s, const int *l, int n, V x, int *id) { float d = x.y; int k = -1; for (int j = 0; j < n; j++) { int i = l[j]; V c = sub(x, s->pc[i]); float t = d + s->pr[i]; if (t < 0 || dot(c, c) >= t*t) continue; float q = sd(s->p + i*PN, x); if (q < d) { d = q; k = i; } } if (id) *id = k; return d; }
+static float mapl(const S *s, const int *l, int n, V x, int *id) { float d = FLOOR ? x.y : 1e3f; int k = -1; for (int j = 0; j < n; j++) { int i = l[j]; V c = sub(x, s->pc[i]); float t = d + s->pr[i]; if (t < 0 || dot(c, c) >= t*t) continue; float q = sd(s->p + i*PN, x); if (q < d) { d = q; k = i; } } if (id) *id = k; return d; }
 // 影：光は平行なので、光の向きから見た升目ごとに部品の一覧を作っておく
 #define GN 160
 static V SL, SU, SW; static int *GS, *GI; static const float GX = 4.0f;
@@ -59,18 +60,18 @@ static V shade(const S *s, const int *la, int na, const float *mt, V E, V d, flo
     V x = add(E, mul(d, t)); float e = .0008f*(1 + t*.25f); V n;
     if (id < 0) n = v(0, 1, 0); else { V a = v(1,-1,-1), b = v(-1,-1,1), c = v(-1,1,-1), f = v(1,1,1); const float *p = s->p + id*PN; n = nrm(add(add(mul(a, sd(p, add(x, mul(a, e)))), mul(b, sd(p, add(x, mul(b, e))))), add(mul(c, sd(p, add(x, mul(c, e)))), mul(f, sd(p, add(x, mul(f, e))))))); }
     const float *m = mt + (id < 0 ? 0 : (int)s->p[id*PN+1])*8;   // 色3 つや 金属 光る ...
-    V L = nrm(v(-.42f, .78f, .52f)); V o = add(x, mul(n, .004f)); float nl = cl(dot(n, L), 0, 1), sh = nl > 0 ? shadow(s, o, L, 11, 5) : 0; float ao = 0, w = 1; for (int i = 1; i <= 5; i++) { float h = .03f*i*i*.45f + .012f; ao += w*(h - mapl(s, la, na, add(x, mul(n, h)), 0)); w *= .62f; } ao = cl(1 - ao*3.0f, .12f, 1);
+    V L = nrm(v(-.42f, .78f, .52f)); V o = add(x, mul(n, .004f)); float nl = cl(dot(n, L), 0, 1), sh = nl > 0 ? shadow(s, o, L, 11, 5) : 0; float ao = 0, w = 1; for (int i = 1; i <= 5; i++) { float h = .03f*i*i*.45f + .012f; ao += w*(h - fminf(h, mapl(s, la, na, add(x, mul(n, h)), 0))); w *= .62f; } ao = cl(1 - ao*3.0f, .12f, 1);
     V R = sub(d, mul(n, 2*dot(d, n))), ec; env(R, &ec); V H = nrm(sub(L, d)); float nh = cl(dot(n, H), 0, 1), fr = powf(cl(1 + dot(n, d), 0, 1), 5); float g = m[3]; float sp = powf(nh, 8 + g*g*260)*(.04f + g*.9f)*sh;
     V am; env(n, &am); am = v(.34f + .30f*n.y, .32f + .28f*n.y, .31f + .25f*n.y); V C = P3(m), out; float met = m[4]; V df = v(1.55f*nl*sh + am.x*ao, 1.47f*nl*sh + am.y*ao, 1.34f*nl*sh + am.z*ao);
     float kd = 1 - met*.82f, ks = met*.85f + (1-met)*(.05f + .5f*fr)*g; float oc = ao*(.35f + .65f*sh*0 + .65f*ao);
     out = v(C.x*df.x*kd + ec.x*ks*oc*(met > .5f ? C.x : 1) + sp*(met > .5f ? C.x*1.6f : 1) + C.x*m[5], C.y*df.y*kd + ec.y*ks*oc*(met > .5f ? C.y : 1) + sp*(met > .5f ? C.y*1.6f : 1) + C.y*m[5], C.z*df.z*kd + ec.z*ks*oc*(met > .5f ? C.z : 1) + sp*(met > .5f ? C.z*1.6f : 1) + C.z*m[5]);
-    float f = id < 0 ? cl((sqrtf(x.x*x.x + (x.z+.6f)*(x.z+.6f)) - 1.6f)/4.2f, 0, 1) : 0; f = f*f*(3-2*f); out = v(out.x*(1-f) + bg[0]*f, out.y*(1-f) + bg[1]*f, out.z*(1-f) + bg[2]*f); return out;
+    float f = id < 0 ? cl((sqrtf(x.x*x.x + (x.z+.6f)*(x.z+.6f)) - 1.6f)/4.2f, 0, 1) : 0; if (t > FG0) f = fmaxf(f, cl((t - FG0)/(FG1 - FG0), 0, 1)); f = f*f*(3-2*f); out = v(out.x*(1-f) + bg[0]*f, out.y*(1-f) + bg[1]*f, out.z*(1-f) + bg[2]*f); return out;
 }
 static V bgc(V d, const float *bg) { float k = cl(1 - fabsf(d.y)*.9f, .55f, 1); return v(bg[0]*k, bg[1]*k, bg[2]*k); }
 static V ray(const S *s, const int *lp, int np, const int *la, int na, const float *mt, V E, V d, const float *bg, float *T, int *I) {
-    float t = 0, mx = 14; int id = -2; if (d.y < -1e-4f) mx = fminf(mx, -E.y/d.y + .01f);
+    float t = 0, mx = FLOOR ? 14 : fminf(FG1, 60); int id = -2; if (FLOOR && d.y < -1e-4f) mx = fminf(mx, -E.y/d.y + .01f);
     for (int i = 0; i < 160; i++) { int k; float h = mapl(s, lp, np, add(E, mul(d, t)), &k); if (h < .0004f*(1 + t*.5f)) { id = k; break; } t += h; if (t > mx) break; }
-    if (id == -2 && d.y < -1e-4f && t >= mx - .02f && mx < 13.9f) { id = -1; t = -E.y/d.y; }
+    if (FLOOR && id == -2 && d.y < -1e-4f && t >= mx - .02f && mx < 13.9f) { id = -1; t = -E.y/d.y; }
     if (id == -2) { *T = 1e9f; *I = -2; return bgc(d, bg); } *T = t; *I = id; return shade(s, la, na, mt, E, d, t, id, bg);
 }
 void render(float *col, float *dep, int W, int H, const float *prims, int n, const int *g0, int ng, const float *mt, const float *cam, const float *bg) {
