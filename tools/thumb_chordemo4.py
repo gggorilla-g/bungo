@@ -78,3 +78,22 @@ def v7(cam=((3.0, -8.6, 4.3), (2.6, 0, 1.6)), x0=3.2, R=.74, zs=(1.15, 1.7, 2.25
     P_ = Image.fromarray(im); d = ImageDraw.Draw(P_)
     for (x, y, z, r, col, e), l in zip(sph, "CEG"): px, py, sc = P(c, (x, y, z)); d.text((px, py), l, font=ImageFont.truetype(FB, int(r * sc * 1.05)), fill=(74, 40, 6), anchor="mm")
     im = np.asarray(P_).copy(); im = text(im, "コードって", 104, 56, 86, WH, 8, anchor="l"); im = text(im, "何なの？", 176, 44, 244, YEL, 11, anchor="l"); return im
+def flat(im, s, sz, x, cy, col, st=3, tr=-.02):   # 縁と影は最小限
+    f = ImageFont.truetype(FB, sz); m = Image.new("L", (W, H), 0); d = ImageDraw.Draw(m)
+    for ch in s: d.text((x, cy), ch, font=f, fill=255, anchor="lm"); x += f.getlength(ch) + sz * tr
+    a = np.asarray(m); e = cv2.GaussianBlur(cv2.dilate(a, cv2.getStructuringElement(2, (2 * st + 1,) * 2)), (0, 0), 1.5)[..., None] / 255. * .75; im = im * (1 - e) + np.array((6, 8, 26)) * e; q = a[..., None] / 255.; print(s, "右端", round(x)); return (im * (1 - q) + np.array(col) * q).astype(np.uint8)
+def v8(xc=-3.3, kw=1.3, cam=((0, -17.2, 6.6), (0, 0, 1.98)), zs=(1.16, 1.72, 2.30), R=.72, face=(1112, 206, 1.56), F=3500.0):
+    """12/24 組み直し：鍵盤は下いっぱい。玉はそれぞれ自分の鍵盤（C・E・G）の真上。左下→右中央の対角線の先にバッハ"""
+    y0, y1 = -2.9, .5; box = []; wx = lambda n: xc + ((WI[n % 12] if n % 12 in WI else WI[n % 12 - 1] + .5) + 7 * (n // 12)) * kw; lit = {0, 4, 7}
+    for n in range(-12, 24):
+        x = wx(n); on = n in lit
+        if n % 12 in WI: box.append(((x - kw / 2 + .025, y0, -.2), (x + kw / 2 - .025, y1, .30), GOLD if on else hx("fbfaf7"), .5 if on else .06))
+        else: box.append(((x - kw * .29, y0 + 1.25, -.2), (x + kw * .29, y1, .62), hx("1b1b24"), 0))
+    F_, Q.F0 = Q.F0, F; sph = [(wx(n), -2.05, z, R, C.lp(GOLD, AMB, .45), .5) for n, z in zip((0, 4, 7), zs)]; im, c = C.ren(cam, (hx("141a40"), NAVY2, .80, .34), sph, box); pr = [P(c, q[:3]) for q in sph]; yb = P(c, (0, y1, .62))[1]; Q.F0 = F_; im = cv2.resize(im, (W, H), interpolation=cv2.INTER_AREA); keep = im.copy(); print("玉", [(round(x), round(y), round(R * k)) for x, y, k in pr], "鍵盤の奥", round(yb))
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); above = np.clip((yb - yy) / 6, 0, 1); base_ = np.zeros((H, W, 3), np.float32) + np.array([9, 12, 36]); g = np.exp(-(((xx - 800) / 520) ** 2 + ((yy - 400) / 300) ** 2)); base_ += g[..., None] * np.array([24, 32, 78]); im = im * (1 - above[..., None]) + base_ * above[..., None]
+    cx, cy, k = face; b = cv2.cvtColor(cv2.imread("assets_pd/bach_haussmann_1748.jpg"), cv2.COLOR_BGR2RGB); M = np.float32([[k, 0, cx - 262 * k], [0, k, cy - 172 * k]]); lay = cv2.warpAffine(b, M, (W, H), flags=cv2.INTER_CUBIC).astype(np.float32) * np.array([.84, .87, 1.0]); mk = cv2.warpAffine(np.ones(b.shape[:2], np.float32), M, (W, H))
+    d = np.sqrt(((xx - cx) / (175 * k)) ** 2 + ((yy - cy - 30 * k) / (190 * k)) ** 2); lum = np.clip((lay.max(2) - 40) / 50, 0, 1); mk *= np.clip((1.25 - d) / .55, 0, 1) * np.clip((yb + 2 - yy) / 90, 0, 1); im = im * (1 - mk[..., None]) + lay * mk[..., None]
+    m = np.zeros((H, W), np.uint8); [cv2.circle(m, (int(x * 16), int(y * 16)), int((R * s - .4) * 16), 255, -1, cv2.LINE_AA, 4) for x, y, s in pr]; m = m[..., None] / 255.
+    hal = sum(np.exp(-np.maximum(0, np.hypot(xx - x, yy - y) - R * s) / 26) for x, y, s in pr)[..., None] * .22; im = im + hal * np.array([255, 176, 60]) * (1 - m); im = np.clip(im * (1 - m) + keep * m, 0, 255).astype(np.uint8); P_ = Image.fromarray(im); dr = ImageDraw.Draw(P_)
+    for (x, y, s), l in zip(pr, "CEG"): dr.text((x, y), l, font=ImageFont.truetype(FB, int(R * s * 1.05)), fill=(74, 40, 6), anchor="mm")
+    im = np.asarray(P_).copy(); im = flat(im, "コードって", 120, 52, 98, WH); return flat(im, "何なの？", 202, 40, 262, YEL)
