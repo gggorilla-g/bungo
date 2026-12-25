@@ -21,8 +21,11 @@ def lobe(x):   # 突起の形（x＝当たる時刻からの秒。3秒で1つ）
     return 1 - sm((x - .10) / .52)
 ROLL = lambda t: HL * lobe(t)
 YPV, UPV, LR, LH = -.42, 10.12, 1.32, .80                     # 腕の支点（高さ、半径）、ころまで、槌まで
-arm_a = lambda t: ROLL(t) / LR
-ROT0 = arm_a(0.0) if False else HL * .86 / .92
+RR_ = .17; LIN = UPV - (R0 + RR_)      # ころの半径、ころが支点より内側にある長さ
+def arm_a(t):   # ころが突起の面にちょうど触れる腕の角
+    a = 0.0
+    for _i in range(12): a += (ROLL(t) - LR * math.sin(a) - LIN * (1 - math.cos(a))) / (LR * math.cos(a) + LIN * math.sin(a))
+    return a
 def rock(t, n):   # 板 n の傾き：叩かれた瞬間に先が上がり、腕が下がるともどって、ふるえて止まる
     e = (t - 3 * n) % 48
     if e > 47.98: return 0.0
@@ -193,9 +196,9 @@ def machine(t, D):
     b.end()
     b.nm = getattr(b, 'nm', []) + [(len(b.p), '打ち出し口')]
     # 打ち出し口：ころと腕、受け、待つ玉の道の柱
-    u, v = dirv(AL), dirv(AL + math.pi / 2); a = arm_a(t); vf = R0 * math.sin(AF - AL); pv = u * UPV + Y3 * YPV; dn = -Y3 * math.cos(a) + u * math.sin(a) ; ou = u * math.cos(a) + Y3 * math.sin(a); ro = pv + v * vf + dn * LR; b.rod(pv - v * .28, pv + v * (vf + .2), .055, BRS); b.rod(pv + v * vf, ro, .05, WAL); b.cyl(ro - Y3 * .10, ro + Y3 * .10, .13, BLK, rr=.02); b.end()
+    u, v = dirv(AL), dirv(AL + math.pi / 2); a = arm_a(t); vf = R0 * math.sin(AF - AL); pv = u * UPV + Y3 * YPV; dn = -Y3 * math.cos(a) + u * math.sin(a) ; ou = u * math.cos(a) + Y3 * math.sin(a); ro = pv + v * vf + dn * LR - ou * LIN; b.rod(pv - v * .28, pv + v * (vf + .2), .055, BRS); b.rod(pv + v * vf, ro, .05, WAL); b.cyl(ro - Y3 * .20, ro + Y3 * .20, RR_, GOLD, rr=.03); b.rod(ro, ro + Y3 * .27, .035, BLK); b.end()
     b.rod(pv, pv + ou * LH, .048, WAL); hd = pv + ou * LH; b.rod(hd, hd + Y3 * HMR(t), .050, BRS); b.ball(hd + Y3 * HMR(t), .072, BLK); b.end()
-    for s in (-.28, vf + .2): b.rod(pv + v * s, pv + v * s + u * .55 - Y3 * 2.65, .055, WAL)
+    for s in (-.28, vf * .55): b.rod(pv + v * s, pv + v * s + u * .55 - Y3 * 2.65, .055, WAL)
     b.end()
     for s in (1, -1): b.rod(PL + v * s * .098 - Y3 * .135 - u * .10, PL + v * s * .098 - Y3 * .135 + u * .55, .020, BRS); b.rod(PL + v * s * .098 - Y3 * .135 + u * .55, PL + v * s * .30 + u * 1.0 - Y3 * 3.7, .045, WAL)
     b.end()
@@ -215,7 +218,7 @@ def _hm0(): a = arm_a(0.0); ou = math.cos(a), math.sin(a); return .33 - .030 - .
 HMR = lambda t: _hm0()
 # ---- カメラ：時刻, 玉を追う割合, 注視点（半径, 向き, 高さ）, 距離, 上向き, 横
 Ad = math.degrees(AL)
-CK = [(0, 0, 10.85, Ad, .42, 3.3, 9, 193), (.8, .5, 8.6, Ad, 1.6, 8.0, 13, 178), (2.2, .85, 3, Ad, 3, 11.5, 13, 154), (5.4, .92, 1, Ad, 10, 11.0, 12, 128), (8.5, .85, 0, Ad, 9.5, 12.0, 14, 104), (12.5, .8, 0, Ad, 7.5, 14, 18, 62), (16.5, .75, 0, Ad, 5, 15, 25, 18), (19.5, .7, 0, Ad, .6, 16, 50, -14), (22.6, .8, 4, 230, .3, 14, 46, -42), (25.0, .9, 5, 240, 1.2, 9.6, 30, -62), (28.6, .95, 5, 330, 1.2, 9.4, 26, -36), (31.5, .92, 7, 20, 1.4, 9.6, 24, 8), (34.6, .6, 6, 60, 2, 17, 26, 42), (37.8, 0, 0, Ad, 5.2, 48, 20, 74), (40.6, 0, 0, Ad, 4.4, 58, 26, 104), (43.0, 0, 3, Ad, 1.4, 40, 14, 138), (45.2, 0, 9.4, Ad + 6, -.7, 12.5, 5, 168), (46.8, 0, 10.4, Ad + 3, 0.0, 5.6, 7, 186), (48, 0, 10.85, Ad, .42, 3.3, 9, 193)]
+CK = [(0, 0, 10.85, Ad, .42, 3.3, 9, 193), (.8, .5, 8.6, Ad, 1.6, 8.0, 13, 178), (2.2, .85, 3, Ad, 3, 11.5, 13, 154), (5.4, .92, 1, Ad, 10, 11.0, 12, 128), (8.5, .85, 0, Ad, 9.5, 12.0, 14, 104), (12.5, .8, 0, Ad, 7.5, 14, 18, 62), (16.5, .75, 0, Ad, 5, 15, 25, 18), (19.5, .7, 0, Ad, .6, 16, 50, -14), (22.6, .8, 4, 230, .3, 14, 46, -42), (25.0, .9, 5, 240, 1.2, 9.6, 30, -62), (28.6, .95, 5, 330, 1.2, 9.4, 26, -36), (31.5, .92, 7, 20, 1.4, 9.6, 24, 8), (34.6, .6, 6, 60, 2, 17, 26, 42), (37.8, 0, 0, Ad, 5.2, 48, 20, 74), (40.6, 0, 0, Ad, 4.4, 58, 26, 104), (42.8, 0, 3, Ad, 1.2, 38, 14, 142), (44.6, 0, 9.3, Ad + 12, -1.2, 13, 9, 172), (45.9, 0, 9.8, Ad + 11, -1.35, 6.6, 13, 186), (46.8, 0, 9.9, Ad + 9.5, -1.1, 5.9, 13, 190), (47.45, 0, 10.4, Ad + 5, -.35, 4.7, 11, 192), (48, 0, 10.85, Ad, .42, 3.3, 9, 193)]
 def camera(t):
     t %= TT; K = np.array(CK, float); T_ = K[:, 0]; V = K[:, 1:].copy(); ca = np.radians(V[:, 2]); V = np.stack([V[:, 0], V[:, 1] * np.sin(ca), V[:, 3], V[:, 1] * np.cos(ca), np.log(V[:, 4]), V[:, 5], V[:, 6]], 1); n = len(K); S = np.diff(V, axis=0) / np.diff(T_)[:, None]; dT = np.diff(T_); M_ = np.zeros_like(V)
     for i in range(n): a, c = S[(i - 1) % (n - 1)], S[i % (n - 1)]; ha, hc = dT[(i - 1) % (n - 1)], dT[i % (n - 1)]; w1, w2 = 2 * hc + ha, hc + 2 * ha; ok = a * c > 0; M_[i] = np.where(ok, (w1 + w2) / (w1 / np.where(ok, a, 1) + w2 / np.where(ok, c, 1)), 0)
