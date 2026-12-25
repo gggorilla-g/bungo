@@ -65,22 +65,24 @@ tones = lambda c: TN[CH[c]]; ladder = lambda c, lo, n=8: [m for m in range(lo, l
 _ = 0
 J_ = [[78, _, 78, _, 78, _, _, _], [78, _, 78, _, 78, _, _, _], [78, _, 81, _, 74, _, _, 76], [78, _, _, _, _, _, _, _], [79, _, 79, _, 79, _, _, 79], [79, _, 78, _, 78, _, 78, 78]]      # ジングルベル（J.ピアポント、1857年）のサビ16小節
 MEL = J_ + [[78, _, 76, _, 76, _, 78, _], [76, _, _, _, 81, _, _, _]] + J_ + [[81, _, 81, _, 79, _, 76, _], [74, _, _, _, _, _, _, _]]
+MEL = MEL[-2:] + MEL[:-2]; CH = CH[-2:] + CH[:-2]; ROOT = ROOT[-2:] + ROOT[:-2]      # 曲の頭 ＝ すべり台を降り始める6秒。動画もここから始まる（12/25 持ち主）
 # カメラの玉（0秒に打ち出される玉）が通る所に、サビ16小節を頭から終わりまで順に並べる。動かない板はあとの玉も同じ順に踏む
 at = lambda c: MEL[int(c / 3 + 1e-6)][int(round((c % 3) / .375)) % 8]
 # 裏拍の和音（12/25 持ち主の案）：旋律が休む裏拍に、3枚組みの板。m ＝ 1000＋小節 で表す
 chn = lambda m: ladder(m - 1000, 57, 3)
 cell = lambda c: at(c) or (1000 + int(c / 3 + 1e-6) if int(round((c % 3) / .375)) % 2 else 0)
-SPL = [(.75, 78), (1.125, 1000), (1.5, 78)] + [(6 + .375 * i, cell(6 + .375 * i)) for i in range(35) if cell(6 + .375 * i)] + [(22.5, at(22.5))]      # 入口のレール、すべり台、坂
-RPL = [(36.75 + .375 * i, cell(36.75 + .375 * i)) for i in range(23) if at(36.75 + .375 * i) or (36.75 + .375 * i < 39 and i % 2)]      # 外周：終わりの4小節
-DSC = [(19.5, 76), (20.25, 78), (21.0, 76)]      # 円盤の鈴
+SPL = [(c, cell(c)) for c in (.75, 1.125, 1.5)] + [(6 + .375 * i, cell(6 + .375 * i)) for i in range(35) if cell(6 + .375 * i)] + [(c, cell(c)) for c in (22.5, 22.875, 23.25)]      # 入口のレール、すべり台、坂
+RPL = [(36.75 + .375 * i, cell(36.75 + .375 * i)) for i in range(29) if at(36.75 + .375 * i) or (36.75 + .375 * i < 39 and i % 2)]      # 外周：終わりの4小節
+DSC = [(19.5, 79), (20.25, 0), (21.0, 79), (21.75, 78)]      # 円盤が動き出す・止まる時の鈴
 PARTS = ["bass", "low", "mel", "mel"]
 def keym(k, b):   # うず巻きの鍵：k＝玉が乗ってから何枚目か、b＝小節
+    if k < 0: return at(23.625) if b == 7 else 0
     l, s = k // 8, k % 8; m = MEL[b][s]
     if b == 8 + l or k == 32: return cell(24 + .375 * k) if b == (8 + l) % 16 or k < 32 else (m or 0)
     if s % 2 and not m: return 1000 + b
     if l == 0: return 0 if s % 2 else (ROOT[b] + (12 if ROOT[b] < 43 else 0) if s % 4 == 0 else min(tones(b), key=lambda p: abs((p - ROOT[b] - 7) % 12)) + 48)
     return (m - 12 if l == 1 else m) if m else 0
-JNG = [40.125, 40.875, 42.375, 43.125, 43.875, 44.625, 45.375, 45.75, 46.125, 46.5]      # 外周のレールに吊った鈴。玉が頭で押して鳴らす。歌い終わりのあとは続けて鳴る
+JNG = [c for c in np.arange(39, 46.6, .375) if int(round((c % 3) / .375)) % 2 and not at(c)]      # 外周のレールに吊った鈴（裏拍）。玉が頭で押して鳴らす
 RJ, LJ, HJ = .115, .425, .62      # 鈴の半径、吊りの長さ、支点の高さ（玉の中心から）
 @functools.lru_cache(None)
 def jswing(i):   # 鈴のふれ：玉に押し上げられ、乗りこえられたあとは減りながら振れる振り子（0.002秒ごと）
@@ -90,19 +92,19 @@ def jswing(i):   # 鈴のふれ：玉に押し上げられ、乗りこえられ�
         while xb < LJ * math.sin(th) + .02 and math.hypot(LJ * math.sin(th) - xb, HJ - LJ * math.cos(th)) < R_ and th < 1.3: th += .002
         if th > o + om * h + 1e-9: om = min((th - o) / h, v / LJ)
     out = np.array(out); return out * (1 - np.clip((np.arange(1501) * .002 - 2.4) / .6, 0, 1) ** 2)
-FORK = [(3.0, 78), (3.75, 78), (4.5, 78)]      # 昇降機の音叉：2小節目の3つの音
+FORK = [(2.25, 76), (3.0, 74)]      # 昇降機の音叉：サビの最後の2音
 @functools.lru_cache(None)
 def events():   # (種類, 時刻, 当たる場所, 高さ or 0＝休符, 番号)
     ev = []; ad = lambda k, t, p, m, i=0: ev.append((k, round(t % TT, 6), np.asarray(p, float), m, i))
     for n in range(16):
-        T = 3.0 * n; ad("rocker", T, PL, ROOT[chord(T)] if n else 78, n)
+        T = 3.0 * n; ad("rocker", T, PL, ROOT[chord(T)] if n else at(0), n)
         for i, (c, m) in enumerate(SPL): ad("slide", T + c % 3, bpos(c), m, i)
         for i, (c, m) in enumerate(RPL): ad("rail", T + c % 3, bpos(c), m, i)
         for i, (c, m) in enumerate(FORK): ad("fork", T + c % 3, bpos(c), m, i)
         for i, c in enumerate(JNG): ad("jing", T + c % 3, bpos(c), 88 + i % 4, i)
         for i, (c, m) in enumerate(DSC): ad("disc", T + c % 3, bpos(c), m, i)
-        ad("stop", T + (TT - DWELL) % 3, PL, 90, 0)
-        for k in range(33): c = C_K1 + .375 * k; t = T + c % 3; ad("key", t, keyP(c), keym(k, bar(t)), k)
+        ad("stop", T + (TT - DWELL) % 3, PL, 78, 0)
+        for k in range(-1, 33): c = C_K1 + .375 * k; t = T + c % 3; ad("key", t, bpos(c), keym(k, bar(t)), k)
     return sorted(ev, key=lambda e: e[1])
 @functools.lru_cache(None)
 def plates():   # 籠に付く板・鈴：同じ場所に同じ時に当たる物。籠の上の角 φ ＝ 当たる向き − 籠の角

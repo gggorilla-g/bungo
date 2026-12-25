@@ -182,6 +182,7 @@ HMR = lambda t: _hm0()
 # ---- カメラ：時刻, 玉を追う割合, 注視点（半径, 向き, 高さ）, 距離, 上向き, 横
 Ad = 260
 CK = [(0, .6, 10.9, Ad, .30, 4.8, 11, 288), (1.2, .85, 7, Ad, 2.4, 9, 13, 290), (3.2, .85, 2, Ad, 3.5, 11.5, 13, 293), (5.8, .9, 0, Ad, 9.5, 11.5, 13, 296), (9, .8, 0, Ad, 9, 14, 16, 298), (13, .75, 0, Ad, 7, 15.5, 22, 299.5), (16.8, .7, 0, Ad, 4, 16, 34, 300.5), (19.6, .75, 0, Ad, 1, 14.5, 50, 301.5), (22.2, .9, 4, 230, 1, 11, 50, 303), (24.9, .92, 6, 240, 1.4, 9.4, 48, 307), (28.0, .94, 6, 285, 1.4, 8.4, 32, 324), (31, .94, 7, 330, 1.4, 8.4, 28, 348), (34.4, .92, 8, 380, 1.5, 9.8, 26, 386), (37.2, .6, 5, 420, 2, 21, 22, 426), (40.4, .1, 0, Ad, 3.9, 55, 20, 487), (43, .5, 2, Ad, 3, 36, 16, 542), (45.2, .92, 8, Ad, 0, 16, 13, 594), (46.7, .85, 10.9, Ad, .2, 7.6, 11, 626), (48, .6, 10.9, Ad, .30, 4.8, 11, 648)]
+START = 5.85      # 動画の始まり（てっぺんから降り始める0.2秒前）
 def camera(t):
     t %= TT; K = np.array(CK, float); T_ = K[:, 0]; V = K[:, 1:].copy(); ca = np.radians(V[:, 2]); V = np.stack([V[:, 0], V[:, 1] * np.sin(ca), V[:, 3], V[:, 1] * np.cos(ca), np.log(V[:, 4]), V[:, 5], V[:, 6]], 1); n = len(K); S = np.diff(V, axis=0) / np.diff(T_)[:, None]; dT = np.diff(T_); M_ = np.zeros_like(V)
     for i in range(n): a, c = S[(i - 1) % (n - 1)], S[i % (n - 1)]; ha, hc = dT[(i - 1) % (n - 1)], dT[i % (n - 1)]; w1, w2 = 2 * hc + ha, hc + 2 * ha; ok = a * c > 0; M_[i] = np.where(ok, (w1 + w2) / (w1 / np.where(ok, a, 1) + w2 / np.where(ok, c, 1)), 0)
@@ -249,10 +250,10 @@ def sound(path):   # 12/25 作り直し：調律した板の倍音（1:4:10）�
         return bar_(m, ((1, 1, 1.5), (2, .16, .8), (4, .30, .4), (10, .08, .08)), 2800 * b_, 4.5, .003)      # 外周の板
     AM = dict(key=.74, rocker=.50, slide=.74, fork=.74, rail=.74, jing=.21, disc=.70, stop=.42); BUS = dict(key="mel", rocker="low", slide="mel", fork="mel", rail="mel", jing="acc", disc="mel", stop="acc")
     OFFG = dict(key=.13, rocker=.95, slide=.0, fork=.0, rail=.0, jing=.02, disc=.0, stop=.03); ONG = dict(key=.17, rocker=1.0, slide=.035, fork=.03, rail=.035, jing=.34, disc=.04, stop=.25)      # 画面の外／画面の中（カメラの玉のほか）
-    TK = dict(key=(450, 2400, .010, .075), rocker=(90, 700, .030, .16), slide=(500, 2400, .010, .075), fork=(600, 2500, .008, .04), rail=(400, 2000, .011, .075), jing=(400, 2000, .008, .03), disc=(250, 1600, .012, .06), stop=(300, 1600, .012, .06)); cnt = 0; MIX = {}; CG = dict(key=(.21, .24), slide=(.0, .03), rail=(.0, .03))      # 和音の大きさ（画面の外、中）
+    TK = dict(key=(450, 2400, .010, .075), rocker=(90, 700, .030, .16), slide=(500, 2400, .010, .075), fork=(600, 2500, .008, .04), rail=(400, 2000, .011, .075), jing=(400, 2000, .008, .03), disc=(250, 1600, .012, .06), stop=(300, 1600, .012, .06)); cnt = 0; MIX = {}; HT = {round(e_[1], 3) for e_ in events() if 70 < e_[3] < 1000 and np.linalg.norm(bpos(e_[1]) - e_[2]) < 1e-6}; CG = dict(key=(.21, .24), slide=(.0, .03), rail=(.0, .03))      # 和音の大きさ（画面の外、中）
     for k, t, q, m, i in events():
         a, on, pan = place(q, t); beat8 = int(round((t % 3) / .375)) % 8; ac = {0: 1.0, 4: .92, 2: .88, 6: .88}.get(beat8, .82) * (1 + .05 * rg.normal()); hero = np.linalg.norm(bpos(t) - q) < .02 or (k == "rocker" and t < .01); far = sm((cams[int(t * 20) % 960][2] - 20) / 25); lo, hi, dc, g = TK[k]
-        of = OFFG[k] * (3.6 if 0 < m < 57 and k == 'key' else 1); G = ac * (1.0 + .25 * far if hero else of + (max(of, ONG[k]) - of) * on * (min(1, .35 + 1.3 * a) * (1 - far) + far)); MIX.setdefault((bar(t), "画面の玉" if hero else "画面の中" if on > .5 else "画面の外"), []).append((AM[k] * G) ** 2 * (m > 0))
+        of = OFFG[k] * (3.6 if 0 < m < 57 and k == 'key' else 3 if k == 'key' and 70 < m < 1000 and round(t, 3) not in HT else 1); G = ac * (1.0 + .25 * far if hero else of + (max(of, ONG[k]) - of) * on * (min(1, .35 + 1.3 * a) * (1 - far) + far)); MIX.setdefault((bar(t), "画面の玉" if hero else "画面の中" if on > .5 else "画面の外"), []).append((AM[k] * G) ** 2 * (m > 0))
         if m >= 1000:
             for j, n_ in enumerate(chn(m)): put("acc" if hero or on > .4 else "far", t + .012 * j, snd("chord", n_, 2 if hero else 1), .30 * ac * ((1.0 + .2 * far) if hero else CG[k][0] + (CG[k][1] - CG[k][0]) * on), pan + (j - 1) * .06)
             cnt += 3
@@ -283,6 +284,7 @@ def sound(path):   # 12/25 作り直し：調律した板の倍音（1:4:10）�
     for k in range(4):
         y.astype(np.float32).tofile(path + ".f32"); subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", path + ".f32", path], check=True); r = subprocess.run(["ffmpeg", "-i", path, "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True).stderr.split("Summary:")[1]; I_ = float(r.split("I:")[1].split()[0])
         if k < 3: y *= 10 ** ((-15.5 - I_) / 20); y = np.where(np.abs(y) > .55, np.sign(y) * (.55 + .28 * np.tanh((np.abs(y) - .55) / .28)), y)
+    k0_ = int(START * SLOW * SR); np.roll(y, -k0_, 0).astype(np.float32).tofile(path + ".f32"); subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", path + ".f32", path.replace("a.wav", "b.wav")], check=True)      # 動画の始まりに合わせた音
     os.remove(path + ".f32"); m = y.mean(1); print(" ".join(r.split()), "高さのある音", cnt, "3秒ごとdB", [round(20 * math.log10(np.sqrt((m[i * 4 * SR:(i + 1) * 4 * SR] ** 2).mean())), 1) for i in range(16)])
     N = 8192; hit = tot = 0
     for b_ in range(16):      # 旋律が一番強く聞こえるか（同じ高さの範囲で）
@@ -322,6 +324,6 @@ if __name__ == "__main__":
         with Pool(2) as p: p.map(_pv, [i for i in range(0, NF, int(sys.argv[2])) if not os.path.exists(f"/tmp/pv5/{i:05d}.jpg")], 1)
     elif c == "part":
         z, st = (float(os.environ.get("Z", "1")), int(os.environ.get("ST", "1"))); w_, h_ = int(W * z), int(H * z); a, e = int(sys.argv[2]), int(sys.argv[3]); ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w_}x{h_}", "-r", str(FPS // st), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", sys.argv[4]], stdin=subprocess.PIPE)
-        for fi in range(a, e, st): ff.stdin.write(frame(fi, w_, h_).tobytes())
+        for fi in range(a, e, st): ff.stdin.write(frame((fi + round(START * SLOW * FPS)) % NF, w_, h_).tobytes())
         ff.stdin.close(); ff.wait()
     elif c == "check": check()
