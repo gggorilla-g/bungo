@@ -202,7 +202,7 @@ def base(t, az, el, D, X, W_, H_, sn=True):
     pr = p.astype(np.float32); lib = Q.lib_(); mt[:, 6] = np.where(np.abs(mt[:, :3] - np.array(BLK[:3])).sum(1) < 1e-4, 3, 0); cam = np.concatenate([E, R_, U, F, [f]]).astype(np.float32); col, dep = np.zeros((H_, W_, 3), np.float32), np.zeros((H_, W_), np.float32); fp = O.ptr; lib.set_env(0, ctypes.c_float(5.6), ctypes.c_float(13.)); lib.render(fp(col), fp(dep), W_, H_, fp(pr), len(pr), g.ctypes.data_as(ctypes.POINTER(ctypes.c_int)), len(g) - 1, fp(mt), fp(cam), fp(O.BG)); sn and snow(col, dep, t, D, X, k, E, F, R_, U, f, W_, H_); return col, dep, E, F, R_, U
 camt = functools.lru_cache(None)(lambda fi: camera((fi % NF) / FPS / SLOW))
 def _lab(im, W_):
-    if W_ != W: return im
+    if W_ != W or os.environ.get("NOLAB"): return im
     import enaccent as EA; from PIL import Image, ImageDraw; p = Image.fromarray(im); EA.draw(ImageDraw.Draw(p, "RGBA"), W, top="KINETIC ORCHESTRA", bottom=None, jolt=None, ytop=150); return np.asarray(p)
 def frame(fi, W_=W, H_=H): t = (fi % NF) / FPS / SLOW; az, el, D, X = camt(fi % NF); col, dep = base(t, az, el, D, X, W_, H_, False)[:2]; O.camt = camt; return _lab(O.post(fi, col, dep, W_, H_), W_)
 # ---- 音：events() の接触だけから鳴らす。高さは当たった板が持つ値。大きさは役割とカメラからの近さ、音色は材質

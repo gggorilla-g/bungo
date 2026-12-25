@@ -1,7 +1,7 @@
 #!/bin/bash
 # 手分けした80本を集めてつなぐ。コマ数が足りない本はここで描き直し、全部そろうまで動画を作らない
 # bash tools/orch_get.sh <出力.mp4> <1本のコマ数> <fps> [Z] [ST]
-cd /home/claude/bungo; O=$1; N=$2; F=$3; export Z=${4:-1} ST=${5:-1}; mkdir -p one_dl
+cd /home/claude/bungo; O=$1; N=$2; F=$3; export NOLAB=1 Z=${4:-1} ST=${5:-1}; mkdir -p one_dl
 for p in $(seq 0 19); do git fetch -q --depth 1 origin out-orch-$p; git show FETCH_HEAD:v.enc > one_dl/v.enc; git show FETCH_HEAD:k.enc > one_dl/k.enc; openssl pkeyutl -decrypt -inkey ~/.keys/onj.pem -in one_dl/k.enc -out one_dl/k.txt; openssl enc -d -aes-256-cbc -pbkdf2 -in one_dl/v.enc -pass file:one_dl/k.txt | tar xf - -C one_dl; done; rm -f one_dl/v.enc one_dl/k.*
 cnt() { ffprobe -v error -count_packets -show_entries stream=nb_read_packets -of csv=p=0 "$1" 2>/dev/null | tail -1; }
 for k in $(seq -w 0 79); do [ "$(cnt one_dl/o/$k.mp4)" = $N ] || { rm -f one_dl/o/$k.mp4; echo $((10#$k)); }; done > /tmp/miss.txt; echo "足りない本: $(tr '\n' ' ' < /tmp/miss.txt)"
