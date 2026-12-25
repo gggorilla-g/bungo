@@ -72,7 +72,8 @@ at = lambda c: MEL[int(c / 3 + 1e-6)][int(round((c % 3) / .375)) % 8]
 chn = lambda m: ladder(m - 1000, 57, 3)
 cell = lambda c: at(c) or (1000 + int(c / 3 + 1e-6) if int(round((c % 3) / .375)) % 2 else 0)
 SPL = [(c, cell(c)) for c in (.75, 1.125, 1.5)] + [(6 + .375 * i, cell(6 + .375 * i)) for i in range(35) if cell(6 + .375 * i)] + [(c, cell(c)) for c in (22.5, 22.875, 23.25)]      # 入口のレール、すべり台、坂
-RPL = [(36.75 + .375 * i, cell(36.75 + .375 * i)) for i in range(29) if at(36.75 + .375 * i) or (36.75 + .375 * i < 39 and i % 2)]      # 外周：終わりの4小節
+rng_ = [36.75 + .375 * i for i in range(29)]; JNG = [(c, at(c)) for c in rng_ if at(c)]      # 外周の旋律は全部、レールの上に吊った鈴。玉が頭で押して鳴らす
+RPL = [(c, cell(c)) for c in rng_ if cell(c) >= 1000 and c < 46.6]      # 裏拍は銅の3枚組み
 DSC = [(19.5, 79), (20.25, 0), (21.0, 79), (21.75, 78)]      # 円盤が動き出す・止まる時の鈴
 PARTS = ["bass", "low", "mel", "mel"]
 def keym(k, b):   # うず巻きの鍵：k＝玉が乗ってから何枚目か、b＝小節
@@ -82,17 +83,16 @@ def keym(k, b):   # うず巻きの鍵：k＝玉が乗ってから何枚目か�
     if s % 2 and not m: return 1000 + b
     if l == 0: return 0 if s % 2 else (ROOT[b] + (12 if ROOT[b] < 43 else 0) if s % 4 == 0 else min(tones(b), key=lambda p: abs((p - ROOT[b] - 7) % 12)) + 48)
     return (m - 12 if l == 1 else m) if m else 0
-JNG = [c for c in np.arange(39, 46.6, .375) if int(round((c % 3) / .375)) % 2 and not at(c)]      # 外周のレールに吊った鈴（裏拍）。玉が頭で押して鳴らす
-RJ, LJ, HJ = .115, .425, .62      # 鈴の半径、吊りの長さ、支点の高さ（玉の中心から）
+rbell = lambda m: .150 - .0065 * (m - 74); HJ = .68; LJ_ = lambda m: HJ - (RBL + rbell(m) - .075)      # 鈴の半径（大きいほど低い）、支点の高さ、吊りの長さ
 @functools.lru_cache(None)
 def jswing(i):   # 鈴のふれ：玉に押し上げられ、乗りこえられたあとは減りながら振れる振り子（0.002秒ごと）
-    v = float(np.linalg.norm(bpos(JNG[i] + .01) - bpos(JNG[i] - .01)) / .02); R_ = RBL + RJ; x0 = -math.sqrt(R_ ** 2 - (HJ - LJ) ** 2); th = om = 0.0; out = []
+    c_, m_ = JNG[i]; RJ, LJ = rbell(m_), LJ_(m_); v = float(np.linalg.norm(bpos(c_ + .01) - bpos(c_ - .01)) / .02); R_ = RBL + RJ; x0 = -math.sqrt(R_ ** 2 - (HJ - LJ) ** 2); th = om = 0.0; out = []
     for k in range(1501):
         out.append(th); h = .002 * 4 / 3; om += (-GR / LJ * math.sin(th) - 1.5 * om) * h; o = th; th += om * h; xb = x0 + v * k * .002
         while xb < LJ * math.sin(th) + .02 and math.hypot(LJ * math.sin(th) - xb, HJ - LJ * math.cos(th)) < R_ and th < 1.3: th += .002
         if th > o + om * h + 1e-9: om = min((th - o) / h, v / LJ)
     out = np.array(out); return out * (1 - np.clip((np.arange(1501) * .002 - 2.4) / .6, 0, 1) ** 2)
-FORK = [(2.25, 76), (3.0, 74)]      # 昇降機の音叉：サビの最後の2音
+FORK = [(2.25, 76), (3.0, 74), (3.75, 78), (4.5, 81), (5.25, 86)]      # 昇降機の横の鈴：サビの最後の2音と、そのあと昇りながら レの和音
 @functools.lru_cache(None)
 def events():   # (種類, 時刻, 当たる場所, 高さ or 0＝休符, 番号)
     ev = []; ad = lambda k, t, p, m, i=0: ev.append((k, round(t % TT, 6), np.asarray(p, float), m, i))
@@ -101,7 +101,7 @@ def events():   # (種類, 時刻, 当たる場所, 高さ or 0＝休符, 番号
         for i, (c, m) in enumerate(SPL): ad("slide", T + c % 3, bpos(c), m, i)
         for i, (c, m) in enumerate(RPL): ad("rail", T + c % 3, bpos(c), m, i)
         for i, (c, m) in enumerate(FORK): ad("fork", T + c % 3, bpos(c), m, i)
-        for i, c in enumerate(JNG): ad("jing", T + c % 3, bpos(c), 88 + i % 4, i)
+        for i, (c, m) in enumerate(JNG): ad("jing", T + c % 3, bpos(c), m, i)
         for i, (c, m) in enumerate(DSC): ad("disc", T + c % 3, bpos(c), m, i)
         ad("stop", T + (TT - DWELL) % 3, PL, 78, 0)
         for k in range(-1, 33): c = C_K1 + .375 * k; t = T + c % 3; ad("key", t, bpos(c), keym(k, bar(t)), k)
