@@ -11,7 +11,7 @@ import chordwood as C, trendkit as T, kalimba as K
 from dome import MPL, PAD, POR
 TAU = 2 * math.pi; V3 = lambda *a: np.array(a, float); Y3 = V3(0, 1, 0); X3 = V3(1, 0, 0); BD = "build_wood3d"; os.makedirs(BD, exist_ok=True)
 NB, CYC = 10, 18.0; NF = int(FPS * CYC); PER = [CYC / (12 + i) for i in range(NB)]; DX = .64; RB = .170; RD = 1.62; TH = .055      # 列の幅、玉、筒の半径（板の面まで）、板の厚みの半分
-HMAX = DX * 760 / 93.6; HT = [HMAX * (p / PER[0]) ** 2 for p in PER]; G = 8 * HMAX / PER[0] ** 2; START = CYC - .9      # 原本と同じく、始まって0.9秒で全員が着地
+HMAX = DX * 760 / 93.6; HT = [HMAX * (p / PER[0]) ** 2 for p in PER]; G = 8 * HMAX / PER[0] ** 2; START = .6      # そろって鳴った0.6秒後から始める（12/26 持ち主：YouTubeのループのカクつきは避けられないので、そろう瞬間の前でなく後に置く）
 xs = lambda i: (i - (NB - 1) / 2) * DX
 yb = lambda i, t: RD + RB + .5 * G * (t % PER[i]) * (PER[i] - t % PER[i])
 note = lambda i, k: K.canon_tones(int(k * PER[i] / (CYC / 8) + 1e-6) % 8, 52, 110)[i]
