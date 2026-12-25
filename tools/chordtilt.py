@@ -15,8 +15,10 @@ NB, CYC = O.NB, O.CYC; OFF = TR.OFF; DUR = CYC; NF = int(DUR * FPS)
 CX, CY = 540.0, 990.0; FOCAL = 2400.0
 FULL = os.environ.get("FULL", "1") == "1"   # 12/20 持ち主「もっとちゃんと360回転網羅したい」
 TMAX = [math.radians(165 * i / (NB - 1)) for i in range(NB)]             # 外の輪は傾かない。内ほど大きく
-def th(i, t): return 2 * math.pi * (t / CYC + i / NB) if FULL else TMAX[i] * math.sin(math.pi * t / CYC) ** 2   # FULL：どの輪も36秒で360°を1回転。始まりの向きを 360/15° ずつずらし、いつでも全方向を網羅する
-PH = math.radians(58)                                                    # 斜め上から見る（真上だと傾きが「つぶれ」に見えるため）
+SPIN = os.environ.get("SPIN") == "1"      # 12/26 コメント「わの回転が玉と同じように回転して最後に揃うようにして」：輪 i も玉 i と同じ回数（6〜20回）だけ縦の軸で回る。玉は球の上に8の字（ヴィヴィアーニの曲線）を描く
+if SPIN: PH = math.radians(float(os.environ.get("PHD", "58")))
+def th(i, t): return O.ang(i, t) if SPIN else 2 * math.pi * (t / CYC + i / NB) if FULL else TMAX[i] * math.sin(math.pi * t / CYC) ** 2   # FULL：どの輪も36秒で360°を1回転。始まりの向きを 360/15° ずつずらし、いつでも全方向を網羅する
+PH = math.radians(58) if not SPIN else PH                                                    # 斜め上から見る（真上だと傾きが「つぶれ」に見えるため）
 def bp(i, a, t):
     r = O.RAD[i]; x, y = r * math.sin(a), r * math.cos(a); q = th(i, t); X, Z = x * math.cos(q), x * math.sin(q)
     up = y * math.sin(PH) + Z * math.cos(PH); dep = y * math.cos(PH) - Z * math.sin(PH); s = FOCAL / (FOCAL + dep)
