@@ -54,10 +54,12 @@ def machine(t, D):
 def camera(t):   # ゆっくり1往復：正面 → 斜め上から板の並びをのぞく → 正面。そろう瞬間（0秒）は正面
     s = .5 - .5 * math.cos(TAU * t / CYC); q = math.sin(TAU * t / CYC); return math.radians(-5 + 33 * s), math.radians(9 + 17 * s), 26.5 - .6 * s, V3(.15 * s, 2.35 + .1 * s, 0)
 M.TT, M.SLOW, M.NF = CYC, 1, NF; M.machine, M.camera = machine, camera; frame = M.frame
+HIDB = float(os.environ.get("HIDB", "20"))      # 12/26 持ち主「高い音だけ強調しようかな徐々に」：つなぎ目からそろう瞬間まで、高い音ほど少しずつ大きく（一番高い音でHIDB は打つ強さの指定。20 で実際は約 +5dB）
+def rise(t, m): q = 1.0 if t < START else (t - START) / (CYC - START); return 10 ** (HIDB * max(0, min(1, (m - 66) / 24)) ** .8 * q ** 1.3 / 40)
 def audio(path):   # chordwood.audio と同じ作り。18秒の輪にして、余韻を頭へ重ねる
     PRE = 1.0; a = T.Audio(CYC + 4, mat="wood", max_same=10, window=.012)      # 原本は6音までで、そろう瞬間に高い4音が消えて別の音に聞こえた（12/26 持ち主・視聴者「揃う時の音変えないで」）。10音とも普段と同じ音で同時に鳴らす
     for i in range(NB):
-        for k in range(12 + i): a.note(PRE + k * PER[i], note(i, k), vel=.62 + .25 * (1 - i / NB), pan=.15 + .7 * i / (NB - 1), mat=C.MATS3[i % 3])
+        for k in range(12 + i): a.note(PRE + k * PER[i], note(i, k), vel=(.62 + .25 * (1 - i / NB)) * rise(k * PER[i], note(i, k)), pan=.15 + .7 * i / (NB - 1), mat=C.MATS3[i % 3])
     under = K.pad([(r, r + 12, f5 + 12) for (r, t3, f5) in K.CANON], CYC / 8, CYC + 3, .035); under = np.concatenate([np.zeros(int(T.SR * PRE), np.float32), under])[: int(T.SR * (CYC + 4))]; a.write(path, room=(.14, 1.1), under=under)
     w = wave.open(path); c = w.getnchannels(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32).reshape(-1, c) / 32768; w.close(); x = x[int(PRE * T.SR):]; N0 = int(CYC * T.SR);      # 先頭の丸め（0.05秒）が、そろう瞬間の立ち上がりにかからないように1秒前から作って切る
     tail = x[N0:].copy(); x = x[:N0].copy(); k = min(len(tail), N0); x[:k] += tail[:k]; x = np.roll(x, -int(START * T.SR), 0); x *= .85 / max(.85, float(np.abs(x).max()))
