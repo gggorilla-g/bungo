@@ -18,6 +18,9 @@ note = lambda i, k: K.canon_tones(int(k * PER[i] / (CYC / 8) + 1e-6) % 8, 52, 11
 lin = lambda c, g=.86: tuple((v / 255) ** 2.2 * .86 for v in c) + (g, 0)
 COLS = [lin((236, 96, 110)), lin((238, 106, 104)), lin((240, 118, 96)), lin((242, 130, 88)), lin((244, 142, 80)), lin((245, 156, 76)), lin((246, 170, 74)), lin((246, 184, 76)), lin((244, 198, 82)), lin((242, 212, 92))]      # 原本の 桃→橙→黄
 MATS = [(.24, .105, .042, .64, 0), (.42, .27, .115, .55, 0), (.13, .035, .018, .72, 0)]      # 木、竹、空洞のある木（原本の音色の並び）
+CCOL = os.environ.get("CCOL", "1") == "1"      # 12/26 持ち主「和音ごとに下の板の色が変わるってのは」：筒の1周＝和音8つ。同じ和音は同じ色（漆の色）
+CHC = dict(D=(.175, .026, .016, .80, 0), A=(.27, .125, .030, .74, 0), Bm=(.017, .036, .082, .84, 0), Fm=(.066, .016, .038, .82, 0), G=(.024, .068, .044, .80, 0)); CHS = "D A Bm Fm G D G A".split()
+pcol = lambda i, k: CHC[CHS[int(k * PER[i] / (CYC / 8) + 1e-6) % 8]] if CCOL else MATS[i % 3]
 def machine(t, D):
     b = B(); b.m[0] = [*O.BG, 0, 0, 0, 0, 0]; hw = NB * DX / 2; w = TAU / CYC; yf = -RD - 1.05
     b.cyl(Y3 * (yf - .25), Y3 * yf, 7.2, IVO, rr=.08); b.end()
@@ -36,7 +39,7 @@ def machine(t, D):
         n = 12 + i
         for k in range(n):
             ph = w * (k * PER[i] - t); u = V3(0, math.cos(ph), math.sin(ph)); v = V3(0, -math.sin(ph), math.cos(ph)); e = (t - k * PER[i]) % CYC; m = note(i, k); L = .285 - .0042 * (m - 52); r = RD - TH - .9 * dip(e); c = X3 * xs(i) + u * r
-            b.box(c, (max(.12, L), TH, .155), lit(MATS[i % 3], e), .8 * glow(e), u=(1, 0, 0), v=tuple(u), r=.018)
+            b.box(c, (max(.12, L), TH, .155), lit(pcol(i, k), e), .8 * glow(e), u=(1, 0, 0), v=tuple(u), r=.018)
             for s in (1, -1): b.rod(X3 * (xs(i) + s * .07) + u * (RD - .24), X3 * (xs(i) + s * .07) + u * (r - TH), .020, BRS)
         b.end()
     # うしろの管（高さ ＝ はねる高さ。原本の柱）
