@@ -54,7 +54,7 @@ def machine(t, D):
 def camera(t):   # ゆっくり1往復：正面 → 斜め上から板の並びをのぞく → 正面。そろう瞬間（0秒）は正面
     s = .5 - .5 * math.cos(TAU * t / CYC); q = math.sin(TAU * t / CYC); return math.radians(-5 + 33 * s), math.radians(9 + 17 * s), 26.5 - .6 * s, V3(.15 * s, 2.35 + .1 * s, 0)
 M.TT, M.SLOW, M.NF = CYC, 1, NF; M.machine, M.camera = machine, camera; frame = M.frame
-HIDB = float(os.environ.get("HIDB", "20"))      # 12/26 持ち主「高い音だけ強調しようかな徐々に」：つなぎ目からそろう瞬間まで、高い音ほど少しずつ大きく（一番高い音でHIDB は打つ強さの指定。20 で実際は約 +5dB）
+HIDB = float(os.environ.get("HIDB", "8"))      # 12/26 持ち主「高い音だけ強調しようかな徐々に」：つなぎ目からそろう瞬間まで、高い音ほど少しずつ大きく（一番高い音でHIDB は打つ強さの指定。20（約+5dB）は「やり過ぎた」。8 で約 +2dB）
 def rise(t, m): q = 1.0 if t < START else (t - START) / (CYC - START); return 10 ** (HIDB * max(0, min(1, (m - 66) / 24)) ** .8 * q ** 1.3 / 40)
 def audio(path):   # chordwood.audio と同じ作り。18秒の輪にして、余韻を頭へ重ねる
     PRE = 1.0; a = T.Audio(CYC + 4, mat="wood", max_same=10, window=.012)      # 原本は6音までで、そろう瞬間に高い4音が消えて別の音に聞こえた（12/26 持ち主・視聴者「揃う時の音変えないで」）。10音とも普段と同じ音で同時に鳴らす
