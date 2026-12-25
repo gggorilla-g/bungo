@@ -40,12 +40,13 @@ def machine(t, D):
             for s in (1, -1): b.rod(X3 * (xs(i) + s * .07) + u * (RD - .24), X3 * (xs(i) + s * .07) + u * (r - TH), .020, BRS)
         b.end()
     # うしろの管（高さ ＝ はねる高さ。原本の柱）
-    zb = -RD - .55; b.box(V3(0, yf + .30, zb), (hw + .28, .30, .42), WAL, r=.05); b.end()
-    for i in range(NB):
+    NP = os.environ.get('NOPIPE') == '1'      # 12/26 持ち主「後ろの筒とったイメージ」
+    zb = -RD - .55; NP or b.box(V3(0, yf + .30, zb), (hw + .28, .30, .42), WAL, r=.05); b.end()
+    for i in range(0 if NP else NB):
         top = RD + RB + HT[i]; b.cyl(V3(xs(i), yf + .55, zb), V3(xs(i), top, zb), .225, GOLD if i % 2 == 0 else BRS, rr=.03); b.cyl(V3(xs(i), top - .01, zb), V3(xs(i), top + .06, zb), .255, BRS, rr=.025); b.box(V3(xs(i), RD + .30, zb + .205), (.085, .13, .05), BLK, r=.02); b.end()
     # 玉と、つなぐ糸
     P = [V3(xs(i), yb(i, t) - .9 * dip(t % PER[i]) * (t % PER[i] < .06), 0) for i in range(NB)]
-    for p, q in zip(P, P[1:]): b.rod(p, q, .021, POR)
+    for p, q in zip(P, P[1:]): b.rod(p, q, .021, BRS if NP else POR)
     b.end()
     for i, p in enumerate(P):
         b.ball(p, RB, COLS[i]); a = 1.1 * math.sin(TAU * (t / CYC * 2 + i / NB)); n = V3(math.cos(.5 + i) * .6, .5, .75 + .2 * math.sin(a)); n /= np.linalg.norm(n); b.ring(p, tuple(n), RB * .99, .009, GOLD); (i % 4 == 3) and b.end()
