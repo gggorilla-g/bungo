@@ -36,10 +36,10 @@ def make_frame(fi):
         tr = np.zeros((H, W, 3), np.float32)
         for i in range(NB):
             n = 26; dt = CYC / O.LAPS[i] * .5 / n; Q = [bp(i, O.ang(i, t - k * dt), t - k * dt) for k in range(n + 1)]; c = np.array(O.col(i), np.float32); c = c / max(1, c.max())
-            for k in range(n): cv2.line(tr, (int(Q[k][0] * 16), int(Q[k][1] * 16)), (int(Q[k + 1][0] * 16), int(Q[k + 1][1] * 16)), [float(v) for v in c * .42 * (1 - k / n) ** 1.5], 3, cv2.LINE_AA, 4)
+            for k in range(n): cv2.line(tr, (int(Q[k][0] * 16), int(Q[k][1] * 16)), (int(Q[k + 1][0] * 16), int(Q[k + 1][1] * 16)), [float(v) for v in c * (.42 if NB < 30 else .26) * (1 - k / n) ** 1.5], 3 if NB < 30 else 2, cv2.LINE_AA, 4)
         buf[:] = np.maximum(buf, buf * .5 + tr)
     tp = bp(0, 0, t); cv2.line(front, (int(CX * 16), int(CY * 16)), (int(tp[0] * 16), int((tp[1] - 30) * 16)), 255, 2, cv2.LINE_AA, 4)
-    mf = back.astype(np.float32) / 255 * .10 + front.astype(np.float32) / 255 * .22
+    mf = (back.astype(np.float32) / 255 * .10 + front.astype(np.float32) / 255 * .22) * (1 if NB < 30 else .62)
     buf[:] = buf * (1 - mf[..., None]) + np.array([.86, .72, .52], np.float32) * mf[..., None]
     sm = np.zeros((H, W), np.uint8); cv2.polylines(sm, [np.array([p[:2] for p in P], np.float64).__mul__(16).round().astype(np.int32)], False, 255, 2, cv2.LINE_AA, 4)
     sf = sm.astype(np.float32) / 255 * .5; buf[:] = buf * (1 - sf[..., None]) + O.LCOL * sf[..., None]
@@ -51,9 +51,9 @@ def make_frame(fi):
         INK = (246, 238, 226, 255); left = CYC - t
         if SPIN:
             import enaccent as EA
-            T.fit_text(d, (W / 2, 140), "コメントでもらったお題", 38, 980, (214, 200, 180, 255)); T.fit_text(d, (W / 2, 204), "わの回転が玉と同じように回転して最後に揃うようにして", 46, 980, (255, 214, 128, 255)); T.fit_text(d, (W / 2, 292), f"{CYC:g}秒後に全部そろう", 66, 980, INK)
+            T.fit_text(d, (W / 2, 140), "コメントでもらったお題" + (f"を{NB}個でやってみた" if NB != 15 else ""), 38, 980, (214, 200, 180, 255)); T.fit_text(d, (W / 2, 204), "わの回転が玉と同じように回転して最後に揃うようにして", 46, 980, (255, 214, 128, 255)); T.fit_text(d, (W / 2, 292), f"{CYC:g}秒後に全部そろう", 66, 980, INK)
             s = "そろった" if t < 1.3 else f"あと {math.ceil(left)}秒でそろう"; d.text((W / 2, 384), s, font=T.fnt(44), fill=(255, 226, 150, 255) if t < 1.3 else (232, 224, 210, 255), anchor="mm")
-            T.fit_text(d, (W / 2, 1600), "玉も輪も外は6回まわって内は20回まわる", 40, 980, (214, 200, 180, 255)); EA.draw(d, W, top="ORBITS THAT SPIN", bottom=None, jolt=None, ytop=1668); return
+            T.fit_text(d, (W / 2, 1600), f"玉も輪も外は{O.K0}回まわって内は{O.K0 + NB - 1}回まわる", 40, 980, (214, 200, 180, 255)); EA.draw(d, W, top="ORBITS THAT SPIN", bottom=None, jolt=None, ytop=1668); return
         T.fit_text(d, (W / 2, 168), T.tr(("光の玉の輪をゆっくり1回転させてカノン進行を鳴らす" if FULL else "光の玉の輪をゆっくり傾けてカノン進行を鳴らす"), "Pachelbel's Canon on tilting orbits"), 60, 980, (255, 214, 128, 255))
         T.fit_text(d, (W / 2, 252), T.tr(f"{CYC:g}秒後に全部そろう", f"They all align in {CYC:g} seconds"), 66, 980, INK)
         s = T.tr("そろった", "Aligned") if t < 1.3 else T.tr(f"あと {math.ceil(left)}秒でそろう", f"Aligning in {math.ceil(left)}s")
@@ -64,5 +64,5 @@ def make_frame(fi):
     return T.to_frame(buf, draw, grain=fi)
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; BD = "build_chordtilt" + ("_spin" if SPIN else "_full" if FULL else ""); os.makedirs(BD, exist_ok=True)
-    if cmd == "stills": print(T.stills(NF, make_frame, f"{BD}/s", at=((.1, 5, 10.7, 17, 26, 34.05) if SPIN else (.3, 10, 16, 22.4, 31, 34.3)) and tuple(v / DUR for v in ((.1, 5, 10.7, 17, 26, 34.05) if SPIN else (.3, 10, 16, 22.4, 31, 34.3))))); sys.exit()
-    out = f"output/chordtilt{'_spin' if SPIN else '_full' if FULL else '1'}_{T.LANG}.mp4"; TR.audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)
+    if cmd == "stills": print(T.stills(NF, make_frame, f"{BD}/s", at=((.1, 5, 10.7, 17, 26, 34.05) if SPIN else (.3, 10, 16, 22.4, 31, 34.3)) and tuple(v / DUR for v in ((.1, .13 * DUR, .3 * DUR, .47 * DUR, .72 * DUR, DUR - 1.95) if SPIN else (.3, 10, 16, 22.4, 31, 34.3))))); sys.exit()
+    out = f"output/chordtilt{('_spin' + (str(NB) if NB != 15 else '')) if SPIN else '_full' if FULL else '1'}_{T.LANG}.mp4"; TR.audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)

@@ -11,7 +11,7 @@ import kalimba as K
 import chordwood as C
 
 W, H, FPS = T.W, T.H, T.FPS
-NB, CYC, K0 = int(os.environ.get("NB", "15")), 36.0, 6; BIG = NB > 30   # NB=100：持ち主 12/16「これ100個でやると？」
+NB, CYC, K0 = int(os.environ.get("NB", "15")), float(os.environ.get("CYC", "36")), int(os.environ.get("K0", "6")); BIG = NB > 30   # NB=100：持ち主 12/16「これ100個でやると？」
 DUR = CYC; NF = int(DUR * FPS); CHL = CYC / 8
 LAPS = [K0 + i for i in range(NB)]; CX, CY = 540.0, 990.0; RAD = [440 - i * (364 if not BIG else 412) / (NB - 1) for i in range(NB)]; RB = 13 if not BIG else (8 if NB <= 50 else 5); MATS3 = ("wood", "bamboo", "hollow")
 def chord_at(t): return int(math.floor(t / CHL + 1e-6)) % 8
