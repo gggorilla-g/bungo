@@ -24,8 +24,8 @@ def tube(b, P_, rad, c, em=0, ch=16):   # 点の列を丸棒でつなぐ（近�
     b.end()
 @functools.lru_cache(None)
 def lib_():
-    so = f"{BD}/h.so"; src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hyper.c")
-    if not os.path.exists(so) or os.path.getmtime(so) < os.path.getmtime(src): subprocess.run(["gcc", "-O3", "-march=native", "-ffast-math", "-shared", "-fPIC", src, "-o", f"{so}.{os.getpid()}", "-lm"], check=True); os.replace(f"{so}.{os.getpid()}", so)
+    opt = os.environ.get("HYPEROPT", "-O3"); so = f"{BD}/h{opt}.so"; src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hyper.c")
+    if not os.path.exists(so) or os.path.getmtime(so) < os.path.getmtime(src): subprocess.run(["gcc", opt, "-g", "-march=native", "-ffast-math", "-shared", "-fPIC", src, "-o", f"{so}.{os.getpid()}", "-lm"], check=True); os.replace(f"{so}.{os.getpid()}", so)
     return ctypes.CDLL(os.path.abspath(so))
 def env_(d, e=.05):   # hyper.c の env と同じ明かり（ガラスの映り込み用）
     ss = lambda a, b, x: (lambda k: k * k * (3 - 2 * k))(np.clip((x - a) / (b - a), 0, 1)); bx = lambda u, a, b: ss(a - e, a + e, u) * (1 - ss(b - e, b + e, u)); x, y, z = d[..., 0], d[..., 1], d[..., 2]; iy = 1 / np.maximum(y, .05); t = bx(x * iy, -1.35, .35) * bx(z * iy, -.35, 1.15) * ss(.05, .35, y) * 3.1; mx = np.maximum(-x, .05); l = bx(z / mx, .10, .62) * bx(y / mx, -.75, 1.0) * ss(.05, .3, -x) * 1.5; px = np.maximum(x, .05); q = bx(z / px, -.75, -.42) * bx(y / px, -.9, 1.3) * ss(.05, .3, x) * 1.7
