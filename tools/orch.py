@@ -151,7 +151,7 @@ def machine(t, D):
         b.end()
     b.nm = getattr(b, 'nm', []) + [(len(b.p), '鈴の槌')]
     for i, (c, m) in enumerate(JNG):      # 外周の鈴：支柱から吊る。玉が押すと、ふれて鳴る
-        q = bpos(c); f = bpos(c + .03) - bpos(c - .03); f[1] = 0; f /= np.linalg.norm(f); w = np.cross(Y3, f); rr = math.hypot(q[0], q[2]); w *= (-1 if w @ q > 0 else 1) * (1 if 11.45 < rr and c < 46.6 else -1); RJ, LJ = rbell(m), LJ_(m); e = per(t, 3.0, c % 3); o = q + f * math.sqrt((RBL + RJ) ** 2 - (HJ - LJ) ** 2); pv = o + Y3 * HJ; th = float(np.interp(e, np.arange(1501) * .002, jswing(i))); dn = f * math.sin(th) - Y3 * math.cos(th)
+        q = bpos(c); f = bpos(c + .04) - bpos(c + (.01 if c == 6 else -.04)); f[1] = 0; f /= np.linalg.norm(f); w = np.cross(Y3, f); rr = math.hypot(q[0], q[2]); w *= (-1 if w @ q > 0 else 1) * (1 if (rr > 1.9 if c < 30 else 11.45 < rr and c < 46.6) else -1); RJ, LJ = rbell(m, c), LJ_(m, c); e = per(t, 3.0, c % 3); o = q + f * math.sqrt((RBL + RJ) ** 2 - (HJ - LJ) ** 2); pv = o + Y3 * HJ; th = float(np.interp(e, np.arange(1501) * .002, jswing(i))); dn = f * math.sin(th) - Y3 * math.cos(th)
         b.rod(o + w * .05 - Y3 * .32, o + w * .30 - Y3 * .20, .040, GRN) if c < 47 else b.rod(o + w * .30 - Y3 * .20, dirv(AL) * (RL0 + .82) + Y3 * (YLA - .25), .040, GRN); b.rod(o + w * .30 - Y3 * .20, o + w * .30 + Y3 * (HJ - .08), .040, GRN); b.rod(o + w * .30 + Y3 * (HJ - .08), pv, .034, GRN); suzu(b, pv, dn, LJ, RJ, f, w, e); (i % 3 == 2) and b.end()
     b.end(); e = per(t, 3.0, (TT - DWELL) % 3); f = dirv(AL + math.pi / 2); u_ = dirv(AL); k_ = .05 * math.exp(-e / .35) * math.cos(20 * e) * (e < 2.6); c0 = PL + f * (RBL + .118 + max(0, k_) * 1.0) + Y3 * .0; b.ball(c0, .118, GOLD, .25 * glow(e)); b.ring(c0, (0, 1, 0), .118, .011, GOLD); b.box(c0 + Y3 * .111, (.012, .013, .066), BLK, u=tuple(f), v=(0, 1, 0), r=.005); b.rod(c0 - Y3 * .10, PL + u_ * .30 + f * .098 - Y3 * .135, .022, BRS); b.end()      # 打ち出し口の鈴：玉がここに当たって止まる
     for i, (c, m) in enumerate(SPL + RPL):      # すべり台と外周のレールに渡した板（長いほど低い）
@@ -231,9 +231,11 @@ def sound(path):   # 12/25 作り直し：調律した板の倍音（1:4:10）�
         if k == "glock": return bar_(m, ((1, 1, 2.6), (2, .06, 1.6), (4, .46, .85), (10, .24, .20)), 5200 * b_, 6.5, .0018)      # すべり台：鉄琴
         if k == "key": return bar_(m, ((1, 1, .62), (3.93, .30, .16), (9.2, .12, .05), (.5, .05, .3)), 3000 * b_, 2.4, .0016, beat=.0004)      # 鍵盤：木琴（木は早く消える）
         if k == "kchord": return bar_(m, ((1, 1, .42), (3.93, .20, .12), (9.2, .05, .04)), 1900 * b_, 1.6, .0025, beat=.0004)
-        if k in ("hbell", "cbell"):      # カーンと鳴る鈴：打った瞬間の金属の倍音が先に消えて、12度の倍音と基音が長く残る。cbell は中の玉の音が少し混ざる
+        if k in ("hbell", "cbell", "sbell"):      # カーンと鳴る鈴：打った瞬間の金属の倍音が先に消えて、12度の倍音と基音が長く残る。cbell は中の玉の音が少し混ざる
             z = bar_(m, ((1, 1, 3.0), (2, .34, 1.7), (3.0, .52, 1.25), (4.18, .30, .60), (5.43, .26, .38), (6.79, .18, .22), (8.21, .13, .14)), 6500 * b_, 7.0, .0010, beat=.0016)
-            if k == "cbell": w_ = snd("jing", 90, v); z[:len(w_)] += w_ * .16
+            if k == "cbell": hum = bar_(m, ((.5, 1, 3.4), (1.2, .3, 1.2)), 3000, 7.0, .002, beat=.0012); z = z + hum * .34      # 外周の大きい鈴：1オクターブ下のうなりが乗る
+            if k == "sbell": z = bar_(m, ((1, 1, 1.7), (2, .30, 1.1), (3.0, .60, .95), (4.18, .36, .50), (5.43, .34, .34), (6.79, .26, .24), (8.21, .20, .16)), 8500 * b_, 5.0, .0008, beat=.0022)      # すべり台の小さい鈴：明るく、短め
+            if k != "hbell": w_ = snd("jing", 90, v); z[:len(w_)] += w_ * (.30 if k == "sbell" else .16)
             return z / np.abs(z).max()
         if k == "bass": return bar_(m, ((1, 1, 1.1), (2, .22, .6), (4, .16, .2)), 1000 * b_, 3.2, .005)
         if k == "chord": return bar_(m, ((1, 1, .95), (2, .14, .5), (4, .24, .22), (10, .05, .05)), 2300 * b_, 2.4, .0035)
@@ -252,16 +254,16 @@ def sound(path):   # 12/25 作り直し：調律した板の倍音（1:4:10）�
             out /= np.abs(out).max()
             return out / np.abs(out).max()
         return bar_(m, ((1, 1, 1.5), (2, .16, .8), (4, .30, .4), (10, .08, .08)), 2800 * b_, 4.5, .003)      # 外周の板
-    AM = dict(key=.90, rocker=.50, slide=.74, fork=.60, rail=.74, jing=.66, disc=.66, stop=.60); BUS = dict(key="mel", rocker="low", slide="mel", fork="mel", rail="mel", jing="mel", disc="mel", stop="mel")
-    OFFG = dict(key=.13, rocker=.95, slide=.09, fork=.08, rail=.0, jing=.08, disc=.08, stop=.05); ONG = dict(key=.17, rocker=1.0, slide=.46, fork=.42, rail=.0, jing=.42, disc=.40, stop=.30)      # 画面の外／画面の中（カメラの玉のほか）
-    TK = dict(key=(450, 2400, .010, .075), rocker=(90, 700, .030, .16), slide=(500, 2400, .010, .075), fork=(600, 2500, .008, .04), rail=(400, 2000, .011, .075), jing=(400, 2000, .008, .03), disc=(250, 1600, .012, .06), stop=(300, 1600, .012, .06)); cnt = 0; MIX = {}; HT = {round(e_[1], 3) for e_ in events() if 70 < e_[3] < 1000 and np.linalg.norm(bpos(e_[1]) - e_[2]) < 1e-6}; CG = dict(key=(.21, .24), slide=(.02, .15), rail=(.0, .12)); co = lambda n_, t: 1.0 if n_ % 12 in tones(chord(t)) else .30 if (n_ % 12 - ROOT[chord(t)]) % 12 in (2, 9) else .10      # 和音の大きさ（画面の外、中）
+    AM = dict(key=.90, rocker=.50, slide=.74, fork=.60, rail=.74, jing=.66, disc=.66, stop=.60, sbell=.66); BUS = dict(key="mel", rocker="low", slide="mel", fork="mel", rail="mel", jing="mel", disc="mel", stop="mel", sbell="mel")
+    OFFG = dict(key=.13, rocker=.95, slide=.09, fork=.08, rail=.0, jing=.08, disc=.08, stop=.05, sbell=.09); ONG = dict(key=.17, rocker=1.0, slide=.46, fork=.42, rail=.0, jing=.42, disc=.40, stop=.30, sbell=.46)      # 画面の外／画面の中（カメラの玉のほか）
+    TK = dict(key=(450, 2400, .010, .075), rocker=(90, 700, .030, .16), slide=(500, 2400, .010, .075), fork=(600, 2500, .008, .04), rail=(400, 2000, .011, .075), jing=(400, 2000, .008, .03), disc=(250, 1600, .012, .06), stop=(300, 1600, .012, .06), sbell=(600, 2600, .008, .04)); cnt = 0; MIX = {}; HT = {round(e_[1], 3) for e_ in events() if 70 < e_[3] < 1000 and np.linalg.norm(bpos(e_[1]) - e_[2]) < 1e-6}; CG = dict(key=(.21, .24), slide=(.02, .15), rail=(.0, .12)); co = lambda n_, t: 1.0 if n_ % 12 in tones(chord(t)) else .30 if (n_ % 12 - ROOT[chord(t)]) % 12 in (2, 9) else .10      # 和音の大きさ（画面の外、中）
     for k, t, q, m, i in events():
         a, on, pan = place(q, t); beat8 = int(round((t % 3) / .375)) % 8; ac = {0: 1.0, 4: .92, 2: .88, 6: .88}.get(beat8, .82) * (1 + .05 * rg.normal()); hero = np.linalg.norm(bpos(t) - q) < .02 or (k == "rocker" and t < .01); far = sm((cams[int(t * 20) % 960][2] - 20) / 25); lo, hi, dc, g = TK[k]
         of = OFFG[k] * (3.6 if 0 < m < 57 and k == 'key' else 3 if k == 'key' and 70 < m < 1000 and round(t, 3) not in HT else 1); G = ac * (1.0 + .25 * far if hero else of + (max(of, ONG[k]) - of) * on * (min(1, .35 + 1.3 * a) * (1 - far) + far)); G *= 1 if hero or k in ('key', 'rocker') or not 0 < m < 1000 else co(m, t); MIX.setdefault((bar(t), "画面の玉" if hero else "画面の中" if on > .5 else "画面の外"), []).append((AM[k] * G) ** 2 * (m > 0))
         if m >= 1000:
             for j, n_ in enumerate(chn(m)): put("acc" if hero or on > .4 else "far", t + .012 * j, snd("kchord" if k == "key" else "chord", n_, 2 if hero else 1), .30 * ac * ((1.0 + .2 * far) if hero else (CG[k][0] + (CG[k][1] - CG[k][0]) * on) * (1 if k == 'key' else co(n_, t))), pan + (j - 1) * .06)
             cnt += 3
-        elif m: put(BUS[k] if hero or on > .4 else "far", t, snd("bass" if k == "key" and m < 57 else "hbell" if k == "rocker" and m > 70 else dict(slide="glock", rail="glock", fork="hbell", disc="hbell", jing="cbell", stop="cbell").get(k, k), m, 2 if hero and ac > .95 else 1 if hero or on > .5 else 0), AM[k] * G, pan); cnt += 1
+        elif m: put(BUS[k] if hero or on > .4 else "far", t, snd("bass" if k == "key" and m < 57 else "hbell" if k == "rocker" and m > 70 else dict(slide="glock", rail="glock", fork="hbell", disc="hbell", jing="cbell", stop="cbell", sbell="sbell").get(k, k), m, 2 if hero and ac > .95 else 1 if hero or on > .5 else 0), AM[k] * G, pan); cnt += 1
         put("mech", t, thud(lo, hi, dc), g * G * (1 if m else .9), pan)      # 物が当たる音。休符の鍵はフェルトの音だけ
         if k == "disc": put("acc", t, snd("jing", 88 + i, 1), .10 * G, pan)
     print("小節ごとの強さの割合（画面の玉／画面の中／画面の外）", [tuple(int(round(100 * sum(MIX.get((b_, w_), [0])) / sum(sum(MIX.get((b_, x_), [0])) for x_ in ("画面の玉", "画面の中", "画面の外")))) for w_ in ("画面の玉", "画面の中", "画面の外")) for b_ in range(16)])
