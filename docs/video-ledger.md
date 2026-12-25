@@ -1118,3 +1118,4 @@
 - 2026-12-24 MOSO kineticcanon_ja lwx5zAAegMw 12/28 21:00 JST 予約（KINETIC CANON：円→往復→振り子→放物→昇降機の立体装置。248音・30秒ループ・-15.5 LUFS。指示書は持ち主。「英語入れていい」「あげていい」）。作り方 tools/kinetic_phys.py・kinetic.c・kineticcanon.py。題名と説明文は Claude
 - 2026-12-24 22:30 MOSO lwx5zAAegMw（KINETIC CANON）12/28 の予約をやめてすぐ公開に変更（Studio。持ち主「今公開して」「きね」）。このとき登録者 1,970
 - 2026-12-25 00:31 MOSO microcosm_ja vaGMKfDn4qE すぐ公開（視点と次元。KINETIC CANON の発展版。入れ子の装置・アイボリーの空間・実写寄り。30秒ループ・-15.5 LUFS）。持ち主「今すぐアップして」。公開したのは送付済みの版で、16.8秒と24.3秒に上の段の軸が手前を横切って画面をふさぐ場面が残っている（直した道筋は tools/microcosm.py に入れたが未書き出し）。作り方 tools/micro_phys.py・hyper.c・microcosm.py。題名と説明文は Claude
+- 2026-12-25 22:50 MOSO orchestra_ja ciALsbnS5WU すぐ公開（One Red Ball Plays Jingle Bells。持ち主の指示書 KINETIC ORCHESTRA から。1つの玉が鈴・ベル・木琴を踏んでジングルベルのサビ16小節を鳴らす。64秒ループ・1080x1920・30コマ・-15.5 LUFS）。持ち主「これを今すぐアップして」。作り方 tools/orch_phys.py・orch.py・hyper.c、集めてつなぐのは tools/orch_get.sh。60コマでなく30コマなのは早く出すため。題名と説明文は Claude（Codex 未接続）
