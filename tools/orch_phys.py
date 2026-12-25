@@ -30,7 +30,7 @@ hopP = lambda j: dirv(AH0 + DH * j) * (RH if j % 2 == 0 else RH2) + Y3 * YH
 kaz = lambda c: AK0 + WW * (c - C_K1)
 def keyP(c): u = sm((c - C_K1e) / (C_K2 - C_K1e)); return dirv(kaz(c)) * (RK1 + (RK2 - RK1) * u) + Y3 * YK
 EXA = kaz(C_K2e)
-T_XF = .6; XA = EXA + rad(9); RO, YO, DWELL = 11.55, 1.85, .45; PX = dirv(XA) * RO + Y3 * YO      # 鍵盤から外周のレールへ跳ぶ
+T_XF = .6; XA = EXA + rad(9); RO, YO, DWELL = 11.55, 1.85, .375; PX = dirv(XA) * RO + Y3 * YO      # 鍵盤から外周のレールへ跳ぶ
 def exitp(u):   # 外周のレール：下って、最後に少し登って打ち出し口へ
     a = XA + (AL - XA) * u; r = RO - (RO - RL0) * sm((u - .90) / .10); y = YO + (.42 - YO) * (lambda q: q * (2 - q))(min(1, u / .86)) if u < .86 else .42 + (YLA - .42) * sm((u - .86) / .14)
     return dirv(a) * r + Y3 * y
@@ -78,6 +78,20 @@ MEL = MEL[-2:] + MEL[:-2]; CH = CH[-2:] + CH[:-2]; ROOT = ROOT[-2:] + ROOT[:-2] 
 # すべり台の板：カメラの玉が通ると、サビの出だし4小節になる。動かないので、あとの玉も同じ節を1小節おくれで追いかける（輪唱）
 SPL = [(6.0 + 3 * b + .375 * i, m) for b in range(4) for i, m in enumerate(J_[b]) if m] + [(16.5, 69), (18.0, 71), (18.75, 71)]
 RPL = [(39.0, 78), (40.5, 69), (42.0, 71), (42.75, 71), (43.5, 71), (44.625, 71), (45.0, 71), (45.75, 69), (46.5, 69)]      # 外周のレールの板：旋律と同じ刻みで、3度上のシとラ
+# 裏拍の和音（12/25 持ち主の案）：旋律が休む裏拍に、3枚組みの板。m ＝ 1000＋小節 で表す
+chn = lambda m: ladder(m - 1000, 57, 3)
+SPL = sorted(SPL + [(6.0 + 3 * b + .375 * i, 1002 + b) for b in range(4) for i in (1, 3, 5, 7) if not J_[b][i]])
+key2m = lambda b, s: MEL[b][s] or (1000 + b if s % 2 else 0)
+JNG = [38.25, 39.75, 41.25, 42.375, 43.125, 43.875, 45.375, 46.125]      # 外周のレールに吊った鈴。玉が頭で押して鳴らす。打ち出し口に近いほど間がつまる
+RJ, LJ, HJ = .115, .425, .62      # 鈴の半径、吊りの長さ、支点の高さ（玉の中心から）
+@functools.lru_cache(None)
+def jswing(i):   # 鈴のふれ：玉に押し上げられ、乗りこえられたあとは減りながら振れる振り子（0.002秒ごと）
+    v = float(np.linalg.norm(bpos(JNG[i] + .01) - bpos(JNG[i] - .01)) / .02); R_ = RBL + RJ; x0 = -math.sqrt(R_ ** 2 - (HJ - LJ) ** 2); th = om = 0.0; out = []
+    for k in range(1501):
+        out.append(th); h = .002 * 4 / 3; om += (-GR / LJ * math.sin(th) - 1.5 * om) * h; o = th; th += om * h; xb = x0 + v * k * .002
+        while xb < LJ * math.sin(th) + .02 and math.hypot(LJ * math.sin(th) - xb, HJ - LJ * math.cos(th)) < R_ and th < 1.3: th += .002
+        if th > o + om * h + 1e-9: om = min((th - o) / h, v / LJ)
+    out = np.array(out); return out * (1 - np.clip((np.arange(1501) * .002 - 2.4) / .6, 0, 1) ** 2)
 FORK = [(1.875 + .375 * 0 + .75 * k, m) for k, m in enumerate((57, 64, 66, 69, 71))]      # 昇降機の音叉（動かない5本。どの和音にも当たりにくい音）
 @functools.lru_cache(None)
 def events():   # (種類, 時刻, 当たる場所, 高さ or 0＝休符, 番号)
@@ -87,17 +101,20 @@ def events():   # (種類, 時刻, 当たる場所, 高さ or 0＝休符, 番号
         for i, (c, m) in enumerate(SPL): ad("slide", T + c % 3, bpos(c), m, i)
         for i, (c, m) in enumerate(RPL): ad("rail", T + c % 3, bpos(c), m, i)
         for i, (c, m) in enumerate(FORK): ad("fork", T + c % 3, bpos(c), m, i)
+        for i, c in enumerate(JNG): ad("jing", T + c % 3, bpos(c), 88 + i % 4, i)
+        for i in range(3): c = C_S1 + .75 * i; ad("disc", T + c % 3, bpos(c), 84 + i, i)
+        ad("stop", T + (TT - DWELL) % 3, PL, 90, 0)
         for j in range(13): c = C_H0 + .5 * j; t = T + c % 3; q = int(round((t % 3) / .5)) % 6; ad("hopA", t, hopP(j), ladder(chord(t), 57 if j < 6 else 62)[q], j)
         for s in range(4):
             for h, q in enumerate((0, .5, 1, .5)): t = T + (C_H0 + 1.5 * s + .75 * h) % 3; ad("hopB", t, shP(s, q), ladder(chord(t), 45)[(0, 2, 1, 2)[int(round((t % 3) / .75)) % 4]], 4 * s + h)
-        for k in range(8): c = C_K1 + .375 * k; t = T + c % 3; q = int(round((t % 3) / .375)) % 8; ad("key1", t, keyP(c), MEL[bar(t)][q] - 12 if MEL[bar(t)][q] else (ladder(chord(t), 57)[(0, 1, 2, 3, 4, 3, 2, 1)[q]] if k < 8 else (ladder(chord(t), 69)[(4, 3, 2, 1, 0, 1, 2, 3)[q]] if q % 2 else 0)), k)
-        for k in range(8): c = C_K2 + .375 * k; t = T + c % 3; s_ = int(round((t % 3) / .375)) % 8; ad("key2", t, keyP(c), MEL[bar(t)][s_], k)      # 旋律：1枚の鍵が48秒に1回だけ鳴る。休符は白いフェルトの鍵
+        for k in range(8): c = C_K1 + .375 * k; t = T + c % 3; q = int(round((t % 3) / .375)) % 8; ad("key1", t, keyP(c), MEL[bar(t)][q] - 12 if MEL[bar(t)][q] else 1000 + bar(t) if q % 2 else (ladder(chord(t), 57)[(0, 1, 2, 3, 4, 3, 2, 1)[q]] if k < 8 else (ladder(chord(t), 69)[(4, 3, 2, 1, 0, 1, 2, 3)[q]] if q % 2 else 0)), k)
+        for k in range(8): c = C_K2 + .375 * k; t = T + c % 3; s_ = int(round((t % 3) / .375)) % 8; ad("key2", t, keyP(c), key2m(bar(t), s_), k)      # 旋律：1枚の鍵が48秒に1回だけ鳴る。休符は白いフェルトの鍵
     return sorted(ev, key=lambda e: e[1])
 @functools.lru_cache(None)
 def plates():   # 籠に付く板・鈴：同じ場所に同じ時に当たる物。籠の上の角 φ ＝ 当たる向き − 籠の角
     out = {}
     for k, t, p, m, i in events():
-        if k in ("fork", "slide", "rail"): continue
+        if k in ("fork", "slide", "rail", "jing", "disc", "stop"): continue
         ph = (math.atan2(p[0], p[2]) - tab(t)) % TAU; r = math.hypot(p[0], p[2]); key = (k, round(math.degrees(ph) / .2) % 1800, round(r, 1)); out.setdefault(key, dict(kind=k, ph=ph, r=r, y=p[1], m=m, i=i, hits=[]))
         if out[key]["m"] != m: out[key].setdefault("clash", []).append((t, m))
         out[key]["hits"].append(t)
@@ -116,4 +133,4 @@ if __name__ == "__main__":
     for i in range(len(ks)):
         for j in range(i):
             (ca, A), (cb, B_) = Z[ks[i]], Z[ks[j]]; d = np.linalg.norm(A[:, None] - B_[None], axis=2); q = np.abs(ca[:, None] - cb[None]); q = np.minimum(q, 48 - q); d = np.where(q < .7, 9, d); d.min() < .8 and print("  道どうしが近い", ks[j], ks[i], round(float(d.min()), 2))
-    e = events(); print("音", sum(x[3] > 0 for x in e), "旋律", sum(1 for x in e if x[0] == "key2" and x[3]), "/", sum(1 for b in MEL for m in b if m))
+    e = events(); print("音", sum(x[3] > 0 for x in e), "旋律", sum(1 for x in e if x[0] == "key2" and 0 < x[3] < 1000), "/", sum(1 for b in MEL for m in b if m))
