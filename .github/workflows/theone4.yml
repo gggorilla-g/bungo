@@ -1,0 +1,22 @@
+name: THE ONE 4（手分けして書き出し）
+on:
+  workflow_dispatch: { inputs: { parts: { default: "[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]" } } }
+permissions: { contents: write }
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy: { fail-fast: false, matrix: { p: "${{ fromJSON(inputs.parts) }}" } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: kaizo3d-fridge }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          for i in 1 2 3; do timeout 300 sudo apt-get update -q && timeout 600 sudo apt-get install -y -q ffmpeg fonts-noto-cjk fonts-noto-cjk-extra fonts-freefont-ttf && break; sleep 10; done
+          pip install -q numpy scipy opencv-python-headless pillow
+          python tools/theone4.py check | head -9; P=${{ matrix.p }}; mkdir o
+          for q in 0 1 2 3; do K=$((P+20*q)); (for z in 1 2 3; do python -X faulthandler tools/theone4.py part $((2880*K/80)) $((2880*(K+1)/80)) o/$(printf %02d $K).mp4 && break; echo RETRY $K $?; done) & done; wait; ls -la o
+          openssl rand -hex 32 > k.txt; tar cf v.tar o; mkdir /tmp/o; openssl enc -aes-256-cbc -pbkdf2 -in v.tar -out /tmp/o/v.enc -pass file:k.txt; openssl pkeyutl -encrypt -pubin -inkey tools/onj_out_pub.pem -in k.txt -out /tmp/o/k.enc
+          cd /tmp/o && git init -q && git add . && git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm out
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/out-theone4-$P
