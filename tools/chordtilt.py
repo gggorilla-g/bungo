@@ -16,7 +16,7 @@ CX, CY = 540.0, 990.0; FOCAL = 2400.0
 FULL = os.environ.get("FULL", "1") == "1"   # 12/20 持ち主「もっとちゃんと360回転網羅したい」
 TMAX = [math.radians(165 * i / (NB - 1)) for i in range(NB)]             # 外の輪は傾かない。内ほど大きく
 SPIN = os.environ.get("SPIN") == "1"      # 12/26 コメント「わの回転が玉と同じように回転して最後に揃うようにして」：輪 i も玉 i と同じ回数（6〜20回）だけ縦の軸で回る。玉は球の上に8の字（ヴィヴィアーニの曲線）を描く
-if SPIN: PH = math.radians(float(os.environ.get("PHD", "58")))
+if SPIN: PH = math.radians(float(os.environ.get("PHD", "70")))
 def th(i, t): return O.ang(i, t) if SPIN else 2 * math.pi * (t / CYC + i / NB) if FULL else TMAX[i] * math.sin(math.pi * t / CYC) ** 2   # FULL：どの輪も36秒で360°を1回転。始まりの向きを 360/15° ずつずらし、いつでも全方向を網羅する
 PH = math.radians(58) if not SPIN else PH                                                    # 斜め上から見る（真上だと傾きが「つぶれ」に見えるため）
 def bp(i, a, t):
@@ -32,6 +32,12 @@ def make_frame(fi):
         for k in range(len(Q) - 1):
             m = back if Q[k][2] + Q[k + 1][2] > 0 else front
             cv2.line(m, (int(Q[k][0] * 16), int(Q[k][1] * 16)), (int(Q[k + 1][0] * 16), int(Q[k + 1][1] * 16)), 255, 2, cv2.LINE_AA, 4)
+    if SPIN:      # 玉の通った跡：半周ぶん、うしろほど薄く
+        tr = np.zeros((H, W, 3), np.float32)
+        for i in range(NB):
+            n = 26; dt = CYC / O.LAPS[i] * .5 / n; Q = [bp(i, O.ang(i, t - k * dt), t - k * dt) for k in range(n + 1)]; c = np.array(O.col(i), np.float32); c = c / max(1, c.max())
+            for k in range(n): cv2.line(tr, (int(Q[k][0] * 16), int(Q[k][1] * 16)), (int(Q[k + 1][0] * 16), int(Q[k + 1][1] * 16)), [float(v) for v in c * .42 * (1 - k / n) ** 1.5], 3, cv2.LINE_AA, 4)
+        buf[:] = np.maximum(buf, buf * .5 + tr)
     tp = bp(0, 0, t); cv2.line(front, (int(CX * 16), int(CY * 16)), (int(tp[0] * 16), int((tp[1] - 30) * 16)), 255, 2, cv2.LINE_AA, 4)
     mf = back.astype(np.float32) / 255 * .10 + front.astype(np.float32) / 255 * .22
     buf[:] = buf * (1 - mf[..., None]) + np.array([.86, .72, .52], np.float32) * mf[..., None]
@@ -39,10 +45,15 @@ def make_frame(fi):
     sf = sm.astype(np.float32) / 255 * .5; buf[:] = buf * (1 - sf[..., None]) + O.LCOL * sf[..., None]
     for i in sorted(range(NB), key=lambda k: -P[k][2]):                         # 奥から順に
         e_ = t % (CYC / O.LAPS[i]); x, y, dep = P[i]; dim = .55 if dep > 0 else 1.0
-        if e_ < .7: m0 = bp(i, 0, t); T.add_glow(buf, O.GLF, m0[0], m0[1], O.col(i), .34 * math.exp(-e_ / .2))
-        T.add_glow(buf, O.GLB, x, y, O.col(i), (.42 + .5 * math.exp(-e_ / .25)) * dim); T.blit(buf, O.SPR[i], x, y)
+        if e_ < .7: m0 = bp(i, 0, t); T.add_glow(buf, O.GLF, m0[0], m0[1], O.col(i), (.18 if SPIN else .34) * math.exp(-e_ / .2))
+        T.add_glow(buf, O.GLB, x, y, O.col(i), (.42 + .5 * math.exp(-e_ / .25)) * dim * (.6 if SPIN else 1)); T.blit(buf, O.SPR[i], x, y)
     def draw(d):
         INK = (246, 238, 226, 255); left = CYC - t
+        if SPIN:
+            import enaccent as EA
+            T.fit_text(d, (W / 2, 140), "コメントでもらったお題", 38, 980, (214, 200, 180, 255)); T.fit_text(d, (W / 2, 204), "わの回転が玉と同じように回転して最後に揃うようにして", 46, 980, (255, 214, 128, 255)); T.fit_text(d, (W / 2, 292), f"{CYC:g}秒後に全部そろう", 66, 980, INK)
+            s = "そろった" if t < 1.3 else f"あと {math.ceil(left)}秒でそろう"; d.text((W / 2, 384), s, font=T.fnt(44), fill=(255, 226, 150, 255) if t < 1.3 else (232, 224, 210, 255), anchor="mm")
+            T.fit_text(d, (W / 2, 1600), "玉も輪も外は6回まわって内は20回まわる", 40, 980, (214, 200, 180, 255)); EA.draw(d, W, top="ORBITS THAT SPIN", bottom=None, jolt=None, ytop=1668); return
         T.fit_text(d, (W / 2, 168), T.tr(("光の玉の輪をゆっくり1回転させてカノン進行を鳴らす" if FULL else "光の玉の輪をゆっくり傾けてカノン進行を鳴らす"), "Pachelbel's Canon on tilting orbits"), 60, 980, (255, 214, 128, 255))
         T.fit_text(d, (W / 2, 252), T.tr(f"{CYC:g}秒後に全部そろう", f"They all align in {CYC:g} seconds"), 66, 980, INK)
         s = T.tr("そろった", "Aligned") if t < 1.3 else T.tr(f"あと {math.ceil(left)}秒でそろう", f"Aligning in {math.ceil(left)}s")
@@ -52,6 +63,6 @@ def make_frame(fi):
         T.fit_text(d, (W / 2, 1790), T.tr(f"外の玉は {O.K0}周して内の玉は {O.K0 + NB - 1}周する。{CYC:g}秒でどの玉もちょうど元にもどる", f"{O.K0} to {O.K0 + NB - 1} laps in exactly {CYC:g} seconds"), 32, 980, (190, 178, 160, 255))
     return T.to_frame(buf, draw, grain=fi)
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; BD = "build_chordtilt" + ("_full" if FULL else ""); os.makedirs(BD, exist_ok=True)
-    if cmd == "stills": print(T.stills(NF, make_frame, f"{BD}/s", at=(.3 / DUR, 10 / DUR, 16 / DUR, 22.4 / DUR, 31 / DUR, 34.3 / DUR))); sys.exit()
-    out = f"output/chordtilt{'_full' if FULL else '1'}_{T.LANG}.mp4"; TR.audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; BD = "build_chordtilt" + ("_spin" if SPIN else "_full" if FULL else ""); os.makedirs(BD, exist_ok=True)
+    if cmd == "stills": print(T.stills(NF, make_frame, f"{BD}/s", at=((.1, 5, 10.7, 17, 26, 34.05) if SPIN else (.3, 10, 16, 22.4, 31, 34.3)) and tuple(v / DUR for v in ((.1, 5, 10.7, 17, 26, 34.05) if SPIN else (.3, 10, 16, 22.4, 31, 34.3))))); sys.exit()
+    out = f"output/chordtilt{'_spin' if SPIN else '_full' if FULL else '1'}_{T.LANG}.mp4"; TR.audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)
