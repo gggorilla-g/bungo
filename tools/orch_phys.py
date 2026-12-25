@@ -74,29 +74,30 @@ tones = lambda c: TN[CH[c]]; ladder = lambda c, lo, n=8: [m for m in range(lo, l
 _ = 0
 J_ = [[78, _, 78, _, 78, _, _, _], [78, _, 78, _, 78, _, _, _], [78, _, 81, _, 74, _, _, 76], [78, _, _, _, _, _, _, _], [79, _, 79, _, 79, _, _, 79], [79, _, 78, _, 78, _, 78, 78]]      # ジングルベル（J.ピアポント、1857年）のサビ16小節
 MEL = J_ + [[78, _, 76, _, 76, _, 78, _], [76, _, _, _, 81, _, _, _]] + J_ + [[81, _, 81, _, 79, _, 76, _], [74, _, _, _, _, _, _, _]]
-# 動かない鈴：すべり台の横に6つ。動かないので音程も変わらない → 8つの和音のどれに重なっても濁りにくい音だけ（ミ ファ# ラ シ）
-BC = [7.125, 9.375, 12.75, 13.5, 14.25, 16.5]; BM = [76, 81, 78, 83, 81, 76]
-RPL = [(38.25 + 1.125 * i, m) for i, m in enumerate((71, 76, 78, 66, 69, 76, 69, 66))]      # 外周のレールに埋めた8枚
+MEL = MEL[-2:] + MEL[:-2]; CH = CH[-2:] + CH[:-2]; ROOT = ROOT[-2:] + ROOT[:-2]      # サビの頭を、カメラの玉がすべり台に入る時刻（6秒）に合わせる
+# すべり台の板：カメラの玉が通ると、サビの出だし4小節になる。動かないので、あとの玉も同じ節を1小節おくれで追いかける（輪唱）
+SPL = [(6.0 + 3 * b + .375 * i, m) for b in range(4) for i, m in enumerate(J_[b]) if m] + [(16.5, 69), (18.0, 71), (18.75, 71)]
+RPL = [(39.0, 78), (40.5, 69), (42.0, 71), (42.75, 71), (43.5, 71), (44.625, 71), (45.0, 71), (45.75, 69), (46.5, 69)]      # 外周のレールの板：旋律と同じ刻みで、3度上のシとラ
 FORK = [(1.875 + .375 * 0 + .75 * k, m) for k, m in enumerate((57, 64, 66, 69, 71))]      # 昇降機の音叉（動かない5本。どの和音にも当たりにくい音）
 @functools.lru_cache(None)
 def events():   # (種類, 時刻, 当たる場所, 高さ or 0＝休符, 番号)
     ev = []; ad = lambda k, t, p, m, i=0: ev.append((k, round(t % TT, 6), np.asarray(p, float), m, i))
     for n in range(16):
         T = 3.0 * n; ad("rocker", T, PL, ROOT[chord(T)], n)
-        for i, c in enumerate(BC): ad("bell", T + c % 3, bpos(c), BM[i], i)
+        for i, (c, m) in enumerate(SPL): ad("slide", T + c % 3, bpos(c), m, i)
         for i, (c, m) in enumerate(RPL): ad("rail", T + c % 3, bpos(c), m, i)
         for i, (c, m) in enumerate(FORK): ad("fork", T + c % 3, bpos(c), m, i)
-        for j in range(13): c = C_H0 + .5 * j; t = T + c % 3; q = int(round((t % 3) / .5)) % 6; ad("hopA", t, hopP(j), ladder(chord(t), 57 if j < 6 else 69)[(0, 2, 1, 3, 2, 1)[q]], j)
+        for j in range(13): c = C_H0 + .5 * j; t = T + c % 3; q = int(round((t % 3) / .5)) % 6; ad("hopA", t, hopP(j), ladder(chord(t), 57 if j < 6 else 62)[q], j)
         for s in range(4):
             for h, q in enumerate((0, .5, 1, .5)): t = T + (C_H0 + 1.5 * s + .75 * h) % 3; ad("hopB", t, shP(s, q), ladder(chord(t), 45)[(0, 2, 1, 2)[int(round((t % 3) / .75)) % 4]], 4 * s + h)
-        for k in range(8): c = C_K1 + .375 * k; t = T + c % 3; q = int(round((t % 3) / .375)) % 8; ad("key1", t, keyP(c), (ladder(chord(t), 57)[(0, 1, 2, 3, 4, 3, 2, 1)[q]] if k < 8 else (ladder(chord(t), 69)[(4, 3, 2, 1, 0, 1, 2, 3)[q]] if q % 2 else 0)), k)
+        for k in range(8): c = C_K1 + .375 * k; t = T + c % 3; q = int(round((t % 3) / .375)) % 8; ad("key1", t, keyP(c), MEL[bar(t)][q] - 12 if MEL[bar(t)][q] else (ladder(chord(t), 57)[(0, 1, 2, 3, 4, 3, 2, 1)[q]] if k < 8 else (ladder(chord(t), 69)[(4, 3, 2, 1, 0, 1, 2, 3)[q]] if q % 2 else 0)), k)
         for k in range(8): c = C_K2 + .375 * k; t = T + c % 3; s_ = int(round((t % 3) / .375)) % 8; ad("key2", t, keyP(c), MEL[bar(t)][s_], k)      # 旋律：1枚の鍵が48秒に1回だけ鳴る。休符は白いフェルトの鍵
     return sorted(ev, key=lambda e: e[1])
 @functools.lru_cache(None)
 def plates():   # 籠に付く板・鈴：同じ場所に同じ時に当たる物。籠の上の角 φ ＝ 当たる向き − 籠の角
     out = {}
     for k, t, p, m, i in events():
-        if k in ("fork", "bell", "rail"): continue
+        if k in ("fork", "slide", "rail"): continue
         ph = (math.atan2(p[0], p[2]) - tab(t)) % TAU; r = math.hypot(p[0], p[2]); key = (k, round(math.degrees(ph) / .2) % 1800, round(r, 1)); out.setdefault(key, dict(kind=k, ph=ph, r=r, y=p[1], m=m, i=i, hits=[]))
         if out[key]["m"] != m: out[key].setdefault("clash", []).append((t, m))
         out[key]["hits"].append(t)
