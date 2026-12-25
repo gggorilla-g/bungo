@@ -11,7 +11,7 @@ import chordwood as C, trendkit as T, kalimba as K
 from dome import MPL, PAD, POR
 TAU = 2 * math.pi; V3 = lambda *a: np.array(a, float); Y3 = V3(0, 1, 0); X3 = V3(1, 0, 0); BD = "build_wood3d"; os.makedirs(BD, exist_ok=True)
 NB, CYC = 10, 18.0; NF = int(FPS * CYC); PER = [CYC / (12 + i) for i in range(NB)]; DX = .64; RB = .170; RD = 1.62; TH = .055      # 列の幅、玉、筒の半径（板の面まで）、板の厚みの半分
-HMAX = DX * 760 / 93.6; HT = [HMAX * (p / PER[0]) ** 2 for p in PER]; G = 8 * HMAX / PER[0] ** 2; START = .6      # そろって鳴った0.6秒後から始める（12/26 持ち主：YouTubeのループのカクつきは避けられないので、そろう瞬間の前でなく後に置く）
+HMAX = DX * 760 / 93.6; HT = [HMAX * (p / PER[0]) ** 2 for p in PER]; G = 8 * HMAX / PER[0] ** 2; START = .72      # そろって鳴った0.72秒後（最初の落ちる途中）から始める（12/26 持ち主：YouTubeのループのカクつきは避けられないので、そろう瞬間の前でなく後に置く）
 xs = lambda i: (i - (NB - 1) / 2) * DX
 yb = lambda i, t: RD + RB + .5 * G * (t % PER[i]) * (PER[i] - t % PER[i])
 note = lambda i, k: K.canon_tones(int(k * PER[i] / (CYC / 8) + 1e-6) % 8, 52, 110)[i]
@@ -55,11 +55,12 @@ def camera(t):   # ゆっくり1往復：正面 → 斜め上から板の並び�
     s = .5 - .5 * math.cos(TAU * t / CYC); q = math.sin(TAU * t / CYC); return math.radians(-5 + 33 * s), math.radians(9 + 17 * s), 26.5 - .6 * s, V3(.15 * s, 2.35 + .1 * s, 0)
 M.TT, M.SLOW, M.NF = CYC, 1, NF; M.machine, M.camera = machine, camera; frame = M.frame
 def audio(path):   # chordwood.audio と同じ作り。18秒の輪にして、余韻を頭へ重ねる
-    a = T.Audio(CYC + 3, mat="wood", max_same=6, window=.012)
+    PRE = 1.0; a = T.Audio(CYC + 4, mat="wood", max_same=10, window=.012)      # 原本は6音までで、そろう瞬間に高い4音が消えて別の音に聞こえた（12/26 持ち主・視聴者「揃う時の音変えないで」）。10音とも普段と同じ音で同時に鳴らす
     for i in range(NB):
-        for k in range(12 + i): a.note(k * PER[i], note(i, k), vel=.62 + .25 * (1 - i / NB), pan=.15 + .7 * i / (NB - 1), mat=C.MATS3[i % 3])
-    under = K.pad([(r, r + 12, f5 + 12) for (r, t3, f5) in K.CANON], CYC / 8, CYC + 3, .035); a.write(path, room=(.14, 1.1), under=under)
-    w = wave.open(path); c = w.getnchannels(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32).reshape(-1, c) / 32768; w.close(); N0 = int(CYC * T.SR); tail = x[N0:].copy(); x = x[:N0].copy(); k = min(len(tail), N0); x[:k] += tail[:k]; x = np.roll(x, -int(START * T.SR), 0); x *= .85 / max(.85, float(np.abs(x).max()))
+        for k in range(12 + i): a.note(PRE + k * PER[i], note(i, k), vel=.62 + .25 * (1 - i / NB), pan=.15 + .7 * i / (NB - 1), mat=C.MATS3[i % 3])
+    under = K.pad([(r, r + 12, f5 + 12) for (r, t3, f5) in K.CANON], CYC / 8, CYC + 3, .035); under = np.concatenate([np.zeros(int(T.SR * PRE), np.float32), under])[: int(T.SR * (CYC + 4))]; a.write(path, room=(.14, 1.1), under=under)
+    w = wave.open(path); c = w.getnchannels(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32).reshape(-1, c) / 32768; w.close(); x = x[int(PRE * T.SR):]; N0 = int(CYC * T.SR);      # 先頭の丸め（0.05秒）が、そろう瞬間の立ち上がりにかからないように1秒前から作って切る
+    tail = x[N0:].copy(); x = x[:N0].copy(); k = min(len(tail), N0); x[:k] += tail[:k]; x = np.roll(x, -int(START * T.SR), 0); x *= .85 / max(.85, float(np.abs(x).max()))
     w = wave.open(path.replace("a.wav", "b.wav"), "wb"); w.setnchannels(c); w.setsampwidth(2); w.setframerate(T.SR); w.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes()); w.close()
 def check():
     ev = [(k * PER[i] + C.INTRO, i, note(i, k)) for i in range(NB) for k in range(12 + i)]; og = {(round(t, 4), i): C.tones(C.chord_at(t))[i] for t, i in C.EV if t < C.INTRO + CYC - 1e-4}; print("着地", len(ev), "原本と音の高さ・時刻が同じ", sum(og.get((round(t, 4), i)) == m for t, i, m in ev), "/", len(og))
