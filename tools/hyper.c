@@ -17,9 +17,9 @@ static float sd(const float *p, V x) {
     const float *q = p + 3;
     switch ((int)p[0]) {
     case 0: return len(sub(x, P3(q))) - q[3];
-    case 1: { V a = P3(q), pa = sub(x, a), ba = sub(P3(q+3), a); float h = cl(dot(pa, ba)/dot(ba, ba), 0, 1); return len(sub(pa, mul(ba, h))) - q[6]; }
+    case 1: { V a = P3(q), pa = sub(x, a), ba = sub(P3(q+3), a); float h = cl(dot(pa, ba)/fmaxf(dot(ba, ba), 1e-14f), 0, 1); return len(sub(pa, mul(ba, h))) - q[6]; }
     case 2: { V d = sub(x, P3(q)), U = P3(q+6), W = P3(q+9), N = crs(U, W); float r = q[12]; float a = fabsf(dot(d, U)) - q[3] + r, b = fabsf(dot(d, W)) - q[4] + r, c = fabsf(dot(d, N)) - q[5] + r; float ma = fmaxf(a, 0), mb = fmaxf(b, 0), mc = fmaxf(c, 0); return sqrtf(ma*ma+mb*mb+mc*mc) + fminf(fmaxf(a, fmaxf(b, c)), 0) - r; }
-    case 3: { V a = P3(q), ba = sub(P3(q+3), a), pa = sub(x, a); float L = len(ba); V n = mul(ba, 1/L); float h = dot(pa, n), r = q[7]; float R = sqrtf(fmaxf(dot(pa, pa) - h*h, 0)); float dx = R - q[6] + r, dy = fabsf(h - L/2) - L/2 + r; float mx = fmaxf(dx, 0), my = fmaxf(dy, 0); return sqrtf(mx*mx+my*my) + fminf(fmaxf(dx, dy), 0) - r; }
+    case 3: { V a = P3(q), ba = sub(P3(q+3), a), pa = sub(x, a); float L = fmaxf(len(ba), 1e-7f); V n = mul(ba, 1/L); float h = dot(pa, n), r = q[7]; float R = sqrtf(fmaxf(dot(pa, pa) - h*h, 0)); float dx = R - q[6] + r, dy = fabsf(h - L/2) - L/2 + r; float mx = fmaxf(dx, 0), my = fmaxf(dy, 0); return sqrtf(mx*mx+my*my) + fminf(fmaxf(dx, dy), 0) - r; }
     case 4: { V d = sub(x, P3(q)), n = P3(q+3); float h = dot(d, n), R = sqrtf(fmaxf(dot(d, d) - h*h, 0)) - q[6]; return sqrtf(R*R + h*h) - q[7]; }
     case 7: { V d = sub(x, P3(q)), n = P3(q+3), U = P3(q+6), W = crs(n, U); float h = dot(d, n), a = dot(d, U), b = dot(d, W), R = sqrtf(a*a+b*b), Rc = cl(R, q[11], q[10]), A = q[13], m = q[12], kr = q[14]; float top = q[9] + A*cosf(m*atan2f(b, a) + kr*Rc), c = 1/sqrtf(1 + A*A*(m*m/fmaxf(Rc*Rc, 1e-6f) + kr*kr)); return fmaxf(fmaxf((h - top)*c, -h), fmaxf(R - q[10], q[11] - R))*.8f; }   // 波うつ円盤（正面カム）
     case 8: { V d = sub(x, P3(q)), n = P3(q+3), U = P3(q+6), W = crs(n, U); float h = dot(d, n), a = fabsf(dot(d, U)), b = fabsf(dot(d, W)), R = sqrtf(a*a+b*b), D = q[14]; float s_ = (a+b)*.70710678f, t_ = fabsf(a-b)*.70710678f; float sl = s_ < q[11] ? sqrtf((s_-q[11])*(s_-q[11]) + t_*t_) - q[13] : t_ - q[13]; float mx_ = fmaxf(a, b), mn_ = fminf(a, b), ar = q[12] - sqrtf((mx_-D)*(mx_-D) + mn_*mn_); return fmaxf(fmaxf(fmaxf(R - q[10], -sl), ar), fabsf(h - q[9]*.5f) - q[9]*.5f); }   // ゼネバの従動車（溝4本）
@@ -49,7 +49,7 @@ static float mapl(const S *s, const int *l, int n, V x, int *id) { float d = FLO
 // 影：光は平行なので、光の向きから見た升目ごとに部品の一覧を作っておく
 #define GN 160
 static V SL, SU, SW; static int *GS, *GI; static const float GX = 4.0f;
-static int cell(float a) { return (int)cl((a + GX)/(2*GX)*GN, 0, GN-1); }
+static int cell(float a) { float q = (a + GX)/(2*GX)*GN; int i = q < 1e6f && q > -1e6f ? (int)q : 0; return i < 0 ? 0 : i > GN-1 ? GN-1 : i; }   // 数でない値（0割り）が来ても配列の外へ出ない（12/25 書き出しの途中で落ちていた原因）
 static void sgrid(const S *s, V L) { SL = L; SU = nrm(crs(v(0,1,0), L)); SW = crs(L, SU); GS = calloc(GN*GN+1, 4); GI = 0; int *cnt = 0;
     for (int pass = 0; pass < 2; pass++) { if (pass) { int a = 0; for (int i = 0; i < GN*GN; i++) { int c = GS[i]; GS[i] = a; a += c; } GS[GN*GN] = a; GI = malloc(4*(a+1)); cnt = malloc(4*GN*GN); memcpy(cnt, GS, 4*GN*GN); }
         for (int i = 0; i < s->n; i++) { V a, b; float r; seg(s->p + i*PN, &a, &b, &r); r += .11f; float ax = dot(a, SU), ay = dot(a, SW), bx = dot(b, SU), by = dot(b, SW), c = 2*GX/GN; int x0 = cell(fminf(ax,bx)-r), x1 = cell(fmaxf(ax,bx)+r), y0 = cell(fminf(ay,by)-r), y1 = cell(fmaxf(ay,by)+r); float dx = bx-ax, dy = by-ay, l2 = dx*dx+dy*dy+1e-9f;
