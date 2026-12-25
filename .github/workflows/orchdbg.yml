@@ -13,7 +13,5 @@ jobs:
       - run: |
           sudo apt-get update -q >/dev/null; sudo apt-get install -y -q gdb ffmpeg >/dev/null
           pip install -q numpy scipy opencv-python-headless pillow; gcc --version | head -1; lscpu | grep "Model name"; ulimit -a | grep stack
-          gcc -O3 -g -march=native -ffast-math -shared -fPIC tools/hyper.c -o /tmp/h.so -lm
-          gcc -O3 -g -fsanitize=address -march=native -ffast-math -shared -fPIC tools/hyper.c -o /tmp/ha.so -lm
-          gdb -batch -ex run -ex bt -ex "info locals" -ex "x/3i \$pc" -ex "info registers" --args python tools/orch_dump.py 516 /tmp/h.so 2>&1 | grep -v "New Thread\|^\[" | tail -60 | cut -c1-600
-          ASAN_OPTIONS=detect_leaks=0 LD_PRELOAD="$(gcc -print-file-name=libasan.so)" python tools/orch_dump.py 516 /tmp/ha.so 2>&1 | head -30 | cut -c1-300
+          sed -i 's/"-O3", "-march=native"/"-O3", "-g", "-march=native"/' tools/microcosm.py; mkdir -p o; export Z=0.5 ST=2
+          gdb -batch -ex "set follow-fork-mode parent" -ex run -ex bt -ex "info locals" -ex "x/3i \$pc" -ex "info registers rax rbx rcx rdx rsi rdi r8 r9 r10 r11 r12 r13 r14 r15" --args python tools/orch.py part 504 540 o/a.mp4 2>&1 | grep -v "New Thread\|^\[" | tail -60 | cut -c1-900
