@@ -19,14 +19,14 @@ def pos(i, t):
     a = TAU * LAPS[i] * t / CYC; x, z = -R[i] * math.sin(a), R[i] * math.cos(a); y = RBS[i] + (max(0, math.sqrt(DR ** 2 - x * x) - DR + UP) if z > 0 and abs(x) < HWX else 0); return V3(x, y, z)
 def col(i):
     u = i / (NB - 1); a, b, c = np.array([236, 92, 110.]), np.array([243, 140, 80.]), np.array([242, 212, 92.]); return lin(a + (b - a) * u * 2 if u < .5 else b + (c - b) * (u * 2 - 1))
-TBL = (.070, .028, .014, .66, 0)      # 台は濃いくるみ（玉と板を目立たせる）
+TBL = (.80, .43, .175, .66, 1); GRV = (.13, .065, .028, .5, 0); RIM = (.87, .57, .30, .85, 1)      # 台は真鍮、輪は彫った溝（12/26 持ち主「真鍮ぽくしたい」）
 def machine(t, D):
     b = B(); b.m[0] = [*O.BG, 0, 0, 0, 0, 0]; yf = -2.85
     b.cyl(Y3 * (yf - .25), Y3 * yf, 40, IVO, rr=.08); b.end()
-    b.cyl(Y3 * -.34, Y3 * 0, RO + .42, TBL, rr=.05); b.end(); b.ring(Y3 * -.17, (0, 1, 0), RO + .42, .055, BRS); b.end()
-    for k in range(4): a = TAU * (k + .5) / 4; b.rod(V3(math.cos(a) * 3.7, -.3, math.sin(a) * 3.7), V3(math.cos(a) * 4.1, yf, math.sin(a) * 4.1), .13, WAL)
+    b.cyl(Y3 * -.34, Y3 * 0, RO + .42, TBL, rr=.05); b.end(); b.ring(Y3 * -.17, (0, 1, 0), RO + .42, .075, RIM); b.end()
+    for k in range(4): a = TAU * (k + .5) / 4; b.rod(V3(math.cos(a) * 3.7, -.3, math.sin(a) * 3.7), V3(math.cos(a) * 4.1, yf, math.sin(a) * 4.1), .13, BRS)
     b.end()
-    for i in range(NB): b.ring(Y3 * .0, (0, 1, 0), R[i], .016, BRS); b.end()
+    for i in range(NB): b.ring(Y3 * .0, (0, 1, 0), R[i], .020, GRV); b.end()
     b.cyl(Y3 * -.02, Y3 * .10, .44, GOLD, rr=.03); b.cyl(Y3 * .08, Y3 * .30, .17, BRS, rr=.03); b.ball(Y3 * .42, .19, GOLD); b.end()
     # 筒：軸は手前向き。36秒で1回転
     yd = UP - DR; z0, z1 = RI - .16, RO + .2; w = TAU / CYC
@@ -44,12 +44,12 @@ def machine(t, D):
                 b.box(V3(0, yd, R[i]) + u * r, (TAU * DR / 48 - (.012 if s != 1 else -.004), .035, SPB[i] * .5 - .014), lit(CHC[CHS[j]], e), .8 * glow(e), u=(math.cos(ph), -math.sin(ph), 0), v=tuple(u), r=.010)
         b.end()
     P = [pos(i, t) for i in range(NB)]
-    for p, q in zip(P, P[1:]): b.rod(p, q, .020, POR)
+    for p, q in zip(P, P[1:]): b.rod(p, q, .024, (.075, .030, .015, .7, 0))
     b.end()
     for i, p in enumerate(P):      # 玉。転がる向きの金の帯
         a = TAU * LAPS[i] * t / CYC; tv = V3(-math.cos(a), 0, -math.sin(a)); r_ = R[i] * a / RBS[i]; n = V3(math.cos(a) * 0, math.cos(r_), 0) + tv * math.sin(r_); n = n / np.linalg.norm(n)
         b.ball(p, RBS[i], col(i)); b.ring(p, tuple(n), RBS[i] * .99, .007, GOLD); (i % 4 == 3) and b.end()
-    b.end(); b.m[b.mat(TBL)][6] = 3; return b      # 3＝しみの無い塗り
+    b.end(); b.m[b.mat(TBL)][6] = 4; return b      # 4＝旋盤で挽いた真鍮
 def camera(t):   # ゆっくり1往復：手前ななめ上 → ほぼ真上（渦の形）→ 手前
     s = .5 - .5 * math.cos(TAU * t / CYC); return math.radians(16 - 16 * s), math.radians(46 + 28 * s), 34.5 + .3 * s, V3(0, -.5 + .15 * s, .30 - .15 * s)
 M.TT, M.SLOW, M.NF = CYC, 1, NF; M.machine, M.camera = machine, camera; frame = M.frame
