@@ -73,7 +73,7 @@ def audio(path):   # chordwood.audio と同じ作り。18秒の輪にして、�
     PRE = 1.0; a = T.Audio(CYC + 4, mat="wood", max_same=NB, window=.012)      # 原本は6音までで、そろう瞬間に高い4音が消えて別の音に聞こえた（12/26 持ち主・視聴者「揃う時の音変えないで」）。10音とも普段と同じ音で同時に鳴らす
     for i in range(NB):
         for k in range(12 + i): a.note(PRE + k * PER[i], note(i, k), vel=(.62 + .25 * (1 - i / NB)) * (1 if NB == 10 else .42 * (PER[i] / PER[0]) ** .5) * rise(k * PER[i], note(i, k)), pan=.15 + .7 * i / (NB - 1), mat=C.MATS3[i % 3])
-    under = K.pad([(r, r + 12, f5 + 12) for (r, t3, f5) in K.CANON], CYC / 8, CYC + 3, .035 if NB == 10 else .06); under = np.concatenate([np.zeros(int(T.SR * PRE), np.float32), under])[: int(T.SR * (CYC + 4))]; a.write(path, room=(.14, 1.1) if NB == 10 else (.22, 1.8), under=under, target_rms=.15 if NB == 10 else .07)
+    under = K.pad([(r, r + 12, f5 + 12) for (r, t3, f5) in K.CANON], CYC / 8, CYC + 3, .035 if NB == 10 else .045); under = np.concatenate([np.zeros(int(T.SR * PRE), np.float32), under])[: int(T.SR * (CYC + 4))]; a.write(path, room=(.14, 1.1) if NB == 10 else (.06, .5), under=under, target_rms=.15 if NB == 10 else .07)
     w = wave.open(path); c = w.getnchannels(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32).reshape(-1, c) / 32768; w.close(); x = x[int(PRE * T.SR):]; N0 = int(CYC * T.SR);      # 先頭の丸め（0.05秒）が、そろう瞬間の立ち上がりにかからないように1秒前から作って切る
     tail = x[N0:].copy(); x = x[:N0].copy(); k = min(len(tail), N0); x[:k] += tail[:k]; x = np.roll(x, -int(START * T.SR), 0); 
     if NB != 10:      # 角を取る：4kHz から上をなだらかに落とす（輪のまま通す）。大きさは -16.5 LUFS
