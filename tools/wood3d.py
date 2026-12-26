@@ -10,12 +10,17 @@ from orch import O, geneva9, chain, WAL, BRS, GOLD, COP, BLK, IVO, W, H, FPS, FL
 import chordwood as C, trendkit as T, kalimba as K
 from dome import MPL, PAD, POR
 TAU = 2 * math.pi; V3 = lambda *a: np.array(a, float); Y3 = V3(0, 1, 0); X3 = V3(1, 0, 0); NB = int(os.environ.get("NBALL", "10")); BD = "build_wood3d" + ("" if NB == 10 else str(NB)); os.makedirs(BD, exist_ok=True)
-CYC = 18.0; NF = int(FPS * CYC); PER = [CYC / (12 + i) for i in range(NB)]; DX = 6.4 / NB; RB = .170 if NB == 10 else .076;      # NBALL=40：12/26「板ボールを40個にしたら？」（_kGCIFYJ2aI、23万回）の木の世界版。左から 12〜51 回、板1,260枚
+CYC = 18.0; NF = int(FPS * CYC); PER = [CYC / (12 + i) for i in range(NB)]; DX = 6.4 / NB; RB = .170 if NB == 10 else .058;      # NBALL=40：12/26「板ボールを40個にしたら？」（_kGCIFYJ2aI、23万回）の木の世界版。左から 12〜51 回、板1,260枚
 RD = 1.62; TH = .055      # 列の幅、玉、筒の半径（板の面まで）、板の厚みの半分
 HMAX = .64 * 760 / 93.6; HT = [HMAX * (p / PER[0]) ** 2 for p in PER]; G = 8 * HMAX / PER[0] ** 2; START = .72      # そろって鳴った0.72秒後（最初の落ちる途中）から始める（12/26 持ち主：YouTubeのループのカクつきは避けられないので、そろう瞬間の前でなく後に置く）
 xs = lambda i: (i - (NB - 1) / 2) * DX
 yb = lambda i, t: RD + RB + .5 * G * (t % PER[i]) * (PER[i] - t % PER[i])
 note = lambda i, k: K.canon_tones(int(k * PER[i] / (CYC / 8) + 1e-6) % 8, 52, 110)[i * 10 // NB]
+_n0 = note
+def note(i, k):      # 40個版：12/26 持ち主「もっと心地よいほうが」→ 高い音は1オクターブ下げる（一番高い音が B5 まで）
+    m = _n0(i, k)
+    while NB != 10 and m > 83: m -= 12
+    return m
 lin = lambda c, g=.86: tuple((v / 255) ** 2.2 * .86 for v in c) + (g, 0)
 COLS = [lin((236, 96, 110)), lin((238, 106, 104)), lin((240, 118, 96)), lin((242, 130, 88)), lin((244, 142, 80)), lin((245, 156, 76)), lin((246, 170, 74)), lin((246, 184, 76)), lin((244, 198, 82)), lin((242, 212, 92))]      # 原本の 桃→橙→黄
 MATS = [(.24, .105, .042, .64, 0), (.42, .27, .115, .55, 0), (.13, .035, .018, .72, 0)]      # 木、竹、空洞のある木（原本の音色の並び）
@@ -43,7 +48,7 @@ def machine(t, D):
         for k in range(n):
             ph = w * (k * PER[i] - t); u = V3(0, math.cos(ph), math.sin(ph)); v = V3(0, -math.sin(ph), math.cos(ph)); e = (t - k * PER[i]) % CYC; m = note(i, k); L = (.285 - .0042 * (m - 52)) * QS; r = RD - TH - .9 * dip(e); c = X3 * xs(i) + u * r
             if NB != 10 and float(u @ VW(t)) < -.30: continue
-            b.box(c, (max(.12 * QS, L) if NB == 10 else DX * .43, TH, min(.155, .40 * TAU * RD / n)), lit(pcol(i, k), e), .8 * glow(e), u=(1, 0, 0), v=tuple(u), r=.018 if NB == 10 else .008)
+            b.box(c, (max(.12 * QS, L) if NB == 10 else DX * .43, TH, min(.155, .40 * TAU * RD / n)), lit(pcol(i, k), e), (.8 if NB == 10 else .5) * glow(e), u=(1, 0, 0), v=tuple(u), r=.018 if NB == 10 else .008)
             for s in (1, -1) if NB == 10 else (): b.rod(X3 * (xs(i) + s * .07) + u * (RD - .24), X3 * (xs(i) + s * .07) + u * (r - TH), .020, BRS)
         b.end()
     # うしろの管（高さ ＝ はねる高さ。原本の柱）
@@ -53,7 +58,7 @@ def machine(t, D):
         top = RD + RB + HT[i]; b.cyl(V3(xs(i), yf + .55, zb), V3(xs(i), top, zb), .225 * QS * (1 if NB == 10 else 1.15), GOLD if i % 2 == 0 else BRS, rr=.03 * QS); b.cyl(V3(xs(i), top - .01, zb), V3(xs(i), top + .06, zb), .255 * QS * (1 if NB == 10 else 1.12), BRS, rr=.025 * QS); NB == 10 and b.box(V3(xs(i), RD + .30, zb + .205), (.085, .13, .05), BLK, r=.02); (NB == 10 or i % 5 == 4) and b.end()
     # 玉と、つなぐ糸
     P = [V3(xs(i), yb(i, t) - .9 * dip(t % PER[i]) * (t % PER[i] < .06), 0) for i in range(NB)]
-    for p, q in zip(P, P[1:]): b.rod(p, q, .021 if NB == 10 else .014, BRS if NP else POR)
+    for p, q in zip(P, P[1:]): b.rod(p, q, .021 if NB == 10 else .012, BRS if NP else POR)
     b.end()
     for i, p in enumerate(P):
         b.ball(p, RB, COLS[i]); a = 1.1 * math.sin(TAU * (t / CYC * 2 + i / NB)); n = V3(math.cos(.5 + i) * .6, .5, .75 + .2 * math.sin(a)); n /= np.linalg.norm(n); b.ring(p, tuple(n), RB * .99, .009 if NB == 10 else .005, GOLD); (i % 4 == 3) and b.end()
@@ -67,10 +72,14 @@ def rise(t, m): q = 1.0 if t < START else (t - START) / (CYC - START); return 10
 def audio(path):   # chordwood.audio と同じ作り。18秒の輪にして、余韻を頭へ重ねる
     PRE = 1.0; a = T.Audio(CYC + 4, mat="wood", max_same=NB, window=.012)      # 原本は6音までで、そろう瞬間に高い4音が消えて別の音に聞こえた（12/26 持ち主・視聴者「揃う時の音変えないで」）。10音とも普段と同じ音で同時に鳴らす
     for i in range(NB):
-        for k in range(12 + i): a.note(PRE + k * PER[i], note(i, k), vel=(.62 + .25 * (1 - i / NB)) * (1 if NB == 10 else .38) * rise(k * PER[i], note(i, k)), pan=.15 + .7 * i / (NB - 1), mat=C.MATS3[i % 3])
-    under = K.pad([(r, r + 12, f5 + 12) for (r, t3, f5) in K.CANON], CYC / 8, CYC + 3, .035); under = np.concatenate([np.zeros(int(T.SR * PRE), np.float32), under])[: int(T.SR * (CYC + 4))]; a.write(path, room=(.14, 1.1), under=under)
+        for k in range(12 + i): a.note(PRE + k * PER[i], note(i, k), vel=(.62 + .25 * (1 - i / NB)) * (1 if NB == 10 else .42 * (PER[i] / PER[0]) ** .5) * rise(k * PER[i], note(i, k)), pan=.15 + .7 * i / (NB - 1), mat=C.MATS3[i % 3])
+    under = K.pad([(r, r + 12, f5 + 12) for (r, t3, f5) in K.CANON], CYC / 8, CYC + 3, .035 if NB == 10 else .06); under = np.concatenate([np.zeros(int(T.SR * PRE), np.float32), under])[: int(T.SR * (CYC + 4))]; a.write(path, room=(.14, 1.1) if NB == 10 else (.22, 1.8), under=under, target_rms=.15 if NB == 10 else .07)
     w = wave.open(path); c = w.getnchannels(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32).reshape(-1, c) / 32768; w.close(); x = x[int(PRE * T.SR):]; N0 = int(CYC * T.SR);      # 先頭の丸め（0.05秒）が、そろう瞬間の立ち上がりにかからないように1秒前から作って切る
-    tail = x[N0:].copy(); x = x[:N0].copy(); k = min(len(tail), N0); x[:k] += tail[:k]; x = np.roll(x, -int(START * T.SR), 0); x *= .85 / max(.85, float(np.abs(x).max()))
+    tail = x[N0:].copy(); x = x[:N0].copy(); k = min(len(tail), N0); x[:k] += tail[:k]; x = np.roll(x, -int(START * T.SR), 0); 
+    if NB != 10:      # 角を取る：4kHz から上をなだらかに落とす（輪のまま通す）。大きさは -16.5 LUFS
+        from scipy.signal import butter, lfilter; import pleasant as P
+        bl, al = butter(2, 4000 / (T.SR / 2)); x = lfilter(bl, al, np.concatenate([x, x]), axis=0)[len(x):]; x = P.loud(x.astype(np.float64), -16.5)
+    x = x * (.85 / max(.85, float(np.abs(x).max())))
     w = wave.open(path.replace("a.wav", "b.wav"), "wb"); w.setnchannels(c); w.setsampwidth(2); w.setframerate(T.SR); w.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes()); w.close()
 def check():
     ev = [(k * PER[i] + C.INTRO, i, note(i, k)) for i in range(NB) for k in range(12 + i)]; og = {(round(t, 4), i): C.tones(C.chord_at(t))[i] for t, i in C.EV if t < C.INTRO + CYC - 1e-4}; print("着地", len(ev), "原本と音の高さ・時刻が同じ", sum(og.get((round(t, 4), i)) == m for t, i, m in ev), "/", len(og))
