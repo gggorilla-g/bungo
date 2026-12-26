@@ -9,18 +9,21 @@ import orch as M
 from orch import O, geneva9, chain, WAL, BRS, GOLD, COP, BLK, IVO, W, H, FPS, FL, B, lit, glow, dip
 import chordwood as C, trendkit as T, kalimba as K
 from dome import MPL, PAD, POR
-TAU = 2 * math.pi; V3 = lambda *a: np.array(a, float); Y3 = V3(0, 1, 0); X3 = V3(1, 0, 0); BD = "build_wood3d"; os.makedirs(BD, exist_ok=True)
-NB, CYC = 10, 18.0; NF = int(FPS * CYC); PER = [CYC / (12 + i) for i in range(NB)]; DX = .64; RB = .170; RD = 1.62; TH = .055      # 列の幅、玉、筒の半径（板の面まで）、板の厚みの半分
-HMAX = DX * 760 / 93.6; HT = [HMAX * (p / PER[0]) ** 2 for p in PER]; G = 8 * HMAX / PER[0] ** 2; START = .72      # そろって鳴った0.72秒後（最初の落ちる途中）から始める（12/26 持ち主：YouTubeのループのカクつきは避けられないので、そろう瞬間の前でなく後に置く）
+TAU = 2 * math.pi; V3 = lambda *a: np.array(a, float); Y3 = V3(0, 1, 0); X3 = V3(1, 0, 0); NB = int(os.environ.get("NBALL", "10")); BD = "build_wood3d" + ("" if NB == 10 else str(NB)); os.makedirs(BD, exist_ok=True)
+CYC = 18.0; NF = int(FPS * CYC); PER = [CYC / (12 + i) for i in range(NB)]; DX = 6.4 / NB; RB = .170 if NB == 10 else .076;      # NBALL=40：12/26「板ボールを40個にしたら？」（_kGCIFYJ2aI、23万回）の木の世界版。左から 12〜51 回、板1,260枚
+RD = 1.62; TH = .055      # 列の幅、玉、筒の半径（板の面まで）、板の厚みの半分
+HMAX = .64 * 760 / 93.6; HT = [HMAX * (p / PER[0]) ** 2 for p in PER]; G = 8 * HMAX / PER[0] ** 2; START = .72      # そろって鳴った0.72秒後（最初の落ちる途中）から始める（12/26 持ち主：YouTubeのループのカクつきは避けられないので、そろう瞬間の前でなく後に置く）
 xs = lambda i: (i - (NB - 1) / 2) * DX
 yb = lambda i, t: RD + RB + .5 * G * (t % PER[i]) * (PER[i] - t % PER[i])
-note = lambda i, k: K.canon_tones(int(k * PER[i] / (CYC / 8) + 1e-6) % 8, 52, 110)[i]
+note = lambda i, k: K.canon_tones(int(k * PER[i] / (CYC / 8) + 1e-6) % 8, 52, 110)[i * 10 // NB]
 lin = lambda c, g=.86: tuple((v / 255) ** 2.2 * .86 for v in c) + (g, 0)
 COLS = [lin((236, 96, 110)), lin((238, 106, 104)), lin((240, 118, 96)), lin((242, 130, 88)), lin((244, 142, 80)), lin((245, 156, 76)), lin((246, 170, 74)), lin((246, 184, 76)), lin((244, 198, 82)), lin((242, 212, 92))]      # 原本の 桃→橙→黄
 MATS = [(.24, .105, .042, .64, 0), (.42, .27, .115, .55, 0), (.13, .035, .018, .72, 0)]      # 木、竹、空洞のある木（原本の音色の並び）
 CCOL = os.environ.get("CCOL", "1") == "1"      # 12/26 持ち主「和音ごとに下の板の色が変わるってのは」：筒の1周＝和音8つ。色を足すと「汚い」「今のブラウンの感じは残して」→ 和音ごとに木の種類（D 桜、A 楓、Bm 黒檀、F#m 紫檀、G 楢）
 CHC = dict(D=(.24, .105, .042, .64, 0), A=(.50, .335, .165, .55, 0), Bm=(.050, .024, .014, .74, 0), Fm=(.125, .040, .020, .70, 0), G=(.36, .205, .085, .58, 0)); CHS = "D A Bm Fm G D G A".split()
 pcol = lambda i, k: CHC[CHS[int(k * PER[i] / (CYC / 8) + 1e-6) % 8]] if CCOL else MATS[i % 3]
+if NB != 10: COLS = [tuple(np.array(COLS[int(u)][:3]) * (1 - u % 1) + np.array(COLS[min(9, int(u) + 1)][:3]) * (u % 1)) + (.86, 0) for u in np.linspace(0, 9, NB)]
+QS = 10 / NB      # 細かい部品の縮み
 def machine(t, D):
     b = B(); b.m[0] = [*O.BG, 0, 0, 0, 0, 0]; hw = NB * DX / 2; w = TAU / CYC; yf = -RD - 1.05
     b.cyl(Y3 * (yf - .25), Y3 * yf, 7.2, IVO, rr=.08); b.end()
@@ -33,27 +36,29 @@ def machine(t, D):
         for k in range(12): a = w * t + TAU * k / 12; b.ball(V3(s * (hw + .20), (RD - .28) * math.cos(a), -(RD - .28) * math.sin(a)), .055, BRS)
         b.end()
     for i in range(NB + 1):      # 列の仕切り
-        b.ring(X3 * (i - NB / 2) * DX, (1, 0, 0), RD - .20, .020, BRS); b.end()
+        b.ring(X3 * (i - NB / 2) * DX, (1, 0, 0), RD - .20, .020 * max(.4, QS), BRS); (i % 4 == 0 or NB == 10) and b.end()
     # 板：i 列目に 12+i 枚。手前の面が上がってきて、てっぺんで叩かれる
     for i in range(NB):
         n = 12 + i
         for k in range(n):
-            ph = w * (k * PER[i] - t); u = V3(0, math.cos(ph), math.sin(ph)); v = V3(0, -math.sin(ph), math.cos(ph)); e = (t - k * PER[i]) % CYC; m = note(i, k); L = .285 - .0042 * (m - 52); r = RD - TH - .9 * dip(e); c = X3 * xs(i) + u * r
-            b.box(c, (max(.12, L), TH, .155), lit(pcol(i, k), e), .8 * glow(e), u=(1, 0, 0), v=tuple(u), r=.018)
-            for s in (1, -1): b.rod(X3 * (xs(i) + s * .07) + u * (RD - .24), X3 * (xs(i) + s * .07) + u * (r - TH), .020, BRS)
+            ph = w * (k * PER[i] - t); u = V3(0, math.cos(ph), math.sin(ph)); v = V3(0, -math.sin(ph), math.cos(ph)); e = (t - k * PER[i]) % CYC; m = note(i, k); L = (.285 - .0042 * (m - 52)) * QS; r = RD - TH - .9 * dip(e); c = X3 * xs(i) + u * r
+            if NB != 10 and float(u @ VW(t)) < -.30: continue
+            b.box(c, (max(.12 * QS, L) if NB == 10 else DX * .43, TH, min(.155, .40 * TAU * RD / n)), lit(pcol(i, k), e), .8 * glow(e), u=(1, 0, 0), v=tuple(u), r=.018 if NB == 10 else .008)
+            for s in (1, -1) if NB == 10 else (): b.rod(X3 * (xs(i) + s * .07) + u * (RD - .24), X3 * (xs(i) + s * .07) + u * (r - TH), .020, BRS)
         b.end()
     # うしろの管（高さ ＝ はねる高さ。原本の柱）
     NP = os.environ.get('NOPIPE') == '1'      # 12/26 持ち主「後ろの筒とったイメージ」
     zb = -RD - .55; NP or b.box(V3(0, yf + .30, zb), (hw + .28, .30, .42), WAL, r=.05); b.end()
     for i in range(0 if NP else NB):
-        top = RD + RB + HT[i]; b.cyl(V3(xs(i), yf + .55, zb), V3(xs(i), top, zb), .225, GOLD if i % 2 == 0 else BRS, rr=.03); b.cyl(V3(xs(i), top - .01, zb), V3(xs(i), top + .06, zb), .255, BRS, rr=.025); b.box(V3(xs(i), RD + .30, zb + .205), (.085, .13, .05), BLK, r=.02); b.end()
+        top = RD + RB + HT[i]; b.cyl(V3(xs(i), yf + .55, zb), V3(xs(i), top, zb), .225 * QS * (1 if NB == 10 else 1.15), GOLD if i % 2 == 0 else BRS, rr=.03 * QS); b.cyl(V3(xs(i), top - .01, zb), V3(xs(i), top + .06, zb), .255 * QS * (1 if NB == 10 else 1.12), BRS, rr=.025 * QS); NB == 10 and b.box(V3(xs(i), RD + .30, zb + .205), (.085, .13, .05), BLK, r=.02); (NB == 10 or i % 5 == 4) and b.end()
     # 玉と、つなぐ糸
     P = [V3(xs(i), yb(i, t) - .9 * dip(t % PER[i]) * (t % PER[i] < .06), 0) for i in range(NB)]
-    for p, q in zip(P, P[1:]): b.rod(p, q, .021, BRS if NP else POR)
+    for p, q in zip(P, P[1:]): b.rod(p, q, .021 if NB == 10 else .014, BRS if NP else POR)
     b.end()
     for i, p in enumerate(P):
-        b.ball(p, RB, COLS[i]); a = 1.1 * math.sin(TAU * (t / CYC * 2 + i / NB)); n = V3(math.cos(.5 + i) * .6, .5, .75 + .2 * math.sin(a)); n /= np.linalg.norm(n); b.ring(p, tuple(n), RB * .99, .009, GOLD); (i % 4 == 3) and b.end()
+        b.ball(p, RB, COLS[i]); a = 1.1 * math.sin(TAU * (t / CYC * 2 + i / NB)); n = V3(math.cos(.5 + i) * .6, .5, .75 + .2 * math.sin(a)); n /= np.linalg.norm(n); b.ring(p, tuple(n), RB * .99, .009 if NB == 10 else .005, GOLD); (i % 4 == 3) and b.end()
     b.end(); return b
+def VW(t): az, el = camera(t)[:2]; return V3(math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el))
 def camera(t):   # ゆっくり1往復：正面 → 斜め上から板の並びをのぞく → 正面。そろう瞬間（0秒）は正面
     s = .5 - .5 * math.cos(TAU * t / CYC); q = math.sin(TAU * t / CYC); return math.radians(-5 + 33 * s), math.radians(9 + 17 * s), 26.5 - .6 * s, V3(.15 * s, 2.35 + .1 * s, 0)
 M.TT, M.SLOW, M.NF = CYC, 1, NF; M.machine, M.camera = machine, camera; frame = M.frame
