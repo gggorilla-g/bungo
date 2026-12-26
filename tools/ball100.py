@@ -217,6 +217,10 @@ if __name__ == "__main__" and sys.argv[1] in ("stills", "part"):
     from dome import PAD
     lin = lambda c, g=.80: tuple((v / 255) ** 2.2 * .86 for v in c) + (g, 0); import colorsys
     HUE = (190, 208, 226, 352, 16, 34, 48, 78, 132, 164); COL = [lin([255 * v for v in colorsys.hsv_to_rgb(HUE[x] / 360, .52 - .008 * z, .90)]) for x, z in XZ]
+    # 12/27 持ち主「球の色がちゃちい」：プラスチックに見える薄い色をやめる。A＝深い漆の虹、B＝本物の素材（黒檀→紫檀→朱漆→銅→真鍮→象牙）
+    if os.environ.get("BALLS", "B") == "A": TB = [(.012, .085, .105, .90, 0), (.012, .055, .135, .90, 0), (.022, .028, .130, .90, 0), (.42, .030, .022, .90, 0), (.50, .105, .022, .90, 0), (.52, .200, .025, .88, 0), (.46, .270, .040, .88, 0), (.150, .190, .035, .90, 0), (.030, .125, .055, .90, 0), (.014, .105, .085, .90, 0)]
+    else: TB = [(.020, .012, .009, .86, 0), (.058, .021, .013, .86, 0), (.125, .036, .022, .86, 0), (.50, .035, .020, .90, 0), (.78, .33, .17, .84, 1), (.80, .42, .20, .84, 1), (.82, .51, .26, .84, 1), (.86, .60, .34, .84, 1), (.88, .70, .48, .84, 1), (.70, .61, .48, .82, 0)]
+    COL = [TB[x] for x, z in XZ]
     WD = lambda d: tuple(np.array((.085, .036, .018)) * (1 - d / 31) + np.array((.50, .335, .165)) * (d / 31)) + (.60, 0); ZL = [.285 - .0040 * d for d in DEG]
     YF = -1.15; LX = DX * 5 + .12
     def machine(t, D):
@@ -239,19 +243,21 @@ if __name__ == "__main__" and sys.argv[1] in ("stills", "part"):
 def audio(path):
     import kalimba as K, trendkit as T; SR = T.SR; n = int(DUR * SR); st = np.zeros((n + SR * 4, 2), np.float32); ev = sorted(events()); mt = np.array([e[0] for e in ev if e[4] and e[3] == "acc"]); cnt = {}
     for t, i, g, k, au in ev: cnt[round(t, 3)] = cnt.get(round(t, 3), 0) + au
+    # 音板の音：台の胴鳴りと空洞を無くし、板の響きだけにする。やわらかい槌（触れている時間を長く）で、カツッという角も取る
+    for nm, tm, L_ in (("clearA", .20, 1.3), ("clearM", .42, 2.2), ("clearF", .85, 3.6)): K.MATERIALS[nm] = dict(r=(1, 2.76, 5.40), w=(1, .20, .05), q=2600, qs=.75, bar=True, tor=None, cav=(0.0, 9), body=0.0, tc=.55, taumax=tm, L=L_)
     LV = dict(mel=.80, bass=.85, acc=.50, fin=.40, tap=.0); MT = ("wood", "bamboo", "hollow"); ca = [cam(x / 4) for x in range(3601)]
     for n_, (t, i, g, k, au) in enumerate(ev):
         m = MID[i]; near = 1.0
         if 19 < t < 62:      # 寄りの間は、近い玉ほど大きく聞こえる
             az, el, D, X = ca[int(t * 4)]; E_ = np.array(X) + D * V3(math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el)); d = np.linalg.norm(PB[i] - E_); w = 1 / (1 + (max(0, np.linalg.norm(PB[i] - np.array(X)) - .4) / .8) ** 2); f = sm((24 - D) / 12); near = 1 - f + f * (.10 + 1.0 * w)
         a = int(t * SR); pan = .5 + .34 * (XZ[i][0] - 4.5) / 4.5
-        if not au: x = K.knock(45 + i % 5, .12, "hollow", n_ % 3) * (.05 if k == "tap" else .07) * near      # フェルトごしの、音程のない小さな音
+        if not au: continue      # 消音された板は鳴らさない（12/27 持ち主「板のボコボコ音がうるさい」。フェルト越しの音が約2.5万回入っていた）
         else:
             v = LV[k] * g / .5 if k == "acc" else LV[k] * g
             if k == "acc": r = np.searchsorted(mt, t + 1.25) - np.searchsorted(mt, t - 1.25); v *= (10 / max(10, r / 2.5)) ** .42
             if cnt[round(t, 3)] > 8: v *= (8 / cnt[round(t, 3)]) ** .38
             v *= near * (.62 if m < 48 else .74 if m < 54 else .88 if m < 60 else 1) * (1 - .22 * max(0, (m - 76) / 15)); vq = round(max(.10, min(1, v)) * 12) / 12
-            x = K.knock(m, vq, MT[i % 3], n_ % 5) * v; y = K.knock(m, vq, "glass" if k == "fin" else "vidro", 0) * v * (.55 if k == "fin" else .42 if k in ("mel", "bass") else .24); L = max(len(x), len(y)); x = np.pad(x, (0, L - len(x))) + np.pad(y, (0, L - len(y)))
+            x = K.knock(m, vq, "clearF" if k == "fin" else "clearM" if k in ("mel", "bass") else "clearA", n_ % 3) * v
         b = min(len(x), len(st) - a); st[a:a + b, 0] += x[:b] * math.cos(pan * math.pi / 2); st[a:a + b, 1] += x[:b] * math.sin(pan * math.pi / 2)
     c = int(CUT * SR); print("素の山", np.abs(st).max()); st = K.room(st, .07, .9)[:n]; r = int(.01 * SR); st[c - r:c] *= np.linspace(1, 0, r)[:, None]
     from scipy.signal import butter, sosfilt; import pleasant as P
