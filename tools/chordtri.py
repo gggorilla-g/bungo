@@ -54,7 +54,7 @@ def make_frame(fi):
         T.fit_text(d, (W / 2, 1790), T.tr(f"外の玉は {K0}周して内の玉は {K0 + NB - 1}周する。{CYC:g}秒でどの玉もちょうど元にもどる", f"From the outside: {K0}, {K0 + 1} … {K0 + NB - 1} laps in exactly {CYC:g} s"), 32, 980, (190, 178, 160, 255), bold=False)
     return T.to_frame(buf, draw, grain=fi)
 def audio(path):
-    a = T.Audio(DUR + 3, mat="wood", max_same=8, window=.012)
+    a = T.Audio(DUR + 3, mat="wood", max_same=(NB if os.environ.get("NOLINE") == "1" else 8), window=.012)      # 8 だと、そろう瞬間だけ音が減って別の音に聞こえる
     for (t, i) in EV: a.note(t, tones(chord_at(t))[i], vel=(.6 + .2 * (1 - i / NB)) * (1 if not BIG else .38 * math.sqrt(40 / NB)), pan=.5, mat=MATS3[i % 3])
     ch = [(r, r + 12, f5 + 12) for (r, t3, f5) in K.CANON]; under = K.pad(ch, CHL, DUR + 3, .035)
     a.write(path, room=(.14, 1.1), under=under)

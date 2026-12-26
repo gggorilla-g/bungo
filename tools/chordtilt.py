@@ -18,6 +18,7 @@ TMAX = [math.radians(165 * i / (NB - 1)) for i in range(NB)]             # 外�
 SPIN = os.environ.get("SPIN") == "1"      # 12/26 コメント「わの回転が玉と同じように回転して最後に揃うようにして」：輪 i も玉 i と同じ回数（6〜20回）だけ縦の軸で回る。玉は球の上に8の字（ヴィヴィアーニの曲線）を描く
 if SPIN: PH = math.radians(float(os.environ.get("PHD", "70")))
 def th(i, t): return O.ang(i, t) if SPIN else 2 * math.pi * (t / CYC + i / NB) if FULL else TMAX[i] * math.sin(math.pi * t / CYC) ** 2   # FULL：どの輪も36秒で360°を1回転。始まりの向きを 360/15° ずつずらし、いつでも全方向を網羅する
+NOLINE = os.environ.get("NOLINE") == "1"      # 12/26 持ち主「線なしでこれつくるか」：玉どうしをつなぐ線を消し、輪を玉と同じ色で見せる
 PH = math.radians(58) if not SPIN else PH                                                    # 斜め上から見る（真上だと傾きが「つぶれ」に見えるため）
 def bp(i, a, t):
     r = O.RAD[i]; x, y = r * math.sin(a), r * math.cos(a); q = th(i, t); X, Z = x * math.cos(q), x * math.sin(q)
@@ -27,8 +28,13 @@ BG = (O.C.BG.copy() * .62).astype(np.float32)
 def make_frame(fi):
     t = (fi / FPS + OFF) % CYC; buf = BG.copy(); P = [bp(i, O.ang(i, t), t) for i in range(NB)]
     back = np.zeros((H, W), np.uint8); front = np.zeros((H, W), np.uint8); A = np.linspace(0, 2 * math.pi, 121)
+    rg = np.zeros((H, W, 3), np.uint8) if NOLINE else None; seg = []
     for i in range(NB):
         Q = [bp(i, a, t) for a in A]
+        if NOLINE:
+            c = np.array(O.col(i), float); c = c / c.max() * 255; e_ = t % (CYC / O.LAPS[i]); g = 1 + .7 * math.exp(-e_ / .3)
+            for k in range(len(Q) - 1): seg.append(((Q[k][2] + Q[k + 1][2]) / 2, Q[k], Q[k + 1], c * min(1.6, g)))
+            continue
         for k in range(len(Q) - 1):
             m = back if Q[k][2] + Q[k + 1][2] > 0 else front
             cv2.line(m, (int(Q[k][0] * 16), int(Q[k][1] * 16)), (int(Q[k + 1][0] * 16), int(Q[k + 1][1] * 16)), 255, 2, cv2.LINE_AA, 4)
@@ -41,12 +47,15 @@ def make_frame(fi):
     tp = bp(0, 0, t); cv2.line(front, (int(CX * 16), int(CY * 16)), (int(tp[0] * 16), int((tp[1] - 30) * 16)), 255, 2, cv2.LINE_AA, 4)
     mf = (back.astype(np.float32) / 255 * .10 + front.astype(np.float32) / 255 * .22) * (1 if NB < 30 else .62)
     buf[:] = buf * (1 - mf[..., None]) + np.array([.86, .72, .52], np.float32) * mf[..., None]
-    sm = np.zeros((H, W), np.uint8); cv2.polylines(sm, [np.array([p[:2] for p in P], np.float64).__mul__(16).round().astype(np.int32)], False, 255, 2, cv2.LINE_AA, 4)
+    for d_, q0, q1, c in sorted(seg, key=lambda v: -v[0]):      # 奥から順に。手前ほど明るく、なめらかに
+        cv2.line(rg, (int(q0[0] * 16), int(q0[1] * 16)), (int(q1[0] * 16), int(q1[1] * 16)), [float(v) for v in c * (.34 - .20 * max(-1, min(1, d_ / 300)))], 2, cv2.LINE_AA, 4)
+    if NOLINE: buf[:] = np.maximum(buf, rg.astype(np.float32) / 255 * .85)
+    sm = np.zeros((H, W), np.uint8); NOLINE or cv2.polylines(sm, [np.array([p[:2] for p in P], np.float64).__mul__(16).round().astype(np.int32)], False, 255, 2, cv2.LINE_AA, 4)
     sf = sm.astype(np.float32) / 255 * .5; buf[:] = buf * (1 - sf[..., None]) + O.LCOL * sf[..., None]
     for i in sorted(range(NB), key=lambda k: -P[k][2]):                         # 奥から順に
         e_ = t % (CYC / O.LAPS[i]); x, y, dep = P[i]; dim = .55 if dep > 0 else 1.0
-        if e_ < .7: m0 = bp(i, 0, t); T.add_glow(buf, O.GLF, m0[0], m0[1], O.col(i), (.18 if SPIN else .34) * math.exp(-e_ / .2))
-        T.add_glow(buf, O.GLB, x, y, O.col(i), (.42 + .5 * math.exp(-e_ / .25)) * dim * (.6 if SPIN else 1)); T.blit(buf, O.SPR[i], x, y)
+        if e_ < .7: m0 = bp(i, 0, t); T.add_glow(buf, O.GLF, m0[0], m0[1], O.col(i), (.07 if NOLINE else .18 if SPIN else .34) * math.exp(-e_ / .2))
+        T.add_glow(buf, O.GLB, x, y, O.col(i), (.42 + .5 * math.exp(-e_ / .25)) * dim * (.36 if NOLINE else .6 if SPIN else 1)); T.blit(buf, O.SPR[i], x, y)
     def draw(d):
         INK = (246, 238, 226, 255); left = CYC - t
         if SPIN:
@@ -65,4 +74,4 @@ def make_frame(fi):
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"; BD = "build_chordtilt" + ("_spin" if SPIN else "_full" if FULL else ""); os.makedirs(BD, exist_ok=True)
     if cmd == "stills": print(T.stills(NF, make_frame, f"{BD}/s", at=((.1, 5, 10.7, 17, 26, 34.05) if SPIN else (.3, 10, 16, 22.4, 31, 34.3)) and tuple(v / DUR for v in ((.1, .13 * DUR, .3 * DUR, .47 * DUR, .72 * DUR, DUR - 1.95) if SPIN else (.3, 10, 16, 22.4, 31, 34.3))))); sys.exit()
-    out = f"output/chordtilt{('_spin' + (str(NB) if NB != 15 else '')) if SPIN else '_full' if FULL else '1'}_{T.LANG}.mp4"; TR.audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)
+    out = f"output/chordtilt{('_spin' + (str(NB) if NB != 15 else '')) if SPIN else '_full' if FULL else '1'}{'_noline' if NOLINE else ''}_{T.LANG}.mp4"; TR.audio(f"{BD}/a.wav"); T.encode(NF, make_frame, f"{BD}/a.wav", out); print(out)
