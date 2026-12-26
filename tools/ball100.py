@@ -239,7 +239,7 @@ if __name__ == "__main__" and sys.argv[1] in ("stills", "part"):
 def audio(path):
     import kalimba as K, trendkit as T; SR = T.SR; n = int(DUR * SR); st = np.zeros((n + SR * 4, 2), np.float32); ev = sorted(events()); mt = np.array([e[0] for e in ev if e[4] and e[3] == "acc"]); cnt = {}
     for t, i, g, k, au in ev: cnt[round(t, 3)] = cnt.get(round(t, 3), 0) + au
-    LV = dict(mel=.80, bass=.85, acc=.50, fin=.62, tap=.0); MT = ("wood", "bamboo", "hollow"); ca = [cam(x / 4) for x in range(3601)]
+    LV = dict(mel=.80, bass=.85, acc=.50, fin=.40, tap=.0); MT = ("wood", "bamboo", "hollow"); ca = [cam(x / 4) for x in range(3601)]
     for n_, (t, i, g, k, au) in enumerate(ev):
         m = MID[i]; near = 1.0
         if 19 < t < 62:      # 寄りの間は、近い玉ほど大きく聞こえる
@@ -250,13 +250,16 @@ def audio(path):
             v = LV[k] * g / .5 if k == "acc" else LV[k] * g
             if k == "acc": r = np.searchsorted(mt, t + 1.25) - np.searchsorted(mt, t - 1.25); v *= (10 / max(10, r / 2.5)) ** .42
             if cnt[round(t, 3)] > 8: v *= (8 / cnt[round(t, 3)]) ** .38
-            v *= near * (1.12 if m < 48 else 1) * (1 - .30 * max(0, (m - 76) / 15)); vq = round(max(.10, min(1, v)) * 12) / 12
-            x = K.knock(m, vq, MT[i % 3], n_ % 5) * v; y = K.knock(m, vq, "glass" if k == "fin" else "vidro", 0) * v * (.55 if k == "fin" else .30 if k in ("mel", "bass") else .16); L = max(len(x), len(y)); x = np.pad(x, (0, L - len(x))) + np.pad(y, (0, L - len(y)))
+            v *= near * (.62 if m < 48 else .74 if m < 54 else .88 if m < 60 else 1) * (1 - .22 * max(0, (m - 76) / 15)); vq = round(max(.10, min(1, v)) * 12) / 12
+            x = K.knock(m, vq, MT[i % 3], n_ % 5) * v; y = K.knock(m, vq, "glass" if k == "fin" else "vidro", 0) * v * (.55 if k == "fin" else .42 if k in ("mel", "bass") else .24); L = max(len(x), len(y)); x = np.pad(x, (0, L - len(x))) + np.pad(y, (0, L - len(y)))
         b = min(len(x), len(st) - a); st[a:a + b, 0] += x[:b] * math.cos(pan * math.pi / 2); st[a:a + b, 1] += x[:b] * math.sin(pan * math.pi / 2)
     c = int(CUT * SR); print("素の山", np.abs(st).max()); st = K.room(st, .07, .9)[:n]; r = int(.01 * SR); st[c - r:c] *= np.linspace(1, 0, r)[:, None]
     from scipy.signal import butter, sosfilt; import pleasant as P
-    st = sosfilt(butter(1, 5200 / (SR / 2), output="sos"), sosfilt(butter(2, 40 / (SR / 2), "high", output="sos"), st, axis=0), axis=0); st[-int(.05 * SR):] *= np.linspace(1, 0, int(.05 * SR))[:, None]
+    lo = sosfilt(butter(1, 190 / (SR / 2), output="sos"), st, axis=0); st = st - .45 * lo      # 低い所を抑えて、すき間を作る
+    st = sosfilt(butter(1, 6500 / (SR / 2), output="sos"), sosfilt(butter(2, 40 / (SR / 2), "high", output="sos"), st, axis=0), axis=0); st[-int(.05 * SR):] *= np.linspace(1, 0, int(.05 * SR))[:, None]
     for s in range(0, 900, 60): print(f"{s // 60}分", [round(20 * math.log10(np.sqrt((st[(s + q) * SR:(s + q + 10) * SR] ** 2).mean()) + 1e-9), 1) for q in range(0, 60, 10)])
+    st = P.loud(st, -17.0); tc = np.arange(5, 900, 10); Ld = np.array([20 * math.log10(np.sqrt((st[(c - 5) * SR:(c + 5) * SR] ** 2).mean()) + 1e-9) for c in tc]); gd = np.clip(.5 * (-19 - Ld), -2.5, 4.5)      # 場面ごとの大きさの差を半分に縮める（10:15〜10:35 の静けさと最後はそのまま）
+    gd[(tc > 614) & (tc < 632)] = 1.0; gd[-1] = gd[-2]; st = st * (10 ** (np.interp(np.arange(n) / SR, tc, gd) / 20))[:, None]
     st = P.loud(st, -17.0); print("山", np.abs(st).max()); st = np.clip(st, -.89, .89)
     with wave.open(path, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((st * 32767).astype(np.int16).tobytes())
 def check():
