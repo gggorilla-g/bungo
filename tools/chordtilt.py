@@ -50,7 +50,7 @@ def make_frame(fi):
     for d_, q0, q1, c in sorted(seg, key=lambda v: -v[0]):      # 奥から順に。手前ほど明るく、なめらかに
         cv2.line(rg, (int(q0[0] * 16), int(q0[1] * 16)), (int(q1[0] * 16), int(q1[1] * 16)), [float(v) for v in c * (.34 - .20 * max(-1, min(1, d_ / 300)))], 2, cv2.LINE_AA, 4)
     if NOLINE: buf[:] = np.maximum(buf, rg.astype(np.float32) / 255 * .85)
-    sm = np.zeros((H, W), np.uint8); NOLINE or cv2.polylines(sm, [np.array([p[:2] for p in P], np.float64).__mul__(16).round().astype(np.int32)], False, 255, 2, cv2.LINE_AA, 4)
+    sm = np.zeros((H, W), np.uint8); (NOLINE and os.environ.get("LINE") != "1") or cv2.polylines(sm, [np.array([p[:2] for p in P], np.float64).__mul__(16).round().astype(np.int32)], False, 255, 2, cv2.LINE_AA, 4)
     sf = sm.astype(np.float32) / 255 * .5; buf[:] = buf * (1 - sf[..., None]) + O.LCOL * sf[..., None]
     for i in sorted(range(NB), key=lambda k: -P[k][2]):                         # 奥から順に
         e_ = t % (CYC / O.LAPS[i]); x, y, dep = P[i]; dim = .55 if dep > 0 else 1.0
