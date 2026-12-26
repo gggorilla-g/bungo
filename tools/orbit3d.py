@@ -12,7 +12,7 @@ from dome import POR
 from wood3d import CHC, CHS, lin
 TAU = 2 * math.pi; V3 = lambda *a: np.array(a, float); Y3 = V3(0, 1, 0); Z3 = V3(0, 0, 1); BD = "build_orbit3d"; os.makedirs(BD, exist_ok=True)
 NB, CYC, K0 = 15, 36.0, 6; NF = int(FPS * CYC); LAPS = [K0 + i for i in range(NB)]; PER = [CYC / n for n in LAPS]; CHL = CYC / 8; START = .72
-RO, RI = 4.52, .80; _g = [1.25 - .5 * i / (NB - 2) for i in range(NB - 1)]; _g = [(RO - RI) * g / sum(_g) for g in _g]; R = [RO - sum(_g[:i]) for i in range(NB)]; RBS = [.158 - .058 * i / (NB - 1) for i in range(NB)]; SPB = [_g[max(0, i - 1)] * .5 + _g[min(NB - 2, i)] * .5 for i in range(NB)]; DR, UP = 1.30, .072; HWX = math.sqrt(DR ** 2 - (DR - UP) ** 2)      # 輪の半径、玉、筒の半径、台から出ている高さ
+RO, RI = 4.52, .80; _g = [1.25 - .5 * i / (NB - 2) for i in range(NB - 1)]; _g = [(RO - RI) * g / sum(_g) for g in _g]; R = [RO - sum(_g[:i]) for i in range(NB)]; RBS = [.158 - .058 * i / (NB - 1) for i in range(NB)]; SPB = [_g[max(0, i - 1)] * .5 + _g[min(NB - 2, i)] * .5 for i in range(NB)]; DR, UP = 1.30, 0.0; HWX = math.sqrt(DR ** 2 - (DR - UP) ** 2)      # 輪の半径、玉、筒の半径、台から出ている高さ
 chord = lambda t: int(math.floor((t % CYC) / CHL + 1e-6)) % 8
 tones = lambda ci: K.canon_tones(ci, 50, 110)[:NB]
 def pos(i, t):
@@ -31,28 +31,17 @@ def col(i):
     u = i / (NB - 1); a, b, c = np.array([236, 92, 110.]), np.array([243, 140, 80.]), np.array([242, 212, 92.]); return lin(a + (b - a) * u * 2 if u < .5 else b + (c - b) * (u * 2 - 1))
 TBL = (.060, .025, .013, .66, 0); GRV = (.030, .012, .007, .5, 0); RIM = GOLD      # 台を真鍮にした版（材質4）は「やり過ぎたかも綺麗な曲線を見たい」→ 台は木、輪は目立たない溝、真鍮は玉をつなぐ曲線だけに
 def machine(t, D):
-    b = B(); b.m[0] = [*O.BG, 0, 0, 0, 0, 0]; yf = -2.85
+    b = B(); b.m[0] = [*O.BG, 0, 0, 0, 0, 0]; yf = -2.3
     b.cyl(Y3 * (yf - .25), Y3 * yf, 40, IVO, rr=.08); b.end()
     b.cyl(Y3 * -.34, Y3 * 0, RO + .42, TBL, rr=.05); b.end(); b.ring(Y3 * -.17, (0, 1, 0), RO + .42, .040, RIM); b.end()
     for k in range(4): a = TAU * (k + .5) / 4; b.rod(V3(math.cos(a) * 3.7, -.3, math.sin(a) * 3.7), V3(math.cos(a) * 4.1, yf, math.sin(a) * 4.1), .13, WAL)
     b.end()
     for i in range(NB): b.ring(Y3 * .0, (0, 1, 0), R[i], .020, GRV); b.end()
     b.cyl(Y3 * -.02, Y3 * .10, .44, GOLD, rr=.03); b.cyl(Y3 * .08, Y3 * .30, .17, BRS, rr=.03); b.ball(Y3 * .42, .19, GOLD); b.end()
-    # 筒：軸は手前向き。36秒で1回転
-    yd = UP - DR; z0, z1 = RI - .16, RO + .2; w = TAU / CYC
-    b.cyl(V3(0, yd, z0), V3(0, yd, RO + .62), DR - .07, WAL, rr=.02); b.end(); b.cyl(V3(0, yd, RO + .60), V3(0, yd, RO + .76), DR + .03, GOLD, rr=.03); b.end()
-    b.rod(V3(0, yd, RO + .7), V3(0, yd, RO + 1.05), .10, BRS); b.ball(V3(0, yd, RO + 1.08), .15, GOLD)
-    for k in range(8): a = TAU * k / 8 - w * t; b.ball(V3(math.sin(a) * (DR - .16), yd + math.cos(a) * (DR - .16), RO + .76), .045, BRS)
-    b.end()
+    # 鳴る線：台に埋めた真鍮の細い線。玉が通った所だけ光る（12/26 持ち主「揃うところの板いらないんじゃない」→ 筒と板をやめた。前の形は git の 1つ前）
     for i in range(NB):
-        k = math.floor(t / PER[i] + 1e-9); e0 = t - k * PER[i]; ch = chord(k * PER[i]); n_ = 0
-        for j in range(8):
-            for s in range(3):
-                ph = TAU * ((j + (s + .5) / 3) / 8 - t / CYC); ph = (ph + math.pi) % TAU - math.pi
-                if abs(ph) > 1.15: continue
-                e = e0 if j == ch else 9.0; u = V3(math.sin(ph), math.cos(ph), 0); gap = .035 if s != 1 else .06; r = DR - .035 - .35 * dip(e)
-                b.box(V3(0, yd, R[i]) + u * r, (TAU * DR / 48 - (.012 if s != 1 else -.004), .035, SPB[i] * .5 - .007), lit(CHC[CHS[j]], e), .8 * glow(e), u=(math.cos(ph), -math.sin(ph), 0), v=tuple(u), r=.010)
-        b.end()
+        e = t % PER[i]; b.box(V3(0, .004, R[i]), (.028, .010, SPB[i] * .5 + .004), lit(GOLD, e), .8 * glow(e), r=.004)
+    b.end()
     P = [pos(i, t) for i in range(NB)]
     if os.environ.get("CURVE") == "1": C_ = curve(t); [chain(b, C_[j:j + 9], .036, GOLD, 0, 8) for j in range(0, len(C_) - 1, 8)]
     else: [b.rod(p, q, .030, GOLD) for p, q in zip(P, P[1:])]      # 12/26 持ち主「線は直線がいんじゃね」（曲線の版は CURVE=1）
