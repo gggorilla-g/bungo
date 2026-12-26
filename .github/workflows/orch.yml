@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: |
-          for i in 1 2 3; do timeout 300 sudo apt-get update -q && timeout 600 sudo apt-get install -y -q ffmpeg fonts-noto-cjk fonts-noto-cjk-extra fonts-freefont-ttf && break; sleep 10; done
+          for i in 1 2 3 4 5; do timeout 60 sudo apt-get update -q && timeout 180 sudo apt-get install -y -q ffmpeg fonts-noto-cjk fonts-noto-cjk-extra fonts-freefont-ttf && break; sleep 10; done
           pip install -q numpy scipy opencv-python-headless pillow
           P=${{ matrix.p }}; mkdir o; export NOLAB=1 Z=${{ inputs.z }} ST=${{ inputs.st }}
           for q in 0 1 2 3; do K=$((P+20*q)); (for z in -O3 -O2 -O1; do HYPEROPT=$z python -X faulthandler tools/${{ inputs.scr }}.py part $((${{ inputs.nf }}*K/80)) $((${{ inputs.nf }}*(K+1)/80)) o/$(printf %02d $K).mp4 && break; echo RETRY $K $?; done) & done; wait; ls -la o
