@@ -49,8 +49,9 @@ def street(a0, a1, g):  # 歩く足音、鎖、車輪。それぞれの周期は
     while t < a1: put(X, fx("chain"), t, g * G["chain"], .1); t += .118
     t = a0
     while t < a1 - .6: put(X, fx("wheel"), t, g * G["wheel"], np.sin(t * 2) * .6); t += .7
-street(A[2] + .1, tS, 1); street(A[13] + .2, A[14] + .3, .8)
-for n, t, g, p in Q: put(X, fx(n), t, g * G[n], p)
+KP = dict(stop=.30, knock=.22, clack=.20, crash=.30, page=.16, tick=.10, paper=.14)  # 残す音だけ。ノイズ系と足音などは使わない
+for n, t, g, p in Q:
+    if n in KP: put(X, fx(n), t, g * KP[n], p)
 M = hall(J, 1.1, .12) + hall(D, 1.9, .18); X = hall(X, .7, .07); V = np.zeros(N)
 for l in TL["lines"]:
     r, w = wavfile.read(f"{H}/../../build_dio/jiten/{l['id']}.wav"); w = w.astype(float) / 32768; w = w.mean(1) if w.ndim > 1 else w; y = np.interp(np.arange(int(len(w) * SR / r)) * r / SR, np.arange(len(w)), w); i = int(l["t0"] * SR); V[i:i + len(y)] += y[:N - i]
