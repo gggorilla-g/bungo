@@ -1129,3 +1129,4 @@
   - naka_nose_en jOnH_uFIQxw 12/29（鼻の交代。声は Kokoro af_heart と bm_george、顔でなく会話から始める28秒、-13.7 LUFS）
   - ball100s_en rSqHEiOikao 12/30（100個のボール。カメラ違い、動きと音は ball100s_ja と同じ、-16.0 LUFS）
 - 2026-12-27 14:21 雑学 berlin_wall_ja 9Z3doFSi5_E すぐ公開（なぜベルリンは壁で分断されたのか【3Dジオラマ】、90.6秒。nazo/diorama、声は青山龍星、-14.0 LUFS。持ち主「ないこうかいしていあ」を「ない、公開していい」と読んだ。題と説明文は Claude、Codex 未接続。サムネは未設定）
+- 2026-12-27 16:17 雑学 kyoko_ja vwYSa8KPJZ4 すぐ公開（なぜ世界恐慌は起きたのか【飛び出す絵本】、89.9秒。nazo/diorama/kyoko.js、15カット固定カメラ、声は青山龍星、-14.1 LUFS。持ち主「アップしていい。次からはもっと目まぐるしくていい」。題と説明文は Claude、Codex 未接続。サムネは未設定）
