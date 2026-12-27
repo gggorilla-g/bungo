@@ -1,0 +1,212 @@
+{
+ "title": "They Banned a Drug. It Became a War.",
+ "paper": 1,
+ "js": "ahen",
+ "lang": "en",
+ "voice": {
+  "engine": "kokoro",
+  "speaker": "bm_george",
+  "speed": 1.04
+ },
+ "credit": "Voice: Kokoro TTS / Illustrations are schematic",
+ "gap": 0.34,
+ "head": 0.35,
+ "tail": 1.5,
+ "min": 3.4,
+ "lines": [
+  {
+   "id": "ban",
+   "say": "A country cracked down on a drug, and ended up in a war.",
+   "yomi": "A country cracked down on a drug, and ended up in a war.",
+   "cap": [
+    [
+     "A country cracked down on a drug\nand ended up in a *war*",
+     0
+    ]
+   ],
+   "en": "",
+   "tag": "1839｜China",
+   "speed": 0.98
+  },
+  {
+   "id": "tea",
+   "say": "Nineteenth-century Britain couldn't get enough of Chinese tea.",
+   "yomi": "Nineteenth-century Britain couldn't get enough of Chinese tea.",
+   "cap": [
+    [
+     "19th-century Britain couldn't\nget enough of *Chinese tea*",
+     0
+    ]
+   ],
+   "en": "",
+   "tag": "1800s｜Britain"
+  },
+  {
+   "id": "scale",
+   "say": "But China bought very little from Britain, so silver kept flowing out.",
+   "yomi": "But China bought very little from Britain, so silver kept flowing out.",
+   "cap": [
+    [
+     "But China bought very little\nfrom Britain",
+     0
+    ],
+    [
+     "So *silver* kept flowing out",
+     0.58
+    ]
+   ],
+   "en": "",
+   "tag": "Silver｜Britain to China"
+  },
+  {
+   "id": "poppy",
+   "say": "So British merchants turned to a drug grown in India. Opium.",
+   "yomi": "So British merchants turned to a drug grown in India. Opium.",
+   "cap": [
+    [
+     "So British merchants turned to\na drug grown in India",
+     0
+    ],
+    [
+     "*Opium*",
+     0.84
+    ]
+   ],
+   "en": "",
+   "tag": "India｜Where the opium grew"
+  },
+  {
+   "id": "triangle",
+   "say": "Smuggling into China surged, and now the silver was leaving China.",
+   "yomi": "Smuggling into China surged, and now the silver was leaving China.",
+   "cap": [
+    [
+     "*Smuggling* into China surged",
+     0
+    ],
+    [
+     "Now the *silver* was leaving China",
+     0.46
+    ]
+   ],
+   "en": "",
+   "tag": "Triangle trade｜Britain, India, China"
+  },
+  {
+   "id": "town",
+   "say": "Addiction spread, and the economy took a heavy hit.",
+   "yomi": "Addiction spread, and the economy took a heavy hit.",
+   "cap": [
+    [
+     "*Addiction* spread",
+     0
+    ],
+    [
+     "And the economy took a heavy hit",
+     0.38
+    ]
+   ],
+   "en": "",
+   "tag": "China｜The cost of opium"
+  },
+  {
+   "id": "lin",
+   "say": "In 1839, a Chinese official named Lin Zexu seized a huge stock of opium, and destroyed it.",
+   "yomi": "In eighteen thirty-nine, a Chinese official named Lin Dzuh-shoo seized a huge stock of opium, and destroyed it.",
+   "cap": [
+    [
+     "In 1839 an official named *Lin Zexu*\nseized a huge stock of opium",
+     0
+    ],
+    [
+     "And he *destroyed* it",
+     0.82
+    ]
+   ],
+   "en": "",
+   "tag": "1839｜Guangdong",
+   "phfix": [
+    "dˈiːzˈʌʃˈuː",
+    "zəʃˈuː"
+   ]
+  },
+  {
+   "id": "force",
+   "say": "Britain pushed back. It wanted its profits, and the right to trade. So it used military force.",
+   "yomi": "Britain pushed back. It wanted its profits, and the right to trade. So it used military force.",
+   "cap": [
+    [
+     "Britain pushed back. It wanted\nits profits and the right to trade",
+     0
+    ],
+    [
+     "So it used *military force*",
+     0.7
+    ]
+   ],
+   "en": "",
+   "tag": "1840｜War begins"
+  },
+  {
+   "id": "lose",
+   "say": "Against a country powered by the Industrial Revolution, China lost.",
+   "yomi": "Against a country powered by the Industrial Revolution, China lost.",
+   "cap": [
+    [
+     "Against a country powered by the\n*Industrial Revolution* China lost",
+     0
+    ]
+   ],
+   "en": "",
+   "tag": "Industry｜The power of steam"
+  },
+  {
+   "id": "treaty",
+   "say": "In 1842 came the Treaty of Nanking. China had to pay a huge sum, and open five ports.",
+   "yomi": "In eighteen forty-two came the Treaty of Nanking. China had to pay a huge sum, and open five ports.",
+   "cap": [
+    [
+     "1842: the *Treaty of Nanking*",
+     0
+    ],
+    [
+     "China had to pay *a huge sum*\nand open *five ports*",
+     0.42
+    ]
+   ],
+   "en": "",
+   "tag": "1842｜Treaty of Nanking"
+  },
+  {
+   "id": "hk",
+   "say": "And it had to hand over Hong Kong Island to Britain.",
+   "yomi": "And it had to hand over Hong Kong Island to Britain.",
+   "cap": [
+    [
+     "And it had to hand over\n*Hong Kong Island* to Britain",
+     0
+    ]
+   ],
+   "en": "",
+   "tag": "Hong Kong Island｜Ceded"
+  },
+  {
+   "id": "cup",
+   "say": "Behind one cup of tea, there was trade, a drug, and a war. This was the Opium War.",
+   "yomi": "Behind one cup of tea, there was trade, a drug, and a war. This was the Opium War.",
+   "cap": [
+    [
+     "Behind one cup of tea there was\n*trade*, *a drug* and *a war*",
+     0
+    ],
+    [
+     "This was the *Opium War*",
+     0.74
+    ]
+   ],
+   "en": "",
+   "tag": "1840-1842｜First Opium War",
+   "speed": 0.98
+  }
+ ]
+}

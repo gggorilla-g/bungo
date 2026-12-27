@@ -1,7 +1,7 @@
 # ahen_audio.py — アヘン戦争の音。低いピアノと弓の持続で緊張を保つ。効果音は判子・木・紙・銀貨・太鼓だけ。python3 ahen_audio.py 合図.json 時刻.json 出力フォルダ
 import sys, json, os, subprocess, numpy as np
-H = os.path.dirname(os.path.abspath(__file__)); CU, SM, O = sys.argv[1:4]; os.makedirs(O, exist_ok=True); src = open(f"{H}/audio.py").read(); a = src.index("# ---- 曲：32小節"); b = src.index("# ---- 効果音"); c = src.index("G = dict("); d = src.index("\n", c)
-sys.argv = ["audio.py", "ahen", CU, O]; exec(src[:a] + src[b:d].replace("; X = np.zeros((2, N))", "")); Z = json.load(open(SM)); A = Z["A"]; J = np.zeros((2, N)); D = np.zeros((2, N)); _fx = fx
+H = os.path.dirname(os.path.abspath(__file__)); CU, SM, O = sys.argv[1:4]; NN = sys.argv[4] if len(sys.argv) > 4 else "ahen"; os.makedirs(O, exist_ok=True); src = open(f"{H}/audio.py").read(); a = src.index("# ---- 曲：32小節"); b = src.index("# ---- 効果音"); c = src.index("G = dict("); d = src.index("\n", c)
+sys.argv = ["audio.py", NN, CU, O]; exec(src[:a] + src[b:d].replace("; X = np.zeros((2, N))", "")); Z = json.load(open(SM)); A = Z["A"]; J = np.zeros((2, N)); D = np.zeros((2, N)); _fx = fx
 # ---- 曲：4小節の進行を軽く刻む。止まる所で切れ、くり返しの頭につながる
 MN = [(38, 57, 62, 65), (34, 53, 58, 62), (43, 55, 58, 62), (45, 57, 61, 64)]; AG = [(38, 62, 65, 69), (41, 60, 65, 69), (34, 62, 65, 70), (45, 61, 64, 69)]
 def pulse(t0, t1_, C, g=1, B=1.92, hat=1):  # 8分の低い刻み。拍の頭に低いピアノ
@@ -30,7 +30,7 @@ for n, t, g, p in Q:
     if n in KP: put(X, fx(n), t, g * KP[n], p)
 M = hall(J, 1.1, .12) + hall(D, 1.9, .18); X = hall(X, .7, .07); V = np.zeros(N)
 for l in TL["lines"]:
-    r, w = wavfile.read(f"{H}/../../build_dio/ahen/{l['id']}.wav"); w = w.astype(float) / 32768; w = w.mean(1) if w.ndim > 1 else w; y = np.interp(np.arange(int(len(w) * SR / r)) * r / SR, np.arange(len(w)), w); i = int(l["t0"] * SR); V[i:i + len(y)] += y[:N - i]
+    r, w = wavfile.read(f"{H}/../../build_dio/{NN}/{l['id']}.wav"); w = w.astype(float) / 32768; w = w.mean(1) if w.ndim > 1 else w; y = np.interp(np.arange(int(len(w) * SR / r)) * r / SR, np.arange(len(w)), w); i = int(l["t0"] * SR); V[i:i + len(y)] += y[:N - i]
 V = flt(V, 70); V *= .105 / np.sqrt((V[np.abs(V) > .01] ** 2).mean()); k = np.clip(np.sqrt(np.maximum(flt(V ** 2, hi=2.2, o=1), 0)) / .07, 0, 1); act = np.abs(M).max(0) > 1e-3; M *= .040 / np.sqrt((M[:, act] ** 2).mean()); BG = M * (1 - .5 * k); XD = X * .68 * (1 - .38 * k); Y = np.vstack([V, V]) + BG + XD
 def save(n, x): x = np.atleast_2d(x); x = np.vstack([x, x]) if len(x) == 1 else x; wavfile.write(f"{O}/{n}.wav", SR, (np.clip(x.T, -1, 1) * 32767).astype(np.int16))
 save("tmp", Y * .7); I = float(subprocess.run(["ffmpeg", "-hide_banner", "-i", f"{O}/tmp.wav", "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr.split("I:")[-1].split("LUFS")[0]); g = .7 * 10 ** ((-14 - I) / 20); Y *= g; Y = np.where(np.abs(Y) > .7, np.sign(Y) * (.7 + .19 * np.tanh((np.abs(Y) - .7) / .19)), Y); save("mix", Y); save("narration", V * g); save("bgm", BG * g); save("sfx", XD * g); os.remove(f"{O}/tmp.wav"); db = lambda x: round(20 * np.log10(np.sqrt((x ** 2).mean()) + 1e-9), 1)

@@ -2,10 +2,14 @@
 import json, os, sys, wave
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."); os.chdir(R); sys.path[:0] = ["src", "nazo", "tools"]; n = sys.argv[1]; KEEP = "keep" in sys.argv; S = json.load(open(f"nazo/diorama/{n}.json")); B = f"build_dio/{n}"; os.makedirs(B, exist_ok=True)
 import render, moso3d
-render.TIGHT = True; render.set_voice(**S["voice"]); t = S["head"]; T = []
+EN = S["voice"].get("engine") == "kokoro"; render.TIGHT = True
+if EN: from kokoro_onnx import Kokoro; import soundfile as sf; KK = Kokoro("vv_assets/kokoro/kokoro-v1.0.onnx", "vv_assets/kokoro/voices-v1.0.bin"); LG = "en-gb" if S["voice"]["speaker"][0] == "b" else "en-us"
+else: render.set_voice(**S["voice"])
+t = S["head"]; T = []
 for l in S["lines"]:
-    w = f"{B}/{l['id']}.wav"; st = S["voice"]["style"]
-    if "kana" in l:  # 読みとアクセントを人が決めた仮名で読む（自動の読みに任せない）
+    w = f"{B}/{l['id']}.wav"; st = S["voice"].get("style")
+    if EN: pm = KK.tokenizer.phonemize(l.get("yomi", l["say"]), LG); f = l.get("phfix"); assert not f or f[0] in pm, pm; pm = pm.replace(*f) if f else pm; x, r_ = KK.create(pm, voice=S["voice"]["speaker"], speed=l.get("speed", S["voice"]["speed"]), lang=LG, is_phonemes=True); x = x[max(0, int((abs(x) > .01).argmax()) - 480):]; sf.write(w, x, r_, subtype="PCM_16"); print(l["id"], pm)
+    elif "kana" in l:  # 読みとアクセントを人が決めた仮名で読む（自動の読みに任せない）
         q = render.syn().create_audio_query_from_kana(l["kana"], style_id=st); q.speed_scale, q.pitch_scale, q.intonation_scale, q.pre_phoneme_length, q.post_phoneme_length = l.get("speed", render.SPEED), l.get("pitch", render.PITCH), l.get("intonation", render.INTONATION), .03, .03
         if hasattr(q, "pause_length_scale"): q.pause_length_scale = .3
         open(w, "wb").write(render.syn().synthesis(q, style_id=st)); print(l["id"], l["say"], "→", l["kana"])
