@@ -1133,3 +1133,4 @@
 - 2026-12-27 17:49 雑学 jiten_ja R7-CQFr1sTs すぐ公開（もし地球の自転が突然止まったら？【飛び出す絵本】、44.5秒。nazo/diorama/jiten.js、声は青山龍星で全行の読みを仮名で固定、効果音は止まる音・木・紙・時計だけ、-14.1 LUFS。持ち主「アップしていいよ」。題と説明文は Claude、Codex 未接続。サムネは未設定）
 - 2026-12-27 19:10 雑学 ahen_ja Fd0cq1-zRAc すぐ公開（麻薬を取り締まったら、戦争になった。【アヘン戦争】、61.1秒。nazo/diorama/ahen.js、高彩度のシルクスクリーン調、固定カメラ12場面、声は青山龍星で全行の読みを仮名で固定、-14.1 LUFS。持ち主「これはいけるアップして」。題は持ち主、説明文は Claude、Codex 未接続。サムネは未設定）
 - 2026-12-27 20:08 MIW ahen_en cRW5zEZLV7w すぐ公開（They Banned a Drug. It Became a War.、61.9秒。雑学 ahen_ja Fd0cq1-zRAc の英語版。絵の中の文字も英語、声は Kokoro bm_george、-14.0 LUFS。持ち主「今すぐ公開」。台本・題・説明文は Claude、Codex 未接続。サムネは未設定）
+- 2026-12-27 MOSO canonbowl_ja vYlAoIke4G4 すぐ公開（同じ木琴の坂に玉を3つ落とすとカノンになる。すりばち形の柱80本、3つの玉が4.8秒おくれで同じ柱をふむ。放物線ではねる・柱が沈んでゆれが伝わる・3つを糸でつなぐ。33.6秒ループ・1080x1920・60コマ・-15.7 LUFS。持ち主「これで今すぐアップしていい」。旋律は Claude が入れた（耳では未確認）。題と説明文は Claude、Codex 未接続。作り方 tools/canonbowl.py・canonroad.py）
