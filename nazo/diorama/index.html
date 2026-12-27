@@ -7,5 +7,5 @@ html,body{margin:0;background:#000}#stage{position:relative;width:540px;height:9
 </style></head><body><div id="stage"><div id="cap"></div><div id="cr"></div></div><script src="vendor.js"></script><script>
 const J=u=>{const x=new XMLHttpRequest();x.open('GET',u,false);x.send();return JSON.parse(x.responseText)},NM=new URLSearchParams(location.search).get('name')||'berlin',S=J(NM+'.json'),TL=J('data/'+NM+'_tl.json'),D=J('data/maps.json');document.getElementById('cr').textContent=S.credit;
 (async()=>{for(const[f,u,w]of[['DSerif','fonts/serif.woff2','700'],['DSans','fonts/sans.woff2','700'],['DSans','fonts/sansr.woff2','400']]){const q=new FontFace(f,`url(${u})`,{weight:w});await q.load();document.fonts.add(q)}
- for(const s of['lib.js',NM+'.js'])await new Promise((r,e)=>{const x=document.createElement('script');x.src=s;x.onload=r;x.onerror=e;document.body.append(x)});const n=new URLSearchParams(location.search).get('n');if(n)DIO.N=+n;window.__ready=true})();
+ for(const s of['lib.js',...(S.cap?['paper.js']:[]),NM+'.js'])await new Promise((r,e)=>{const x=document.createElement('script');x.src=s;x.onload=r;x.onerror=e;document.body.append(x)});const n=new URLSearchParams(location.search).get('n');if(n)DIO.N=+n;window.__ready=true})();
 </script></body></html>
