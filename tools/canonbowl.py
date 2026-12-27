@@ -1,0 +1,107 @@
+# canonbowl.py — すりばち形の木琴の坂。同じ坂に玉を3つ、4.8秒おきに転がすだけ（33.6秒ループ）
+#   きまり：坂は1本・同じ傾き。玉は同じ速さで転がり、板の長さ＝音の長さ、板の幅＝音の高さ（広いほど低い）。板の境目を越えた瞬間に鳴る
+#           3つとも同じ道を通るので、2小節おくれの同じ旋律が重なる＝カノン。玉は上から飛びこみ、最後はまん中の穴へ落ちる（重力は1つ）
+import os, sys, math, subprocess
+import numpy as np, cv2
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import trendkit as T, chordwood as C
+import canonroad as R
+cv2.setNumThreads(1)
+W, H, FPS = 1080, 1920, 60; TK, DUR, MID, NK, ENT, ONE, LOOP, NF, Q = R.TK, R.DUR, R.MID, R.NK, R.ENT, R.ONE, R.LOOP, R.NF, R.Q
+ROUT, PIT, VEL, HT, RB, G = 477.0, 104.0, 250.0, 215.0, 19.0, 2400.0; EL = math.radians(48); SE, CE = math.sin(EL), math.cos(EL); DD, FF, CYS = 2600.0, 2130.0, 1010.0; A0 = -2.5
+th = np.linspace(-.9, 2 * math.pi * 3.6, 80000); rr = ROUT - PIT * th / (2 * math.pi); dth = np.diff(th); CUM = np.concatenate([[0], np.cumsum(np.hypot(np.diff(rr), rr[:-1] * dth))]); CUM -= np.interp(0, th, CUM); LT = VEL * ONE
+def plan(s, off=0.0):
+    t = np.interp(s, CUM, th); r = np.interp(s, CUM, rr) + off; return r * np.cos(A0 + t), r * np.sin(A0 + t)
+def hgt(s): return HT * (1 - s / LT) + 26
+def proj(x, y, z): s = FF / (DD - y * SE - z * CE); return W / 2 + x * s, CYS - (y * CE - z * SE) * s, s
+def klen(m): return 100 * 2 ** (-(m - 59) / 17.0)
+LIGHT = np.array([-.55, .83])
+def make_tread(k):
+    sa, sb = VEL * TK[k], VEL * TK[k + 1] - 5; hw = klen(MID[k]) / 2; ss = np.linspace(sa, sb, max(2, int((sb - sa) / 14) + 2)); n = len(ss)
+    u = min(1, max(0, (MID[k] - 59) / 24)); tone = np.array([.66, .43, .26], np.float32) * (1 - u) + np.array([.95, .80, .56], np.float32) * u
+    Lx, Lz = plan(ss, hw); Rx, Rz = plan(ss, -hw); hh = hgt(ss); ox = np.concatenate([Lx, Rx[::-1]]); oz = np.concatenate([Lz, Rz[::-1]]); oh = np.concatenate([hh, hh[::-1]])
+    tx, ty, _ = proj(ox, oh, oz); bx, by, _ = proj(ox, 0 * oh, oz); x0 = int(math.floor(min(tx.min(), bx.min()))) - 2; y0 = int(math.floor(min(ty.min(), by.min()))) - 2; x1 = int(math.ceil(max(tx.max(), bx.max()))) + 3; y1 = int(math.ceil(max(ty.max(), by.max()))) + 3
+    w2, h2 = (x1 - x0) * 2, (y1 - y0) * 2; img = np.zeros((h2, w2, 4), np.float32); P = lambda X, Y: np.stack([(X - x0) * 2, (Y - y0) * 2], -1); tp, bp = P(tx, ty), P(bx, by); m = len(ox); walls = []
+    for i in range(m):
+        j = (i + 1) % m; ex, ez = ox[j] - ox[i], oz[j] - oz[i]; nn = np.array([ez, -ex]) / max(1e-6, math.hypot(ex, ez)); cxm, czm = (ox[i] + ox[j]) / 2, (oz[i] + oz[j]) / 2
+        if nn[0] * (cxm - ox.mean()) + nn[1] * (czm - oz.mean()) < 0: nn = -nn
+        walls.append((czm, i, j, .30 + .26 * max(0, float(nn @ LIGHT)) + .10 * max(0, nn[1])))
+    for czm, i, j, sh in sorted(walls):
+        q = np.round(np.array([tp[i], tp[j], bp[j], bp[i]]) * 16).astype(np.int32); mk = np.zeros((h2, w2), np.uint8); cv2.fillConvexPoly(mk, q, 255, cv2.LINE_8, 4)
+        yy = np.arange(h2, dtype=np.float32)[:, None]; ytop = min(tp[i][1], tp[j][1]); ybot = max(bp[i][1], bp[j][1]); gr = 1 - .55 * np.clip((yy - ytop) / max(1, ybot - ytop), 0, 1) ** .8; f = mk > 0; col = tone * sh
+        img[..., :3] = np.where(f[..., None], col * gr[..., None], img[..., :3]); img[..., 3] = np.where(f, 1, img[..., 3])
+    bd = T.wood_stack(max(8, int(hw * 2)), max(8, int(sb - sa)), 1, seed=200 + k, gap=0, tones=(tone, tone * .80)); bd = (bd[..., :3] * bd[..., 3:4] + tone * .9 * (1 - bd[..., 3:4])).astype(np.float32); bh, bw = bd.shape[:2]; top = np.zeros((h2, w2), np.float32)
+    for i in range(n - 1):
+        ya, yb = bh * i / (n - 1), bh * (i + 1) / (n - 1); src = np.float32([[0, ya], [bw, ya], [bw, yb], [0, yb]]); dst = np.float32([tp[i], tp[m - 1 - i], tp[m - 2 - i], tp[i + 1]])
+        wp = cv2.warpPerspective(bd, cv2.getPerspectiveTransform(src, dst), (w2, h2), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); mk = np.zeros((h2, w2), np.uint8); cv2.fillConvexPoly(mk, np.round(dst * 16).astype(np.int32), 255, cv2.LINE_8, 4); f = mk > 0
+        img[..., :3] = np.where(f[..., None], wp, img[..., :3]); img[..., 3] = np.where(f, 1, img[..., 3]); top = np.where(f, 1, top)
+    img[..., :3] *= img[..., 3:4]; sm = cv2.resize(img, (w2 // 2, h2 // 2), interpolation=cv2.INTER_AREA); tm = cv2.resize(top, (w2 // 2, h2 // 2), interpolation=cv2.INTER_AREA); cz = float(plan((sa + sb) / 2)[1]); return (cz, x0, y0, sm, tm)
+def over(buf, x0, y0, p):
+    h, w = p.shape[:2]; a, b, c, d = max(0, x0), max(0, y0), min(W, x0 + w), min(H, y0 + h)
+    if c > a and d > b: s = p[b - y0:d - y0, a - x0:c - x0]; q = buf[b:d, a:c]; q *= 1 - s[..., 3:4]; q += s[..., :3]
+yy_, xx_ = np.mgrid[0:H, 0:W].astype(np.float32); dd_ = np.hypot((xx_ - W / 2) / 800, (yy_ - CYS) / 1050); BG = (np.array([.17, .115, .08], np.float32) * (np.clip(1.08 - dd_, .18, 1) ** 1.7)[..., None]).astype(np.float32)
+TR = [make_tread(k) for k in range(NK)]; BCOL = [C.col(0), C.col(4.5), C.col(9)]; SPR = [T.sprite(c, 26) for c in BCOL]
+LEN = VEL * DUR - 5; SK = VEL * TK[:NK] + LEN / 2; PK = np.stack([*plan(SK), hgt(SK)], 1)      # 板のまん中＝着地する点（x, z, 高さ）
+SCK = [float(proj(PK[k, 0], PK[k, 2], PK[k, 1])[2]) for k in range(NK)]; LCOL = np.array([1.0, .93, .80], np.float32); GL = T.glow(30)
+VX = (PK[-1, :2] - PK[-2, :2]) / DUR[-2]; DIR = -PK[-1, :2] / np.hypot(*PK[-1, :2]); VOUT = DIR * np.hypot(*VX) * 1.15
+def ball(tau):      # (x, 玉の底の高さ, z, 濃さ, 着地からの秒, 影を落とす高さ)。板から板へ、同じ重力の放物線で跳ぶ。跳ぶ高さは音の長さの2乗に比例
+    if tau < 0: return PK[0, 0], PK[0, 2] + .5 * G * tau * tau, PK[0, 1], 1.0, 9.0, PK[0, 2]
+    j = min(NK - 1, int(np.searchsorted(TK, tau, "right")) - 1); e = tau - TK[j]
+    if j == NK - 1:                                   # 最後の板から、まん中の穴へ跳んで落ちる
+        x, z = PK[j, :2] + VOUT * e; y = PK[j, 2] + .5 * G * .15 * e - .5 * G * e * e; return x, y, z, max(0.0, min(1, (y + 150) / 90)), e, None
+    D = DUR[j]; u = e / D; q = PK[j] + (PK[j + 1] - PK[j]) * u; return q[0], q[2] + .5 * G * e * (D - e), q[1], 1.0, e, q[2]
+def dips(taus):     # 板のしずみ（ばね）。当たった板が沈んでゆれ戻る。となりの板にも少し遅れて伝わる
+    d = np.zeros(NK)
+    for tau in taus:
+        e = tau - TK[:NK]
+        for j, (amp, dl) in [(j, (.56 ** abs(j), .042 * abs(j))) for j in range(-7, 8)]:
+            e2 = e - dl; v = np.where((e2 >= 0) & (e2 < .9), 13 * amp * np.exp(-np.maximum(e2, 0) / .13) * np.cos(2 * np.pi * e2 / .26), 0); d += np.roll(v, j) if j == 0 else (np.concatenate([np.zeros(j), v[:-j]]) if j > 0 else np.concatenate([v[-j:], np.zeros(-j)]))
+    return d
+def frame(fi):
+    t = (fi % NF) / FPS; buf = BG.copy(); lit = {}; items = [(tr[0], 0, k) for k, tr in enumerate(TR)]; bl = {}; taus = []
+    for b in range(3):
+        tau = (t - ENT[b]) % LOOP
+        if tau > LOOP - .62: tau -= LOOP
+        if tau > ONE + .5: continue
+        x, y, z, al, e, gh = ball(tau)
+        if al <= 0: continue
+        bl[b] = (x, y, z, al, tau, e); items.append((float(z) + 26, 1, (b, x, y, z, al, e, gh)))
+        if tau >= 0:
+            taus.append(tau); ee = tau - TK[:NK]
+            for k in np.nonzero((ee >= 0) & (ee < .7))[0]: lit[k] = max(lit.get(k, (0, 0)), (.46 * math.exp(-ee[k] / .2), b))
+    dp = dips(taus)
+    for b, b2 in ((0, 1), (1, 2), (2, 0)):                                  # 玉どうしをつなぐ糸（入った順に 1-2-3）。奥行きの順にまぜて描くので、手前の柱には隠れる
+        if b in bl and b2 in bl and bl[b][4] >= 0 and bl[b2][4] >= 0:
+            A, B = bl[b], bl[b2]; pu = math.exp(-A[5] / .22) if abs(A[5] - B[5]) < .02 else 0.0; al = min(A[3], B[3], 1, A[4] / .3, B[4] / .3) * (.55 + .45 * pu); pa, pb = np.array([A[0], A[1] + RB, A[2]]), np.array([B[0], B[1] + RB, B[2]])
+            for i in range(14): q0, q1 = pa + (pb - pa) * i / 14, pa + (pb - pa) * (i + 1) / 14; items.append((float((q0[2] + q1[2]) / 2) + 26, 2, (proj(*q0)[:2], proj(*q1)[:2], al, pu)))
+    for key, kind, d in sorted(items, key=lambda q: (q[0], q[1])):
+        if kind == 0:
+            _, x0, y0, p, tm = TR[d]; dy = dp[d] * CE * SCK[d]
+            if abs(dy) > .03:
+                iy = int(math.floor(dy)); fy = dy - iy; y0 += iy; M = np.float32([[1, 0, 0], [0, 1, fy]]); h, w = tm.shape; p = cv2.warpAffine(p, M, (w, h + 1)); tm = cv2.warpAffine(tm, M, (w, h + 1))
+            over(buf, x0, y0, p)
+            if d in lit:
+                a, b = lit[d]; c = np.array(BCOL[b], np.float32) / 255; h, w = tm.shape; ya, xa = max(0, y0), max(0, x0); r = buf[ya:y0 + h, xa:x0 + w]; mm = tm[ya - y0:, xa - x0:][:r.shape[0], :r.shape[1]]; r[:] = 1 - (1 - r) * (1 - (mm * a)[..., None] * c)
+                if a > .2: gx, gy, gs = proj(PK[d, 0], PK[d, 2], PK[d, 1]); T.add_glow(buf, GL, gx, gy, BCOL[b], (a - .2) * .9)
+        elif kind == 2:
+            (ax, ay), (bx, by), al, pu = d; x0, y0 = int(min(ax, bx)) - 4, int(min(ay, by)) - 4; x1, y1 = int(max(ax, bx)) + 5, int(max(ay, by)) + 5; x0, y0, x1, y1 = max(0, x0), max(0, y0), min(W, x1), min(H, y1)
+            if x1 > x0 and y1 > y0: m = np.zeros((y1 - y0, x1 - x0), np.uint8); cv2.line(m, (int((ax - x0) * 16), int((ay - y0) * 16)), (int((bx - x0) * 16), int((by - y0) * 16)), 255, 2 if pu < .35 else 3, cv2.LINE_AA, 4); f = (m.astype(np.float32) / 255 * al)[..., None]; r = buf[y0:y1, x0:x1]; r[:] = r * (1 - f) + LCOL * f
+        else:
+            b, x, y, z, al, e, gh = d; X, Y, s = proj(x, y + RB, z)
+            if gh is not None: gx, gy, gs = proj(x, gh, z); hh = max(0, y - gh); R.shade(buf, gx + 3 + hh * .06, gy + 2, (12 + hh * .09) * gs, .46 / (1 + hh / 45))
+            sz = max(4, int(round(SPR[b].shape[0] * s * RB / 26))); sp = cv2.resize(SPR[b], (sz, sz), interpolation=cv2.INTER_AREA)
+            if e < .2: k = 1 - .17 * math.exp(-e / .045); sp = C.squash(sp, k); Y += sz * (1 - k) * .3
+            T.blit(buf, sp, X, Y, al)
+    def draw(dr):
+        T.fit_text(dr, (W / 2, 190), "同じ木琴の坂に", 64, 980, (255, 214, 128, 255)); T.fit_text(dr, (W / 2, 274), "玉を3つ落とすと？", 64, 980, (246, 238, 226, 255))
+        a = int(255 * min(1, max(0, (t - ENT[2]) / .4)) * min(1, max(0, (ONE + .2 - t) / .4)))
+        if a > 0: T.fit_text(dr, (W / 2, 1650), "遅れて落とすだけでカノンになる", 50, 980, (255, 226, 150, a))
+        dr.text((W / 2, 1730), "SAME SLOPE, THREE BALLS, 4.8 SECONDS APART", font=T.fnt(24, False), fill=(190, 178, 160, 255), anchor="mm")
+    return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)
+if __name__ == "__main__":
+    c = sys.argv[1]
+    if c == "stills": [cv2.imwrite(f"{sys.argv[3]}{n:02d}.jpg", cv2.resize(frame(round(float(q) * FPS)), (720, 1280), interpolation=cv2.INTER_AREA)[..., ::-1]) for n, q in enumerate(sys.argv[2].split(","))]
+    if c == "part":
+        ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", sys.argv[4]], stdin=subprocess.PIPE)
+        for fi in range(int(sys.argv[2]), int(sys.argv[3])): ff.stdin.write(frame(fi).tobytes())
+        ff.stdin.close(); ff.wait()
