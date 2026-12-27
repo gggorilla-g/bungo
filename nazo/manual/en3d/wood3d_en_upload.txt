@@ -1,0 +1,17 @@
+【タイトル】
+Canon progression | A wooden music box played by 10 falling balls. One turn, and they all land together #Shorts #music #loop
+
+【説明】
+A wooden drum turns once every 18 seconds. Ten balls fall on its bars and play the chord progression of Pachelbel's Canon. At the end of the turn, all ten land together again.
+
+How it works:
+- From left to right, the balls bounce 12, 13 ... 21 times in 18 seconds. Each one makes a whole number of bounces, so they all line up when the drum completes a turn.
+- Balls that bounce higher take longer to come back down. Same gravity for all of them.
+- Every bar on the drum is hit once per turn. There are 165 bars.
+- The shade of wood changes with each of the 8 chords.
+
+Simulation, sound and animation: original, made with Python.
+Each note is synthesized one by one by our own program from the chords of Pachelbel's Canon. No AI composition.
+
+【タグ】
+Pachelbel's Canon, canon progression, music box, falling balls, physics simulation, 3D animation, math, satisfying, loop

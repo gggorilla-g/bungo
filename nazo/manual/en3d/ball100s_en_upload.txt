@@ -1,0 +1,18 @@
+【タイトル】
+Canon progression | Drop 100 balls at the same time. They all line up again 40 seconds later #Shorts #math #loop
+
+【説明】
+100 balls are dropped at the same moment. Each one just bounces up and down in place.
+Their timing is slightly different, so they fall apart right away. Rows, grids and waves show up along the way, and after 40 seconds they all land together.
+
+How it works:
+- In 40 seconds the balls bounce between 25 and 79 times. Every count is a whole number, so they all land at the same moment at 40 seconds.
+- Nothing is corrected along the way. The patterns come only from the differences in timing.
+- Balls that bounce higher land on lower notes.
+- Each bar has one fixed note. Bars that do not fit the current chord are held by felt and stay silent.
+
+Simulation, sound and animation: original, made with Python.
+Each note is synthesized one by one by our own program from the chords of Pachelbel's Canon. No AI composition.
+
+【タグ】
+Pachelbel's Canon, canon progression, 100 balls, bouncing balls, physics simulation, 3D animation, math, patterns, satisfying, loop
