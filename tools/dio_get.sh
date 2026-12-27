@@ -1,0 +1,6 @@
+#!/bin/bash
+# ジオラマの書き出しを集めてつなぐ。 SINCE=<開始の秒> bash tools/dio_get.sh <名前> <コマ数> <音.wav> <出力.mp4>
+cd /home/claude/bungo; NM=$1 NF=$2 WAV=$3 O=$4; rm -rf dio_dl; mkdir dio_dl
+for p in $(seq 0 19); do git fetch -q --depth 1 origin out-orch-$p; [ $(git log -1 --format=%ct FETCH_HEAD) -ge ${SINCE:?} ] || { echo "$p 番が古い。止める"; exit 1; }; git show FETCH_HEAD:v.enc > dio_dl/v.enc; git show FETCH_HEAD:k.enc > dio_dl/k.enc; openssl pkeyutl -decrypt -inkey ~/.keys/onj.pem -in dio_dl/k.enc -out dio_dl/k.txt; openssl enc -d -aes-256-cbc -pbkdf2 -in dio_dl/v.enc -pass file:dio_dl/k.txt | tar xf - -C dio_dl; done; rm -f dio_dl/v.enc dio_dl/k.*
+: > /tmp/dl.txt; for k in $(seq 0 59); do f=dio_dl/o/$(printf %02d $k).mp4; w=$((NF*(k+1)/60-NF*k/60)); [ "$(ffprobe -v error -count_packets -show_entries stream=nb_read_packets -of csv=p=0 $f 2>/dev/null)" = $w ] || { echo "足りない $k"; exit 1; }; echo "file '$PWD/$f'" >> /tmp/dl.txt; done
+ffmpeg -v error -y -f concat -safe 0 -i /tmp/dl.txt -i "$WAV" -r 30 -c:v libx264 -preset slow -crf ${CRF:-17} -pix_fmt yuv420p -color_primaries bt709 -color_trc bt709 -colorspace bt709 -c:a aac -b:a 256k -movflags +faststart "$O"; ffprobe -v error -show_entries stream=codec_name,width,height,nb_frames,duration -of csv=p=0 "$O"
