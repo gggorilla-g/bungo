@@ -34,6 +34,7 @@ def machine(t, D):
     for i in range(100): e = t % PER[i]; b.ball(PB[i] + V3(0, yb(i, t) - .5 * dip(e) * (e < .05), 0), RB, COL[i]); (i % 5 == 4) and b.end()
     b.end(); return b
 def camera(t):      # ゆっくり1往復：ななめ前 → 上からのぞく → 戻る
+    if os.environ.get('VIEW') == 'en': s = .5 - .5 * math.cos(TAU * t / CYC); return math.radians(32 - 50 * s), math.radians(36 - 20 * s), 19.8 - .9 * s, V3(0, .78 + .28 * s, 0)      # 英語版：右の斜め上から始めて左の低い所へ
     s = .5 - .5 * math.cos(TAU * t / CYC); return math.radians(-14 + 26 * s), math.radians(22 + 18 * s), 19.0 + 1.0 * s, V3(0, 1.02 - .30 * s, 0)
 M.TT, M.SLOW, M.NF = CYC, 1, NF; M.machine, M.camera = machine, camera; frame = M.frame
 def audio(path):

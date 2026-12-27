@@ -65,6 +65,7 @@ def machine(t, D):
     b.end(); return b
 def VW(t): az, el = camera(t)[:2]; return V3(math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el))
 def camera(t):   # ゆっくり1往復：正面 → 斜め上から板の並びをのぞく → 正面。そろう瞬間（0秒）は正面
+    if os.environ.get('VIEW') == 'en': s = .5 - .5 * math.cos(TAU * t / CYC); return math.radians(18 - 36 * s), math.radians(24 - 9 * s), 26.6 - .4 * s, V3(.05 - .1 * s, 2.15 - .1 * s, 0)      # 英語版：右の斜め上から始めて左の低い所へ
     s = .5 - .5 * math.cos(TAU * t / CYC); q = math.sin(TAU * t / CYC); return math.radians(-5 + 33 * s), math.radians(9 + 17 * s), 26.5 - .6 * s, V3(.15 * s, 2.35 + (.1 if NB == 10 else .32) * s, 0)
 M.TT, M.SLOW, M.NF = CYC, 1, NF; M.machine, M.camera = machine, camera; frame = M.frame
 HIDB = float(os.environ.get("HIDB", "8"))      # 12/26 持ち主「高い音だけ強調しようかな徐々に」：つなぎ目からそろう瞬間まで、高い音ほど少しずつ大きく（一番高い音でHIDB は打つ強さの指定。20（約+5dB）は「やり過ぎた」。8 で約 +2dB）
