@@ -6,7 +6,7 @@ render.TIGHT = True; render.set_voice(**S["voice"]); t = S["head"]; T = []
 for l in S["lines"]:
     w = f"{B}/{l['id']}.wav"; st = S["voice"]["style"]
     if "kana" in l:  # 読みとアクセントを人が決めた仮名で読む（自動の読みに任せない）
-        q = render.syn().create_audio_query_from_kana(l["kana"], style_id=st); q.speed_scale, q.pitch_scale, q.intonation_scale, q.pre_phoneme_length, q.post_phoneme_length = render.SPEED, render.PITCH, render.INTONATION, .03, .03
+        q = render.syn().create_audio_query_from_kana(l["kana"], style_id=st); q.speed_scale, q.pitch_scale, q.intonation_scale, q.pre_phoneme_length, q.post_phoneme_length = l.get("speed", render.SPEED), l.get("pitch", render.PITCH), l.get("intonation", render.INTONATION), .03, .03
         if hasattr(q, "pause_length_scale"): q.pause_length_scale = .3
         open(w, "wb").write(render.syn().synthesis(q, style_id=st)); print(l["id"], l["say"], "→", l["kana"])
     else: y = l.get("yomi", l["say"]); render._YOMI[l["say"]] = y; render.tts(l["say"], w); print(l["id"], render.syn().create_audio_query(y, style_id=st).kana)
