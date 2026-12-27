@@ -1,0 +1,18 @@
+{"scene":"scene_naka.html","voices":{"new":{"vvm":"0.vvm","style":3,"speed":1.16,"intonation":1.25},"old":{"vvm":"12.vvm","style":52,"speed":1.14,"intonation":1.2}},
+"credit":"VOICEVOX:ずんだもん・雀松朱司","gap":0.16,"tail":1.0,
+"lines":[
+{"id":"n0","who":"old","fx":"face","say":"いま鼻で吸うと、片方だけ通りが悪い。","cap":"片方だけ通りが悪い","en":"one side is blocked"},
+{"id":"n1","who":"new","fx":"push","say":"先輩、右の穴、つまってるのだ！","cap":"右の穴がつまっています","en":"right nostril"},
+{"id":"n2","who":"old","fx":"light","say":"鼻水だと思うだろ。壁を見てみろ。","cap":"鼻水とはかぎりません","en":"not always mucus"},
+{"id":"n3","who":"old","fx":"wall","say":"壁のほうが、ふくらんでるんだ。","cap":"中の壁がふくらんでいます","en":"the wall is swollen"},
+{"id":"n4","who":"new","fx":"poke","say":"なんで壁がふくらむのだ？","cap":"どうして厚くなるのでしょうか","en":"but why?"},
+{"id":"n5","who":"old","fx":"blood","say":"中は血管だらけ。血がたまると太る。","cap":"血がたまると厚くなります","en":"filled with blood"},
+{"id":"n6","who":"old","fx":"narrow","say":"だから、空気の道がせまくなる。","cap":"空気の道がせまくなります","en":"less room for air"},
+{"id":"n7","who":"new","fx":"both","say":"じゃあ、左はなんで通ってるのだ？","cap":"左はよく通っています","en":"left side is open"},
+{"id":"n8","who":"old","fx":"drain","say":"左は血が減って、うすくなってるから。","cap":"左は血が減って薄くなりました","en":"less blood, thinner wall"},
+{"id":"n9","who":"old","fx":"swap","say":"で、数時間たつと、はい、交代。","cap":"数時間すると入れかわります","en":"hours later, they switch"},
+{"id":"n10","who":"new","fx":"swapped","say":"左がつまって、右が通ったのだ！","cap":"左右が入れかわりました","en":"switched"},
+{"id":"n11","who":"old","fx":"people","say":"健康な大人の、7割から8割で起きてる。","cap":"健康な大人の7〜8割で起きます","en":"70–80% of healthy adults"},
+{"id":"n12","who":"new","fx":"why","say":"なんのために交代してるのだ？","cap":"何のための交代でしょうか","en":"what is it for?"},
+{"id":"n13","who":"old","fx":"loop","say":"それが、まだはっきりしてない。","cap":"理由はまだはっきりしていません","en":"no one is sure yet"}
+]}
