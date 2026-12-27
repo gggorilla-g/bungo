@@ -1128,3 +1128,4 @@
   - wood3d_en yG1IUraZbrk 12/28（木のオルゴール。カメラを右の斜め上から左の低い所への道筋に変更、動きと音は wood3d_ja3 と同じ、-15.4 LUFS）
   - naka_nose_en jOnH_uFIQxw 12/29（鼻の交代。声は Kokoro af_heart と bm_george、顔でなく会話から始める28秒、-13.7 LUFS）
   - ball100s_en rSqHEiOikao 12/30（100個のボール。カメラ違い、動きと音は ball100s_ja と同じ、-16.0 LUFS）
+- 2026-12-27 14:21 雑学 berlin_wall_ja 9Z3doFSi5_E すぐ公開（なぜベルリンは壁で分断されたのか【3Dジオラマ】、90.6秒。nazo/diorama、声は青山龍星、-14.0 LUFS。持ち主「ないこうかいしていあ」を「ない、公開していい」と読んだ。題と説明文は Claude、Codex 未接続。サムネは未設定）
