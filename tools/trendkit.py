@@ -24,7 +24,7 @@ FJ = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"; FJM = "/usr/share/fo
 _f = {}
 def fnt(sz, bold=True):
     k = (sz, bold)
-    if k not in _f: _f[k] = ImageFont.truetype(FJ if bold else FJM, sz)
+    if k not in _f: _f[k] = ImageFont.load_default(sz) if os.environ.get('GITHUB_ACTIONS') and os.environ.get('NOLAB') == '1' and not os.path.exists(FJ) else ImageFont.truetype(FJ if bold else FJM, sz)      # 手分けの書き出しは文字を描かない（文字は手元で重ねる）
     return _f[k]
 def tr(ja, en): return en if EN else ja
 def sstep(a, b, x):

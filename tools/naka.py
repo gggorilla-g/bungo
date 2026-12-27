@@ -10,13 +10,15 @@ TLP = f"{KZ}/specs/{sid}_timeline.json"
 
 def voice():
     import render, moso3d
-    render.TIGHT = True; beats = {}
+    render.TIGHT = True; beats = {}; EN = SP.get('engine') == 'kokoro'
+    if EN: from kokoro_onnx import Kokoro; import soundfile as sf; kk = Kokoro('vv_assets/kokoro/kokoro-v1.0.onnx', 'vv_assets/kokoro/voices-v1.0.bin')
     for who, v in SP["voices"].items():
-        render.set_voice(**v)
+        if not EN: render.set_voice(**v)
         for l in SP["lines"]:
             if l["who"] != who: continue
-            t = l.get("yomi", l["say"]); render._YOMI[l["say"]] = t; w = f"{B}/{l['id']}.wav"; render.tts(l["say"], w)
-            q = render.syn().create_audio_query(t, style_id=v["style"]); print(l["id"], who, q.kana)
+            t = l.get("yomi", l["say"]); w = f"{B}/{l['id']}.wav"
+            if EN: x, r_ = kk.create(t, voice=v["speaker"], speed=v["speed"], lang="en-gb" if v["speaker"][0] == "b" else "en-us"); x = x[max(0, int((abs(x) > .01).argmax()) - 480):]; sf.write(w, x, r_, subtype="PCM_16")
+            else: render._YOMI[l["say"]] = t; render.tts(l["say"], w); q = render.syn().create_audio_query(t, style_id=v["style"]); print(l["id"], who, q.kana)
             with wave.open(w) as f: a = np.frombuffer(f.readframes(f.getnframes()), np.int16) / 32768; sr = f.getframerate()
             d = moso3d.voiced_len(w); h = sr // 30; env = [float(np.sqrt((a[i * h:(i + 1) * h] ** 2).mean())) for i in range(int(d * 30) + 1) if len(a[i * h:(i + 1) * h])]
             m = max(env); beats[l["id"]] = dict(voice=round(d, 3), mouth=[round(min(1, e / m * 1.3), 2) for e in env])

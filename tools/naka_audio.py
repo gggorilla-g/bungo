@@ -24,7 +24,8 @@ def make(sp, tl, B):
         a = resample_poly(a[:int((l["voice"] + .06) * r)], SR // 1000, r // 1000); a /= np.sqrt((a[np.abs(a) > .02] ** 2).mean()) / .14; add(vo, l["t0"], a, 1)
     end = tl["total"]
     # 吸う音（冒頭と最後。右は細く、左は太く）
-    add(fx, 0, noise(1.3, 700, 2600, .25, .5), .22); add(fx, end - .95, noise(.95, 700, 2600, .4, .03), .2)
+    if 'face' in L: add(fx, 0, noise(1.3, 700, 2600, .25, .5), .22)
+    add(fx, end - .95, noise(.95, 700, 2600, .4, .03), .2)
     for k in (0, .7, 1.4): add(fx, A("push", 0) + .1 + k, sq(300, 360, .16), .09)
     add(fx, A("light", .1), blip(2300, .05, 90) + .5 * blip(3400, .05, 120), .22)
     add(fx, A("wall", .15), sq(180, 330, 1.0), .11)

@@ -1,0 +1,124 @@
+{
+ "scene": "scene_naka.html",
+ "lang": "en",
+ "engine": "kokoro",
+ "voices": {
+  "new": {
+   "speaker": "af_heart",
+   "speed": 1.12
+  },
+  "old": {
+   "speaker": "bm_george",
+   "speed": 1.12
+  }
+ },
+ "credit": "",
+ "gap": 0.16,
+ "tail": 0.7,
+ "lines": [
+  {
+   "id": "e0",
+   "who": "new",
+   "fx": "push",
+   "say": "Boss! The right nostril is blocked!",
+   "cap": "The right nostril is blocked",
+   "en": ""
+  },
+  {
+   "id": "e1",
+   "who": "old",
+   "fx": "light",
+   "say": "You'd think it's snot. Look at the wall.",
+   "cap": "It's not always snot",
+   "en": ""
+  },
+  {
+   "id": "e2",
+   "who": "old",
+   "fx": "wall",
+   "say": "The wall itself is swollen.",
+   "cap": "The wall itself is swollen",
+   "en": ""
+  },
+  {
+   "id": "e3",
+   "who": "new",
+   "fx": "poke",
+   "say": "Why would a wall swell up?",
+   "cap": "Why would it swell up?",
+   "en": ""
+  },
+  {
+   "id": "e4",
+   "who": "old",
+   "fx": "blood",
+   "say": "It's packed with blood vessels. More blood, thicker wall.",
+   "cap": "More blood, thicker wall",
+   "en": ""
+  },
+  {
+   "id": "e5",
+   "who": "old",
+   "fx": "narrow",
+   "say": "So the air has less room.",
+   "cap": "Less room for air",
+   "en": ""
+  },
+  {
+   "id": "e6",
+   "who": "new",
+   "fx": "both",
+   "say": "Then why is the left side open?",
+   "cap": "The left side is open",
+   "en": ""
+  },
+  {
+   "id": "e7",
+   "who": "old",
+   "fx": "drain",
+   "say": "Less blood there. The wall got thin.",
+   "cap": "Less blood, thinner wall",
+   "en": ""
+  },
+  {
+   "id": "e8",
+   "who": "old",
+   "fx": "swap",
+   "say": "Give it a few hours, and, they switch.",
+   "cap": "A few hours later, they switch",
+   "en": ""
+  },
+  {
+   "id": "e9",
+   "who": "new",
+   "fx": "swapped",
+   "say": "Now the left side is blocked!",
+   "cap": "Now the left is blocked",
+   "en": ""
+  },
+  {
+   "id": "e10",
+   "who": "old",
+   "fx": "people",
+   "say": "About seven or eight in ten healthy adults have this.",
+   "cap": "7 to 8 in 10 healthy adults",
+   "en": ""
+  },
+  {
+   "id": "e11",
+   "who": "new",
+   "fx": "why",
+   "say": "But why do they take turns?",
+   "cap": "Why do they take turns?",
+   "en": ""
+  },
+  {
+   "id": "e12",
+   "who": "old",
+   "fx": "loop",
+   "say": "Nobody knows for sure.",
+   "cap": "Nobody knows for sure",
+   "en": ""
+  }
+ ]
+}

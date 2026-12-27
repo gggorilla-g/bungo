@@ -55,7 +55,7 @@ const wR=wall(-1),wL=wall(1);
 {const s=new T.Shape(),a=.36,r=.2;s.moveTo(-a,0);s.lineTo(-a,HT-r);s.quadraticCurveTo(-a,HT,-a+r,HT);s.lineTo(a-r,HT);s.quadraticCurveTo(a,HT,a,HT-r);s.lineTo(a,0);
  const g=new T.ExtrudeGeometry(s,{depth:ZN*2,bevelEnabled:true,bevelSize:.06,bevelThickness:.08,bevelSegments:4,curveSegments:10});g.translate(0,0,-ZN);mesh(g,M(0xefb3a3,{roughness:.45,clearcoat:.3}),G)}
 {const f=mesh(new T.BoxGeometry(XO*2,.3,ZN*2),M(0x9c4446,{roughness:.5,clearcoat:.25}),G,[0,-.15,0]);f.castShadow=false;const g=mesh(new T.CircleGeometry(40,48),M(0xe6d0bc,{roughness:.95}),G,[0,-.31,0]);g.rotation.x=-Math.PI/2;g.castShadow=false}
-[[-1,'右'],[1,'左']].forEach(([q,c])=>{const k=document.createElement('canvas');k.width=k.height=256;const x=k.getContext('2d');x.font='700 190px JumpSans';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#ffe9dc';x.fillText(c,128,136);const t=new T.CanvasTexture(k);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;const m=new T.Mesh(new T.PlaneGeometry(1.15,1.15),new T.MeshStandardMaterial({map:t,transparent:true,roughness:.6,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(q*1.45,.012,5.35);m.receiveShadow=true;G.add(m)});
+(SP.lang=='en'?[[-1,'R'],[1,'L']]:[[-1,'右'],[1,'左']]).forEach(([q,c])=>{const k=document.createElement('canvas');k.width=k.height=256;const x=k.getContext('2d');x.font='700 190px JumpSans';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#ffe9dc';x.fillText(c,128,136);const t=new T.CanvasTexture(k);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;const m=new T.Mesh(new T.PlaneGeometry(1.15,1.15),new T.MeshStandardMaterial({map:t,transparent:true,roughness:.6,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(q*1.45,.012,5.35);m.receiveShadow=true;G.add(m)});
 // 血液の粒
 const NB=230,cell=new T.SphereGeometry(.13,18,12),bm=M(0xc3262a,{roughness:.35,clearcoat:.5});const bR=inst(cell,bm,NB,G),bL=inst(cell,bm,NB,G);
 const BP=[];for(let i=0;i<NB;i++)BP.push([mix(-3.9,3.9,(i*.61803)%1),rnd(),rnd(),rnd()*6.28]);
@@ -128,7 +128,7 @@ window.renderAt=t=>{const l=LS.filter(x=>x.a<=t+1e-4).pop()||LS[0],fx=l.fx,u=(t-
  sun.position.copy(lk).add(face?V(-2.2,5.5,11):V(-4.5,13,6));sun.target.position.copy(lk);
  const mth=who=>{if(l.who!=who||t<l.t0||t>l.t1)return 0;return l.mouth[Math.floor((t-l.t0)*30)]||0},mn=mth('new'),mo=mth('old');
  const bl=k=>((t+k)%2.9)<.1;spot.intensity=0;tor.visible=fx=='light';
- if(face){const lo=fx=='loop',k=lo?ss(F.loop.t1+.1,DUR-.1,t):0;faceAir(fa[0],-1,lo?1-k:0,t-(lo?DUR:0));faceAir(fa[1],1,lo?k:1,t-(lo?DUR:0))}
+ if(face){const lo=fx=='loop',k=lo&&F.face?ss(F.loop.t1+.1,DUR-.1,t):0;faceAir(fa[0],-1,lo?1-k:0,t-(lo?DUR:0));faceAir(fa[1],1,lo?k:1,t-(lo?DUR:0))}
  else if(pp){const st=A(l,.3);ppl.forEach((g,i)=>{const at=i<7?st+i*.1:A(l,.62);const k=i<8?ss(at,at+.16,t):0;g.m.color.set(0xcdbfb2).lerp(new T.Color(i<7?0xd8644c:0xe79a80),k);g.position.y=i<8?.28*Math.sin(Math.PI*cl((t-at)/.34)):0})}
  else{const r=sR(t),q=sL(t);let d=null;if(fx=='poke'){const h=Math.max(0,Math.sin((t-l.a)*7.5));d={z:1.9,a:.34*h}}
   if(fx=='push')d={z:1.9,a:.16+.08*Math.sin(t*9)};
