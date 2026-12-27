@@ -21,7 +21,7 @@ jobs:
         run: |
           mkdir -p ~/pw && cd ~/pw && npm init -y >/dev/null && for i in 1 2 3; do timeout 200 npm i -q playwright@1.63.0 && timeout 300 npx playwright install --with-deps --only-shell chromium && break; done; cd - >/dev/null; export NODE_PATH=~/pw/node_modules
           for i in 1 2 3; do timeout 240 pip install -q imageio-ffmpeg && break; done; FF=$(python3 -c 'import imageio_ffmpeg as f;print(f.get_ffmpeg_exe())'); S=${{ inputs.scr }}; P=${{ matrix.p }}; mkdir o; NF=${{ inputs.nf }}
-          for q in 0 1 2; do K=$((P*3+q)); (for i in 1 2 3; do node nazo/diorama/render.js ${S#dio_} ${{ inputs.z }} range $((NF*K/60)) $((NF*(K+1)/60)) f$K && $FF -v error -y -framerate 30 -start_number $((NF*K/60)) -i f$K/f%05d.jpg -c:v libx264 -preset medium -crf 11 -pix_fmt yuv420p o/$(printf %02d $K).mp4 && break; echo RETRY $K; done) & done; wait; ls -la o
+          for q in 0 1 2; do K=$((P*3+q)); (for i in 1 2 3 4 5; do node nazo/diorama/render.js ${S#dio_} ${{ inputs.z }} range $((NF*K/60)) $((NF*(K+1)/60)) f$K && $FF -v error -y -framerate 30 -start_number $((NF*K/60)) -i f$K/f%05d.jpg -c:v libx264 -preset medium -crf 11 -pix_fmt yuv420p o/$(printf %02d $K).mp4 && break; echo RETRY $K; done) & done; wait; ls -la o; [ $(ls o | wc -l) = 3 ]
           openssl rand -hex 32 > k.txt; tar cf v.tar o; mkdir /tmp/o; openssl enc -aes-256-cbc -pbkdf2 -in v.tar -out /tmp/o/v.enc -pass file:k.txt; openssl pkeyutl -encrypt -pubin -inkey tools/onj_out_pub.pem -in k.txt -out /tmp/o/k.enc
           cd /tmp/o && git init -q && git add . && git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm out
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/out-orch-$P
