@@ -1132,3 +1132,4 @@
 - 2026-12-27 16:17 雑学 kyoko_ja vwYSa8KPJZ4 すぐ公開（なぜ世界恐慌は起きたのか【飛び出す絵本】、89.9秒。nazo/diorama/kyoko.js、15カット固定カメラ、声は青山龍星、-14.1 LUFS。持ち主「アップしていい。次からはもっと目まぐるしくていい」。題と説明文は Claude、Codex 未接続。サムネは未設定）
 - 2026-12-27 17:49 雑学 jiten_ja R7-CQFr1sTs すぐ公開（もし地球の自転が突然止まったら？【飛び出す絵本】、44.5秒。nazo/diorama/jiten.js、声は青山龍星で全行の読みを仮名で固定、効果音は止まる音・木・紙・時計だけ、-14.1 LUFS。持ち主「アップしていいよ」。題と説明文は Claude、Codex 未接続。サムネは未設定）
 - 2026-12-27 19:10 雑学 ahen_ja Fd0cq1-zRAc すぐ公開（麻薬を取り締まったら、戦争になった。【アヘン戦争】、61.1秒。nazo/diorama/ahen.js、高彩度のシルクスクリーン調、固定カメラ12場面、声は青山龍星で全行の読みを仮名で固定、-14.1 LUFS。持ち主「これはいけるアップして」。題は持ち主、説明文は Claude、Codex 未接続。サムネは未設定）
+- 2026-12-27 20:08 MIW ahen_en cRW5zEZLV7w すぐ公開（They Banned a Drug. It Became a War.、61.9秒。雑学 ahen_ja Fd0cq1-zRAc の英語版。絵の中の文字も英語、声は Kokoro bm_george、-14.0 LUFS。持ち主「今すぐ公開」。台本・題・説明文は Claude、Codex 未接続。サムネは未設定）
