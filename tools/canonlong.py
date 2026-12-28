@@ -8,9 +8,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import trendkit as T, chordwood as C
 import canonroad as R, canonfull as F
 cv2.setNumThreads(1)
-W, H, FPS = 1920, 1080, 60; Q = .6; _N = F.notes(Q); NK = len(_N); ONE = _N[-1][0] + _N[-1][1]; TK = np.array([n[0] for n in _N] + [ONE]); DUR = np.array([n[1] for n in _N]); SND = np.array([n[2] for n in _N]); MID = np.array([n[3] for n in _N])      # 楽譜どおりの高さ（ショートの80音と同じ）
-ENT = [0.0, 4.8, 9.6]; LOOP = ONE + 9.6; NF = int(round(LOOP * FPS)); SC = .6
-ROUT, PIT, VEL, HT, RB, G = 645.0, 66.0, 250.0 * SC, 250.0, 19.0 * SC, 2400.0 * SC; EL = math.radians(48); SE, CE = math.sin(EL), math.cos(EL); DD, FF, CYS = 2600.0, 2010.0, 600.0; A0 = -2.5
+W, H, FPS = 1920, 1080, 60; Q = .75;      # 12/29 持ち主「もう少しゆっくりでいいのかも」→ 4分音符 0.6秒 → 0.75秒（坂の形は同じで、玉がゆっくり転がる）。玉は3つのまま
+_N0 = None; _N = F.notes(Q); NK = len(_N); ONE = _N[-1][0] + _N[-1][1]; TK = np.array([n[0] for n in _N] + [ONE]); DUR = np.array([n[1] for n in _N]); SND = np.array([n[2] for n in _N]); MID = np.array([n[3] for n in _N])      # 楽譜どおりの高さ（ショートの80音と同じ）
+ENT = [0.0, 8 * Q, 16 * Q]; LOOP = ONE + 16 * Q; NF = int(round(LOOP * FPS)); SC = .6
+ROUT, PIT, VEL, HT, RB, G = 645.0, 66.0, 250.0 * SC * .6 / Q, 250.0, 19.0 * SC, 2400.0 * SC; EL = math.radians(48); SE, CE = math.sin(EL), math.cos(EL); DD, FF, CYS = 2600.0, 2010.0, 600.0; A0 = -2.5
 th = np.linspace(-.9, 2 * math.pi * 9.3, 400000); rr = ROUT - PIT * th / (2 * math.pi); dth = np.diff(th); CUM = np.concatenate([[0], np.cumsum(np.hypot(np.diff(rr), rr[:-1] * dth))]); CUM -= np.interp(0, th, CUM); LT = VEL * ONE
 def plan(s, off=0.0):
     t = np.interp(s, CUM, th); r = np.interp(s, CUM, rr) + off; return r * np.cos(A0 + t), r * np.sin(A0 + t)
@@ -22,7 +23,7 @@ LIGHT = np.array([-.55, .83])
 PAL = [np.array(c) for c in [(.45, .30, .19), (.76, .58, .39), (.55, .38, .24), (.84, .71, .52), (.66, .47, .30), (.91, .82, .65)]]      # 12/29 持ち主「茶色系統　ダークブラウンからアイボリーくらいでまとめて」→ こげ茶・キャラメル・くるみ・砂色・栗色・アイボリーを順に
 def make_tread(k):
     sa, sb = VEL * TK[k], VEL * TK[k + 1] - 3; hw = klen(MID[k]) / 2; ss = np.linspace(sa, sb, max(2, int((sb - sa) / 9) + 2)); n = len(ss)
-    u = min(1, max(0, (MID[k] - 55) / 31)); tone = (PAL[int(TK[k] / 4.8 + 1e-6) % len(PAL)] * (.88 + .16 * u)).astype(np.float32)
+    u = min(1, max(0, (MID[k] - 55) / 31)); tone = (PAL[int(TK[k] / (8 * Q) + 1e-6) % len(PAL)] * (.88 + .16 * u)).astype(np.float32)
     Lx, Lz = plan(ss, hw); Rx, Rz = plan(ss, -hw); hh = hgt(ss); ox = np.concatenate([Lx, Rx[::-1]]); oz = np.concatenate([Lz, Rz[::-1]]); oh = np.concatenate([hh, hh[::-1]])
     tx, ty, _ = proj(ox, oh, oz); bx, by, _ = proj(ox, 0 * oh, oz); x0 = int(math.floor(min(tx.min(), bx.min()))) - 2; y0 = int(math.floor(min(ty.min(), by.min()))) - 2; x1 = int(math.ceil(max(tx.max(), bx.max()))) + 3; y1 = int(math.ceil(max(ty.max(), by.max()))) + 3
     w2, h2 = (x1 - x0) * 2, (y1 - y0) * 2; img = np.zeros((h2, w2, 4), np.float32); P = lambda X, Y: np.stack([(X - x0) * 2, (Y - y0) * 2], -1); tp, bp = P(tx, ty), P(bx, by); m = len(ox); walls = []
