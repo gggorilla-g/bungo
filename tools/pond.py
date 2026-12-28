@@ -2,7 +2,8 @@
 #   12/28 持ち主「水に浮かぶはすのはっぱみたいにしますか。あり得ない精度のモデリングで」「カエルはもっと青々」「モデリングはこんなもんでよくて、最後カエルが飛び込むと可愛い」
 #   絵は nazo/pond/pond.frag（光の計算つきの描画：葉・水玉・かえる・水面の映りと波紋）を画面なしのブラウザで描き、文字と黒落ちをここで重ねる
 #   葉の大きさ＝音の長さ、葉の色の明るさ＝音の高さ。跳ぶ高さは音の長さの2乗（同じ重力）。音は葉をふんだ瞬間だけ
-#   python3 tools/pond.py part 始 終 出力.mp4 ｜ audio 出力.wav ｜ info     （手分け：orch.yml scr=pond）
+#   12/29 持ち主「ちゃんと頭からやった方がいいしはすも動いた方がいい。もっと明快にしていい」→ 1匹めから始める・葉が浮いてゆれ、ふまれると沈んで押される・絵を明るく
+#   python3 tools/pond.py part 始 終 出力.mp4 ｜ audio 出力.wav ｜ info ｜ finish 絵.mp4 音.wav 出力.mp4     （手分け：orch.yml scr=pond、絵だけ描かせて字は finish でのせる）
 import os, sys, json, math, subprocess, tempfile, wave
 import numpy as np, cv2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -19,9 +20,10 @@ def overlay(img, fi):
     return fr if k >= 1 else (fr.astype(np.float32) * k).astype(np.uint8)
 def part(a, b, out, aa=None):
     d = tempfile.mkdtemp(); json.dump([dict(P.scene(T0 + fi / FPS), n=fi) for fi in range(a, b)], open(d + "/s.json", "w")); env = dict(os.environ); env.setdefault("NODE_PATH", "/opt/npm-tools/node_modules")
-    subprocess.run(["node", ROOT + "/nazo/pond/render.js", d + "/s.json", d + "/%d.png", str(W), str(H), str(aa or os.environ.get("AA", "2"))], check=True, env=env, stdout=subprocess.DEVNULL)
+    subprocess.run(["node", ROOT + "/nazo/pond/render.js", d + "/s.json", d + "/%d.png", str(W), str(H), str(aa or os.environ.get("AA") or "2")], check=True, env=env, stdout=subprocess.DEVNULL)
     ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
-    for fi in range(a, b): ff.stdin.write(overlay(cv2.imread(f"{d}/{fi:05d}.png")[..., ::-1], fi).tobytes())
+    raw = bool(os.environ.get("POND_RAW"))                # 手分けの機械には日本語の字形がないので、絵だけ描かせて字は finish で手元でのせる
+    for fi in range(a, b): im = cv2.imread(f"{d}/{fi:05d}.png")[..., ::-1]; ff.stdin.write((np.ascontiguousarray(im) if raw else overlay(im, fi)).tobytes())
     ff.stdin.close(); ff.wait()
 def audio(path):
     L = NFV / FPS; a = T.Audio(L + 4, mat="wood", max_same=8, window=.012)
@@ -38,6 +40,14 @@ if __name__ == "__main__":
     if c == "info": print(NFV, NFV / FPS, T0, TEND, P.TE)
     if c == "audio": audio(sys.argv[2])
     if c == "part": part(int(sys.argv[2]), int(sys.argv[3]), sys.argv[4])
+    if c == "finish":                                  # finish 絵だけの動画.mp4 音.wav 出力.mp4 — 字・粒・黒落ちをのせて音をつける
+        rd = subprocess.Popen(["ffmpeg", "-v", "error", "-i", sys.argv[2], "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
+        wr = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", sys.argv[3], "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", sys.argv[4]], stdin=subprocess.PIPE); fi = 0
+        while True:
+            b = rd.stdout.read(W * H * 3)
+            if len(b) < W * H * 3: break
+            wr.stdin.write(overlay(np.frombuffer(b, np.uint8).reshape(H, W, 3), fi).tobytes()); fi += 1
+        wr.stdin.close(); wr.wait(); print(fi)
     if c == "still":                                   # still 秒 出力.jpg [幅 高さ AA]
         d = tempfile.mkdtemp(); fi = round((float(sys.argv[2]) - T0) * FPS); json.dump(dict(P.scene(T0 + fi / FPS)), open(d + "/s.json", "w")); w, h, aa = (sys.argv[4:7] + ["540", "960", "1"])[:3] if len(sys.argv) > 4 else ("540", "960", "1")
         env = dict(os.environ); env.setdefault("NODE_PATH", "/opt/npm-tools/node_modules"); subprocess.run(["node", ROOT + "/nazo/pond/render.js", d + "/s.json", d + "/o.png", w, h, aa], check=True, env=env, stdout=subprocess.DEVNULL); cv2.imwrite(sys.argv[3], cv2.imread(d + "/o.png"))

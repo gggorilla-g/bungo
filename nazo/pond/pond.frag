@@ -21,8 +21,8 @@ mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 // ---- 蓮の葉 ----
 float padH(vec2 q,float r,float seed){float rho=length(q)/r,th=atan(q.y,q.x);return .018+.045*smoothstep(.55,1.,rho)*(1.+.35*sin(th*7.+seed*6.)+.2*sin(th*13.+seed*11.))+.012*rho*rho;}
 float sdPad(vec3 p,int i,out float bead){
-  vec4 a=uPad[i],b=uPad2[i];vec2 q=rot(-a.w)*(p.xz-a.xy);float r=a.z;float py=p.y+b.x;bead=1e3;
-  float dl=length(q)-r;if(dl>.25||py>.3)return max(dl,py-.12)*.9+.02;
+  vec4 a=uPad[i],b=uPad2[i];float r=a.z;float py=p.y+b.x;bead=1e3;
+  float dl=length(p.xz-a.xy)-r;if(dl>.25||py>.3)return max(dl,py-.12)*.9+.02;vec2 q=rot(-a.w)*(p.xz-a.xy);   // 遠い葉は回す前に打ち切る（速くするため）
   float rho=length(q)/r,th=atan(q.y,q.x);float rr=r*(1.+.018*sin(th*9.+b.w*5.)+.012*sin(th*17.+b.w*9.));
   float d=max(length(q)-rr,abs(py-padH(q,r,b.w))-.011);
   d=max(d,((.10+.05*rho)-abs(th))*length(q)*.95);   // V字の切れこみ
@@ -58,10 +58,10 @@ vec3 shade(vec3 p,vec3 rd,vec2 m,int id){vec3 n=nrm(p);float sh=shadow(p+n*.01),
     float k=th*9./3.1416;float arc=abs(fract(k)-.5)/9.*3.1416*rho*a.z;float v1=1.-smoothstep(.0,.006+.012*(1.-rho),arc);
     float k2=th*18./3.1416+.5;float arc2=abs(fract(k2)-.5)/18.*3.1416*rho*a.z;float v2=(1.-smoothstep(.0,.005,arc2))*smoothstep(.45,.62,rho);
     float cell=fbm(q*38.+b.w*9.);float fine=smoothstep(.47,.5,abs(fract(cell*6.)-.5)+.02)*.0+ (1.-smoothstep(.0,.06,abs(fract(cell*7.)-.5)))*.18;
-    vec3 g1=vec3(.022,.095,.060),g2=vec3(.040,.135,.075),g3=vec3(.012,.050,.040);c=mix(g2,g1,smoothstep(.0,.8,rho));c=mix(c,g3,smoothstep(.75,1.02,rho)*.7);c*=.82+.36*fbm(q*6.+b.w*3.);c*=b.y;
-    c=mix(c,vec3(.10,.22,.13)*b.y,max(v1,v2*.8)*.7);c*=1.-fine*.5;c=mix(c,vec3(.33,.22,.08),smoothstep(.62,.8,fbm(q*14.+b.w))*smoothstep(.8,1.,rho)*.8);
+    vec3 g1=vec3(.040,.170,.095),g2=vec3(.075,.250,.120),g3=vec3(.022,.090,.065);c=mix(g2,g1,smoothstep(.0,.8,rho));c=mix(c,g3,smoothstep(.75,1.02,rho)*.7);c*=.82+.36*fbm(q*6.+b.w*3.);c*=b.y;
+    c=mix(c,vec3(.17,.36,.20)*b.y,max(v1,v2*.8)*.7);c*=1.-fine*.5;c=mix(c,vec3(.33,.22,.08),smoothstep(.62,.8,fbm(q*14.+b.w))*smoothstep(.8,1.,rho)*.8);
     c=mix(c,vec3(.10,.21,.12)*b.y,smoothstep(.10,.0,rho)*.8);n=normalize(n+vec3(0,0,0)+.25*vec3(vn(q*90.)-.5,0,vn(q*90.+9.)-.5)*(1.-max(v1,v2)));
-    vec3 col=c*(amb+dif*vec3(1.25,1.15,.95))+vec3(1.,.97,.9)*spec(n,v,.32)*sh*.9+sky(reflect(rd,n))*(.03+.25*fr)*oc;col+=uFrC[int(b.z)%4].rgb*fract(b.z)*1.9*(.35+.65*smoothstep(1.,.0,rho))*c*3.;return col;}
+    vec3 col=c*(amb+dif*vec3(1.25,1.15,.95))+vec3(1.,.97,.9)*spec(n,v,.32)*sh*.9+sky(reflect(rd,n))*(.03+.25*fr)*oc;col+=uFrC[int(b.z)%4].rgb*fract(b.z)*2.6*(.35+.65*smoothstep(1.,.0,rho))*c*3.;return col;}
   if(m.y<2.5){vec3 r=reflect(rd,n);vec3 base=vec3(.10,.30,.08)*(.5+dif);return base*(1.-fr)+sky(r)*(.12+.8*fr)+vec3(1.)*spec(n,v,.08)*sh*2.+vec3(.9,1.,.7)*pow(max(dot(n,-LD*vec3(1,-1,1)),0.),6.)*.35;}
   if(m.y<3.5){vec4 A=uFrA[id];vec3 q=(p-A.xyz)/A.w;vec3 g=uFrC[id].rgb;float sp_=smoothstep(.55,.7,vn3(q*5.5+float(id)*7.))*smoothstep(.35,.6,n.y+.2);c=mix(g,g*.55,sp_*.45);vec3 ql=vec3(uFrB[id].x*q.x+uFrB[id].y*q.z,q.y/uFrB[id].w,abs(-uFrB[id].y*q.x+uFrB[id].x*q.z));c=mix(c,vec3(.05,.07,.03),(1.-smoothstep(.0,.05,abs(ql.y-.60-.18*(ql.x-.5))))*smoothstep(.20,.34,ql.z)*smoothstep(.05,.3,ql.x)*.85);c=mix(c,vec3(.90,.92,.72),smoothstep(-.25,-.7,n.y)*.9);c*=.9+.2*vn3(q*17.);
     vec3 col=c*(amb*1.15+dif*vec3(1.3,1.25,1.0))+vec3(1.)*spec(n,v,.2)*sh*.9+sky(reflect(rd,n))*(.02+.25*fr)*oc+vec3(.55,1.,.30)*fr*.22*oc;return col;}
@@ -72,14 +72,15 @@ vec2 march(vec3 ro,vec3 rd,float tmax,int steps,out int id){float t=0.;id=-1;vec
 vec3 water(vec3 p,vec3 rd){vec2 g=vec2(0.);
   for(int i=0;i<uNR;i++){vec4 r=uRip[i];vec2 dv=p.xz-r.xy;float d=length(dv),R=r.z*1.25+.05;float env=r.w*exp(-r.z*1.5)*smoothstep(R+.25,R-.05,d)*smoothstep(-.02,.3,d)/(.6+d*2.);g+=dv/max(d,.001)*cos((d-R)*26.)*env*1.6;}
   g+=.035*vec2(fbm(p.xz*1.7+3.)-.5,fbm(p.xz*1.7+11.)-.5)+.012*vec2(vn(p.xz*14.)-.5,vn(p.xz*14.+5.)-.5);vec3 n=normalize(vec3(-g.x,1.,-g.y));
-  float fr=.02+.98*pow(1.-max(dot(n,-rd),0.),5.);vec3 r=reflect(rd,n);vec3 refl=sky(r);int id;vec2 h=march(p+n*.01,r,6.,36,id);if(h.x>0.){refl=shade(p+r*h.x,r,vec2(0.,h.y),id)*.8;}
-  float near=mapd(p+vec3(0,.02,0));float cont=smoothstep(.0,.16,near);vec3 deep=vec3(.004,.016,.015)+vec3(.006,.024,.018)*fbm(p.xz*.6+2.)*smoothstep(7.5,2.,length(p.xz));
-  float sh=shadow(p+vec3(0,.01,0));vec3 col=deep*(.45+.55*sh)*(.55+.45*cont)+refl*fr*(.5+.5*sh)+vec3(1.,.95,.85)*pow(max(dot(r,LD),0.),600.)*6.*sh;
+  float fr=.02+.98*pow(1.-max(dot(n,-rd),0.),5.);vec3 r=reflect(rd,n);vec3 refl=sky(r);int id;float near=mapd(p+vec3(0,.02,0));if(near<1.3){vec2 h=march(p+n*.01,r,6.,36,id);if(h.x>0.){refl=shade(p+r*h.x,r,vec2(0.,h.y),id)*.8;}}   // 物から遠い水面は映りこみを追わない（速くするため。映る物がない）
+ float cont=smoothstep(.0,.16,near);vec3 deep=vec3(.010,.040,.048)+vec3(.010,.040,.036)*fbm(p.xz*.6+2.)*smoothstep(7.5,2.,length(p.xz));
+  float sh=near<2.4?shadow(p+vec3(0,.01,0)):1.;vec3 col=deep*(.45+.55*sh)*(.55+.45*cont)+refl*fr*(.5+.5*sh)+vec3(1.,.95,.85)*pow(max(dot(r,LD),0.),600.)*6.*sh;
   col+=vec3(.55,.7,.6)*.015*(1.-cont)*smoothstep(.0,.05,near);return col;}
 vec3 render(vec2 fc){vec2 uv=(fc-.5*uRes)/uRes.y;float el=uCam.w,dist=uCam.z;vec3 ta=vec3(uCam.x,.35,uCam.y);vec3 ro=ta+dist*vec3(0.,sin(el),cos(el));vec3 f=normalize(ta-ro),s=normalize(cross(f,vec3(0,1,0))),u=cross(s,f);vec3 rd=normalize(f+(uv.x*s+uv.y*u)*2.*tan(radians(20.)));
+  vec2 gp=(ro+rd*(-ro.y/rd.y)).xz*vec2(1.,.92);float vg=smoothstep(9.6,4.6,length(gp));const vec3 BG=vec3(.005,.016,.021);if(vg<=0.)return BG;   // 池の外は計算しない（速くするため）
   float t0=max((4.2-ro.y)/rd.y,0.);int id;vec2 h=march(ro+rd*t0,rd,(0.-ro.y)/rd.y-t0+.2,110,id);vec3 col;
   if(h.x>0.){vec3 p=ro+rd*(t0+h.x);if(p.y>-.03){col=shade(p,rd,vec2(0.,h.y),id);}else h.x=-1.;}
   if(h.x<0.){float tw=-ro.y/rd.y;vec3 p=ro+rd*tw;col=water(p,rd);}
-  float vg=smoothstep(8.6,3.6,length((ro+rd*(-ro.y/rd.y)).xz*vec2(1.,.92)));col*=.10+.90*vg;return col;}
+  return mix(vec3(.005,.016,.021),col,vg);}
 void main(){vec3 c=vec3(0.);float n=0.;for(int i=0;i<uAA;i++)for(int j=0;j<uAA;j++){c+=render(gl_FragCoord.xy+(vec2(float(i),float(j))+.5)/float(uAA)-.5);n+=1.;}c/=n;
-  c=c*1.25;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);O=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.);}
+  c=c*1.45;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);O=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.);}
