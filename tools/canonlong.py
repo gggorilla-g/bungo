@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import trendkit as T, chordwood as C
 import canonroad as R, canonfull as F
 cv2.setNumThreads(1)
-W, H, FPS = 1920, 1080, 60; Q = .6; _N = F.notes(Q); NK = len(_N); ONE = _N[-1][0] + _N[-1][1]; TK = np.array([n[0] for n in _N] + [ONE]); DUR = np.array([n[1] for n in _N]); SND = np.array([n[2] for n in _N]); MID = np.array([n[3] for n in _N]) - 12      # ショートと同じ高さ（楽譜の1オクターブ下）
+W, H, FPS = 1920, 1080, 60; Q = .6; _N = F.notes(Q); NK = len(_N); ONE = _N[-1][0] + _N[-1][1]; TK = np.array([n[0] for n in _N] + [ONE]); DUR = np.array([n[1] for n in _N]); SND = np.array([n[2] for n in _N]); MID = np.array([n[3] for n in _N])      # 楽譜どおりの高さ（ショートの80音と同じ）
 ENT = [0.0, 4.8, 9.6]; LOOP = ONE + 9.6; NF = int(round(LOOP * FPS)); SC = .6
 ROUT, PIT, VEL, HT, RB, G = 645.0, 66.0, 250.0 * SC, 250.0, 19.0 * SC, 2400.0 * SC; EL = math.radians(48); SE, CE = math.sin(EL), math.cos(EL); DD, FF, CYS = 2600.0, 2010.0, 600.0; A0 = -2.5
 th = np.linspace(-.9, 2 * math.pi * 9.3, 400000); rr = ROUT - PIT * th / (2 * math.pi); dth = np.diff(th); CUM = np.concatenate([[0], np.cumsum(np.hypot(np.diff(rr), rr[:-1] * dth))]); CUM -= np.interp(0, th, CUM); LT = VEL * ONE
@@ -16,11 +16,13 @@ def plan(s, off=0.0):
     t = np.interp(s, CUM, th); r = np.interp(s, CUM, rr) + off; return r * np.cos(A0 + t), r * np.sin(A0 + t)
 def hgt(s): return HT * (1 - s / LT) + 26
 def proj(x, y, z): s = FF / (DD - y * SE - z * CE); return W / 2 + x * s, CYS - (y * CE - z * SE) * s, s
-def klen(m): return 100 * SC * 2 ** (-(m - 59) / 17.0)
+def klen(m): return 96 * SC * 2 ** (-(m - 71) / 120.0)      # 12/29 持ち主「もう少しがたつきをなくしたい」→ 板の幅をほぼそろえる（音の高さは色の明るさで見せる。幅の差は1割ほど）
 LIGHT = np.array([-.55, .83])
+# 12/29 持ち主「ジャンルごと？に色がやんわりわかるような。もう少し色を丸くして欲しい」→ 2小節のまとまり（変奏）ごとに、木の色をやわらかく変える。音の高さは明るさで少しだけ
+PAL = [np.array(c) for c in [(.45, .30, .19), (.76, .58, .39), (.55, .38, .24), (.84, .71, .52), (.66, .47, .30), (.91, .82, .65)]]      # 12/29 持ち主「茶色系統　ダークブラウンからアイボリーくらいでまとめて」→ こげ茶・キャラメル・くるみ・砂色・栗色・アイボリーを順に
 def make_tread(k):
     sa, sb = VEL * TK[k], VEL * TK[k + 1] - 3; hw = klen(MID[k]) / 2; ss = np.linspace(sa, sb, max(2, int((sb - sa) / 9) + 2)); n = len(ss)
-    u = min(1, max(0, (MID[k] - 59) / 24)); tone = np.array([.66, .43, .26], np.float32) * (1 - u) + np.array([.95, .80, .56], np.float32) * u
+    u = min(1, max(0, (MID[k] - 55) / 31)); tone = (PAL[int(TK[k] / 4.8 + 1e-6) % len(PAL)] * (.88 + .16 * u)).astype(np.float32)
     Lx, Lz = plan(ss, hw); Rx, Rz = plan(ss, -hw); hh = hgt(ss); ox = np.concatenate([Lx, Rx[::-1]]); oz = np.concatenate([Lz, Rz[::-1]]); oh = np.concatenate([hh, hh[::-1]])
     tx, ty, _ = proj(ox, oh, oz); bx, by, _ = proj(ox, 0 * oh, oz); x0 = int(math.floor(min(tx.min(), bx.min()))) - 2; y0 = int(math.floor(min(ty.min(), by.min()))) - 2; x1 = int(math.ceil(max(tx.max(), bx.max()))) + 3; y1 = int(math.ceil(max(ty.max(), by.max()))) + 3
     w2, h2 = (x1 - x0) * 2, (y1 - y0) * 2; img = np.zeros((h2, w2, 4), np.float32); P = lambda X, Y: np.stack([(X - x0) * 2, (Y - y0) * 2], -1); tp, bp = P(tx, ty), P(bx, by); m = len(ox); walls = []
@@ -32,7 +34,7 @@ def make_tread(k):
         q = np.round(np.array([tp[i], tp[j], bp[j], bp[i]]) * 16).astype(np.int32); mk = np.zeros((h2, w2), np.uint8); cv2.fillConvexPoly(mk, q, 255, cv2.LINE_8, 4)
         yy = np.arange(h2, dtype=np.float32)[:, None]; ytop = min(tp[i][1], tp[j][1]); ybot = max(bp[i][1], bp[j][1]); gr = 1 - .55 * np.clip((yy - ytop) / max(1, ybot - ytop), 0, 1) ** .8; f = mk > 0; col = tone * sh
         img[..., :3] = np.where(f[..., None], col * gr[..., None], img[..., :3]); img[..., 3] = np.where(f, 1, img[..., 3])
-    bd = T.wood_stack(max(8, int(hw * 2)), max(8, int(sb - sa)), 1, seed=200 + k, gap=0, tones=(tone, tone * .80)); bd = (bd[..., :3] * bd[..., 3:4] + tone * .9 * (1 - bd[..., 3:4])).astype(np.float32); bh, bw = bd.shape[:2]; top = np.zeros((h2, w2), np.float32)
+    bd = T.wood_stack(max(8, int(hw * 2)), max(8, int(sb - sa)), 1, seed=200 + k, gap=0, tones=(tone, tone * .90)); bd = (bd[..., :3] * bd[..., 3:4] + tone * .9 * (1 - bd[..., 3:4])).astype(np.float32); bh, bw = bd.shape[:2]; top = np.zeros((h2, w2), np.float32)
     for i in range(n - 1):
         ya, yb = bh * i / (n - 1), bh * (i + 1) / (n - 1); src = np.float32([[0, ya], [bw, ya], [bw, yb], [0, yb]]); dst = np.float32([tp[i], tp[m - 1 - i], tp[m - 2 - i], tp[i + 1]])
         wp = cv2.warpPerspective(bd, cv2.getPerspectiveTransform(src, dst), (w2, h2), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); mk = np.zeros((h2, w2), np.uint8); cv2.fillConvexPoly(mk, np.round(dst * 16).astype(np.int32), 255, cv2.LINE_8, 4); f = mk > 0
@@ -96,8 +98,19 @@ def frame(fi):
             T.blit(buf, sp, X, Y, al)
     def draw(dr): pass
     return (np.clip(buf, 0, 1) ** (1 / 1.0) * 255 + .5).astype(np.uint8)      # 横長なので trendkit の to_frame（縦長用の粒）は使わない
+def audio(path):      # ショートと同じ木の音。1周ぶん（LOOP 秒）で、終わりの響きを頭に重ねてつなぐ
+    import wave
+    P = 1.0; a = T.Audio(LOOP + 4, mat="wood", max_same=8, window=.012)
+    for b in range(3):
+        for k in range(NK): a.note(P + ENT[b] + TK[k], int(MID[k]), vel=(.80 if DUR[k] >= Q * .5 else .66 if DUR[k] >= Q * .25 else .56), pan=(.36, .5, .64)[b], mat="wood")
+    a.write(path + ".raw.wav", room=(.14, 1.1), under=None, target_rms=.13)
+    w = wave.open(path + ".raw.wav"); c = w.getnchannels(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32).reshape(-1, c) / 32768
+    N0 = int(round(LOOP * T.SR)); x = x[int(P * T.SR):]; tl = x[N0:].copy(); x = x[:N0].copy(); x[:len(tl)] += tl; x *= .85 / max(.85, float(np.abs(x).max()))
+    w = wave.open(path, "wb"); w.setnchannels(c); w.setsampwidth(2); w.setframerate(T.SR); w.writeframes((x * 32767).astype(np.int16).tobytes()); w.close()
 if __name__ == "__main__":
     c = sys.argv[1]
+    if c == "audio": audio(sys.argv[2])
+    if c == "info": print(NF, LOOP, NK)
     if c == "stills": [cv2.imwrite(f"{sys.argv[3]}{n:02d}.jpg", cv2.resize(frame(round(float(q) * FPS)), (1280, 720), interpolation=cv2.INTER_AREA)[..., ::-1]) for n, q in enumerate(sys.argv[2].split(","))]
     if c == "part":
         ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", sys.argv[4]], stdin=subprocess.PIPE)
