@@ -33,7 +33,11 @@ def audio(path):
             if tt >= 0: a.note(tt, P.MID[k] + 12, vel=(.80 if P.DUR[k] >= P.Q else .68), pan=(.32, .44, .56, .68)[b], mat="wood")
     a.write(path + ".raw.wav", room=(.14, 1.1), under=None, target_rms=.13)
     w = wave.open(path + ".raw.wav"); c = w.getnchannels(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32).reshape(-1, c) / 32768
-    n = int(L * T.SR); x = x[:n].copy(); f = int(.6 * T.SR); x[-f:] *= np.linspace(1, 0, f)[:, None]; x *= .85 / max(.85, float(np.abs(x).max()))
+    n = int(L * T.SR); x = x[:n].copy()
+    for td, b in P.DROPT:                                  # 裏拍の水玉が水に落ちる音（短く上がる音・小さめ）。耳では確かめていない
+        i0 = int((td - T0) * T.SR); m = int(.07 * T.SR)
+        if 0 <= i0 < n - m: tt = np.arange(m) / T.SR; s = np.sin(2 * np.pi * (1150 * tt + 0.5 * 9000 * tt * tt)) * np.exp(-tt / .016) * np.minimum(1, tt / .002) * .11; pn = (.32, .44, .56, .68)[b]; x[i0:i0 + m, 0] += s * (1 - pn); x[i0:i0 + m, -1] += s * pn
+    f = int(.6 * T.SR); x[-f:] *= np.linspace(1, 0, f)[:, None]; x *= .85 / max(.85, float(np.abs(x).max()))
     w = wave.open(path, "wb"); w.setnchannels(c); w.setsampwidth(2); w.setframerate(T.SR); w.writeframes((x * 32767).astype(np.int16).tobytes()); w.close()
 if __name__ == "__main__":
     c = sys.argv[1]

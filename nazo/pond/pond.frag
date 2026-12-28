@@ -7,7 +7,7 @@ uniform vec4 uPad2[32];  // 沈み, 色の明るさ, 光り, 種
 uniform vec4 uFrA[4];    // x, y, z, 大きさ
 uniform vec4 uFrB[4];    // 向きx, 向きz, とび(0..1), つぶれ
 uniform vec4 uFrC[4];    // 色
-uniform vec4 uRip[16]; uniform vec4 uCam;   // 注視点x, 注視点z, 距離, 仰角
+uniform vec4 uRip[32]; uniform vec4 uCam; uniform vec4 uDrop[16]; uniform int uND;   // uDrop：はねた水玉（x, y, z, 半径）   // 注視点x, 注視点z, 距離, 仰角
    // x, z, 経過秒, 強さ
 const vec3 LD = normalize(vec3(-.45, .78, .35));
 float h1(float n){return fract(sin(n*127.1)*43758.5453);} float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -44,6 +44,7 @@ float sdFrog(vec3 p,int i,out float eye){
 // 材質：1=葉 2=水玉 3=かえる 4=目
 vec2 map(vec3 p,out int id){float d=1e3;id=-1;vec2 m=vec2(1e3,0.);
   for(int i=0;i<uNP;i++){float bd;float t=sdPad(p,i,bd);if(t<m.x){m=vec2(t,1.);id=i;}if(bd<m.x){m=vec2(bd,2.);id=i;}}
+  for(int i=0;i<uND;i++){float t=length(p-uDrop[i].xyz)-uDrop[i].w;if(t<m.x){m=vec2(t,2.);id=0;}}
   for(int i=0;i<uNF;i++){float ey;float t=sdFrog(p,i,ey);if(t<m.x){m=vec2(t,3.);id=i;}ey*=uFrA[i].w*uFrB[i].w*.8;if(ey<m.x){m=vec2(ey,4.);id=i;}}
   return m;}
 float mapd(vec3 p){int id;return map(p,id).x;}

@@ -13,7 +13,7 @@ const {chromium}=require('playwright'),fs=require('fs'),path=require('path');con
   await p.evaluate(S=>{const g=window.g,pr=window.pr,U=n=>g.getUniformLocation(pr,n),pad=(a,n)=>{const f=new Float32Array(n*4);a.forEach((v,i)=>f.set(v,i*4));return f};
    g.uniform1i(U('uNP'),S.pads.length);g.uniform4fv(U('uPad'),pad(S.pads.map(v=>v.slice(0,4)),32));g.uniform4fv(U('uPad2'),pad(S.pads.map(v=>v.slice(4,8)),32));
    g.uniform1i(U('uNF'),S.frogs.length);g.uniform4fv(U('uFrA'),pad(S.frogs.map(v=>v.slice(0,4)),4));g.uniform4fv(U('uFrB'),pad(S.frogs.map(v=>v.slice(4,8)),4));g.uniform4fv(U('uFrC'),pad(S.cols,4));
-   g.uniform4fv(U('uCam'),new Float32Array(S.cam||[0,.25,28,.92]));g.uniform1i(U('uNR'),S.rips.length);g.uniform4fv(U('uRip'),pad(S.rips,16));},S);
+   g.uniform4fv(U('uCam'),new Float32Array(S.cam||[0,.25,28,.92]));g.uniform1i(U('uNR'),S.rips.length);g.uniform4fv(U('uRip'),pad(S.rips,32));const D=S.drops||[];g.uniform1i(U('uND'),D.length);g.uniform4fv(U('uDrop'),pad(D,16));},S);
   const Hn=+H,step=48;for(let y=0;y<Hn;y+=step){await p.evaluate(({y,step})=>{const g=window.g;g.enable(g.SCISSOR_TEST);g.scissor(0,y,g.canvas.width,step);g.drawArrays(g.TRIANGLES,0,3);g.readPixels(0,y,1,1,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(4))},{y,step})}
   const d=await p.evaluate(()=>document.getElementById('c').toDataURL('image/png'));const f=list.length>1?out.replace('%d',String(S.n??k).padStart(5,'0')):out;fs.writeFileSync(f,Buffer.from(d.split(',')[1],'base64'));console.log(f,Date.now()-t0,'ms')}
  await b.close()})().catch(e=>{console.error(e);process.exit(1)});
