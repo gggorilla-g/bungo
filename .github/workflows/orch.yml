@@ -30,6 +30,7 @@ jobs:
         with: { python-version: "3.12" }
       - if: "!startsWith(inputs.scr, 'dio_')"
         run: |
+          if [[ "${{ inputs.scr }}" == pond* ]]; then mkdir -p ~/pw && cd ~/pw && npm init -y >/dev/null && for i in 1 2 3; do timeout 200 npm i -q playwright@1.63.0 && timeout 300 npx playwright install --with-deps --only-shell chromium && break; done; cd - >/dev/null; export NODE_PATH=~/pw/node_modules; fi      # 蓮の池：画面なしのブラウザで描く
           for i in 1 2 3; do timeout 240 pip install -q numpy scipy opencv-python-headless pillow imageio-ffmpeg && break; done; mkdir -p ~/bin; ln -sf $(python -c 'import imageio_ffmpeg as f;print(f.get_ffmpeg_exe())') ~/bin/ffmpeg; export PATH=~/bin:$PATH; ffmpeg -version | head -1      # aptは止まることがあるので使わない（12/27）
           P=${{ matrix.p }}; mkdir o; export NOLAB=1 Z=${{ inputs.z }} ST=${{ inputs.st }}
           for q in 0 1 2 3; do K=$((P+20*q)); (for z in -O3 -O2 -O1; do HYPEROPT=$z python -X faulthandler tools/${{ inputs.scr }}.py part $((${{ inputs.f0 }}+${{ inputs.nf }}*K/80)) $((${{ inputs.f0 }}+${{ inputs.nf }}*(K+1)/80)) o/$(printf %02d $K).mp4 && break; echo RETRY $K $?; done) & done; wait; ls -la o
