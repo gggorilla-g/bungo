@@ -14,8 +14,8 @@ def overlay(img, fi):
     def draw(dr):
         T.fit_text(dr, (W / 2, 190), "同じ葉の道を", 64, 980, (255, 214, 128, 255)); T.fit_text(dr, (W / 2, 274), "かえる4匹が跳ぶと？", 64, 980, (246, 238, 226, 255))
         a = int(255 * min(1, max(0, (t - P.ENT[1] - .3) / .4)))
-        if a > 0: T.fit_text(dr, (W / 2, 1650), "遅れて跳ぶだけで輪唱になる", 50, 980, (255, 226, 150, a))
-        dr.text((W / 2, 1730), "ONE PATH, FOUR FROGS, TWO BARS APART", font=T.fnt(24, False), fill=(190, 178, 160, 255), anchor="mm")
+        dr.text((W / 2, 340), "WHAT IF FOUR FROGS HOP THE SAME PATH OF LEAVES?", font=T.fnt(24, False), fill=(190, 178, 160, 255), anchor="mm")      # 英語訳のあしらい（12/29 持ち主「英語訳のあしらいは入れとこうか」。訳は Claude）
+        if a > 0: T.fit_text(dr, (W / 2, 1650), "遅れて跳ぶだけで輪唱になる", 50, 980, (255, 226, 150, a)); dr.text((W / 2, 1722), "JUST HOP IN LATE AND IT BECOMES A ROUND", font=T.fnt(24, False), fill=(190, 178, 160, a), anchor="mm")
     fr = T.to_frame(img.astype(np.float32) / 255, draw, grain=fi); k = 1 - min(1, max(0, (t - TEND - 1.1) / 1.3)) ** 1.5
     return fr if k >= 1 else (fr.astype(np.float32) * k).astype(np.uint8)
 def part(a, b, out, aa=None):
