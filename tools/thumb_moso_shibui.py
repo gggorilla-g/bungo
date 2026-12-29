@@ -179,7 +179,7 @@ def canonslope60():
     for i in range(3): od.line([pts[i], pts[(i + 1) % 3]], fill=(255, 240, 210, 225), width=3)
     img = Image.alpha_composite(img, ov); ov = Image.new("RGBA", img.size, (0, 0, 0, 0))
     for b, (px, py) in enumerate(pts):      # 玉は動画と同じ絵（L.SPR）を大きくして置く
-        sp = L.SPR[b]; sp = (np.clip(sp, 0, 1) * 255).astype(np.uint8) if sp.dtype != np.uint8 else sp; sp = Image.fromarray(sp, "RGBA").resize((30, 30), Image.LANCZOS); ov.paste(sp, (int(px - 15), int(py - 15)), sp)
+        sp = L.SPR[b]; sp = (np.clip(sp, 0, 1) * 255).astype(np.uint8) if sp.dtype != np.uint8 else sp; sp = Image.fromarray(sp, "RGBA").resize((22, 22), Image.LANCZOS); ov.paste(sp, (int(px - 11), int(py - 11)), sp)
     img = Image.alpha_composite(img, ov)
     lines = [((W / 2, 86), "睡眠用・作業用  全曲フル1時間", fk(60), GOLD, [-4, -4, -18, -18, -4, -4, 0, 0, -4, -4, -12, -12, 2, -4, -4]),
              ((W / 2, 218), "カノンの坂", fk(140), CREAM, [-30, -22, -14, -8, -10])]      # 「カノンの渦巻きとか」→「カノンの板でいいや」（動画の題は「坂」なので坂にした）。「睡眠用とか作業用とか」も上の行に      # 持ち主「カノンの渦巻きとか、なんか」      # 12/29「カノンの坂ってタイトルどうにかならんかね。あと英語のあしらいも入れて球は小さくていい」→ 曲名を大きく、英語を小さくそえる、玉は小さく
@@ -190,8 +190,12 @@ def canonslope60():
                 d.text((x, xy[1] + oy), c, font=f, fill=col or fill, anchor="ls"); x += d.textlength(c, font=f) + (gaps[i] if i < len(gaps) else 0)
     sh = Image.new("RGBA", img.size, (0, 0, 0, 0)); draw(ImageDraw.Draw(sh), 0, 4, (0, 0, 0, 200)); sh = sh.filter(ImageFilter.GaussianBlur(10))
     img = Image.alpha_composite(img, sh); draw(ImageDraw.Draw(img), 0, 0)
-    d = ImageDraw.Draw(img); en = "PACHELBEL'S CANON  ·  FULL VERSION  ·  18 LOOPS"; f = S.F(S.SERIF_K, 22, S.SKI); x = W / 2 - (sum(d.textlength(c, font=f) for c in en) + 3 * (len(en) - 1)) / 2
-    for c in en: d.text((x, 256), c, font=f, fill=(196, 180, 150, 255), anchor="ls"); x += d.textlength(c, font=f) + 3
+    d = ImageDraw.Draw(img); en = "PACHELBEL'S CANON  ·  FULL VERSION  ·  18 LOOPS"; f = S.F(S.SERIF_K, 28, S.SKI); x = W / 2 - (sum(d.textlength(c, font=f) for c in en) + 3 * (len(en) - 1)) / 2
+    for c in en: d.text((x, 262), c, font=f, fill=(226, 208, 170, 255), anchor="ls"); x += d.textlength(c, font=f) + 3
+    f2 = S.F(S.SERIF_K, 24, S.SKI)      # 12/29「英語あしらい嫌にならないくらいに少し増やしたり目立たせたい。英語のコメントもつき始めたから」→ 題の下の行を大きく明るく、左下に3行そえる
+    for i, t_ in enumerate(("SAME SLOPE", "THREE BALLS", "TWO BARS APART")):
+        x = 56
+        for c in t_: d.text((x, 596 + i * 36), c, font=f2, fill=(206, 190, 156, 255), anchor="ls"); x += d.textlength(c, font=f2) + 3
     return img.convert("RGB")
 
 def obs():
