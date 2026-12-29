@@ -142,6 +142,14 @@ def frame(fi):
         dr.text((W / 2, 1744), "SAME MELODY, 9.6 SECONDS LATER, AGAIN AND AGAIN", font=fe, fill=ec, anchor="mm")
         dr.text((70, 1840), "NO. 2", font=fe, fill=(150, 140, 126, 255), anchor="lm"); dr.text((W - 70, 1840), "MOSO HEALING", font=fe, fill=(150, 140, 126, 255), anchor="rm")
     return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)
+_DSC = [2, 4, 6, 7, 9, 11, 13]      # ニ長調の音階
+def harm(m):
+    """ドパの区間で重ねる高い音。低い音（高いミより下）には、音階で3度上をさらに1オクターブ上で（＝10度上のハモリ）。高い音には1オクターブ上
+       12/29 持ち主「ドパパートの時だけ低音にハモリの高音入れたい」"""
+    if m > 76: return m + 12
+    pc = (m - 2) % 12 + 2; o = (m - 2) // 12
+    if pc not in _DSC: return m + 12
+    i = _DSC.index(pc) + 2; return 12 * (o + i // 7) + _DSC[i % 7] + 12
 def audio(path):      # 長尺（canonlong）で決めた音：板は rosewood・響き .07/0.7秒・4.5kHz から上を3dB下げる（持ち主「完璧」）
     import wave
     P = 1.0; a = T.Audio(LOOP + 4, mat="rosewood", max_same=8, window=.012)
@@ -153,13 +161,13 @@ def audio(path):      # 長尺（canonlong）で決めた音：板は rosewood�
     for b in range(3):
         a.note(P + ENT[b] + TD, 86, vel=.34 + .08 * b, pan=(.36, .5, .64)[b], mat="karo"); a.note(P + ENT[b] + TD + .02, 93, vel=.24 + .06 * b, pan=(.64, .5, .36)[b], mat="karo")
         for k in range(NK):
-            if TD - 1e-6 <= TK[k] < TD + 2 * 8 * Q - 1e-6: a.note(P + ENT[b] + TK[k], int(MID[k]) + 12, vel=.20, pan=(.36, .5, .64)[b], mat="rosewood")
+            if TD - 1e-6 <= TK[k] < TD + 2 * 8 * Q - 1e-6: a.note(P + ENT[b] + TK[k], harm(int(MID[k])), vel=(.26 if MID[k] <= 76 else .20), pan=(.36, .5, .64)[b], mat="rosewood")
     # 「すこーしリバーブかけようかドパパートだけ」→ その区間の音（旋律と1オクターブ上）だけを別に並べ、その響きだけを少し足す（量 .09・長さ 1.0秒）
     import kalimba as K
     lg = T.Audio(LOOP + 4, mat="rosewood", max_same=8, window=.012); cap = {}; room0 = K.room
     for b in range(3):
         for k in range(NK):
-            if TD - 1e-6 <= TK[k] < TD + 2 * 8 * Q - 1e-6: lg.note(P + ENT[b] + TK[k], int(MID[k]), vel=(.70 if DUR[k] >= Q * .5 else .58 if DUR[k] >= Q * .25 else .50), pan=(.36, .5, .64)[b], mat="rosewood"); lg.note(P + ENT[b] + TK[k], int(MID[k]) + 12, vel=.20, pan=(.36, .5, .64)[b], mat="rosewood")
+            if TD - 1e-6 <= TK[k] < TD + 2 * 8 * Q - 1e-6: lg.note(P + ENT[b] + TK[k], int(MID[k]), vel=(.70 if DUR[k] >= Q * .5 else .58 if DUR[k] >= Q * .25 else .50), pan=(.36, .5, .64)[b], mat="rosewood"); lg.note(P + ENT[b] + TK[k], harm(int(MID[k])), vel=(.26 if MID[k] <= 76 else .20), pan=(.36, .5, .64)[b], mat="rosewood")
     K.room = lambda st, x_, y_: cap.setdefault("L", st.copy())
     lg.write(path + ".long.wav", room=(0, .1), under=None, target_rms=.13)
     K.room = lambda st, x_, y_: room0(st, .07, .7) + (room0(cap["L"], .09, 1.0) - cap["L"])
