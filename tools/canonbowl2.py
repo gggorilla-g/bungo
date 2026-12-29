@@ -50,6 +50,7 @@ def MIN(sz):      # 極太の明朝（Noto Serif CJK JP Black）
     if "i" not in _MC: _MC["i"] = next((i for i in range(8) if "JP" in " ".join(ImageFont.truetype(_MP, 20, index=i).getname())), 0)
     if sz not in _MC: _MC[sz] = ImageFont.truetype(_MP, sz, index=_MC["i"])
     return _MC[sz]
+TDP = (8 - P0) * 8 * Q; DOPA = (TK[:NK] >= TDP - 1e-6) & (TK[:NK] < TDP + 2 * 8 * Q - 1e-6); DOFF = np.clip((TK[:NK] - TDP) / (2 * 8 * Q), 0, 1) * 1.1; FXC = np.array([1.0, .86, .55], np.float32)
 def over(buf, x0, y0, p):
     h, w = p.shape[:2]; a, b, c, d = max(0, x0), max(0, y0), min(W, x0 + w), min(H, y0 + h)
     if c > a and d > b: s = p[b - y0:d - y0, a - x0:c - x0]; q = buf[b:d, a:c]; q *= 1 - s[..., 3:4]; q += s[..., :3]
@@ -89,6 +90,11 @@ def frame(fi):
             taus.append(tau); ee = tau - TK[:NK]
             for k in np.nonzero((ee >= 0) & (ee < .7))[0]: lit[k] = max(lit.get(k, (0, 0)), (.46 * math.exp(-ee[k] / .2), b))
     dp = dips(taus)
+    FX = np.zeros(NK)      # ドパの区間に玉が入るたびに、その区間の板を光の波が走りぬけて少し持ち上がる（12/29 持ち主「ドパパートに突入したら板自体にもすこし印象的なエフェクトかけたい」）
+    for st in range(3):
+        e = t - TDP - st * 8 * Q
+        if -.2 < e < 1.6: FX += np.where(DOPA, np.exp(-((e - DOFF) / .12) ** 2), 0) * (.8 + .2 * st)
+    dp = dp - 4 * FX      # 「気づくか気づかないくらいのエフェクトでいい」→ 持ち上がり4px・明るさは弱く
     for b, b2 in ((0, 1), (1, 2), (2, 0)):                                  # 玉どうしをつなぐ糸（入った順に 1-2-3）。奥行きの順にまぜて描くので、手前の柱には隠れる
         if b in bl and b2 in bl and bl[b][4] >= 0 and bl[b2][4] >= 0:
             A, B = bl[b], bl[b2]; pu = math.exp(-A[5] / .22) if abs(A[5] - B[5]) < .02 else 0.0; al = min(A[3], B[3], 1, A[4] / .3, B[4] / .3) * (.55 + .45 * pu); pa, pb = np.array([A[0], A[1] + RB, A[2]]), np.array([B[0], B[1] + RB, B[2]])
@@ -101,6 +107,11 @@ def frame(fi):
             over(buf, x0, y0, p)
             if kk in lit:
                 a, b = lit[kk]; c = np.array(BCOL[b], np.float32) / 255; h, w = tm.shape; ya, xa = max(0, y0), max(0, x0); r = buf[ya:y0 + h, xa:x0 + w]; mm = tm[ya - y0:, xa - x0:][:r.shape[0], :r.shape[1]]; r[:] = 1 - (1 - r) * (1 - (mm * a)[..., None] * c)
+                pass
+            if FX[kk] > .02:
+                h, w = tm.shape; ya, xa = max(0, y0), max(0, x0); r = buf[ya:y0 + h, xa:x0 + w]; mm = tm[ya - y0:, xa - x0:][:r.shape[0], :r.shape[1]]; r[:] = 1 - (1 - r) * (1 - (mm * min(1, FX[kk]) * .30)[..., None] * FXC)
+            if kk in lit:
+                a, b = lit[kk]
                 if a > .2 and MIDP[d]: gx, gy, gs = proj(PK[kk, 0], PK[kk, 2], PK[kk, 1]); T.add_glow(buf, GL, gx, gy, BCOL[b], (a - .2) * .9)
         elif kind == 2:
             (ax, ay), (bx, by), al, pu = d; x0, y0 = int(min(ax, bx)) - 4, int(min(ay, by)) - 4; x1, y1 = int(max(ax, bx)) + 5, int(max(ay, by)) + 5; x0, y0, x1, y1 = max(0, x0), max(0, y0), min(W, x1), min(H, y1)
@@ -114,10 +125,11 @@ def frame(fi):
     def draw(dr):      # 12/29 持ち主「上の文字をカウントダウンにして少し大きく。極太い明朝体」「有名な〜ではなく ドパァ にしておいて。これはもうふざけていい」
         TD = (8 - P0) * 8 * Q      # いちばん有名な旋律（9番めのまとまり）に1つめの玉が入る時刻
         if t < TD:
-            a = int(255 * min(1, t / .4, (TD - t) / .15 + .0)); n = int(math.ceil(TD - t)); f1, f2 = MIN(66), MIN(128); s1, s2, s3 = "ドパるまであと", str(n), "秒"; w = dr.textlength(s1, font=f1) + dr.textlength(s2, font=f2) + dr.textlength(s3, font=f1) + 16; x = W / 2 - w / 2
-            dr.text((x, 262), s1, font=f1, fill=(246, 238, 226, a), anchor="ls"); x += dr.textlength(s1, font=f1) + 8; dr.text((x, 268), s2, font=f2, fill=(255, 214, 128, a), anchor="ls"); x += dr.textlength(s2, font=f2) + 8; dr.text((x, 262), s3, font=f1, fill=(246, 238, 226, a), anchor="ls")
+            a = int(255 * min(1, t / .4, (TD - t) / .15 + .0)); n = int(math.ceil(TD - t)); f1, f2 = MIN(44), MIN(84); s1, s2, s3 = "ドパるまであと", str(n), "秒"; w = dr.textlength(s1, font=f1) + dr.textlength(s2, font=f2) + dr.textlength(s3, font=f1) + 16; x = W / 2 - w / 2
+            dr.text((x, 262), s1, font=f1, fill=(246, 238, 226, a), anchor="ls"); x += dr.textlength(s1, font=f1) + 8; dr.text((x, 266), s2, font=f2, fill=(255, 214, 128, a), anchor="ls"); x += dr.textlength(s2, font=f2) + 8; dr.text((x, 262), s3, font=f1, fill=(246, 238, 226, a), anchor="ls")
         elif t < ONE + .4:
-            e = t - TD; k = 1 + .35 * math.exp(-e / .12); a = int(255 * min(1, e / .06) * min(1, max(0, (ONE + .4 - t) / .4))); dr.text((W / 2, 268), "ドパァ", font=MIN(int(168 * k)), fill=(255, 214, 128, a), anchor="ms")
+            st = min(2, int((t - TD) / (8 * Q))); e = t - TD - st * 8 * Q; k = 1 + (.35 + .10 * st) * math.exp(-e / .12); a = int(255 * min(1, (t - TD) / .06) * min(1, max(0, (ONE + .4 - t) / .4)))      # 2つめ・3つめの玉が入るたびに、もう一段ふくらむ（「2段階目がさらにドパァ」）
+            dr.text((W / 2, 268), "ドパァ" + "ァ" * st, font=MIN(int((150 - 8 * st) * k)), fill=(255, 214, 128, a), anchor="ms")
         dr.text((W / 2, 1730), "THE FAMOUS PART, THREE BALLS, TWO BARS APART", font=T.fnt(24, False), fill=(190, 178, 160, 255), anchor="mm")
     return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)
 def audio(path):      # 長尺（canonlong）で決めた音：板は rosewood・響き .07/0.7秒・4.5kHz から上を3dB下げる（持ち主「完璧」）
@@ -129,7 +141,7 @@ def audio(path):      # 長尺（canonlong）で決めた音：板は rosewood�
     #   ① 玉が入る瞬間に澄んだ高い音を2つ（レとラ）、② その区間の音に1オクターブ上をうすく重ねる、③ 1つめの玉が入る所だけ低いレをふくらませる。耳では確かめていない
     TD = (8 - P0) * 8 * Q
     for b in range(3):
-        a.note(P + ENT[b] + TD, 86, vel=.42 - .08 * b, pan=(.36, .5, .64)[b], mat="karo"); a.note(P + ENT[b] + TD + .02, 93, vel=.30 - .06 * b, pan=(.64, .5, .36)[b], mat="karo")
+        a.note(P + ENT[b] + TD, 86, vel=.34 + .08 * b, pan=(.36, .5, .64)[b], mat="karo"); a.note(P + ENT[b] + TD + .02, 93, vel=.24 + .06 * b, pan=(.64, .5, .36)[b], mat="karo")
         for k in range(NK):
             if TD - 1e-6 <= TK[k] < TD + 2 * 8 * Q - 1e-6: a.note(P + ENT[b] + TK[k], int(MID[k]) + 12, vel=.20, pan=(.36, .5, .64)[b], mat="rosewood")
     # 「すこーしリバーブかけようかドパパートだけ」→ その区間の音（旋律と1オクターブ上）だけを別に並べ、その響きだけを少し足す（量 .09・長さ 1.0秒）
