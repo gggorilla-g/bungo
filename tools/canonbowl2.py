@@ -9,16 +9,17 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import trendkit as T, chordwood as C
 import canonroad as R, canonfull as F
 cv2.setNumThreads(1)
-W, H, FPS = 1080, 1920, 60; Q = R.Q; _A = [n for n in F.notes(Q) if 7 * 8 * Q - 1e-6 <= n[0] < 10 * 8 * Q - 1e-6]; _T0 = 7 * 8 * Q; NK = len(_A); ONE = 3 * 8 * Q; TK = np.array([n[0] - _T0 for n in _A] + [ONE]); DUR = np.array([n[1] for n in _A]); MID = np.array([n[3] for n in _A])
+# 12/29 持ち主「2倍遅くていいよ」→ 4分音符 0.6秒 → 1.2秒。坂の形は同じで玉の速さが半分。跳ねる高さが同じになるよう重力は4分の1（全体がゆっくりになった形）
+W, H, FPS = 1080, 1920, 60; Q = R.Q * 2; P0, P1 = 5, 12; _A = [n for n in F.notes(Q) if P0 * 8 * Q - 1e-6 <= n[0] < P1 * 8 * Q - 1e-6]; _T0 = P0 * 8 * Q; NK = len(_A); ONE = (P1 - P0) * 8 * Q; TK = np.array([n[0] - _T0 for n in _A] + [ONE]); DUR = np.array([n[1] for n in _A]); MID = np.array([n[3] for n in _A])
 ENT = [0.0, 8 * Q, 16 * Q]; LOOP = ONE + 16 * Q; NF = int(round(LOOP * FPS))
-# 音が細かいので、坂を長くして（玉を速くして）板の幅をかせぐ（VEL 250→390）
-ROUT, PIT, VEL, HT, RB, G = 452.0, 104.0, 390.0, 215.0, 19.0, 2400.0; EL = math.radians(48); SE, CE = math.sin(EL), math.cos(EL); DD, FF, CYS = 2600.0, 2130.0, 1010.0; A0 = -2.5
-th = np.linspace(-.9, 2 * math.pi * 3.6, 80000); rr = ROUT - PIT * th / (2 * math.pi); dth = np.diff(th); CUM = np.concatenate([[0], np.cumsum(np.hypot(np.diff(rr), rr[:-1] * dth))]); CUM -= np.interp(0, th, CUM); LT = VEL * ONE
+# 12/29 持ち主「2フレーズ前からスタートしましょうか。あと2フレーズ奥まで」→ 6〜12番めのまとまり（13〜26小節）。坂が長くなるので、周の間をつめて（PIT 104→74）5周あまりにする
+ROUT, PIT, VEL, HT, RB, G = 500.0, 74.0, 150.0, 215.0, 17.0, 600.0; EL = math.radians(48); SE, CE = math.sin(EL), math.cos(EL); DD, FF, CYS = 2600.0, 2130.0, 1010.0; A0 = -2.5
+th = np.linspace(-.9, 2 * math.pi * 6.2, 160000); rr = ROUT - PIT * th / (2 * math.pi); dth = np.diff(th); CUM = np.concatenate([[0], np.cumsum(np.hypot(np.diff(rr), rr[:-1] * dth))]); CUM -= np.interp(0, th, CUM); LT = VEL * ONE
 def plan(s, off=0.0):
     t = np.interp(s, CUM, th); r = np.interp(s, CUM, rr) + off; return r * np.cos(A0 + t), r * np.sin(A0 + t)
 def hgt(s): return HT * (1 - s / LT) + 26
 def proj(x, y, z): s = FF / (DD - y * SE - z * CE); return W / 2 + x * s, CYS - (y * CE - z * SE) * s, s
-def klen(m): return 100 * 2 ** (-(m - 59) / 17.0)
+def klen(m): return 72 * 2 ** (-(m - 59) / 17.0)
 LIGHT = np.array([-.55, .83])
 def make_tread(k):
     sa, sb = VEL * TK[k], VEL * TK[k + 1] - 5; hw = klen(MID[k]) / 2; ss = np.linspace(sa, sb, max(2, int((sb - sa) / 14) + 2)); n = len(ss)
@@ -100,7 +101,7 @@ def frame(fi):
         T.fit_text(dr, (W / 2, 190), "同じ木琴の坂で", 64, 980, (255, 214, 128, 255)); T.fit_text(dr, (W / 2, 274), "カノンの続きを鳴らすと？", 64, 980, (246, 238, 226, 255))
         a = int(255 * min(1, max(0, (t - ENT[2]) / .4)) * min(1, max(0, (ONE + .2 - t) / .4)))
         if a > 0: T.fit_text(dr, (W / 2, 1650), "いちばん有名な旋律が重なる", 50, 980, (255, 226, 150, a))
-        dr.text((W / 2, 1730), "THE FAMOUS PART, THREE BALLS, 4.8 SECONDS APART", font=T.fnt(24, False), fill=(190, 178, 160, 255), anchor="mm")
+        dr.text((W / 2, 1730), "THE FAMOUS PART, THREE BALLS, TWO BARS APART", font=T.fnt(24, False), fill=(190, 178, 160, 255), anchor="mm")
     return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)
 def audio(path):      # 長尺（canonlong）で決めた音：板は rosewood・響き .07/0.7秒・4.5kHz から上を3dB下げる（持ち主「完璧」）
     import wave
