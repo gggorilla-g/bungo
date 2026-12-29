@@ -102,10 +102,11 @@ def frame(fi):
 def audio(path):      # 1周ぶん（LOOP 秒）。終わりの余韻を頭に重ねてつなぐ
     # 12/29 の音の経過：①ショートと同じ ②響きを半分・少し弱く・高い成分を3dB下げる ③高音を強く ④低音を弱く・EQ ⑤空洞の木 ⑥長い音だけ響き ⑦やわらかいばち ⑧響きなし ⑨布をかぶせた木琴
     #   持ち主「だんだん悪くなってるな最初から2番目くらいがよかったかも」→ ②にもどす（板の木・響き .07/0.7秒・打つ強さ .70/.58/.50・4.5kHz から上を3dB下げる）。速さ（0.9秒）は別の指示なのでそのまま
+    #   「今素朴な感じなんだけどもうちょいだけ高級な木に振ってみて。音色の話ね」→ 板の材質だけ rosewood に（ほかは②のまま）
     import wave
-    P = 1.0; a = T.Audio(LOOP + 4, mat="wood", max_same=8, window=.012)
+    P = 1.0; a = T.Audio(LOOP + 4, mat="rosewood", max_same=8, window=.012)
     for b in range(3):
-        for k in range(NK): a.note(P + ENT[b] + TK[k], int(MID[k]), vel=(.70 if DUR[k] >= Q * .5 else .58 if DUR[k] >= Q * .25 else .50), pan=(.36, .5, .64)[b], mat="wood")
+        for k in range(NK): a.note(P + ENT[b] + TK[k], int(MID[k]), vel=(.70 if DUR[k] >= Q * .5 else .58 if DUR[k] >= Q * .25 else .50), pan=(.36, .5, .64)[b], mat="rosewood")
     a.write(path + ".raw.wav", room=(.07, .7), under=None, target_rms=.13)
     w = wave.open(path + ".raw.wav"); c = w.getnchannels(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32).reshape(-1, c) / 32768
     N0 = int(round(LOOP * T.SR)); x = x[int(P * T.SR):]; tl = x[N0:].copy(); x = x[:N0].copy(); x[:len(tl)] += tl; x *= .85 / max(.85, float(np.abs(x).max()))
