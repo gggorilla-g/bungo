@@ -76,7 +76,6 @@ PR = [
  ("charger", charger, 0, True),
  ("stool",   stool, 1, True),
  ("phone",   lambda p: phone(p)[0], 1, True),
- ("cable",   cable, 1, True),
 ]
 NAMES = [x[0] for x in PR]
 NL = 2
@@ -112,7 +111,6 @@ def material(p, idx):
     col[z[m] < .0112] = np.where(((np.abs(np.abs(x[m] - OX) - .0064) < .0014) & (np.abs(np.abs(y[m] - OY) - .0225) < .0076))[:, None], (0.03, 0.03, 0.03), col)[z[m] < .0112]
     a[m] = col; ks[m] = .45; gl[m] = 70
     m = idx == NAMES.index("charger"); col = np.tile(np.array((0.95, 0.95, 0.94), f32), (m.sum(), 1)); col[y[m] < OY - .0005] = (0.90, 0.90, 0.89); a[m] = col; ks[m] = .55; gl[m] = 90
-    m = idx == NAMES.index("cable"); a[m] = (0.93, 0.93, 0.91); ks[m] = .35; gl[m] = 50
     m = idx == NAMES.index("stool")
     rr = np.hypot(x[m] - SX - .03, z[m] - SZ + .02)
     ring = 0.93 + 0.07 * np.sin(rr * 300 + 3 * vnoise(x[m] * 30, z[m] * 30)) * (y[m] > SY - .02) + 0.10 * vnoise(x[m] * 40, y[m] * 300, 2.0)
@@ -266,6 +264,22 @@ def frame(t):
         for dz in (.016, .008):
             paste_quad(img, edge, [cam.proj(P) for P in quad_at(dd + dz)])
         paste_quad(img, tx, [cam.proj(P) for P in quad_at(dd)])
+    # 12/30 持ち主「線の奥行きは出さないと。今ちぎれてる」→ コードだけは板に描かず、壁の充電器から椅子のスマホまで本物の立体の線で張る
+    def onboard(P, dd): v = P - C0; return C0 + v * (dd / (v @ f0))
+    pts = CAB.astype(float); n = len(pts)
+    c0 = onboard(pts[1], depth_of(0)) - pts[1]; c1 = onboard(pts[-1], depth_of(1)) - pts[-1]
+    P3 = [pts[i] + c0 * (1 - (i - 1) / (n - 2)) + c1 * ((i - 1) / (n - 2)) for i in range(1, n)]
+    ov = Image.new("RGBA", (W * 2, H * 2), (0, 0, 0, 0)); do = ImageDraw.Draw(ov)
+    pr = []
+    for P in P3:
+        dv = P - cam.pos; z = dv @ cam.f; pr.append((2 * (W / 2 + F * (dv @ cam.r) / z), 2 * (H / 2 - F * (dv @ cam.u) / z), 2 * 2 * .0027 * F / z))
+    for col, wk, off in (((150, 146, 138), 1.0, 0), ((236, 234, 228), .78, -.10), ((252, 252, 250), .30, -.24)):
+        for (x0, y0, w0), (x1, y1, w1) in zip(pr[:-1], pr[1:]):
+            w = (w0 + w1) / 2; o = off * w
+            do.line([x0 + o, y0 + o, x1 + o, y1 + o], fill=col + (255,), width=max(2, int(round(w * wk))))
+        for x0, y0, w0 in pr:
+            r = w0 * wk / 2; o = off * w0; do.ellipse([x0 + o - r, y0 + o - r, x0 + o + r, y0 + o + r], fill=col + (255,))
+    img.alpha_composite(ov.resize((W, H), Image.LANCZOS))
     return img.convert("RGB")
 
 def work(a):
