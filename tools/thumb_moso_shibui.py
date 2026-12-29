@@ -190,7 +190,7 @@ def canonslope60():
                 d.text((x, xy[1] + oy), c, font=f, fill=col or fill, anchor="ls"); x += d.textlength(c, font=f) + (gaps[i] if i < len(gaps) else 0)
     sh = Image.new("RGBA", img.size, (0, 0, 0, 0)); draw(ImageDraw.Draw(sh), 0, 4, (0, 0, 0, 200)); sh = sh.filter(ImageFilter.GaussianBlur(10))
     img = Image.alpha_composite(img, sh); draw(ImageDraw.Draw(img), 0, 0)
-    d = ImageDraw.Draw(img); en = "PACHELBEL'S CANON  ·  FULL VERSION"; f = S.F(S.SERIF_K, 22, S.SKI); x = W / 2 - (sum(d.textlength(c, font=f) for c in en) + 3 * (len(en) - 1)) / 2
+    d = ImageDraw.Draw(img); en = "PACHELBEL'S CANON  ·  FULL VERSION  ·  18 LOOPS"; f = S.F(S.SERIF_K, 22, S.SKI); x = W / 2 - (sum(d.textlength(c, font=f) for c in en) + 3 * (len(en) - 1)) / 2
     for c in en: d.text((x, 256), c, font=f, fill=(196, 180, 150, 255), anchor="ls"); x += d.textlength(c, font=f) + 3
     return img.convert("RGB")
 
