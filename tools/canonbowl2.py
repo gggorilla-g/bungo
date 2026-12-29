@@ -44,6 +44,12 @@ def make_tread(k, sa, sb, f0=0.0, f1=1.0, full=None):      # f0〜f1：板の中
         wp = cv2.warpPerspective(bd, cv2.getPerspectiveTransform(src, dst), (w2, h2), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); mk = np.zeros((h2, w2), np.uint8); cv2.fillConvexPoly(mk, np.round(dst * 16).astype(np.int32), 255, cv2.LINE_8, 4); f = mk > 0
         img[..., :3] = np.where(f[..., None], wp, img[..., :3]); img[..., 3] = np.where(f, 1, img[..., 3]); top = np.where(f, 1, top)
     img[..., :3] *= img[..., 3:4]; sm = cv2.resize(img, (w2 // 2, h2 // 2), interpolation=cv2.INTER_AREA); tm = cv2.resize(top, (w2 // 2, h2 // 2), interpolation=cv2.INTER_AREA); cz = float(plan((sa + sb) / 2)[1]); return (cz, x0, y0, sm, tm)
+_MP = "/usr/share/fonts/opentype/noto/NotoSerifCJK-Black.ttc"; _MC = {}
+def MIN(sz):      # 極太の明朝（Noto Serif CJK JP Black）
+    from PIL import ImageFont
+    if "i" not in _MC: _MC["i"] = next((i for i in range(8) if "JP" in " ".join(ImageFont.truetype(_MP, 20, index=i).getname())), 0)
+    if sz not in _MC: _MC[sz] = ImageFont.truetype(_MP, sz, index=_MC["i"])
+    return _MC[sz]
 def over(buf, x0, y0, p):
     h, w = p.shape[:2]; a, b, c, d = max(0, x0), max(0, y0), min(W, x0 + w), min(H, y0 + h)
     if c > a and d > b: s = p[b - y0:d - y0, a - x0:c - x0]; q = buf[b:d, a:c]; q *= 1 - s[..., 3:4]; q += s[..., :3]
@@ -105,13 +111,13 @@ def frame(fi):
             sz = max(4, int(round(SPR[b].shape[0] * s * RB / 26))); sp = cv2.resize(SPR[b], (sz, sz), interpolation=cv2.INTER_AREA)
             if e < .2: k = 1 - .17 * math.exp(-e / .045); sp = C.squash(sp, k); Y += sz * (1 - k) * .3
             T.blit(buf, sp, X, Y, al)
-    def draw(dr):
-        T.fit_text(dr, (W / 2, 190), "同じ木琴の坂で", 64, 980, (255, 214, 128, 255)); T.fit_text(dr, (W / 2, 274), "カノンの続きを鳴らすと？", 64, 980, (246, 238, 226, 255))
-        TD = (8 - P0) * 8 * Q      # いちばん有名な旋律（9番めのまとまり）に1つめの玉が入る時刻。12/29 持ち主「ドパりまでのカウントダウン出しといて」
-        if t < TD: T.fit_text(dr, (W / 2, 1650), f"ドパるまであと{int(math.ceil(TD - t))}秒", 50, 980, (255, 226, 150, int(255 * min(1, t / .4, (TD - t) / .3))))
-        else:
-            a = int(255 * min(1, (t - TD) / .4) * min(1, max(0, (ONE + .2 - t) / .4)))
-            if a > 0: T.fit_text(dr, (W / 2, 1650), "いちばん有名な旋律が重なる", 50, 980, (255, 226, 150, a))
+    def draw(dr):      # 12/29 持ち主「上の文字をカウントダウンにして少し大きく。極太い明朝体」「有名な〜ではなく ドパァ にしておいて。これはもうふざけていい」
+        TD = (8 - P0) * 8 * Q      # いちばん有名な旋律（9番めのまとまり）に1つめの玉が入る時刻
+        if t < TD:
+            a = int(255 * min(1, t / .4, (TD - t) / .15 + .0)); n = int(math.ceil(TD - t)); f1, f2 = MIN(66), MIN(128); s1, s2, s3 = "ドパるまであと", str(n), "秒"; w = dr.textlength(s1, font=f1) + dr.textlength(s2, font=f2) + dr.textlength(s3, font=f1) + 16; x = W / 2 - w / 2
+            dr.text((x, 262), s1, font=f1, fill=(246, 238, 226, a), anchor="ls"); x += dr.textlength(s1, font=f1) + 8; dr.text((x, 268), s2, font=f2, fill=(255, 214, 128, a), anchor="ls"); x += dr.textlength(s2, font=f2) + 8; dr.text((x, 262), s3, font=f1, fill=(246, 238, 226, a), anchor="ls")
+        elif t < ONE + .4:
+            e = t - TD; k = 1 + .35 * math.exp(-e / .12); a = int(255 * min(1, e / .06) * min(1, max(0, (ONE + .4 - t) / .4))); dr.text((W / 2, 268), "ドパァ", font=MIN(int(168 * k)), fill=(255, 214, 128, a), anchor="ms")
         dr.text((W / 2, 1730), "THE FAMOUS PART, THREE BALLS, TWO BARS APART", font=T.fnt(24, False), fill=(190, 178, 160, 255), anchor="mm")
     return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)
 def audio(path):      # 長尺（canonlong）で決めた音：板は rosewood・響き .07/0.7秒・4.5kHz から上を3dB下げる（持ち主「完璧」）
@@ -126,7 +132,16 @@ def audio(path):      # 長尺（canonlong）で決めた音：板は rosewood�
         a.note(P + ENT[b] + TD, 86, vel=.42 - .08 * b, pan=(.36, .5, .64)[b], mat="karo"); a.note(P + ENT[b] + TD + .02, 93, vel=.30 - .06 * b, pan=(.64, .5, .36)[b], mat="karo")
         for k in range(NK):
             if TD - 1e-6 <= TK[k] < TD + 2 * 8 * Q - 1e-6: a.note(P + ENT[b] + TK[k], int(MID[k]) + 12, vel=.20, pan=(.36, .5, .64)[b], mat="rosewood")
-    a.write(path + ".raw.wav", room=(.07, .7), under=None, target_rms=.13)
+    # 「すこーしリバーブかけようかドパパートだけ」→ その区間の音（旋律と1オクターブ上）だけを別に並べ、その響きだけを少し足す（量 .09・長さ 1.0秒）
+    import kalimba as K
+    lg = T.Audio(LOOP + 4, mat="rosewood", max_same=8, window=.012); cap = {}; room0 = K.room
+    for b in range(3):
+        for k in range(NK):
+            if TD - 1e-6 <= TK[k] < TD + 2 * 8 * Q - 1e-6: lg.note(P + ENT[b] + TK[k], int(MID[k]), vel=(.70 if DUR[k] >= Q * .5 else .58 if DUR[k] >= Q * .25 else .50), pan=(.36, .5, .64)[b], mat="rosewood"); lg.note(P + ENT[b] + TK[k], int(MID[k]) + 12, vel=.20, pan=(.36, .5, .64)[b], mat="rosewood")
+    K.room = lambda st, x_, y_: cap.setdefault("L", st.copy())
+    lg.write(path + ".long.wav", room=(0, .1), under=None, target_rms=.13)
+    K.room = lambda st, x_, y_: room0(st, .07, .7) + (room0(cap["L"], .09, 1.0) - cap["L"])
+    a.write(path + ".raw.wav", room=(.07, .7), under=None, target_rms=.13); K.room = room0
     w = wave.open(path + ".raw.wav"); c = w.getnchannels(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32).reshape(-1, c) / 32768
     N0 = int(round(LOOP * T.SR)); x = x[int(P * T.SR):]; tl = x[N0:].copy(); x = x[:N0].copy(); x[:len(tl)] += tl
     i0 = int((TD - .5) * T.SR); m = int(3.0 * T.SR); tt = np.arange(m) / T.SR; sw = (np.sin(2 * np.pi * 73.42 * tt) + .5 * np.sin(2 * np.pi * 146.83 * tt)) * np.sin(np.pi * tt / 3.0) ** 2 * .05; x[i0:i0 + m] += sw[:, None]
