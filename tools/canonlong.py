@@ -101,7 +101,7 @@ def frame(fi):
     return (np.clip(buf, 0, 1) ** (1 / 1.0) * 255 + .5).astype(np.uint8)      # 横長なので trendkit の to_frame（縦長用の粒）は使わない
 def audio(path):      # ショートと同じ木の音。1周ぶん（LOOP 秒）で、終わりの響きを頭に重ねてつなぐ
     import wave
-    MAT = os.environ.get("CL_MAT", "wood"); P = 1.0; a = T.Audio(LOOP + 4, mat=MAT, max_same=8, window=.012)      # 12/29 持ち主「空洞が開いてるような木の音色にすると？」→ kalimba の hollow（空洞のある木）。→ 聞いて「音色は前のやつがいい」→ 板の木（wood）にもどす。CL_MAT=hollow で空洞の木
+    MAT = os.environ.get("CL_MAT", "woodsoft"); P = 1.0; a = T.Audio(LOOP + 4, mat=MAT, max_same=8, window=.012)      # 12/29 持ち主「空洞が開いてるような木の音色にすると？」→ kalimba の hollow（空洞のある木）。→ 聞いて「音色は前のやつがいい」→ 板の木（wood）にもどす。CL_MAT=hollow で空洞の木
     for b in range(3):
         for k in range(NK): a.note(P + ENT[b] + TK[k], int(MID[k]), vel=(.70 if DUR[k] >= Q * .5 else .58 if DUR[k] >= Q * .25 else .50) + .12 * min(1, max(0, (MID[k] - 72) / 12)) - .10 * min(1, max(0, (69 - MID[k]) / 12)), pan=(.36, .5, .64)[b], mat=MAT)
     # 「ロングトーンだけ若干リバーブかけたい」→ 1拍以上の音だけを別に並べ、その響きだけを足す（短い音は乾いたまま）
