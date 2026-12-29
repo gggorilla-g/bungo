@@ -28,7 +28,7 @@ jobs:
           if git cat-file -e "$B:$F" 2>/dev/null; then git show "$B:$F" > "/tmp/$F"
           else : > "/tmp/$F"; for p in $(git ls-tree --name-only "$B" | grep "^$F.part" | sort); do git show "$B:$p" >> "/tmp/$F"; done; fi   # 100MBを超える動画は分けて置いてある
           if [ -n "${{ inputs.loops }}" ]; then      # 1周ぶんの動画を、絵は写すだけ・音は wav をくり返して入れ直して長くする（長尺のループ用）
-            N="${{ inputs.loops }}"; git show "$B:${{ inputs.id }}.wav" > /tmp/loop.wav; for i in 1 2 3; do timeout 300 sudo apt-get install -y -q ffmpeg && break; sleep 5; done
+            N="${{ inputs.loops }}"; git show "$B:${{ inputs.id }}.wav" > /tmp/loop.wav; for i in 1 2 3; do timeout 200 sudo apt-get update -q >/dev/null; timeout 400 sudo apt-get install -y -q ffmpeg >/dev/null && break; sleep 5; done; which ffmpeg ffprobe
             D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/loop.wav); mv "/tmp/$F" /tmp/one.mp4
             ffmpeg -v error -y -stream_loop $((N-1)) -i /tmp/one.mp4 -stream_loop $((N-1)) -i /tmp/loop.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 320k -t $(python3 -c "print($D*$N)") -movflags +faststart "/tmp/$F"
             ffprobe -v error -show_entries format=duration,size -of csv=p=0 "/tmp/$F"
