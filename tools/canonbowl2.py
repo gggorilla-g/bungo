@@ -10,10 +10,10 @@ import trendkit as T, chordwood as C
 import canonroad as R, canonfull as F
 cv2.setNumThreads(1)
 # 12/29 持ち主「2倍遅くていいよ」→ 4分音符 0.6秒 → 1.2秒。坂の形は同じで玉の速さが半分。跳ねる高さが同じになるよう重力は4分の1（全体がゆっくりになった形）
-W, H, FPS = 1080, 1920, 60; Q = R.Q * 2; P0, P1 = 5, 13; _A = [n for n in F.notes(Q) if P0 * 8 * Q - 1e-6 <= n[0] < P1 * 8 * Q - 1e-6]; _T0 = P0 * 8 * Q; NK = len(_A); ONE = (P1 - P0) * 8 * Q; TK = np.array([n[0] - _T0 for n in _A] + [ONE]); DUR = np.array([n[1] for n in _A]); MID = np.array([n[3] for n in _A])
+W, H, FPS = 1080, 1920, 60; Q = R.Q * 2; P0, P1 = 5, 12; _A = [n for n in F.notes(Q) if P0 * 8 * Q - 1e-6 <= n[0] < P1 * 8 * Q - 1e-6]; _T0 = P0 * 8 * Q; NK = len(_A); ONE = (P1 - P0) * 8 * Q; TK = np.array([n[0] - _T0 for n in _A] + [ONE]); DUR = np.array([n[1] for n in _A]); MID = np.array([n[3] for n in _A])
 ENT = [0.0, 8 * Q, 16 * Q]; LOOP = ONE + 16 * Q; NF = int(round(LOOP * FPS))
 # 12/29 持ち主「2フレーズ前からスタートしましょうか。あと2フレーズ奥まで」→ 6〜12番めのまとまり（13〜26小節）。さらに「あと1フレーズのばすと」→ 13番めまで（13〜28小節、96秒）。坂が長くなるので、周の間をつめて（PIT 104→74）5周あまりにする
-ROUT, PIT, VEL, HT, RB, G = 519.0, 74.0, 142.0, 215.0, 17.0, 600.0; EL = math.radians(48); SE, CE = math.sin(EL), math.cos(EL); DD, FF, CYS = 2600.0, 2130.0, 1010.0; A0 = -2.5
+ROUT, PIT, VEL, HT, RB, G = 500.0, 74.0, 150.0, 215.0, 17.0, 600.0; EL = math.radians(48); SE, CE = math.sin(EL), math.cos(EL); DD, FF, CYS = 2600.0, 2130.0, 1010.0; A0 = -2.5
 th = np.linspace(-.9, 2 * math.pi * 6.2, 160000); rr = ROUT - PIT * th / (2 * math.pi); dth = np.diff(th); CUM = np.concatenate([[0], np.cumsum(np.hypot(np.diff(rr), rr[:-1] * dth))]); CUM -= np.interp(0, th, CUM); LT = VEL * ONE
 def plan(s, off=0.0):
     t = np.interp(s, CUM, th); r = np.interp(s, CUM, rr) + off; return r * np.cos(A0 + t), r * np.sin(A0 + t)
@@ -23,13 +23,14 @@ def proj(x, y, z): s = FF / (DD - y * SE - z * CE); return W / 2 + x * s, CYS - 
 PAL = [np.array(c) for c in [(.45, .30, .19), (.76, .58, .39), (.55, .38, .24), (.84, .71, .52), (.66, .47, .30), (.91, .82, .65)]]
 def klen(m): return 62 * 2 ** (-(m - 71) / 120.0)
 LIGHT = np.array([-.55, .83])
-def make_tread(k):
-    sa, sb = VEL * TK[k], VEL * TK[k + 1] - 5; hw = klen(MID[k]) / 2; ss = np.linspace(sa, sb, max(2, int((sb - sa) / 14) + 2)); n = len(ss)
+def make_tread(k, sa, sb, f0=0.0, f1=1.0, full=None):      # f0〜f1：板の中のどの部分か（小片に分けて描くとき。木目は板1枚ぶんを切り分け、小片どうしの間の壁は描かない）
+    hw = klen(MID[k]) / 2; ss = np.linspace(sa, sb, max(2, int((sb - sa) / 14) + 2)); n = len(ss)
     u = min(1, max(0, (MID[k] - 55) / 31)); tone = (PAL[int(TK[k] / (8 * Q) + 1e-6) % len(PAL)] * (.88 + .16 * u)).astype(np.float32)
     Lx, Lz = plan(ss, hw); Rx, Rz = plan(ss, -hw); hh = hgt(ss); ox = np.concatenate([Lx, Rx[::-1]]); oz = np.concatenate([Lz, Rz[::-1]]); oh = np.concatenate([hh, hh[::-1]])
     tx, ty, _ = proj(ox, oh, oz); bx, by, _ = proj(ox, 0 * oh, oz); x0 = int(math.floor(min(tx.min(), bx.min()))) - 2; y0 = int(math.floor(min(ty.min(), by.min()))) - 2; x1 = int(math.ceil(max(tx.max(), bx.max()))) + 3; y1 = int(math.ceil(max(ty.max(), by.max()))) + 3
     w2, h2 = (x1 - x0) * 2, (y1 - y0) * 2; img = np.zeros((h2, w2, 4), np.float32); P = lambda X, Y: np.stack([(X - x0) * 2, (Y - y0) * 2], -1); tp, bp = P(tx, ty), P(bx, by); m = len(ox); walls = []
     for i in range(m):
+        if (i == n - 1 and f1 < 1 - 1e-6) or (i == m - 1 and f0 > 1e-6): continue
         j = (i + 1) % m; ex, ez = ox[j] - ox[i], oz[j] - oz[i]; nn = np.array([ez, -ex]) / max(1e-6, math.hypot(ex, ez)); cxm, czm = (ox[i] + ox[j]) / 2, (oz[i] + oz[j]) / 2
         if nn[0] * (cxm - ox.mean()) + nn[1] * (czm - oz.mean()) < 0: nn = -nn
         walls.append((czm, i, j, .30 + .26 * max(0, float(nn @ LIGHT)) + .10 * max(0, nn[1])))
@@ -37,7 +38,7 @@ def make_tread(k):
         q = np.round(np.array([tp[i], tp[j], bp[j], bp[i]]) * 16).astype(np.int32); mk = np.zeros((h2, w2), np.uint8); cv2.fillConvexPoly(mk, q, 255, cv2.LINE_8, 4)
         yy = np.arange(h2, dtype=np.float32)[:, None]; ytop = min(tp[i][1], tp[j][1]); ybot = max(bp[i][1], bp[j][1]); gr = 1 - .55 * np.clip((yy - ytop) / max(1, ybot - ytop), 0, 1) ** .8; f = mk > 0; col = tone * sh
         img[..., :3] = np.where(f[..., None], col * gr[..., None], img[..., :3]); img[..., 3] = np.where(f, 1, img[..., 3])
-    bd = T.wood_stack(max(8, int(hw * 2)), max(8, int(sb - sa)), 1, seed=200 + k, gap=0, tones=(tone, tone * .90)); bd = (bd[..., :3] * bd[..., 3:4] + tone * .9 * (1 - bd[..., 3:4])).astype(np.float32); bh, bw = bd.shape[:2]; top = np.zeros((h2, w2), np.float32)
+    bd = T.wood_stack(max(8, int(hw * 2)), max(8, int(full or (sb - sa))), 1, seed=200 + k, gap=0, tones=(tone, tone * .90)); bd = bd[int(bd.shape[0] * f0):max(int(bd.shape[0] * f0) + 2, int(bd.shape[0] * f1))]; bd = (bd[..., :3] * bd[..., 3:4] + tone * .9 * (1 - bd[..., 3:4])).astype(np.float32); bh, bw = bd.shape[:2]; top = np.zeros((h2, w2), np.float32)
     for i in range(n - 1):
         ya, yb = bh * i / (n - 1), bh * (i + 1) / (n - 1); src = np.float32([[0, ya], [bw, ya], [bw, yb], [0, yb]]); dst = np.float32([tp[i], tp[m - 1 - i], tp[m - 2 - i], tp[i + 1]])
         wp = cv2.warpPerspective(bd, cv2.getPerspectiveTransform(src, dst), (w2, h2), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); mk = np.zeros((h2, w2), np.uint8); cv2.fillConvexPoly(mk, np.round(dst * 16).astype(np.int32), 255, cv2.LINE_8, 4); f = mk > 0
@@ -47,7 +48,12 @@ def over(buf, x0, y0, p):
     h, w = p.shape[:2]; a, b, c, d = max(0, x0), max(0, y0), min(W, x0 + w), min(H, y0 + h)
     if c > a and d > b: s = p[b - y0:d - y0, a - x0:c - x0]; q = buf[b:d, a:c]; q *= 1 - s[..., 3:4]; q += s[..., :3]
 yy_, xx_ = np.mgrid[0:H, 0:W].astype(np.float32); dd_ = np.hypot((xx_ - W / 2) / 800, (yy_ - CYS) / 1050); BG = (np.array([.17, .115, .08], np.float32) * (np.clip(1.08 - dd_, .18, 1) ** 1.7)[..., None]).astype(np.float32)
-TR = [make_tread(k) for k in range(NK)]; BCOL = [C.col(0), C.col(4.5), C.col(9)]; SPR = [T.sprite(c, 26) for c in BCOL]
+# 12/29 持ち主「モデリングところどころかけてる板があるんだよな」→ 原因：長い板を1枚の絵として奥行きの順に重ねていたので、となりの輪と前後が入れかわる所があった。長い板は34px以下の小片に分けて描く（動きと光り方は板ごとのまま）
+TR = []; KOF = []; MIDP = []
+for _k in range(NK):
+    _sa, _sb = VEL * TK[_k], VEL * TK[_k + 1] - 5; _n = max(1, int(math.ceil((_sb - _sa) / 34)))
+    for _j in range(_n): TR.append(make_tread(_k, _sa + (_sb - _sa) * _j / _n, _sa + (_sb - _sa) * (_j + 1) / _n, _j / _n, (_j + 1) / _n, _sb - _sa)); KOF.append(_k); MIDP.append(_j == _n // 2)
+BCOL = [C.col(0), C.col(4.5), C.col(9)]; SPR = [T.sprite(c, 26) for c in BCOL]
 LEN = VEL * DUR - 5; SK = VEL * TK[:NK] + LEN / 2; PK = np.stack([*plan(SK), hgt(SK)], 1)      # 板のまん中＝着地する点（x, z, 高さ）
 SCK = [float(proj(PK[k, 0], PK[k, 2], PK[k, 1])[2]) for k in range(NK)]; LCOL = np.array([1.0, .93, .80], np.float32); GL = T.glow(30)
 VX = (PK[-1, :2] - PK[-2, :2]) / DUR[-2]; DIR = -PK[-1, :2] / np.hypot(*PK[-1, :2]); VOUT = DIR * np.hypot(*VX) * 1.15
@@ -83,13 +89,13 @@ def frame(fi):
             for i in range(14): q0, q1 = pa + (pb - pa) * i / 14, pa + (pb - pa) * (i + 1) / 14; items.append((float((q0[2] + q1[2]) / 2) + 26, 2, (proj(*q0)[:2], proj(*q1)[:2], al, pu)))
     for key, kind, d in sorted(items, key=lambda q: (q[0], q[1])):
         if kind == 0:
-            _, x0, y0, p, tm = TR[d]; dy = dp[d] * CE * SCK[d]
+            _, x0, y0, p, tm = TR[d]; kk = KOF[d]; dy = dp[kk] * CE * SCK[kk]
             if abs(dy) > .03:
                 iy = int(math.floor(dy)); fy = dy - iy; y0 += iy; M = np.float32([[1, 0, 0], [0, 1, fy]]); h, w = tm.shape; p = cv2.warpAffine(p, M, (w, h + 1)); tm = cv2.warpAffine(tm, M, (w, h + 1))
             over(buf, x0, y0, p)
-            if d in lit:
-                a, b = lit[d]; c = np.array(BCOL[b], np.float32) / 255; h, w = tm.shape; ya, xa = max(0, y0), max(0, x0); r = buf[ya:y0 + h, xa:x0 + w]; mm = tm[ya - y0:, xa - x0:][:r.shape[0], :r.shape[1]]; r[:] = 1 - (1 - r) * (1 - (mm * a)[..., None] * c)
-                if a > .2: gx, gy, gs = proj(PK[d, 0], PK[d, 2], PK[d, 1]); T.add_glow(buf, GL, gx, gy, BCOL[b], (a - .2) * .9)
+            if kk in lit:
+                a, b = lit[kk]; c = np.array(BCOL[b], np.float32) / 255; h, w = tm.shape; ya, xa = max(0, y0), max(0, x0); r = buf[ya:y0 + h, xa:x0 + w]; mm = tm[ya - y0:, xa - x0:][:r.shape[0], :r.shape[1]]; r[:] = 1 - (1 - r) * (1 - (mm * a)[..., None] * c)
+                if a > .2 and MIDP[d]: gx, gy, gs = proj(PK[kk, 0], PK[kk, 2], PK[kk, 1]); T.add_glow(buf, GL, gx, gy, BCOL[b], (a - .2) * .9)
         elif kind == 2:
             (ax, ay), (bx, by), al, pu = d; x0, y0 = int(min(ax, bx)) - 4, int(min(ay, by)) - 4; x1, y1 = int(max(ax, bx)) + 5, int(max(ay, by)) + 5; x0, y0, x1, y1 = max(0, x0), max(0, y0), min(W, x1), min(H, y1)
             if x1 > x0 and y1 > y0: m = np.zeros((y1 - y0, x1 - x0), np.uint8); cv2.line(m, (int((ax - x0) * 16), int((ay - y0) * 16)), (int((bx - x0) * 16), int((by - y0) * 16)), 255, 2 if pu < .35 else 3, cv2.LINE_AA, 4); f = (m.astype(np.float32) / 255 * al)[..., None]; r = buf[y0:y1, x0:x1]; r[:] = r * (1 - f) + LCOL * f
@@ -101,8 +107,11 @@ def frame(fi):
             T.blit(buf, sp, X, Y, al)
     def draw(dr):
         T.fit_text(dr, (W / 2, 190), "同じ木琴の坂で", 64, 980, (255, 214, 128, 255)); T.fit_text(dr, (W / 2, 274), "カノンの続きを鳴らすと？", 64, 980, (246, 238, 226, 255))
-        a = int(255 * min(1, max(0, (t - ENT[2]) / .4)) * min(1, max(0, (ONE + .2 - t) / .4)))
-        if a > 0: T.fit_text(dr, (W / 2, 1650), "いちばん有名な旋律が重なる", 50, 980, (255, 226, 150, a))
+        TD = (8 - P0) * 8 * Q      # いちばん有名な旋律（9番めのまとまり）に1つめの玉が入る時刻。12/29 持ち主「ドパりまでのカウントダウン出しといて」
+        if t < TD: T.fit_text(dr, (W / 2, 1650), f"ドパるまであと{int(math.ceil(TD - t))}秒", 50, 980, (255, 226, 150, int(255 * min(1, t / .4, (TD - t) / .3))))
+        else:
+            a = int(255 * min(1, (t - TD) / .4) * min(1, max(0, (ONE + .2 - t) / .4)))
+            if a > 0: T.fit_text(dr, (W / 2, 1650), "いちばん有名な旋律が重なる", 50, 980, (255, 226, 150, a))
         dr.text((W / 2, 1730), "THE FAMOUS PART, THREE BALLS, TWO BARS APART", font=T.fnt(24, False), fill=(190, 178, 160, 255), anchor="mm")
     return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)
 def audio(path):      # 長尺（canonlong）で決めた音：板は rosewood・響き .07/0.7秒・4.5kHz から上を3dB下げる（持ち主「完璧」）
