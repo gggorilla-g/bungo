@@ -104,16 +104,12 @@ def audio(path):      # ショートと同じ木の音。1周ぶん（LOOP 秒�
     MAT = os.environ.get("CL_MAT", "woodsoft"); P = 1.0; a = T.Audio(LOOP + 4, mat=MAT, max_same=8, window=.012)      # 12/29 持ち主「空洞が開いてるような木の音色にすると？」→ kalimba の hollow（空洞のある木）。→ 聞いて「音色は前のやつがいい」→ 板の木（wood）にもどす。CL_MAT=hollow で空洞の木
     for b in range(3):
         for k in range(NK): a.note(P + ENT[b] + TK[k], int(MID[k]), vel=(.70 if DUR[k] >= Q * .5 else .58 if DUR[k] >= Q * .25 else .50) + .12 * min(1, max(0, (MID[k] - 72) / 12)) - .10 * min(1, max(0, (69 - MID[k]) / 12)), pan=(.36, .5, .64)[b], mat=MAT)
-    # 「ロングトーンだけ若干リバーブかけたい」→ 1拍以上の音だけを別に並べ、その響きだけを足す（短い音は乾いたまま）
-    import kalimba as K
-    lg = T.Audio(LOOP + 4, mat=MAT, max_same=8, window=.012); cap = {}; room0 = K.room
+    # 「ロングトーンだけ若干リバーブかけたい」→ はじめは長い音だけ響きを足した →「ニョニョニョみたいな電子ノイズが僅かに入ってる（イヤホン）」
+    #   原因の見立て：この響き（K.room）は雑音を畳みこんで作るので、澄んだ音にかけると尾がゆらゆら揺れて聞こえる → 響きは一切足さない。かわりに長い音は板そのものを長く鳴らす（woodsoftlong）
+    a = T.Audio(LOOP + 4, mat=MAT, max_same=8, window=.012)
     for b in range(3):
-        for k in range(NK):
-            if DUR[k] >= Q - 1e-6: lg.note(P + ENT[b] + TK[k], int(MID[k]), vel=.70 + .12 * min(1, max(0, (MID[k] - 72) / 12)) - .10 * min(1, max(0, (69 - MID[k]) / 12)), pan=(.36, .5, .64)[b], mat=MAT)
-    K.room = lambda st, x, y: cap.setdefault("L", st.copy())
-    lg.write(path + ".long.wav", room=(0, .1), under=None, target_rms=.13)
-    K.room = lambda st, x, y: room0(st, .03, .4) + (room0(cap["L"], .07, .9) - cap["L"])      # 「リバーブかけすぎてノイズ入ってる」→ 足す量を3分の1に（この響きは雑音を畳みこんで作るので、多いとサーッと聞こえる）
-    a.write(path + ".raw.wav", room=(.05, .5), under=None, target_rms=.13); K.room = room0      # 12/29 持ち主「リバーブ下げてもうほんの少しドライかつ柔らかく」→ 響きを半分・短く、打つ強さを少し弱く、高い成分を少し下げる。「かつ高音がもうほんの少し粒立つように」→ 高い音ほど少し強く打つ・下げるのは7kHzから上だけ2dB。「低音を少しマットにして柔らかく全体的に鋭さを少しだけ抑えて」→ 低い音ほど少し弱く打つ・420Hzあたりを1.5dB・3.2kHzあたりを2dB下げる
+        for k in range(NK): a.note(P + ENT[b] + TK[k], int(MID[k]), vel=(.70 if DUR[k] >= Q * .5 else .58 if DUR[k] >= Q * .25 else .50) + .12 * min(1, max(0, (MID[k] - 72) / 12)) - .10 * min(1, max(0, (69 - MID[k]) / 12)), pan=(.36, .5, .64)[b], mat=(MAT + "long" if (DUR[k] >= Q - 1e-6 and MAT == "woodsoft") else MAT))
+    a.write(path + ".raw.wav", room=(0.0, .1), under=None, target_rms=.13)      # 12/29 持ち主「リバーブ下げてもうほんの少しドライかつ柔らかく」→ 響きを半分・短く、打つ強さを少し弱く、高い成分を少し下げる。「かつ高音がもうほんの少し粒立つように」→ 高い音ほど少し強く打つ・下げるのは7kHzから上だけ2dB。「低音を少しマットにして柔らかく全体的に鋭さを少しだけ抑えて」→ 低い音ほど少し弱く打つ・420Hzあたりを1.5dB・3.2kHzあたりを2dB下げる
     w = wave.open(path + ".raw.wav"); c = w.getnchannels(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32).reshape(-1, c) / 32768
     N0 = int(round(LOOP * T.SR)); x = x[int(P * T.SR):]; tl = x[N0:].copy(); x = x[:N0].copy(); x[:len(tl)] += tl; x *= .85 / max(.85, float(np.abs(x).max()))
     w = wave.open(path + ".dry.wav", "wb"); w.setnchannels(c); w.setsampwidth(2); w.setframerate(T.SR); w.writeframes((x * 32767).astype(np.int16).tobytes()); w.close()
