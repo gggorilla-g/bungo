@@ -103,11 +103,12 @@ def audio(path):      # ショートと同じ木の音。1周ぶん（LOOP 秒�
     import wave
     P = 1.0; a = T.Audio(LOOP + 4, mat="wood", max_same=8, window=.012)
     for b in range(3):
-        for k in range(NK): a.note(P + ENT[b] + TK[k], int(MID[k]), vel=(.80 if DUR[k] >= Q * .5 else .66 if DUR[k] >= Q * .25 else .56), pan=(.36, .5, .64)[b], mat="wood")
-    a.write(path + ".raw.wav", room=(.14, 1.1), under=None, target_rms=.13)
+        for k in range(NK): a.note(P + ENT[b] + TK[k], int(MID[k]), vel=(.70 if DUR[k] >= Q * .5 else .58 if DUR[k] >= Q * .25 else .50), pan=(.36, .5, .64)[b], mat="wood")
+    a.write(path + ".raw.wav", room=(.07, .7), under=None, target_rms=.13)      # 12/29 持ち主「リバーブ下げてもうほんの少しドライかつ柔らかく」→ 響きを半分・短く、打つ強さを少し弱く、高い成分を3dB下げる
     w = wave.open(path + ".raw.wav"); c = w.getnchannels(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32).reshape(-1, c) / 32768
     N0 = int(round(LOOP * T.SR)); x = x[int(P * T.SR):]; tl = x[N0:].copy(); x = x[:N0].copy(); x[:len(tl)] += tl; x *= .85 / max(.85, float(np.abs(x).max()))
-    w = wave.open(path, "wb"); w.setnchannels(c); w.setsampwidth(2); w.setframerate(T.SR); w.writeframes((x * 32767).astype(np.int16).tobytes()); w.close()
+    w = wave.open(path + ".dry.wav", "wb"); w.setnchannels(c); w.setsampwidth(2); w.setframerate(T.SR); w.writeframes((x * 32767).astype(np.int16).tobytes()); w.close()
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path + ".dry.wav", "-af", "highshelf=f=4500:g=-3", path], check=True)
 if __name__ == "__main__":
     c = sys.argv[1]
     if c == "audio": audio(sys.argv[2])
