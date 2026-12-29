@@ -112,7 +112,7 @@ def audio(path):      # ショートと同じ木の音。1周ぶん（LOOP 秒�
             if DUR[k] >= Q - 1e-6: lg.note(P + ENT[b] + TK[k], int(MID[k]), vel=.70 + .12 * min(1, max(0, (MID[k] - 72) / 12)) - .10 * min(1, max(0, (69 - MID[k]) / 12)), pan=(.36, .5, .64)[b], mat=MAT)
     K.room = lambda st, x, y: cap.setdefault("L", st.copy())
     lg.write(path + ".long.wav", room=(0, .1), under=None, target_rms=.13)
-    K.room = lambda st, x, y: room0(st, .05, .5) + (room0(cap["L"], .20, 1.3) - cap["L"])
+    K.room = lambda st, x, y: room0(st, .03, .4) + (room0(cap["L"], .07, .9) - cap["L"])      # 「リバーブかけすぎてノイズ入ってる」→ 足す量を3分の1に（この響きは雑音を畳みこんで作るので、多いとサーッと聞こえる）
     a.write(path + ".raw.wav", room=(.05, .5), under=None, target_rms=.13); K.room = room0      # 12/29 持ち主「リバーブ下げてもうほんの少しドライかつ柔らかく」→ 響きを半分・短く、打つ強さを少し弱く、高い成分を少し下げる。「かつ高音がもうほんの少し粒立つように」→ 高い音ほど少し強く打つ・下げるのは7kHzから上だけ2dB。「低音を少しマットにして柔らかく全体的に鋭さを少しだけ抑えて」→ 低い音ほど少し弱く打つ・420Hzあたりを1.5dB・3.2kHzあたりを2dB下げる
     w = wave.open(path + ".raw.wav"); c = w.getnchannels(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32).reshape(-1, c) / 32768
     N0 = int(round(LOOP * T.SR)); x = x[int(P * T.SR):]; tl = x[N0:].copy(); x = x[:N0].copy(); x[:len(tl)] += tl; x *= .85 / max(.85, float(np.abs(x).max()))
