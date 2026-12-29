@@ -112,8 +112,10 @@ def trace(px, py, layer):
     ao = np.clip(1 - 4.2 * occ, 0, 1)
     dif = np.clip(nrm @ LKEY, 0, 1)
     sky = 0.55 + 0.45 * nrm[:, 1]
-    col = alb * (np.array((0.30, 0.33, 0.38), f32)[None] * (ao * sky)[:, None] + np.array((1.02, 0.94, 0.80), f32)[None] * (dif * sh)[:, None] + np.array((0.10, 0.08, 0.06), f32)[None] * ao[:, None])
-    rgb[hi] = np.clip(col, 0, 1) ** (1 / 2.2)
+    col = alb * (np.array((0.22, 0.25, 0.31), f32)[None] * (ao * sky)[:, None] + np.array((1.14, 1.04, 0.87), f32)[None] * (dif * sh)[:, None] + np.array((0.10, 0.08, 0.06), f32)[None] * ao[:, None])
+    g = np.clip(col, 0, 1) ** (1 / 2.2)
+    # 12/30 持ち主「コントラストだけ強めて」→ 明るい所と暗い所の差を広げる（S字）
+    rgb[hi] = np.clip(g + 0.42 * (g - 0.5) * (1 - np.abs(2 * g - 1) * 0.55), 0, 1)
     return rgb, hit, ids
 
 def render_layer(layer):
