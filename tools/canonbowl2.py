@@ -127,10 +127,20 @@ def frame(fi):
         if t < TD:
             a = int(255 * min(1, t / .4, (TD - t) / .15 + .0)); n = int(math.ceil(TD - t)); f1, f2 = MIN(44), MIN(84); s1, s2, s3 = "ドパるまであと", str(n), "秒"; w = dr.textlength(s1, font=f1) + dr.textlength(s2, font=f2) + dr.textlength(s3, font=f1) + 16; x = W / 2 - w / 2
             dr.text((x, 262), s1, font=f1, fill=(246, 238, 226, a), anchor="ls"); x += dr.textlength(s1, font=f1) + 8; dr.text((x, 266), s2, font=f2, fill=(255, 214, 128, a), anchor="ls"); x += dr.textlength(s2, font=f2) + 8; dr.text((x, 262), s3, font=f1, fill=(246, 238, 226, a), anchor="ls")
-        elif t < ONE + .4:
-            st = min(2, int((t - TD) / (8 * Q))); e = t - TD - st * 8 * Q; k = 1 + (.35 + .10 * st) * math.exp(-e / .12); a = int(255 * min(1, (t - TD) / .06) * min(1, max(0, (ONE + .4 - t) / .4)))      # 2つめ・3つめの玉が入るたびに、もう一段ふくらむ（「2段階目がさらにドパァ」）
-            dr.text((W / 2, 268), "ドパァ" + "ァ" * st, font=MIN(int((150 - 8 * st) * k)), fill=(255, 214, 128, a), anchor="ms")
-        dr.text((W / 2, 1730), "THE FAMOUS PART, THREE BALLS, TWO BARS APART", font=T.fnt(24, False), fill=(190, 178, 160, 255), anchor="mm")
+        elif t < ONE + .4:      # 「ドパァはもっとじんわりいやらしく出てきて欲しい。あともっと小さくていい」→ ぽんと出さず、1.8秒かけてにじみ出る。字の間がゆっくり広がる。玉が入るたびに「ァ」が1つ、同じようににじんで増える
+            ez = lambda v: (lambda u: u * u * (3 - 2 * u))(min(1, max(0, v))); fo = min(1, max(0, (ONE + .4 - t) / .6)); f = MIN(int(92 * (.94 + .06 * ez((t - TD) / 4.0)))); sp = 4 + 14 * ez((t - TD) / 24.0)
+            chs = [(c, ez((t - TD) / 1.8)) for c in "ドパァ"] + [("ァ", ez((t - TD - (i + 1) * 8 * Q) / 1.8)) for i in range(2)]; chs = [(c, a) for c, a in chs if a > 0]
+            w = sum((dr.textlength(c, font=f) + sp) * (1 if i < 3 else a) for i, (c, a) in enumerate(chs)) - sp; x = W / 2 - w / 2
+            for i, (c, a) in enumerate(chs): dr.text((x, 262), c, font=f, fill=(255, 214, 128, int(255 * a * fo)), anchor="ls"); x += (dr.textlength(c, font=f) + sp) * (1 if i < 3 else a)
+        # 英語のあしらいを多めに（12/29「あと英語のあしらいおおめで」。飾り。訳と文は Claude）
+        fe = T.fnt(22, False); ec = (190, 178, 160, 255)
+        fd = MIN(46); x = W / 2 - (sum(dr.textlength(c, font=fd) for c in "ドパカノン") - 4 * 5) / 2      # 「下の空いてるところにドパカノンって小さめに入れといて」（カタカナは詰める）
+        for c in "ドパカノン": dr.text((x, 1612), c, font=fd, fill=(246, 238, 226, 255), anchor="ls"); x += dr.textlength(c, font=fd) - 5
+        dr.text((W / 2, 318), ("COUNTDOWN TO THE FAMOUS PART" if t < TD else "DOPAMINE, SLOWLY" if t < ONE + .4 else "ONCE MORE FROM THE TOP"), font=fe, fill=(190, 178, 160, 200), anchor="mm")
+        dr.text((W / 2, 1668), "PACHELBEL'S CANON IN D  /  BARS 13 TO 26", font=fe, fill=ec, anchor="mm")
+        dr.text((W / 2, 1706), "ONE SLOPE, THREE BALLS, TWO BARS APART", font=T.fnt(26, False), fill=ec, anchor="mm")
+        dr.text((W / 2, 1744), "SAME MELODY, 9.6 SECONDS LATER, AGAIN AND AGAIN", font=fe, fill=ec, anchor="mm")
+        dr.text((70, 1840), "NO. 2", font=fe, fill=(150, 140, 126, 255), anchor="lm"); dr.text((W - 70, 1840), "MOSO HEALING", font=fe, fill=(150, 140, 126, 255), anchor="rm")
     return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)
 def audio(path):      # 長尺（canonlong）で決めた音：板は rosewood・響き .07/0.7秒・4.5kHz から上を3dB下げる（持ち主「完璧」）
     import wave
