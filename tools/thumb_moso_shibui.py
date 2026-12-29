@@ -167,22 +167,22 @@ def ball60_big():
 def canonslope60():
     """12/29 フルカノンの坂の1時間（canonlong）：ball60_big と同じ組み方（上に小さく「睡眠用・作業用」、下に大きく題。明朝・カタカナは詰める）。背景は tools/canonlong.py の75秒のコマを少し小さくして下へ寄せる"""
     import sys as _s; _s.path.insert(0, "tools"); import canonlong as L
-    TT = 60.0; fr = Image.fromarray(L.frame(round(TT * 60))); k = .80; fr = fr.resize((int(1920 * k), int(1080 * k)), Image.LANCZOS)
-    bg = Image.new("RGB", (1920, 1080), fr.getpixel((3, 3))); mk = Image.new("L", fr.size, 0); ImageDraw.Draw(mk).rectangle((60, 60, fr.width - 60, fr.height - 1), fill=255); mk = mk.filter(ImageFilter.GaussianBlur(40)); bg.paste(fr, ((1920 - fr.width) // 2, 1080 - fr.height + 10), mk); im = bg.resize((W, H), Image.LANCZOS)
+    TT = 60.0; fr = Image.fromarray(L.frame(round(TT * 60))); k = .72; fr = fr.resize((int(1920 * k), int(1080 * k)), Image.LANCZOS)
+    bg = Image.new("RGB", (1920, 1080), fr.getpixel((3, 3))); mk = Image.new("L", fr.size, 0); ImageDraw.Draw(mk).rectangle((60, 60, fr.width - 60, fr.height - 1), fill=255); mk = mk.filter(ImageFilter.GaussianBlur(40)); bg.paste(fr, ((1920 - fr.width) // 2, 1080 - fr.height + 40), mk); im = bg.resize((W, H), Image.LANCZOS)
     a = np.asarray(im).astype(np.float32); y = np.linspace(0, 1, H)[:, None, None]; a *= (.55 + .45 * np.clip((y - .26) / .20, 0, 1)); a = np.clip(a * 1.12, 0, 255)
     img = Image.fromarray(a.astype(np.uint8)).convert("RGBA"); fk = lambda sz: S.F(S.SERIF_K, sz, S.SKI)
     # 12/29 持ち主「フルみたいな感じ入れたい。求めてるひとに伝えたい。あと追従感。3つの球とそれをむすぶ線はあしらいたい」→ 上の行を「全曲フル・1時間」に、玉3つと糸を大きく描き足す
-    ox0, oy0, sc = (1920 - fr.width) // 2, 1080 - fr.height + 10, W / 1920; pts = []
+    ox0, oy0, sc = (1920 - fr.width) // 2, 1080 - fr.height + 40, W / 1920; pts = []
     for b in range(3):
         x, y, z, al, e, gh = L.ball(TT - L.ENT[b]); X, Y, _ = L.proj(x, y + L.RB, z); pts.append(((X * k + ox0) * sc, (Y * k + oy0) * sc))
     ov = Image.new("RGBA", img.size, (0, 0, 0, 0)); od = ImageDraw.Draw(ov)
-    for i in range(3): od.line([pts[i], pts[(i + 1) % 3]], fill=(255, 240, 210, 235), width=5)
+    for i in range(3): od.line([pts[i], pts[(i + 1) % 3]], fill=(255, 240, 210, 225), width=3)
     img = Image.alpha_composite(img, ov); ov = Image.new("RGBA", img.size, (0, 0, 0, 0))
     for b, (px, py) in enumerate(pts):      # 玉は動画と同じ絵（L.SPR）を大きくして置く
-        sp = L.SPR[b]; sp = (np.clip(sp, 0, 1) * 255).astype(np.uint8) if sp.dtype != np.uint8 else sp; sp = Image.fromarray(sp, "RGBA").resize((46, 46), Image.LANCZOS); ov.paste(sp, (int(px - 23), int(py - 23)), sp)
+        sp = L.SPR[b]; sp = (np.clip(sp, 0, 1) * 255).astype(np.uint8) if sp.dtype != np.uint8 else sp; sp = Image.fromarray(sp, "RGBA").resize((30, 30), Image.LANCZOS); ov.paste(sp, (int(px - 15), int(py - 15)), sp)
     img = Image.alpha_composite(img, ov)
     lines = [((W / 2, 92), "全曲フル・1時間", fk(72), GOLD, [-6, -6, -14, -22, -22, 2, -6, -6]),
-             ((W / 2, 226), "カノンの坂", fk(140), CREAM, [-30, -22, -14, -8, -10])]
+             ((W / 2, 218), "カノンの渦巻き", fk(128), CREAM, [-28, -20, -12, -6, -6, -6])]      # 持ち主「カノンの渦巻きとか、なんか」      # 12/29「カノンの坂ってタイトルどうにかならんかね。あと英語のあしらいも入れて球は小さくていい」→ 曲名を大きく、英語を小さくそえる、玉は小さく
     def draw(d, ox, oy, col=None):
         for xy, s_, f, fill, gaps in lines:
             w = sum(d.textlength(c, font=f) for c in s_) + sum(gaps); x = xy[0] - w / 2 + ox
@@ -190,6 +190,8 @@ def canonslope60():
                 d.text((x, xy[1] + oy), c, font=f, fill=col or fill, anchor="ls"); x += d.textlength(c, font=f) + (gaps[i] if i < len(gaps) else 0)
     sh = Image.new("RGBA", img.size, (0, 0, 0, 0)); draw(ImageDraw.Draw(sh), 0, 4, (0, 0, 0, 200)); sh = sh.filter(ImageFilter.GaussianBlur(10))
     img = Image.alpha_composite(img, sh); draw(ImageDraw.Draw(img), 0, 0)
+    d = ImageDraw.Draw(img); en = "PACHELBEL'S CANON  ·  FULL VERSION"; f = S.F(S.SERIF_K, 22, S.SKI); x = W / 2 - (sum(d.textlength(c, font=f) for c in en) + 3 * (len(en) - 1)) / 2
+    for c in en: d.text((x, 256), c, font=f, fill=(196, 180, 150, 255), anchor="ls"); x += d.textlength(c, font=f) + 3
     return img.convert("RGB")
 
 def obs():
