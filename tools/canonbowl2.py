@@ -51,6 +51,8 @@ def MIN(sz):      # 極太の明朝（Noto Serif CJK JP Black）
     if sz not in _MC: _MC[sz] = ImageFont.truetype(_MP, sz, index=_MC["i"])
     return _MC[sz]
 TDP = (8 - P0) * 8 * Q; DOPA = (TK[:NK] >= TDP - 1e-6) & (TK[:NK] < TDP + 2 * 8 * Q - 1e-6); DOFF = np.clip((TK[:NK] - TDP) / (2 * 8 * Q), 0, 1) * 1.1; FXC = np.array([1.0, .86, .55], np.float32)
+# 12/29 持ち主「ドパの板エフェクトかなり効いてるのでもう少し持続させようかな。例えば3球が同時になったときとか」→ ドパの区間に玉がいる間、玉3つが同じ瞬間に板を踏むたびに、弱い波をもう一度走らせる
+_on = [set(np.round(ENT[b] + TK[:NK], 3)) for b in range(3)]; EV3 = np.array(sorted(x for x in _on[0] if x in _on[1] and x in _on[2] and TDP + 16 * Q - 1e-6 <= x < TDP + 32 * Q))
 def over(buf, x0, y0, p):
     h, w = p.shape[:2]; a, b, c, d = max(0, x0), max(0, y0), min(W, x0 + w), min(H, y0 + h)
     if c > a and d > b: s = p[b - y0:d - y0, a - x0:c - x0]; q = buf[b:d, a:c]; q *= 1 - s[..., 3:4]; q += s[..., :3]
@@ -94,6 +96,8 @@ def frame(fi):
     for st in range(3):
         e = t - TDP - st * 8 * Q
         if -.2 < e < 1.6: FX += np.where(DOPA, np.exp(-((e - DOFF) / .12) ** 2), 0) * (.8 + .2 * st)
+    for ev in EV3[(EV3 > t - 1.5) & (EV3 < t + .2)]: FX += np.where(DOPA, np.exp(-((t - ev - DOFF) / .12) ** 2), 0) * .55
+    FX = np.minimum(FX, 1.3)
     dp = dp - 4 * FX      # 「気づくか気づかないくらいのエフェクトでいい」→ 持ち上がり4px・明るさは弱く
     for b, b2 in ((0, 1), (1, 2), (2, 0)):                                  # 玉どうしをつなぐ糸（入った順に 1-2-3）。奥行きの順にまぜて描くので、手前の柱には隠れる
         if b in bl and b2 in bl and bl[b][4] >= 0 and bl[b2][4] >= 0:
