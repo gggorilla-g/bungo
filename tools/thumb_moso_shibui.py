@@ -181,7 +181,7 @@ def canonslope60():
     for b, (px, py) in enumerate(pts):      # 玉は動画と同じ絵（L.SPR）を大きくして置く
         sp = L.SPR[b]; sp = (np.clip(sp, 0, 1) * 255).astype(np.uint8) if sp.dtype != np.uint8 else sp; sp = Image.fromarray(sp, "RGBA").resize((22, 22), Image.LANCZOS); ov.paste(sp, (int(px - 11), int(py - 11)), sp)
     img = Image.alpha_composite(img, ov)
-    lines = [((W / 2, 86), "睡眠用・作業用  全曲フル1時間", fk(60), GOLD, [-4, -4, -18, -18, -4, -4, 0, 0, -4, -4, -12, -12, 2, -4, -4]),
+    lines = [
              ((W / 2, 218), "カノンの坂", fk(140), CREAM, [-30, -22, -14, -8, -10])]      # 「カノンの渦巻きとか」→「カノンの板でいいや」（動画の題は「坂」なので坂にした）。「睡眠用とか作業用とか」も上の行に      # 持ち主「カノンの渦巻きとか、なんか」      # 12/29「カノンの坂ってタイトルどうにかならんかね。あと英語のあしらいも入れて球は小さくていい」→ 曲名を大きく、英語を小さくそえる、玉は小さく
     def draw(d, ox, oy, col=None):
         for xy, s_, f, fill, gaps in lines:
@@ -190,7 +190,13 @@ def canonslope60():
                 d.text((x, xy[1] + oy), c, font=f, fill=col or fill, anchor="ls"); x += d.textlength(c, font=f) + (gaps[i] if i < len(gaps) else 0)
     sh = Image.new("RGBA", img.size, (0, 0, 0, 0)); draw(ImageDraw.Draw(sh), 0, 4, (0, 0, 0, 200)); sh = sh.filter(ImageFilter.GaussianBlur(10))
     img = Image.alpha_composite(img, sh); draw(ImageDraw.Draw(img), 0, 0)
-    d = ImageDraw.Draw(img); en = "PACHELBEL'S CANON  ·  FULL VERSION  ·  18 LOOPS"; f = S.F(S.SERIF_K, 28, S.SKI); x = W / 2 - (sum(d.textlength(c, font=f) for c in en) + 3 * (len(en) - 1)) / 2
+    d = ImageDraw.Draw(img)      # 12/29「枠っぽくしてそこに情報入れる手もある1時間とか」→ 上の行を、細い金の枠に入れた札3つにする
+    fb = fk(44); labs = [("睡眠用・作業用", [-3, -3, -14, -14, -3, -3]), ("全曲フル", [-3, -3, -10]), ("1時間", [0, -4])]; ws = [sum(d.textlength(c, font=fb) for c in t_) + sum(g_) for t_, g_ in labs]; padx, gap = 22, 18; tot = sum(ws) + padx * 2 * len(labs) + gap * (len(labs) - 1); x = W / 2 - tot / 2
+    for (t_, g_), w_ in zip(labs, ws):
+        d.rounded_rectangle((x, 30, x + w_ + padx * 2, 96), radius=6, fill=(24, 16, 10, 255), outline=GOLD, width=2); xx = x + padx
+        for i, c in enumerate(t_): d.text((xx, 80), c, font=fb, fill=GOLD, anchor="ls"); xx += d.textlength(c, font=fb) + (g_[i] if i < len(g_) else 0)
+        x += w_ + padx * 2 + gap
+    en = "PACHELBEL'S CANON  ·  FULL VERSION  ·  18 LOOPS"; f = S.F(S.SERIF_K, 28, S.SKI); x = W / 2 - (sum(d.textlength(c, font=f) for c in en) + 3 * (len(en) - 1)) / 2
     for c in en: d.text((x, 262), c, font=f, fill=(226, 208, 170, 255), anchor="ls"); x += d.textlength(c, font=f) + 3
     f2 = S.F(S.SERIF_K, 24, S.SKI)      # 12/29「英語あしらい嫌にならないくらいに少し増やしたり目立たせたい。英語のコメントもつき始めたから」→ 題の下の行を大きく明るく、左下に3行そえる
     for i, t_ in enumerate(("SAME SLOPE", "THREE BALLS", "TWO BARS APART")):
