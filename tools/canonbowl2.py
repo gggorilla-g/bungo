@@ -119,9 +119,18 @@ def audio(path):      # 長尺（canonlong）で決めた音：板は rosewood�
     P = 1.0; a = T.Audio(LOOP + 4, mat="rosewood", max_same=8, window=.012)
     for b in range(3):
         for k in range(NK): a.note(P + ENT[b] + TK[k], int(MID[k]), vel=(.70 if DUR[k] >= Q * .5 else .58 if DUR[k] >= Q * .25 else .50), pan=(.36, .5, .64)[b], mat="rosewood")
+    # 12/29 持ち主「例のパートはちょっとどぱれるように少し印象的なサウンドエフェクトつけましょうか」→ 有名な旋律（9・10番めのまとまり）に入る所で：
+    #   ① 玉が入る瞬間に澄んだ高い音を2つ（レとラ）、② その区間の音に1オクターブ上をうすく重ねる、③ 1つめの玉が入る所だけ低いレをふくらませる。耳では確かめていない
+    TD = (8 - P0) * 8 * Q
+    for b in range(3):
+        a.note(P + ENT[b] + TD, 86, vel=.42 - .08 * b, pan=(.36, .5, .64)[b], mat="karo"); a.note(P + ENT[b] + TD + .02, 93, vel=.30 - .06 * b, pan=(.64, .5, .36)[b], mat="karo")
+        for k in range(NK):
+            if TD - 1e-6 <= TK[k] < TD + 2 * 8 * Q - 1e-6: a.note(P + ENT[b] + TK[k], int(MID[k]) + 12, vel=.20, pan=(.36, .5, .64)[b], mat="rosewood")
     a.write(path + ".raw.wav", room=(.07, .7), under=None, target_rms=.13)
     w = wave.open(path + ".raw.wav"); c = w.getnchannels(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32).reshape(-1, c) / 32768
-    N0 = int(round(LOOP * T.SR)); x = x[int(P * T.SR):]; tl = x[N0:].copy(); x = x[:N0].copy(); x[:len(tl)] += tl; x *= .85 / max(.85, float(np.abs(x).max()))
+    N0 = int(round(LOOP * T.SR)); x = x[int(P * T.SR):]; tl = x[N0:].copy(); x = x[:N0].copy(); x[:len(tl)] += tl
+    i0 = int((TD - .5) * T.SR); m = int(3.0 * T.SR); tt = np.arange(m) / T.SR; sw = (np.sin(2 * np.pi * 73.42 * tt) + .5 * np.sin(2 * np.pi * 146.83 * tt)) * np.sin(np.pi * tt / 3.0) ** 2 * .05; x[i0:i0 + m] += sw[:, None]
+    x *= .85 / max(.85, float(np.abs(x).max()))
     w = wave.open(path + ".dry.wav", "wb"); w.setnchannels(c); w.setsampwidth(2); w.setframerate(T.SR); w.writeframes((x * 32767).astype(np.int16).tobytes()); w.close()
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path + ".dry.wav", "-af", "highshelf=f=4500:g=-3", path], check=True)
 if __name__ == "__main__":
