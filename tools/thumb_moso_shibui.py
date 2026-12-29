@@ -181,8 +181,8 @@ def canonslope60():
     for b, (px, py) in enumerate(pts):      # 玉は動画と同じ絵（L.SPR）を大きくして置く
         sp = L.SPR[b]; sp = (np.clip(sp, 0, 1) * 255).astype(np.uint8) if sp.dtype != np.uint8 else sp; sp = Image.fromarray(sp, "RGBA").resize((30, 30), Image.LANCZOS); ov.paste(sp, (int(px - 15), int(py - 15)), sp)
     img = Image.alpha_composite(img, ov)
-    lines = [((W / 2, 92), "全曲フル・1時間", fk(72), GOLD, [-6, -6, -14, -22, -22, 2, -6, -6]),
-             ((W / 2, 218), "カノンの渦巻き", fk(128), CREAM, [-28, -20, -12, -6, -6, -6])]      # 持ち主「カノンの渦巻きとか、なんか」      # 12/29「カノンの坂ってタイトルどうにかならんかね。あと英語のあしらいも入れて球は小さくていい」→ 曲名を大きく、英語を小さくそえる、玉は小さく
+    lines = [((W / 2, 86), "睡眠用・作業用  全曲フル1時間", fk(60), GOLD, [-4, -4, -18, -18, -4, -4, 0, 0, -4, -4, -12, -12, 2, -4, -4]),
+             ((W / 2, 218), "カノンの坂", fk(140), CREAM, [-30, -22, -14, -8, -10])]      # 「カノンの渦巻きとか」→「カノンの板でいいや」（動画の題は「坂」なので坂にした）。「睡眠用とか作業用とか」も上の行に      # 持ち主「カノンの渦巻きとか、なんか」      # 12/29「カノンの坂ってタイトルどうにかならんかね。あと英語のあしらいも入れて球は小さくていい」→ 曲名を大きく、英語を小さくそえる、玉は小さく
     def draw(d, ox, oy, col=None):
         for xy, s_, f, fill, gaps in lines:
             w = sum(d.textlength(c, font=f) for c in s_) + sum(gaps); x = xy[0] - w / 2 + ox
