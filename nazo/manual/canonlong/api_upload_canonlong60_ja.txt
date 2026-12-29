@@ -1,0 +1,17 @@
+{
+ "thumb": "nazo/manual/canonlong/canonlong60_thumb.jpg",
+ "thumb_error": "",
+ "id": "E5_Zg6tvz1c",
+ "url": "https://youtube.com/watch?v=E5_Zg6tvz1c",
+ "requested_publishAt": "2026-12-29T11:00:00Z",
+ "returned_status": {
+  "uploadStatus": "uploaded",
+  "privacyStatus": "private",
+  "publishAt": "2026-12-29T11:00:00Z",
+  "license": "youtube",
+  "embeddable": true,
+  "publicStatsViewable": true,
+  "selfDeclaredMadeForKids": false,
+  "containsSyntheticMedia": false
+ }
+}
