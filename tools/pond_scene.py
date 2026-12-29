@@ -6,9 +6,10 @@ import kaeruroad as R
 TK, DUR, MID, NK, ENT, ONE, Q = R.TK, R.DUR, R.MID, R.NK, R.ENT, R.ONE, R.Q; A0 = -2.5; G = 24.0
 RINGS = [(4.6, 16, 0.0), (3.1, 8, math.pi / 4), (1.75, 8, 0.0)]      # 輪の半径・1周の拍数・角度のずらし
 # 12/29 持ち主「（小さくそろえた方が）可愛いかも」→ 葉は全部いちばん小さい大きさ。POND_BIG=1 で前の（音の長さ＝大きさ）
+# 12/29 動画で見て「葉っぱの大きさ違った方がいいかも…」→ 音の長さ＝大きさにもどす。ただし差は前より小さく（.33/.52/.68。前は .33/.58/.78）。POND_SMALL=1 でそろえた版
 def pk(k):
     b = TK[k] / Q; r = 0 if b < 16 - 1e-6 else 1 if b < 24 - 1e-6 else 2; rad, per, off = RINGS[r]; a = A0 + off + 2 * math.pi * (b - (0, 16, 24)[r]) / per; return np.array([rad * math.cos(a), rad * math.sin(a)])
-PK = np.array([pk(k) for k in range(NK)]); PR = np.array([{.5: .33, 1.0: .58, 2.0: .78}[round(d / Q, 1)] for d in DUR]) if os.environ.get('POND_BIG') else np.full(NK, .33); TONE = np.array([(m - 60) / 9.0 for m in MID])      # 葉の大きさ＝音の長さ、色の明るさ＝音の高さ
+PK = np.array([pk(k) for k in range(NK)]); PR = np.array([{.5: .33, 1.0: .52, 2.0: .68}[round(d / Q, 1)] for d in DUR]) if not os.environ.get('POND_SMALL') else np.full(NK, .33); TONE = np.array([(m - 60) / 9.0 for m in MID])      # 葉の大きさ＝音の長さ、色の明るさ＝音の高さ
 COLS = [[.13, .78, .05, 0], [.22, .84, .04, 0], [.09, .72, .10, 0], [.28, .80, .03, 0]]      # あざやかな緑（持ち主「カエルはもっと青々（いわゆる鮮やかな緑）に」）
 OUT0 = PK[0] / np.hypot(*PK[0]); TE = TK[NK - 1] + .5                                        # TE：池へ飛びこむ時刻（最後の葉をふんでから0.5秒）
 T0 = -.9; TEND = ENT[3] + TK[NK - 1]; FPS = 60; NFV = int(round((TEND + 2.5 - T0) * FPS))   # 1匹めが跳んで入ってくる所から（12/29 持ち主「ちゃんと頭からやった方がいい」）、4匹めが飛びこんで波紋が広がるまで
