@@ -167,12 +167,12 @@ def ball60_big():
 def canonslope60():
     """12/29 フルカノンの坂の1時間（canonlong）：ball60_big と同じ組み方（上に小さく「睡眠用・作業用」、下に大きく題。明朝・カタカナは詰める）。背景は tools/canonlong.py の75秒のコマを少し小さくして下へ寄せる"""
     import sys as _s; _s.path.insert(0, "tools"); import canonlong as L
-    TT = 60.0; fr = Image.fromarray(L.frame(round(TT * 60))); k = .72; fr = fr.resize((int(1920 * k), int(1080 * k)), Image.LANCZOS)
-    bg = Image.new("RGB", (1920, 1080), fr.getpixel((3, 3))); mk = Image.new("L", fr.size, 0); ImageDraw.Draw(mk).rectangle((60, 60, fr.width - 60, fr.height - 1), fill=255); mk = mk.filter(ImageFilter.GaussianBlur(40)); bg.paste(fr, ((1920 - fr.width) // 2, 1080 - fr.height + 40), mk); im = bg.resize((W, H), Image.LANCZOS)
+    TT = 60.0; fr = Image.fromarray(L.frame(round(TT * 60))); k = .66; fr = fr.resize((int(1920 * k), int(1080 * k)), Image.LANCZOS)
+    bg = Image.new("RGB", (1920, 1080), fr.getpixel((3, 3))); mk = Image.new("L", fr.size, 0); ImageDraw.Draw(mk).rectangle((60, 60, fr.width - 60, fr.height - 1), fill=255); mk = mk.filter(ImageFilter.GaussianBlur(40)); bg.paste(fr, ((1920 - fr.width) // 2, 1080 - fr.height - 6), mk); im = bg.resize((W, H), Image.LANCZOS)
     a = np.asarray(im).astype(np.float32); y = np.linspace(0, 1, H)[:, None, None]; a *= (.55 + .45 * np.clip((y - .26) / .20, 0, 1)); a = np.clip(a * 1.12, 0, 255)
     img = Image.fromarray(a.astype(np.uint8)).convert("RGBA"); fk = lambda sz: S.F(S.SERIF_K, sz, S.SKI)
     # 12/29 持ち主「フルみたいな感じ入れたい。求めてるひとに伝えたい。あと追従感。3つの球とそれをむすぶ線はあしらいたい」→ 上の行を「全曲フル・1時間」に、玉3つと糸を大きく描き足す
-    ox0, oy0, sc = (1920 - fr.width) // 2, 1080 - fr.height + 40, W / 1920; pts = []
+    ox0, oy0, sc = (1920 - fr.width) // 2, 1080 - fr.height - 6, W / 1920; pts = []
     for b in range(3):
         x, y, z, al, e, gh = L.ball(TT - L.ENT[b]); X, Y, _ = L.proj(x, y + L.RB, z); pts.append(((X * k + ox0) * sc, (Y * k + oy0) * sc))
     ov = Image.new("RGBA", img.size, (0, 0, 0, 0)); od = ImageDraw.Draw(ov)
@@ -182,7 +182,7 @@ def canonslope60():
         sp = L.SPR[b]; sp = (np.clip(sp, 0, 1) * 255).astype(np.uint8) if sp.dtype != np.uint8 else sp; sp = Image.fromarray(sp, "RGBA").resize((22, 22), Image.LANCZOS); ov.paste(sp, (int(px - 11), int(py - 11)), sp)
     img = Image.alpha_composite(img, ov)
     lines = [
-             ((W / 2, 218), "カノンの坂", fk(140), CREAM, [-30, -22, -14, -8, -10])]      # 「カノンの渦巻きとか」→「カノンの板でいいや」（動画の題は「坂」なので坂にした）。「睡眠用とか作業用とか」も上の行に      # 持ち主「カノンの渦巻きとか、なんか」      # 12/29「カノンの坂ってタイトルどうにかならんかね。あと英語のあしらいも入れて球は小さくていい」→ 曲名を大きく、英語を小さくそえる、玉は小さく
+             ((W / 2, 222), "カノンの坂", fk(132), CREAM, [-30, -22, -14, -8, -10])]      # 「カノンの渦巻きとか」→「カノンの板でいいや」（動画の題は「坂」なので坂にした）。「睡眠用とか作業用とか」も上の行に      # 持ち主「カノンの渦巻きとか、なんか」      # 12/29「カノンの坂ってタイトルどうにかならんかね。あと英語のあしらいも入れて球は小さくていい」→ 曲名を大きく、英語を小さくそえる、玉は小さく
     def draw(d, ox, oy, col=None):
         for xy, s_, f, fill, gaps in lines:
             w = sum(d.textlength(c, font=f) for c in s_) + sum(gaps); x = xy[0] - w / 2 + ox
@@ -190,18 +190,15 @@ def canonslope60():
                 d.text((x, xy[1] + oy), c, font=f, fill=col or fill, anchor="ls"); x += d.textlength(c, font=f) + (gaps[i] if i < len(gaps) else 0)
     sh = Image.new("RGBA", img.size, (0, 0, 0, 0)); draw(ImageDraw.Draw(sh), 0, 4, (0, 0, 0, 200)); sh = sh.filter(ImageFilter.GaussianBlur(10))
     img = Image.alpha_composite(img, sh); draw(ImageDraw.Draw(img), 0, 0)
-    d = ImageDraw.Draw(img)      # 12/29「枠っぽくしてそこに情報入れる手もある1時間とか」→ 上の行を、細い金の枠に入れた札3つにする
-    fb = fk(44); labs = [("睡眠用・作業用", [-3, -3, -14, -14, -3, -3]), ("全曲フル", [-3, -3, -10]), ("1時間", [0, -4])]; ws = [sum(d.textlength(c, font=fb) for c in t_) + sum(g_) for t_, g_ in labs]; padx, gap = 22, 18; tot = sum(ws) + padx * 2 * len(labs) + gap * (len(labs) - 1); x = W / 2 - tot / 2
-    for (t_, g_), w_ in zip(labs, ws):
-        d.rounded_rectangle((x, 30, x + w_ + padx * 2, 96), radius=6, fill=(24, 16, 10, 255), outline=GOLD, width=2); xx = x + padx
-        for i, c in enumerate(t_): d.text((xx, 80), c, font=fb, fill=GOLD, anchor="ls"); xx += d.textlength(c, font=fb) + (g_[i] if i < len(g_) else 0)
-        x += w_ + padx * 2 + gap
+    d = ImageDraw.Draw(img)      # 12/29「枠っぽくして情報入れる」→「サムネ全体をフレーム化するみたいな」：全体を細い金の枠でかこみ、枠の線の上に情報をのせる（上＝日本語、下＝英語）
+    M = 36; d.rectangle((M, M, W - M, H - M), outline=GOLD, width=2); d.rectangle((M + 7, M + 7, W - M - 7, H - M - 7), outline=(120, 98, 62), width=1)
+    def on_line(txt, f, y, gaps=None, col=GOLD, sp=0):
+        gaps = gaps or []; w = sum(d.textlength(c, font=f) for c in txt) + sum(gaps) + sp * (len(txt) - 1); x = W / 2 - w / 2; d.rectangle((x - 22, y - 12, x + w + 22, y + 12), fill=img.getpixel((int(x - 40), int(min(H - 4, max(3, y + (16 if y < H / 2 else -16))))))[:3])
+        for i, c in enumerate(txt): d.text((x, y), c, font=f, fill=col, anchor="lm"); x += d.textlength(c, font=f) + (gaps[i] if i < len(gaps) else 0) + sp
+    on_line("睡眠用・作業用  全曲フル  1時間", fk(40), M + 2, [-3, -3, -14, -14, -3, -3, 0, 0, -3, -3, -10, 0, 0, 0, -4])
+    on_line("SAME SLOPE  ·  THREE BALLS  ·  TWO BARS APART", S.F(S.SERIF_K, 22, S.SKI), H - M - 3, col=(214, 196, 160), sp=3)
     en = "PACHELBEL'S CANON  ·  FULL VERSION  ·  18 LOOPS"; f = S.F(S.SERIF_K, 28, S.SKI); x = W / 2 - (sum(d.textlength(c, font=f) for c in en) + 3 * (len(en) - 1)) / 2
-    for c in en: d.text((x, 262), c, font=f, fill=(226, 208, 170, 255), anchor="ls"); x += d.textlength(c, font=f) + 3
-    f2 = S.F(S.SERIF_K, 24, S.SKI)      # 12/29「英語あしらい嫌にならないくらいに少し増やしたり目立たせたい。英語のコメントもつき始めたから」→ 題の下の行を大きく明るく、左下に3行そえる
-    for i, t_ in enumerate(("SAME SLOPE", "THREE BALLS", "TWO BARS APART")):
-        x = 56
-        for c in t_: d.text((x, 596 + i * 36), c, font=f2, fill=(206, 190, 156, 255), anchor="ls"); x += d.textlength(c, font=f2) + 3
+    for c in en: d.text((x, 266), c, font=f, fill=(226, 208, 170, 255), anchor="ls"); x += d.textlength(c, font=f) + 3
     return img.convert("RGB")
 
 def obs():
