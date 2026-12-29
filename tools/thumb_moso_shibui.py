@@ -195,7 +195,7 @@ def canonslope60():
     def on_line(txt, f, y, gaps=None, col=GOLD, sp=0):
         gaps = gaps or []; w = sum(d.textlength(c, font=f) for c in txt) + sum(gaps) + sp * (len(txt) - 1); x = W / 2 - w / 2; d.rectangle((x - 22, y - 12, x + w + 22, y + 12), fill=img.getpixel((int(x - 40), int(min(H - 4, max(3, y + (16 if y < H / 2 else -16))))))[:3])
         for i, c in enumerate(txt): d.text((x, y), c, font=f, fill=col, anchor="lm"); x += d.textlength(c, font=f) + (gaps[i] if i < len(gaps) else 0) + sp
-    on_line("睡眠用・作業用  全曲フル  1時間", fk(40), M + 2, [3, 3, -8, -8, 3, 3, 0, 0, 3, 0, -6, 2, 0, 3, 3])      # 「全曲とフルの間のカーニングがキモい」→ 曲とフの間をあけ、フとルを詰める
+    on_line("睡眠用・作業用  全曲フル  1時間", fk(40), M + 2, [3, 3, -8, -8, 3, 3, 0, 0, 3, 6, -6, 2, 0, 3, 3])      # 「全曲とフルの間のカーニングがキモい」→ 曲とフの間をあけ、フとルを詰める
     on_line("SAME SLOPE  ·  THREE BALLS  ·  TWO BARS APART", S.F(S.SERIF_K, 22, S.SKI), H - M - 3, col=(214, 196, 160), sp=3)
     # 12/29「あんがいいいね。あとはバランスとって英語増やして英語のジャンプ率少し高めて」→ 英語に大小の差をつける（曲名を大きく、説明を小さく）。左右の枠の線にも縦に小さく
     def spaced(txt, f, y, col, sp):
