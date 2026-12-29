@@ -137,6 +137,8 @@ def frame(fi):
         fd = MIN(46); x = W / 2 - (sum(dr.textlength(c, font=fd) for c in "ドパカノン") - 4 * 5) / 2      # 「下の空いてるところにドパカノンって小さめに入れといて」（カタカナは詰める）
         for c in "ドパカノン": dr.text((x, 1612), c, font=fd, fill=(246, 238, 226, 255), anchor="ls"); x += dr.textlength(c, font=fd) - 5
         dr.text((W / 2, 318), ("COUNTDOWN TO THE FAMOUS PART" if t < TD else "DOPAMINE, SLOWLY" if t < ONE + .4 else "ONCE MORE FROM THE TOP"), font=fe, fill=(190, 178, 160, 200), anchor="mm")
+        dr.text((W / 2, 150), "MOSO HEALING PRESENTS  /  CANON SLOPE NO. 2", font=fe, fill=(170, 158, 142, 255), anchor="mm")      # 「英語のあしらい下はok 上を増やしたい」→ 上に2行足す
+        dr.text((W / 2, 352), "THREE BALLS FOLLOW ONE ANOTHER DOWN THE SAME SLOPE", font=T.fnt(20, False), fill=(160, 150, 134, 255), anchor="mm")
         dr.text((W / 2, 1668), "PACHELBEL'S CANON IN D  /  BARS 13 TO 26", font=fe, fill=ec, anchor="mm")
         dr.text((W / 2, 1706), "ONE SLOPE, THREE BALLS, TWO BARS APART", font=T.fnt(26, False), fill=ec, anchor="mm")
         dr.text((W / 2, 1744), "SAME MELODY, 9.6 SECONDS LATER, AGAIN AND AGAIN", font=fe, fill=ec, anchor="mm")
@@ -161,13 +163,13 @@ def audio(path):      # 長尺（canonlong）で決めた音：板は rosewood�
     for b in range(3):
         a.note(P + ENT[b] + TD, 86, vel=.34 + .08 * b, pan=(.36, .5, .64)[b], mat="karo"); a.note(P + ENT[b] + TD + .02, 93, vel=.24 + .06 * b, pan=(.64, .5, .36)[b], mat="karo")
         for k in range(NK):
-            if TD - 1e-6 <= TK[k] < TD + 2 * 8 * Q - 1e-6: a.note(P + ENT[b] + TK[k], harm(int(MID[k])), vel=(.26 if MID[k] <= 76 else .20), pan=(.36, .5, .64)[b], mat="rosewood")
+            if TD - 1e-6 <= TK[k] < TD + 2 * 8 * Q - 1e-6: a.note(P + ENT[b] + TK[k], harm(int(MID[k])), vel=(.14 if MID[k] <= 76 else .13), pan=(.36, .5, .64)[b], mat="rosewood")
     # 「すこーしリバーブかけようかドパパートだけ」→ その区間の音（旋律と1オクターブ上）だけを別に並べ、その響きだけを少し足す（量 .09・長さ 1.0秒）
     import kalimba as K
     lg = T.Audio(LOOP + 4, mat="rosewood", max_same=8, window=.012); cap = {}; room0 = K.room
     for b in range(3):
         for k in range(NK):
-            if TD - 1e-6 <= TK[k] < TD + 2 * 8 * Q - 1e-6: lg.note(P + ENT[b] + TK[k], int(MID[k]), vel=(.70 if DUR[k] >= Q * .5 else .58 if DUR[k] >= Q * .25 else .50), pan=(.36, .5, .64)[b], mat="rosewood"); lg.note(P + ENT[b] + TK[k], harm(int(MID[k])), vel=(.26 if MID[k] <= 76 else .20), pan=(.36, .5, .64)[b], mat="rosewood")
+            if TD - 1e-6 <= TK[k] < TD + 2 * 8 * Q - 1e-6: lg.note(P + ENT[b] + TK[k], int(MID[k]), vel=(.70 if DUR[k] >= Q * .5 else .58 if DUR[k] >= Q * .25 else .50), pan=(.36, .5, .64)[b], mat="rosewood"); lg.note(P + ENT[b] + TK[k], harm(int(MID[k])), vel=(.14 if MID[k] <= 76 else .13), pan=(.36, .5, .64)[b], mat="rosewood")
     K.room = lambda st, x_, y_: cap.setdefault("L", st.copy())
     lg.write(path + ".long.wav", room=(0, .1), under=None, target_rms=.13)
     K.room = lambda st, x_, y_: room0(st, .07, .7) + (room0(cap["L"], .09, 1.0) - cap["L"])
