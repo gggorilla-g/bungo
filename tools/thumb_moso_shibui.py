@@ -164,6 +164,24 @@ def ball60_big():
         ((W / 2, 244), "1時間耐久カノンボール", fk(126), CREAM, [2, -6, -6, -8, -22, -30, -30, -16, -8, -12])])
 
 
+def canonslope60():
+    """12/29 フルカノンの坂の1時間（canonlong）：ball60_big と同じ組み方（上に小さく「睡眠用・作業用」、下に大きく題。明朝・カタカナは詰める）。背景は tools/canonlong.py の75秒のコマを少し小さくして下へ寄せる"""
+    import sys as _s; _s.path.insert(0, "tools"); import canonlong as L
+    fr = Image.fromarray(L.frame(round(75 * 60))); k = .80; fr = fr.resize((int(1920 * k), int(1080 * k)), Image.LANCZOS)
+    bg = Image.new("RGB", (1920, 1080), fr.getpixel((3, 3))); mk = Image.new("L", fr.size, 0); ImageDraw.Draw(mk).rectangle((60, 60, fr.width - 60, fr.height - 1), fill=255); mk = mk.filter(ImageFilter.GaussianBlur(40)); bg.paste(fr, ((1920 - fr.width) // 2, 1080 - fr.height + 10), mk); im = bg.resize((W, H), Image.LANCZOS)
+    a = np.asarray(im).astype(np.float32); y = np.linspace(0, 1, H)[:, None, None]; a *= (.55 + .45 * np.clip((y - .26) / .20, 0, 1)); a = np.clip(a * 1.12, 0, 255)
+    img = Image.fromarray(a.astype(np.uint8)).convert("RGBA"); fk = lambda sz: S.F(S.SERIF_K, sz, S.SKI)
+    lines = [((W / 2, 92), "睡眠用・作業用", fk(72), GOLD, [-6, -6, -22, -22, -6, -6]),
+             ((W / 2, 226), "カノンの坂 1時間", fk(132), CREAM, [-30, -22, -14, -8, -10, 0, 2, -8, -8])]
+    def draw(d, ox, oy, col=None):
+        for xy, s_, f, fill, gaps in lines:
+            w = sum(d.textlength(c, font=f) for c in s_) + sum(gaps); x = xy[0] - w / 2 + ox
+            for i, c in enumerate(s_):
+                d.text((x, xy[1] + oy), c, font=f, fill=col or fill, anchor="ls"); x += d.textlength(c, font=f) + (gaps[i] if i < len(gaps) else 0)
+    sh = Image.new("RGBA", img.size, (0, 0, 0, 0)); draw(ImageDraw.Draw(sh), 0, 4, (0, 0, 0, 200)); sh = sh.filter(ImageFilter.GaussianBlur(10))
+    img = Image.alpha_composite(img, sh); draw(ImageDraw.Draw(img), 0, 0)
+    return img.convert("RGB")
+
 def obs():
     img = S.ground(); d = ImageDraw.Draw(img)
     tag(d, "睡眠用・ささやき"); title(d, "今夜の観測", "第1夜", 200, 294)

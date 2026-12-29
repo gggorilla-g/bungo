@@ -13,7 +13,7 @@ case "$KIT" in /*) KP="$KIT";; *) KP="$ROOT/$KIT";; esac
 if [ "$TOKEN" = "YT_REFRESH_TOKEN_NAZO" ] && [ -z "$HOHOHO" ]; then echo "止めた：YT_REFRESH_TOKEN_NAZO はほほほブックス（絵本）。雑学なら YT_REFRESH_TOKEN。絵本を上げるときだけ HOHOHO=1"; exit 4; fi
 TAG="${TOKEN#YT_REFRESH_TOKEN}"; TAG="${TAG#_}"; [ -z "$TAG" ] && TAG=ZATSU
 if [ -z "$ALLOW_DUP" ] && [ -f "$KP" ]; then python3 "$ROOT/tools/dupcheck.py" check "$KP" "$TAG" || exit 3; fi
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT; cp "$ROOT/output/$ID.mp4" "$T/"
+T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT; cp "$ROOT/output/$ID.mp4" "$T/"; [ -n "$LOOPS" ] && cp "$ROOT/output/$ID.wav" "$T/"      # LOOPS=<回数>：1周ぶんの動画と音（output/<id>.wav）を置き、上げる側でくり返して長尺にする
 # GitHub は1ファイル100MBまで。超えるときは 90MB ずつに分けて置く（upload_file.yml がつなぎ直す）
 [ "$(stat -c %s "$T/$ID.mp4")" -gt 95000000 ] && ( cd "$T" && split -b 90000000 -d "$ID.mp4" "$ID.mp4.part" && rm "$ID.mp4" )
 ( cd "$T" && git init -q && git checkout -q -b "up-$ID" && git add . && git -c user.name=bot -c user.email=bot@example.com commit -qm up && git remote add origin "$URL" && git push -q -f origin "up-$ID" 2>&1 | grep -v -e "^remote:" -e "negotiation" || true )
@@ -33,7 +33,7 @@ if [ -z "$ALLOW_REUP" ]; then
   done
 fi
 SEEN="$(gh run list --workflow upload_file.yml -L 20 --json databaseId -q '.[].databaseId' | sort)"
-gh workflow run upload_file.yml --ref kaizo3d-fridge -f id="$ID" -f kit="$KIT" -f token="$TOKEN" -f publish_at="$PUB" -f lang="$LANGC" -f no_voice="$NOVOICE" -f kids="${KIDS:-}" -f thumb="${THUMB:-}" >/dev/null
+gh workflow run upload_file.yml --ref kaizo3d-fridge -f id="$ID" -f kit="$KIT" -f token="$TOKEN" -f publish_at="$PUB" -f lang="$LANGC" -f no_voice="$NOVOICE" -f kids="${KIDS:-}" -f thumb="${THUMB:-}" -f loops="${LOOPS:-}" >/dev/null
 R=""   # 新しく出てきた実行のうち、ログにこの動画IDがあるものを選ぶ
 for i in $(seq 1 60); do
   sleep 5
