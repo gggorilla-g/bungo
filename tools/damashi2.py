@@ -151,6 +151,8 @@ def trace(px, py, layer):
     for _ in range(36):
         hgt = sdf(p + nrm * 0.004 + LKEY[None] * ts[:, None], shadow=True)
         sh = np.minimum(sh, np.clip(6.5 * hgt / ts, 0, 1)); ts += np.clip(hgt, 0.012, 0.12)
+    # 12/30 持ち主「シャドウがきたないので無しで」→ 落ちる影をやめる（物のきわの暗がりだけ残す）
+    sh[:] = 1.0
     occ = np.zeros(len(p), f32)
     for i in range(1, 6):
         hh = 0.035 * i; occ += (hh - np.minimum(sdf(p + nrm * hh), hh)) * (0.62 ** i)
@@ -250,7 +252,7 @@ def frame(t):
         try: paste_quad(sh, small, [cam.proj(P) for P in fl])
         except Exception: pass
     sh = sh.filter(ImageFilter.GaussianBlur(10)); a = np.asarray(sh).copy(); a[..., 3] = (a[..., 3] * .42).astype(np.uint8)
-    if k > 0: img.alpha_composite(Image.fromarray(a, "RGBA"))
+    # 舞台裏の床に落ちる板の影もやめる
     for dd, L, tx in sorted(items, key=lambda x: -x[0]):
         if L > 0 and k > 0:
             al = np.asarray(tx)[..., 3]; ys, xs = np.where(al > 128)
