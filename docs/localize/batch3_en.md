@@ -59,3 +59,10 @@ Score data: Mutopia Project, "Canon per 3 Violini e Basso" (Johann Pachelbel; ty
 https://www.mutopiaproject.org/
 Visuals: original, made with Python. No voice.
 ```
+
+## 入れた結果（2026-12-30）
+持ち主「直訳じゃなくても伝わればいいよ」→ 題名は下のように言いかえて、3本とも Studio の「言語」に英語を追加（「英語のタイトルと説明が公開されました」を3回確認）。日本語の題名・説明、既定の言語は変えていない。
+- vYlAoIke4G4：3 Balls, 1 Xylophone Slope = Pachelbel's Canon #Shorts #Canon #Physics（説明に長尺とドパカノンへのリンク）
+- YAAeGkkZyJ4：Dopa Canon: 3 Balls Hit the Famous Part of Pachelbel's Canon #Shorts #Canon #Physics
+- E5_Zg6tvz1c：[Full Version] Pachelbel's Canon Played by 3 Rolling Balls | 1 Hour Study & Sleep Music #Canon
+説明のなかの前作の題名も「3 Balls, 1 Xylophone Slope = Pachelbel's Canon」に合わせた。
