@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import trendkit as T, chordwood as C
 import canonroad as R, canonfull as F
 cv2.setNumThreads(1)
-W, H, FPS = 1920, 1080, 60; Q = .75;      # 12/29 持ち主「もう少しゆっくりでいいのかも」→ 4分音符 0.6秒 → 0.75秒（坂の形は同じで、玉がゆっくり転がる）。玉は3つのまま
+W, H, FPS = 1920, 1080, 60; Q = .9;       # さらに「もう少しゆっくりしたのが聞きたい」→ 0.9秒（1分67拍）      # 12/29 持ち主「もう少しゆっくりでいいのかも」→ 4分音符 0.6秒 → 0.75秒（坂の形は同じで、玉がゆっくり転がる）。玉は3つのまま
 _N0 = None; _N = F.notes(Q); NK = len(_N); ONE = _N[-1][0] + _N[-1][1]; TK = np.array([n[0] for n in _N] + [ONE]); DUR = np.array([n[1] for n in _N]); SND = np.array([n[2] for n in _N]); MID = np.array([n[3] for n in _N])      # 楽譜どおりの高さ（ショートの80音と同じ）
 ENT = [0.0, 8 * Q, 16 * Q]; LOOP = ONE + 16 * Q; NF = int(round(LOOP * FPS)); SC = .6
 ROUT, PIT, VEL, HT, RB, G = 645.0, 66.0, 250.0 * SC * .6 / Q, 250.0, 19.0 * SC, 2400.0 * SC; EL = math.radians(48); SE, CE = math.sin(EL), math.cos(EL); DD, FF, CYS = 2600.0, 2010.0, 600.0; A0 = -2.5
@@ -101,10 +101,19 @@ def frame(fi):
     return (np.clip(buf, 0, 1) ** (1 / 1.0) * 255 + .5).astype(np.uint8)      # 横長なので trendkit の to_frame（縦長用の粒）は使わない
 def audio(path):      # ショートと同じ木の音。1周ぶん（LOOP 秒）で、終わりの響きを頭に重ねてつなぐ
     import wave
-    P = 1.0; a = T.Audio(LOOP + 4, mat="wood", max_same=8, window=.012)
+    MAT = os.environ.get("CL_MAT", "wood"); P = 1.0; a = T.Audio(LOOP + 4, mat=MAT, max_same=8, window=.012)      # 12/29 持ち主「空洞が開いてるような木の音色にすると？」→ kalimba の hollow（空洞のある木）。→ 聞いて「音色は前のやつがいい」→ 板の木（wood）にもどす。CL_MAT=hollow で空洞の木
     for b in range(3):
-        for k in range(NK): a.note(P + ENT[b] + TK[k], int(MID[k]), vel=(.70 if DUR[k] >= Q * .5 else .58 if DUR[k] >= Q * .25 else .50) + .12 * min(1, max(0, (MID[k] - 72) / 12)) - .10 * min(1, max(0, (69 - MID[k]) / 12)), pan=(.36, .5, .64)[b], mat="wood")
-    a.write(path + ".raw.wav", room=(.07, .7), under=None, target_rms=.13)      # 12/29 持ち主「リバーブ下げてもうほんの少しドライかつ柔らかく」→ 響きを半分・短く、打つ強さを少し弱く、高い成分を少し下げる。「かつ高音がもうほんの少し粒立つように」→ 高い音ほど少し強く打つ・下げるのは7kHzから上だけ2dB。「低音を少しマットにして柔らかく全体的に鋭さを少しだけ抑えて」→ 低い音ほど少し弱く打つ・420Hzあたりを1.5dB・3.2kHzあたりを2dB下げる
+        for k in range(NK): a.note(P + ENT[b] + TK[k], int(MID[k]), vel=(.70 if DUR[k] >= Q * .5 else .58 if DUR[k] >= Q * .25 else .50) + .12 * min(1, max(0, (MID[k] - 72) / 12)) - .10 * min(1, max(0, (69 - MID[k]) / 12)), pan=(.36, .5, .64)[b], mat=MAT)
+    # 「ロングトーンだけ若干リバーブかけたい」→ 1拍以上の音だけを別に並べ、その響きだけを足す（短い音は乾いたまま）
+    import kalimba as K
+    lg = T.Audio(LOOP + 4, mat=MAT, max_same=8, window=.012); cap = {}; room0 = K.room
+    for b in range(3):
+        for k in range(NK):
+            if DUR[k] >= Q - 1e-6: lg.note(P + ENT[b] + TK[k], int(MID[k]), vel=.70 + .12 * min(1, max(0, (MID[k] - 72) / 12)) - .10 * min(1, max(0, (69 - MID[k]) / 12)), pan=(.36, .5, .64)[b], mat=MAT)
+    K.room = lambda st, x, y: cap.setdefault("L", st.copy())
+    lg.write(path + ".long.wav", room=(0, .1), under=None, target_rms=.13)
+    K.room = lambda st, x, y: room0(st, .05, .5) + (room0(cap["L"], .20, 1.3) - cap["L"])
+    a.write(path + ".raw.wav", room=(.05, .5), under=None, target_rms=.13); K.room = room0      # 12/29 持ち主「リバーブ下げてもうほんの少しドライかつ柔らかく」→ 響きを半分・短く、打つ強さを少し弱く、高い成分を少し下げる。「かつ高音がもうほんの少し粒立つように」→ 高い音ほど少し強く打つ・下げるのは7kHzから上だけ2dB。「低音を少しマットにして柔らかく全体的に鋭さを少しだけ抑えて」→ 低い音ほど少し弱く打つ・420Hzあたりを1.5dB・3.2kHzあたりを2dB下げる
     w = wave.open(path + ".raw.wav"); c = w.getnchannels(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32).reshape(-1, c) / 32768
     N0 = int(round(LOOP * T.SR)); x = x[int(P * T.SR):]; tl = x[N0:].copy(); x = x[:N0].copy(); x[:len(tl)] += tl; x *= .85 / max(.85, float(np.abs(x).max()))
     w = wave.open(path + ".dry.wav", "wb"); w.setnchannels(c); w.setsampwidth(2); w.setframerate(T.SR); w.writeframes((x * 32767).astype(np.int16).tobytes()); w.close()
