@@ -25,6 +25,11 @@ src = src.replace("def frame(fi):", """def simpairs(bl):
         out += [(m[i][1], m[i + 1][1]) for i in range(len(m) - 1)]
     return out
 def frame(fi):""", 1)
+# 12/30 持ち主「もしくは板から球まで線を伸ばすか」→ STEM=1 で、玉の真下の板から玉まで細い線を1本引く（玉が板にいる間は長さゼロ。跳ぶと伸びる）
+if os.environ.get("STEM"):
+    a = "bl[b] = (x, y, z, al, tau, e); items.append((float(z) + 26, 1, (b, x, y, z, al, e, gh)))"; assert a in src
+    src = src.replace(a, a + """
+        if gh is not None and y - gh > 1.5: items.append((float(z) + 25.9, 2, (proj(x, gh, z)[:2], proj(x, y + RB * .4, z)[:2], .55 * al, 0.0)))""", 1)
 M = types.ModuleType("cl"); M.__file__ = os.path.join(HERE, "canonlong.py"); exec(compile(src, "canonlong.py", "exec"), M.__dict__)
 if __name__ == "__main__":
     c = sys.argv[1]
