@@ -7,8 +7,13 @@ os.environ.setdefault("CQ", "1.5")
 import numpy as np, cv2
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 ENDT = float(os.environ["ENDT"]) if os.environ.get("ENDT") else None
+# 12/31 持ち主「音が汚いなぁ。もう何個でも変わらんって感じ」「5個版作るか大人しく」→ FIVE=1：曲の頭の5節だけの短い坂（最初のカノン坂と同じ形・同じ大きさ）。坂の上にはいつも5つ（玉は6つを使い回す）
+FIVE = bool(os.environ.get("FIVE")); NPH = 5 if FIVE else 27
 src = open(os.path.join(HERE, "canonlong.py")).read().split('if __name__ == "__main__":')[0]
-for a, b in [("ENT = [0.0, 8 * Q, 16 * Q]; LOOP = ONE + 16 * Q", "NB = 28; SAMEP = bool(__import__('os').environ.get('SAMEP')); SAMEH = bool(__import__('os').environ.get('SAMEH')); NOSTR = bool(__import__('os').environ.get('NOSTR')); ENDT = %r; ENT = [8 * Q * i for i in range(NB)]; LOOP = 8 * Q * NB" % ENDT),
+if FIVE:
+    for a, b in [("_N = F.notes(Q); NK", "_N = [n for n in F.notes(Q) if n[0] < 40 * Q - 1e-6]; NK"), ("SC = .6", "SC = 1.0"), ("ROUT, PIT, VEL, HT, RB, G = 645.0, 66.0,", "ROUT, PIT, VEL, HT, RB, G = 477.0, 104.0,"), ("HT, RB, G = 477.0, 104.0, 250.0 * SC * .6 / Q, 250.0,", "HT, RB, G = 477.0, 104.0, 250.0 * SC * .6 / Q, 215.0,"), ("DD, FF, CYS = 2600.0, 2010.0, 600.0", "DD, FF, CYS = 2600.0, 2130.0, 585.0"), ("def klen(m): return 96 * SC", "def klen(m): return 80 * SC")]:
+        assert a in src, a; src = src.replace(a, b, 1)
+for a, b in [("ENT = [0.0, 8 * Q, 16 * Q]; LOOP = ONE + 16 * Q", "NB = %d; " % (NPH + 1) + "SAMEP = bool(__import__('os').environ.get('SAMEP')); SAMEH = bool(__import__('os').environ.get('SAMEH')); NOSTR = bool(__import__('os').environ.get('NOSTR')); ENDT = %r; ENT = [8 * Q * i for i in range(NB)]; LOOP = 8 * Q * NB" % ENDT),
              ("BCOL = [C.col(0), C.col(4.5), C.col(9)]", "BCOL = [C.col(12.0 * ((i * 5) % NB) / NB) for i in range(NB)]"),      # となりの玉の色が近くなりすぎないよう、色の輪を5つとびで回る
              ("for b in range(3):\n        tau", "for b in range(NB):\n        tau"), ("for b, b2 in ((0, 1), (1, 2), (2, 0)):", "for b, b2 in ([] if NOSTR else simpairs(bl)):"), *([] if os.environ.get("SAMEH") else [("* (.55 + .45 * pu)", "* pu"), ("pu = math.exp(-A[5] / .22)", "pu = math.exp(-A[5] / .45)")]),
              ("t = (fi % NF) / FPS", "t = fi / FPS"), ("tau = (t - ENT[b]) % LOOP", "tau = ((t - ENT[b]) % LOOP if t >= ENT[b] - .62 else -9.0)"),
@@ -42,7 +47,7 @@ if BASS:
         assert a in src, a; src = src.replace(a, b, 1)
     src = src.replace("def frame(fi):", """CUR = [LCOL]; BMID = [50, 45, 47, 42, 43, 38, 43, 45]; CHD = [0, 1, 2, 3, 4, 0, 4, 1]
 CCOL = [np.array(c, np.float32) / 255 * .6 + np.array([1.0, .93, .80], np.float32) * .4 for c in [(76, 154, 236), (76, 208, 32), (176, 98, 236), (236, 106, 100), (212, 136, 32)]]
-REND = float(np.interp(LT, CUM, rr)); BRO = REND - klen(71) / 2 - 16; BRI = BRO * .42; BHT = 10.0; BRB = 15.0; BPK = 34.0; BSPR = T.sprite((232, 216, 184), 26)
+REND = float(np.interp(LT, CUM, rr)); BRO = REND - klen(71) / 2 - 16; BRI = BRO * .42; BHT = 10.0; BRB = RB * 1.3; BPK = 34.0; BSPR = T.sprite((232, 216, 184), 26)
 def chordcol(t):
     n = int(t / Q + 1e-6); e = t - n * Q; a, b = CCOL[CHD[(n - 1) % 8]], CCOL[CHD[n % 8]]; u = min(1.0, e / .25); return a * (1 - u) + b * u
 def bpos(k): a = A0 + math.radians(45 * k + 22.5); r = (BRO + BRI) / 2; return r * math.cos(a), r * math.sin(a)
@@ -77,13 +82,13 @@ from PIL import Image, ImageDraw, ImageFont
 SERIF = "/usr/share/fonts/opentype/noto/NotoSerifCJK-Black.ttc"; SERB = "/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc"
 def fser(sz, path=SERIF):
     i = next((i for i in range(8) if "JP" in " ".join(ImageFont.truetype(path, 20, index=i).getname())), 0); return ImageFont.truetype(path, sz, index=i)
-F1, F2, F3 = fser(40), fser(92), fser(19, SERB); FULL = 8 * M.Q * 26      # 27個目が入る時刻（312秒）
+F1, F2, F3 = fser(40), fser(92), fser(19, SERB); FULL = 8 * M.Q * (NPH - 1)      # 最後の玉が入ってそろう時刻
 def frame(fi):      # 画面の日本語はカウントダウンだけ（左の余白）。英語は小さな飾り
     t = fi / M.FPS; a = M.frame(fi); left = FULL - t
     img = Image.fromarray(a); d = ImageDraw.Draw(img, "RGBA")
     if left > -1.2:
         al = int(255 * min(1, max(0, (left + 1.2) / 1.2))) if left < 0 else int(255 * min(1, t / 1.0)); n = str(max(0, int(math.ceil(left))))
-        d.text((84, 470), "27個そろうまで", font=F1, fill=(236, 226, 205, al), anchor="ls"); d.text((84, 548), "あと", font=F1, fill=(236, 226, 205, al), anchor="ls"); x = 84 + d.textlength("あと", font=F1) + 10
+        d.text((84, 470), "5つそろうまで" if FIVE else "27個そろうまで", font=F1, fill=(236, 226, 205, al), anchor="ls"); d.text((84, 548), "あと", font=F1, fill=(236, 226, 205, al), anchor="ls"); x = 84 + d.textlength("あと", font=F1) + 10
         d.text((x, 548), n, font=F2, fill=(222, 186, 110, al), anchor="ls"); d.text((x + d.textlength(n, font=F2) + 8, 548), "秒", font=F1, fill=(236, 226, 205, al), anchor="ls")
     d.text((84, 1004), "ENDLESS CANON", font=F3, fill=(190, 178, 160, 255), anchor="ls"); d.text((84, 1032), "A NEW BALL EVERY TWO BARS", font=F3, fill=(150, 140, 126, 255), anchor="ls")
     return np.asarray(img)
@@ -103,7 +108,7 @@ def notes_of(E, lo, hi, org):      # 入る時刻 E の玉の音のうち、[lo,
     P = 8 * M.Q; out = []
     for k in range(M.NK):
         t = E + float(M.TK[k])
-        if lo <= t < hi: out.append((t - org, int(M.MID[k]), (.70 if M.DUR[k] >= M.Q * .5 else .58 if M.DUR[k] >= M.Q * .25 else .50), .3 + .4 * ((int(round(E / P)) * 5) % 27) / 26, "rosewoodlong" if M.DUR[k] >= M.Q * .99 else "rosewood"))
+        if lo <= t < hi: out.append((t - org, int(M.MID[k]), (.70 if M.DUR[k] >= M.Q * .5 else .58 if M.DUR[k] >= M.Q * .25 else .50), .3 + .4 * ((int(round(E / P)) * 5) % NPH) / (NPH - 1), "rosewoodlong" if M.DUR[k] >= M.Q * .99 else "rosewood"))
     return out
 def wavout(path, x):
     import wave
@@ -149,15 +154,16 @@ if __name__ == "__main__":
                 for fi in range(int(round(t * M.FPS)), int(round(e * M.FPS))): ff.stdin.write(frame(fi).tobytes())
                 ff.stdin.close(); ff.wait(); os.rename(out + ".tmp.mp4", out)
             n += 1; t = e
-    if c == "fullwav":      # fullwav <出力の頭>：はじまり（0〜336秒）・くり返し（336秒）・おわり（672秒〜）の音。音量は「そろったあとの12秒」で1度だけ決めて、全部に同じ倍率をかける
-        import subprocess; P = 8 * M.Q; SR = M.T.SR; pre = sys.argv[2]; LD = 1.0
+    if c == "fullwav":      # fullwav <出力の頭>：はじまり（0〜L秒）・くり返し（L秒）・おわり（2L秒〜）の音。L=玉がひと回りする長さ。音量は「そろったあとの2小節」で1度だけ決めて、全部に同じ倍率をかける
+        import subprocess; P = 8 * M.Q; SR = M.T.SR; pre = sys.argv[2]; LD = 1.0; NBL = NPH + 1; L = NBL * P
         def bassn(lo, hi, org): return [(i * M.Q - org, M.BMID[i % 8], .7, .5, "rosewoodlong") for i in range(int(lo / M.Q), int(math.ceil(hi / M.Q))) if lo <= i * M.Q < hi]
-        st = synth([n for j in range(-26, 3) for n in notes_of(j * P, 0, 3 * P, -LD)], 3 * P + 4 + LD); sb = synth(bassn(0, 3 * P, -LD), 3 * P + 4 + LD, True)
+        st = synth([n for j in range(-(NPH - 1), 3) for n in notes_of(j * P, 0, 3 * P, -LD)], 3 * P + 4 + LD); sb = synth(bassn(0, 3 * P, -LD), 3 * P + 4 + LD, True)
         cut = lambda x, a, b: x[int((a + LD) * SR):int((b + LD) * SR)]
         rm = float(np.sqrt((cut(st, P, 2 * P) ** 2).mean())); rb = float(np.sqrt((cut(sb, P, 2 * P) ** 2).mean())); BR = float(os.environ.get("BRMS", ".05"))
         fin = lambda m, b: np.tanh(m / rm * .13 * 1.2) / 1.2 + np.tanh(b / rb * BR * 1.2) / 1.2
-        unit = fin(cut(st, P, 2 * P), cut(sb, P, 2 * P)); wavout(pre + "_loop.raw.wav", np.concatenate([unit] * 28))
-        st = synth([n for j in range(30) for n in notes_of(j * P, 0, 29 * P, -LD)], 29 * P + 4 + LD); sb = synth(bassn(0, 29 * P, -LD), 29 * P + 4 + LD, True); wavout(pre + "_intro.raw.wav", fin(cut(st, 0, 28 * P), cut(sb, 0, 28 * P)))
-        O = 53 * P; E1 = 55 * P; END = E1 + M.ONE      # おわり：636秒から鳴らしはじめ、672秒から使う。660秒に入った玉が最後。984秒で弾き終える
-        st = synth([n for j in range(27, 56) for n in notes_of(j * P, O, END + 1, O - LD)], END - O + 8 + LD); sb = synth(bassn(O, END, O - LD), END - O + 8 + LD, True); wavout(pre + "_outro.raw.wav", fin(cut(st, 56 * P - O, END - O + 6), cut(sb, 56 * P - O, END - O + 6)))
-        for nm in ("intro", "loop", "outro"): subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"{pre}_{nm}.raw.wav", "-af", "highshelf=f=4500:g=-3,alimiter=limit=0.89:level=0" + (",afade=t=out:st=%.1f:d=4" % (END - 56 * P + 2) if nm == "outro" else ""), f"{pre}_{nm}.wav"], check=True); os.remove(f"{pre}_{nm}.raw.wav")
+        unit = fin(cut(st, P, 2 * P), cut(sb, P, 2 * P)); wavout(pre + "_loop.raw.wav", np.concatenate([unit] * NBL))
+        st = synth([n for j in range(NBL + 2) for n in notes_of(j * P, 0, L + P, -LD)], L + P + 4 + LD); sb = synth(bassn(0, L + P, -LD), L + P + 4 + LD, True); wavout(pre + "_intro.raw.wav", fin(cut(st, 0, L), cut(sb, 0, L)))
+        O = 2 * L - 3 * P; E1 = 2 * L - P; END = E1 + M.ONE      # おわり：2L の3節前から鳴らしはじめ、2L から使う。2L の1節前に入った玉が最後
+        st = synth([n for j in range(int(round((O - M.ONE) / P)), int(round(E1 / P)) + 1) for n in notes_of(j * P, O, END + 1, O - LD)], END - O + 8 + LD); sb = synth(bassn(O, END, O - LD), END - O + 8 + LD, True); wavout(pre + "_outro.raw.wav", fin(cut(st, 2 * L - O, END - O + 6), cut(sb, 2 * L - O, END - O + 6)))
+        for nm in ("intro", "loop", "outro"): subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"{pre}_{nm}.raw.wav", "-af", "highshelf=f=4500:g=-3,alimiter=limit=0.89:level=0" + (",afade=t=out:st=%.1f:d=4" % (END - 2 * L + 2) if nm == "outro" else ""), f"{pre}_{nm}.wav"], check=True); os.remove(f"{pre}_{nm}.raw.wav")
+        print("L=%.0f END=%.0f" % (L, END))
