@@ -14,7 +14,9 @@ src = open(os.path.join(HERE, "canonbowl2.py")).read()
 for a, b in [("Q = R.Q * 2; P0, P1 = 5, 12", "Q = .575; P0, P1 = 0, 11"), ("ROUT, PIT, VEL, HT, RB, G = 500.0, 74.0, 150.0, 215.0, 17.0, 600.0", "ROUT, PIT, VEL, HT, RB, G = 500.0, 74.0, 199.2, 215.0, 17.0, 2400.0")]: assert a in src, a[:30]; src = src.replace(a, b)
 M = types.ModuleType("cb"); M.__file__ = os.path.join(HERE, "canonbowl2.py"); exec(compile(src.split('if __name__ == "__main__":')[0], "canonbowl2.py", "exec"), M.__dict__)
 LW, LH, SC, FPS = 180, 320, 6, 60; TK, DUR, MID, NK, ENT, ONE, Q = M.TK, M.DUR, M.MID, M.NK, M.ENT, M.ONE, M.Q
-BG = (8, 8, 24); HUE = [(64, 124, 252), (0, 176, 80), (156, 84, 236), (236, 76, 104), (244, 168, 40)]; CHORD = [0, 1, 2, 3, 4, 0, 4, 1]
+# 12/30 持ち主「寄せてみて」→ 色を実機の色表（よく使われる 2C02 の色の値。実機は映像信号なので決まった正解のRGBは無い）から選ぶ。背景に使う色は13色まで（地の色1＋12）に収める：
+#   地＝黒 $0D、板の上の面5色（$21 $2A $23 $26 $27）、板の壁5色（$11 $1A $13 $16 $17）、白 $30（光る板と字）、黄 $38（カウントダウン）。明るい中間色の段はやめた
+BG = (0, 0, 0); HUE = [(76, 154, 236), (76, 208, 32), (176, 98, 236), (236, 106, 100), (212, 136, 32)]; WALL = [(8, 76, 196), (8, 124, 0), (92, 30, 228), (152, 34, 32), (120, 60, 0)]; WHITE = (236, 238, 236); YEL = (204, 210, 120); CHORD = [0, 1, 2, 3, 4, 0, 4, 1]
 sh = lambda c, k: tuple(int(min(255, v * k)) for v in c); lt = lambda c: tuple(int(v + (255 - v) * .55) for v in c)
 OY = 8                                                     # 絵を少し下へ（上に字が入る）
 def P(x, y, z): X, Y, _ = M.proj(x, y, z); return int(round(float(X) / SC)), int(round(float(Y) / SC)) + OY
@@ -23,7 +25,7 @@ for k in range(NK):
     sa, sb = M.VEL * TK[k], M.VEL * TK[k + 1] - 4; hw = M.klen(MID[k]) / 2; ss = np.linspace(sa, sb, max(2, int((sb - sa) / 14) + 2)); Lx, Lz = M.plan(ss, hw); Rx, Rz = M.plan(ss, -hw)
     ox = np.concatenate([Lx, Rx[::-1]]); oz = np.concatenate([Lz, Rz[::-1]]); h = float(M.PK[k, 2]); top = [P(x, h, z) for x, z in zip(ox, oz)]; gnd = [P(x, 0, z) for x, z in zip(ox, oz)]; n = max(1, max(g[1] - t[1] for g, t in zip(gnd, top)))
     lay = [[(g[0] + round((t[0] - g[0]) * i / n), g[1] + round((t[1] - g[1]) * i / n)) for g, t in zip(gnd, top)] for i in range(n + 1)]
-    PL.append((float(M.PK[k, 1]), HUE[CHORD[int(TK[k] / Q + 1e-6) % 8]], lay))
+    PL.append((float(M.PK[k, 1]), CHORD[int(TK[k] / Q + 1e-6) % 8], lay))
 ORDER = sorted(range(NK), key=lambda k: PL[k][0])
 BALL = [[" ooooo ", "ooooooo", "ooWWooo", "ooW.ooo", "oo...oo", "ooooooo", " ooooo "], ["  ooooo  ", "ooooooooo", "ooWW..ooo", "ooooooooo", "  ooooo  "]]      # ふつうの玉／着いた3コマのつぶれた玉
 def frame(t):
@@ -36,8 +38,8 @@ def frame(t):
             if 0 <= j + o < NK and f >= dl: dip[j + o] = max(dip[j + o], max(0, amp - (f - dl) // 3))
     for k in ORDER:
         z, hue, lay = PL[k]; n = len(lay) - 1; m = max(0, n - int(dip[k]))
-        for i in range(0, m): d.polygon(lay[i], fill=sh(hue, .36 if i < m * .35 else .60))
-        d.polygon(lay[m], fill=((255, 255, 255) if fl[k] < 2 else lt(hue) if fl[k] < 8 else hue), outline=(None if fl[k] < 2 else sh(hue, .80)))
+        for i in range(0, m): d.polygon(lay[i], fill=WALL[hue])
+        d.polygon(lay[m], fill=(WHITE if fl[k] < 3 else HUE[hue]), outline=(None if fl[k] < 3 else WALL[hue]))
     pts = []
     for b in range(3):
         tau = t - ENT[b]
@@ -48,19 +50,19 @@ def frame(t):
     for i in range(len(pts) - 1 if len(pts) == 2 else len(pts)):      # 玉を結ぶ点線
         if len(pts) < 2: break
         (x0, y0, *_), (x1, y1, *_) = pts[i], pts[(i + 1) % len(pts)]; n = max(abs(x1 - x0), abs(y1 - y0), 1)
-        for s in range(0, n + 1, 2): d.point((x0 + round((x1 - x0) * s / n), y0 + round((y1 - y0) * s / n)), fill=(255, 255, 255))
+        for s in range(0, n + 1, 2): d.point((x0 + round((x1 - x0) * s / n), y0 + round((y1 - y0) * s / n)), fill=WHITE)
     for cx, cy, sq, g in pts:
-        if g is not None and cy < g[1] - 5: d.line([(g[0] - 2, g[1]), (g[0] + 2, g[1])], fill=(8, 8, 24))      # 玉の影（板の上の短い線）
+        if g is not None and cy < g[1] - 5: d.line([(g[0] - 2, g[1]), (g[0] + 2, g[1])], fill=BG)      # 玉の影（板の上の短い線）
         spr = BALL[1 if sq else 0]; w, h = len(spr[0]), len(spr); x0, y0 = cx - w // 2, cy - h // 2 + (1 if sq else 0)
         for r, row in enumerate(spr):
             for c, ch in enumerate(row):
-                if ch != " ": d.point((x0 + c, y0 + r), fill={"o": (255, 255, 255), "W": (255, 255, 255), ".": (8, 8, 24)}[ch])
-        d.rectangle([x0 - 1, y0 + 1, x0 - 1, y0 + h - 2], fill=(8, 8, 24)); d.rectangle([x0 + w, y0 + 1, x0 + w, y0 + h - 2], fill=(8, 8, 24))
-    d.text((8, 6), "MELODY DATA  x1", font=C8.FNT, fill=(200, 204, 220)); d.text((8, 17), "CHANNELS     x%d" % sum(1 for c in range(3) if 0 <= t - ENT[c] <= ONE), font=C8.FNT, fill=(200, 204, 220))
+                if ch != " ": d.point((x0 + c, y0 + r), fill={"o": WHITE, "W": WHITE, ".": BG}[ch])
+        d.rectangle([x0 - 1, y0 + 1, x0 - 1, y0 + h - 2], fill=BG); d.rectangle([x0 + w, y0 + 1, x0 + w, y0 + h - 2], fill=BG)
+    d.text((8, 6), "MELODY DATA  x1", font=C8.FNT, fill=WHITE); d.text((8, 17), "CHANNELS     x%d" % sum(1 for c in range(3) if 0 <= t - ENT[c] <= ONE), font=C8.FNT, fill=WHITE)
     left = ENT[2] - t; TD = 8 * 8 * Q
-    if left > 0: d.text((LW // 2, 40), "3つそろうまで あと%d秒" % math.ceil(left), font=C8.JP, fill=(248, 216, 88), anchor="ma")
-    elif t < TD: d.text((LW // 2, 40), "有名なところまで あと%d秒" % math.ceil(TD - t), font=C8.JP, fill=(248, 216, 88), anchor="ma")
-    d.text((LW // 2, LH - 30), "ONE SLOPE IN MEMORY", font=C8.FNT, fill=(150, 154, 180), anchor="ma"); d.text((LW // 2, LH - 19), "THREE BALLS READ IT", font=C8.FNT, fill=(150, 154, 180), anchor="ma")
+    if left > 0: d.text((LW // 2, 40), "3つそろうまで あと%d秒" % math.ceil(left), font=C8.JP, fill=YEL, anchor="ma")
+    elif t < TD: d.text((LW // 2, 40), "有名なところまで あと%d秒" % math.ceil(TD - t), font=C8.JP, fill=YEL, anchor="ma")
+    d.text((LW // 2, LH - 30), "ONE SLOPE IN MEMORY", font=C8.FNT, fill=WHITE, anchor="ma"); d.text((LW // 2, LH - 19), "THREE BALLS READ IT", font=C8.FNT, fill=WHITE, anchor="ma")
     return im.resize((LW * SC, LH * SC), Image.NEAREST)
 if __name__ == "__main__":
     if sys.argv[1] == "still":

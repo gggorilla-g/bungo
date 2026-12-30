@@ -11,6 +11,7 @@ import canonroad as R
 LW, LH, SC, FPS = 180, 320, 6, 60; TK, DUR, MID, NK, ENT, ONE = R.TK, R.DUR, R.MID, R.NK, R.ENT, R.ONE
 PPS = 18.75; YH = [70, 160, 250]; X0 = 14; PW = 6            # 1秒＝18.75ドット。読み取り線の高さ。半音1つ＝6ドット
 BG, GRID, NOTE, DONE = (8, 8, 24), (24, 24, 56), (120, 124, 148), (44, 46, 70); CH = [(252, 160, 68), (248, 216, 88), (248, 120, 200)]; NAME = ["PULSE 1", "PULSE 2", "TRIANGLE"]
+NESPITCH = bool(os.environ.get('NESPITCH'))
 FNT = ImageFont.load_default()
 try: JP = ImageFont.truetype("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 11)
 except Exception: JP = FNT
@@ -52,7 +53,9 @@ def audio(path, dur):
         for k in range(NK):
             a = int((ENT[c] + TK[k]) * sr); m = int(DUR[k] * .92 * sr)
             if a >= n: continue
-            m = min(m, n - a); f = 440 * 2 ** ((int(MID[k]) - 69) / 12); s = osc(c, f, m); e = np.arange(m) / sr
+            m = min(m, n - a); f = 440 * 2 ** ((int(MID[k]) - 69) / 12)
+            if NESPITCH: dv = 16 if c < 2 else 32; f = 1789773 / (dv * (round(1789773 / (dv * f) - 1) + 1))      # 実機の音の高さ：周期を入れる11ビットの値に丸める（少しずれる）
+            s = osc(c, f, m); e = np.arange(m) / sr
             env = (np.floor(15 * np.maximum(.45, np.exp(-e / .35))) / 15 if c < 2 else np.ones(m)); env[:60] *= np.linspace(0, 1, 60)[:len(env[:60])]; env[-120:] *= np.linspace(1, 0, 120)[-len(env[-120:]):]
             out[a:a + m] += s * env * (.20, .16, .30)[c]
     fo = np.clip((dur - tt) / 1.5, 0, 1); out *= fo; out *= .5 / max(1e-9, np.sqrt(np.mean(out ** 2))) * .12 / .5 * 1.0; out = np.clip(out, -1, 1)
