@@ -45,6 +45,31 @@ def still(path, t):
         d.text((x, 250), s2, font=f2, fill=(222, 186, 110, 255), anchor="ls"); x += d.textlength(s2, font=f2) + 8
         d.text((x, 250), s3, font=f1, fill=(236, 226, 205, 255), anchor="ls")
     return img.convert("RGB")
+def plain(t):
+    # 12/30 持ち主「音と動画欲しい」→ 低音は音だけ。絵は坂のショートのまま（物も線も足さない）。日本語は「3つそろうまであと◯秒」だけ
+    tl = t - LEAD
+    # くり返しをやめて1回だけ流す（低音だけの2小節は、坂に玉がいない）
+    M.LOOP = 1000.0; M.NF = int(1000 * M.FPS)
+    fi = int(round((tl if tl >= 0 else tl + M.LOOP) * M.FPS)) % M.NF
+    img = Image.fromarray(np.asarray(M.frame(fi))).convert("RGBA"); d = ImageDraw.Draw(img, "RGBA"); left = ENT[2] - t
+    if left > 0:
+        f1, f2 = fser(44), fser(84); s1, s2, s3 = "3つそろうまであと", str(int(math.ceil(left))), "秒"
+        w = d.textlength(s1, font=f1) + d.textlength(s2, font=f2) + d.textlength(s3, font=f1) + 16; x = W / 2 - w / 2
+        d.text((x, 250), s1, font=f1, fill=(236, 226, 205, 255), anchor="ls"); x += d.textlength(s1, font=f1) + 8
+        d.text((x, 250), s2, font=f2, fill=(222, 186, 110, 255), anchor="ls"); x += d.textlength(s2, font=f2) + 8
+        d.text((x, 250), s3, font=f1, fill=(236, 226, 205, 255), anchor="ls")
+    fe = ImageFont.truetype("/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc", 24)
+    d.text((W / 2, 1730), "SAME SLOPE  ·  THREE BALLS  ·  ONE BASS LINE", font=fe, fill=(190, 178, 160, 255), anchor="mm")
+    return np.asarray(img.convert("RGB"))
+MAIN = __name__ == "__main__"
+if MAIN and sys.argv[1] == "info":
+    print("ONE", M.ONE, "LOOP", M.LOOP, "ENT", M.ENT, "空のとき", (M.ENT[2] + M.ONE + .5, M.LOOP - .62)); sys.exit()
+if MAIN and sys.argv[1] == "part":
+    import subprocess
+    a_, b_, out = int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+    ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(M.FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
+    for fi in range(a_, b_): ff.stdin.write(plain(fi / M.FPS).tobytes())
+    ff.stdin.close(); ff.wait(); sys.exit()
 if __name__ == "__main__":
     ts = [float(x) for x in sys.argv[3].split(",")]; ims = [still(None, t) for t in ts]
     s = Image.new("RGB", (W * len(ims) + 30 * (len(ims) - 1), H), (20, 16, 14))
