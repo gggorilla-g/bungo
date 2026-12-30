@@ -14,7 +14,8 @@ for s, d, m in CR.NOTES:
 F = types.SimpleNamespace(); F.NK = len(PL); F.TK = np.array([p[0] * E for p in PL] + [CR.TOT * E]); F.DUR = np.array([p[1] * E for p in PL]); F.MID = np.array([p[2] for p in PL]); F.ONE = CR.TOT * E; F.LOOP = F.ONE + 6; F.NF = int(round(F.LOOP * 60)); F.Q = E * 2; F.ENT = [0.0, 0.0, 0.0]; F.shade = _R.shade
 src = open(os.path.join(HERE, "canonbowl.py")).read()
 for a, b in [("import canonroad as R", "R = FAKE"), ("ROUT, PIT, VEL, HT, RB, G = 477.0, 104.0, 250.0, 215.0, 19.0, 2400.0", "ROUT, PIT, VEL, HT, RB, G = 477.0, 104.0, 200.0, 0.0, 19.0, 2400.0"),
-             ("for b in range(3):", "for b in range(2):"), ("x, y, z, al, e, gh = ball(tau)", "x, y, z, al, e, gh = (ball(tau) if b == 0 else rball(tau))"),
+             ("for b in range(3):", "for b in range(2):"), ("def klen(m): return 100 * 2 ** (-(m - 59) / 17.0)", "def klen(m): return 76.0"),      # 12/30 持ち主「円でぼこぼこしてるのをやめて欲しい」→ 板の幅をそろえる（音の高さは板の色だけで見せる）
+             ("x, y, z, al, e, gh = ball(tau)", "x, y, z, al, e, gh = (ball(tau) if b == 0 else rball(tau))"),
              ("taus.append(tau); ee = tau - TK[:NK]", "(taus.append(tau) if b == 0 else None); ee = tau - (TK[:NK] if b == 0 else ONE - TK[1:NK + 1])"),
              ("return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)", "return T.to_frame(np.clip(buf, 0, 1), None, grain=fi)"),
              ("def dips(taus):", "def rball(u):      # 逆向きの玉。板 j のまん中に ONE-TK[j+1] で着き、板 j-1 へ跳ぶ\n    if u < 0: return PK[-1, 0], PK[-1, 2] + .5 * G * u * u, PK[-1, 1], 1.0, 9.0, PK[-1, 2]\n    w = ONE - u\n    if w <= 0: return PK[0, 0], PK[0, 2] + .5 * G * .3 * (-w) - .5 * G * w * w, PK[0, 1], max(0.0, 1 + w / .5), -w, None\n    j = min(NK - 1, max(0, int(np.searchsorted(TK, w, 'left')) - 1)); e = TK[j + 1] - w; D = DUR[j]; q = PK[j] + (PK[max(0, j - 1)] - PK[j]) * (e / D); return q[0], q[2] + .5 * G * e * (D - e), q[1], 1.0, e, q[2]\ndef dips(taus):")]:
