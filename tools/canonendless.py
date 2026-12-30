@@ -85,10 +85,14 @@ if __name__ == "__main__":
         import wave, subprocess; T = M.T; P = 8 * M.Q; a = T.Audio(P * 3 + 4, mat="rosewood", max_same=8, window=.012)
         for r in range(3):
             for k in range(M.NK): a.note(r * P + float(M.TK[k]) % P, int(M.MID[k]), vel=(.70 if M.DUR[k] >= M.Q * .5 else .58 if M.DUR[k] >= M.Q * .25 else .50), pan=.3 + .4 * ((int(M.TK[k] / P + 1e-6) * 5) % 27) / 26, mat=("rosewoodlong" if M.DUR[k] >= M.Q * .99 else "rosewood"))
-            if BASS:      # 低音：1拍に1音。小さめ・まん中・余韻の長い板
-                for i in range(8): a.note(r * P + i * M.Q, M.BMID[i], vel=float(os.environ.get("BVEL", ".42")), pan=.5, mat="rosewoodlong")
         a.write(sys.argv[2] + ".raw.wav", room=(.07, .7), under=None, target_rms=.13)
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(P), "-t", str(P), "-i", sys.argv[2] + ".raw.wav", "-af", "highshelf=f=4500:g=-3", sys.argv[2]], check=True)
+        if BASS:      # 低音：1拍に1音。同時に鳴る数の間引き（max_same）で落ちないよう、別に作って重ねる。大きさは BRMS（旋律は .13）
+            bb = T.Audio(P * 3 + 4, mat="rosewoodlong", max_same=8, window=.012)
+            for r in range(3):
+                for i in range(8): bb.note(r * P + i * M.Q, M.BMID[i], vel=.7, pan=.5, mat="rosewoodlong")
+            bb.write(sys.argv[2] + ".bass.wav", room=(.07, .7), under=None, target_rms=float(os.environ.get("BRMS", ".05")))
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(P), "-t", str(P), "-i", sys.argv[2] + ".raw.wav", "-ss", str(P), "-t", str(P), "-i", sys.argv[2] + ".bass.wav", "-filter_complex", "[0:a]highshelf=f=4500:g=-3[m];[m][1:a]amix=inputs=2:normalize=0,alimiter=limit=0.89", sys.argv[2]], check=True)
+        else: subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(P), "-t", str(P), "-i", sys.argv[2] + ".raw.wav", "-af", "highshelf=f=4500:g=-3", sys.argv[2]], check=True)
     if c == "still":
         for n, q in enumerate(sys.argv[3].split(",")): cv2.imwrite(sys.argv[2].replace(".jpg", f"_{n}.jpg"), M.frame(round(float(q) * M.FPS))[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 92])
     if c == "part":
