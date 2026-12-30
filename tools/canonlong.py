@@ -8,7 +8,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import trendkit as T, chordwood as C
 import canonroad as R, canonfull as F
 cv2.setNumThreads(1)
-W, H, FPS = 1920, 1080, 60; Q = .9;       # さらに「もう少しゆっくりしたのが聞きたい」→ 0.9秒（1分67拍）      # 12/29 持ち主「もう少しゆっくりでいいのかも」→ 4分音符 0.6秒 → 0.75秒（坂の形は同じで、玉がゆっくり転がる）。玉は3つのまま
+# 12/30 長尺のコメント「0.6倍速が好き」（高評価12）「おすすめは0.7倍速」→ 環境変数 CQ で1拍の秒数を変えられるようにした（CQ=1.5 が0.6倍速に当たる）。何も渡さなければ今までの0.9秒
+W, H, FPS = 1920, 1080, 60; Q = float(__import__('os').environ.get('CQ', '.9'));       # さらに「もう少しゆっくりしたのが聞きたい」→ 0.9秒（1分67拍）      # 12/29 持ち主「もう少しゆっくりでいいのかも」→ 4分音符 0.6秒 → 0.75秒（坂の形は同じで、玉がゆっくり転がる）。玉は3つのまま
 _N0 = None; _N = F.notes(Q); NK = len(_N); ONE = _N[-1][0] + _N[-1][1]; TK = np.array([n[0] for n in _N] + [ONE]); DUR = np.array([n[1] for n in _N]); SND = np.array([n[2] for n in _N]); MID = np.array([n[3] for n in _N])      # 楽譜どおりの高さ（ショートの80音と同じ）
 ENT = [0.0, 8 * Q, 16 * Q]; LOOP = ONE + 16 * Q; NF = int(round(LOOP * FPS)); SC = .6
 ROUT, PIT, VEL, HT, RB, G = 645.0, 66.0, 250.0 * SC * .6 / Q, 250.0, 19.0 * SC, 2400.0 * SC; EL = math.radians(48); SE, CE = math.sin(EL), math.cos(EL); DD, FF, CYS = 2600.0, 2010.0, 600.0; A0 = -2.5
