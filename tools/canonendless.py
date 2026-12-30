@@ -10,14 +10,31 @@ ENDT = float(os.environ["ENDT"]) if os.environ.get("ENDT") else None
 src = open(os.path.join(HERE, "canonlong.py")).read().split('if __name__ == "__main__":')[0]
 for a, b in [("ENT = [0.0, 8 * Q, 16 * Q]; LOOP = ONE + 16 * Q", "NB = 28; NOSTR = bool(__import__('os').environ.get('NOSTR')); ENDT = %r; ENT = [8 * Q * i for i in range(NB)]; LOOP = 8 * Q * NB" % ENDT),
              ("BCOL = [C.col(0), C.col(4.5), C.col(9)]", "BCOL = [C.col(12.0 * ((i * 5) % NB) / NB) for i in range(NB)]"),      # となりの玉の色が近くなりすぎないよう、色の輪を5つとびで回る
-             ("for b in range(3):\n        tau", "for b in range(NB):\n        tau"), ("for b, b2 in ((0, 1), (1, 2), (2, 0)):", "for b, b2 in ([] if NOSTR else [(i, (i + 1) % NB) for i in range(NB)]):"),
+             ("for b in range(3):\n        tau", "for b in range(NB):\n        tau"), ("for b, b2 in ((0, 1), (1, 2), (2, 0)):", "for b, b2 in ([] if NOSTR else simpairs(bl)):"), ("* (.55 + .45 * pu)", "* pu"), ("pu = math.exp(-A[5] / .22)", "pu = math.exp(-A[5] / .45)"),
              ("t = (fi % NF) / FPS", "t = fi / FPS"), ("tau = (t - ENT[b]) % LOOP", "tau = ((t - ENT[b]) % LOOP if t >= ENT[b] - .62 else -9.0)"),
              ("if tau > ONE + .5: continue", "if tau > ONE + .5 or tau < -.7 or (ENDT is not None and t - tau > ENDT + 1e-6): continue")]:
     assert a in src, a[:40]; src = src.replace(a, b, 1)
+# 12/30 持ち主「同時に着地した時だけ繋がるとか」→ 糸は、同じ瞬間に板へ着いた玉どうしだけを結ぶ（坂の上の順に）。着いた瞬間に出て、0.45秒ほどで消える
+src = src.replace("def frame(fi):", """def simpairs(bl):
+    g = {}
+    for b, v in bl.items():
+        if v[4] >= 0 and v[5] < 1.6: g.setdefault(int(round(v[5] / .02)), []).append((v[4], b))
+    out = []
+    for m in g.values():
+        m.sort()
+        out += [(m[i][1], m[i + 1][1]) for i in range(len(m) - 1)]
+    return out
+def frame(fi):""", 1)
 M = types.ModuleType("cl"); M.__file__ = os.path.join(HERE, "canonlong.py"); exec(compile(src, "canonlong.py", "exec"), M.__dict__)
 if __name__ == "__main__":
     c = sys.argv[1]
     if c == "info": print(M.NK, M.ONE, M.LOOP, M.Q)
+    if c == "wav":      # 27個そろったあとの12秒（2小節）。どの12秒も同じ響きなので、3回ぶん鳴らしてまん中を切り出す＝つなぎ目なし
+        import wave, subprocess; T = M.T; P = 8 * M.Q; a = T.Audio(P * 3 + 4, mat="rosewood", max_same=8, window=.012)
+        for r in range(3):
+            for k in range(M.NK): a.note(r * P + float(M.TK[k]) % P, int(M.MID[k]), vel=(.70 if M.DUR[k] >= M.Q * .5 else .58 if M.DUR[k] >= M.Q * .25 else .50), pan=.3 + .4 * ((int(M.TK[k] / P + 1e-6) * 5) % 27) / 26, mat=("rosewoodlong" if M.DUR[k] >= M.Q * .99 else "rosewood"))
+        a.write(sys.argv[2] + ".raw.wav", room=(.07, .7), under=None, target_rms=.13)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(P), "-t", str(P), "-i", sys.argv[2] + ".raw.wav", "-af", "highshelf=f=4500:g=-3", sys.argv[2]], check=True)
     if c == "still":
         for n, q in enumerate(sys.argv[3].split(",")): cv2.imwrite(sys.argv[2].replace(".jpg", f"_{n}.jpg"), M.frame(round(float(q) * M.FPS))[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 92])
     if c == "part":
