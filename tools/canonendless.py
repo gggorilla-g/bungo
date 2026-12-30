@@ -34,6 +34,39 @@ if os.environ.get("STEM"):
     a = "bl[b] = (x, y, z, al, tau, e); items.append((float(z) + 26, 1, (b, x, y, z, al, e, gh)))"; assert a in src
     src = src.replace(a, a + """
         if gh is not None and y - gh > 1.5: items.append((float(z) + 25.9, 2, (proj(x, gh, z)[:2], proj(x, y + RB * .4, z)[:2], .55 * al, 0.0)))""", 1)
+# 12/30 持ち主「板から球は結構面白い。あとはコードと繋げたり低音要素とかか」→ BASS=1：まん中の穴に低音の輪（板8枚＝通奏低音 D A B F# G D G A）。大きめの玉が1拍に1枚ずつ弾いて2小節で1周する
+#   27個の玉は2小節ずつ離れているのでいつも同じコードの上にいる → 低音の玉が板を弾いた瞬間、板から玉への線がそのコードの色になる（5色を淡く）
+BASS = bool(os.environ.get("BASS"))
+if BASS:
+    for a, b in [("t = fi / FPS", "t = fi / FPS; CUR[0] = chordcol(t)"), ("dp = dips(taus)", "dp = dips(taus); items += bassitems(t)"), ("        elif kind == 2:\n", "        elif kind == 3: bassdraw(buf, d)\n        elif kind == 2:\n"), ("+ LCOL * f", "+ CUR[0] * f"), ("(proj(x, gh, z)[:2], proj(x, y + RB * .4, z)[:2], .55 * al, 0.0)", "(proj(x, gh, z)[:2], proj(x, y + RB * .4, z)[:2], .8 * al, 0.0)")]:
+        assert a in src, a; src = src.replace(a, b, 1)
+    src = src.replace("def frame(fi):", """CUR = [LCOL]; BMID = [50, 45, 47, 42, 43, 38, 43, 45]; CHD = [0, 1, 2, 3, 4, 0, 4, 1]
+CCOL = [np.array(c, np.float32) / 255 * .6 + np.array([1.0, .93, .80], np.float32) * .4 for c in [(76, 154, 236), (76, 208, 32), (176, 98, 236), (236, 106, 100), (212, 136, 32)]]
+REND = float(np.interp(LT, CUM, rr)); BRO = REND - klen(71) / 2 - 16; BRI = BRO * .42; BHT = 10.0; BRB = 15.0; BPK = 34.0; BSPR = T.sprite((232, 216, 184), 26)
+def chordcol(t):
+    n = int(t / Q + 1e-6); e = t - n * Q; a, b = CCOL[CHD[(n - 1) % 8]], CCOL[CHD[n % 8]]; u = min(1.0, e / .25); return a * (1 - u) + b * u
+def bpos(k): a = A0 + math.radians(45 * k + 22.5); r = (BRO + BRI) / 2; return r * math.cos(a), r * math.sin(a)
+def bassitems(t):
+    n = int(t / Q + 1e-6); e = t - n * Q; out = []
+    for k in range(8):
+        lit = math.exp(-e / .35) if k == n % 8 else 0.0; out.append((bpos(k)[1], 3, ("pl", k, lit, CHD[n % 8])))
+    (xa, za), (xb, zb) = bpos(n % 8), bpos((n + 1) % 8); u = e / Q; x, z = xa + (xb - xa) * u, za + (zb - za) * u; y = BHT + 4 * BPK * u * (1 - u); out.append((z + 26, 3, ("ball", x, y, z, e))); return out
+def fillp(buf, pts, col, al=1.0):
+    pts = np.array(pts, np.float32); x0, y0 = int(pts[:, 0].min()) - 2, int(pts[:, 1].min()) - 2; x1, y1 = int(pts[:, 0].max()) + 3, int(pts[:, 1].max()) + 3; x0, y0, x1, y1 = max(0, x0), max(0, y0), min(W, x1), min(H, y1)
+    if x1 <= x0 or y1 <= y0: return
+    m = np.zeros((y1 - y0, x1 - x0), np.uint8); cv2.fillPoly(m, [np.round((pts - [x0, y0]) * 16).astype(np.int32)], 255, cv2.LINE_AA, 4); f = (m.astype(np.float32) / 255 * al)[..., None]; r = buf[y0:y1, x0:x1]; r[:] = r * (1 - f) + np.array(col, np.float32) * f
+def bassdraw(buf, d):
+    if d[0] == "pl":
+        _, k, lit, ch = d; aa = A0 + np.radians(np.linspace(45 * k + 2.5, 45 * k + 42.5, 10)); u = (BMID[k] - 38) / 12.0; tone = np.array([.40, .26, .16], np.float32) * (1 - u) + np.array([.70, .52, .34], np.float32) * u
+        P = lambda r, y, a: [proj(r * math.cos(q), y, r * math.sin(q))[:2] for q in a]
+        fillp(buf, P(BRO, BHT, aa) + P(BRO, -40.0, aa[::-1]), tone * .42); fillp(buf, P(BRO, BHT, aa) + P(BRI, BHT, aa[::-1]), tone)
+        if lit > .02: fillp(buf, P(BRO, BHT, aa) + P(BRI, BHT, aa[::-1]), CCOL[ch], .55 * lit)
+    else:
+        _, x, y, z, e = d; X, Y, s = proj(x, y + BRB, z); gx, gy, gs = proj(x, BHT, z); hh = y - BHT; R.shade(buf, gx + 2, gy + 1, (10 + hh * .09) * gs, .40 / (1 + hh / 45))
+        sz = max(4, int(round(BSPR.shape[0] * s * BRB / 26))); sp = cv2.resize(BSPR, (sz, sz), interpolation=cv2.INTER_AREA)
+        if e < .2: k = 1 - .17 * math.exp(-e / .045); sp = C.squash(sp, k); Y += sz * (1 - k) * .3
+        T.blit(buf, sp, X, Y, 1.0)
+def frame(fi):""", 1)
 M = types.ModuleType("cl"); M.__file__ = os.path.join(HERE, "canonlong.py"); exec(compile(src, "canonlong.py", "exec"), M.__dict__)
 if __name__ == "__main__":
     c = sys.argv[1]
@@ -52,6 +85,8 @@ if __name__ == "__main__":
         import wave, subprocess; T = M.T; P = 8 * M.Q; a = T.Audio(P * 3 + 4, mat="rosewood", max_same=8, window=.012)
         for r in range(3):
             for k in range(M.NK): a.note(r * P + float(M.TK[k]) % P, int(M.MID[k]), vel=(.70 if M.DUR[k] >= M.Q * .5 else .58 if M.DUR[k] >= M.Q * .25 else .50), pan=.3 + .4 * ((int(M.TK[k] / P + 1e-6) * 5) % 27) / 26, mat=("rosewoodlong" if M.DUR[k] >= M.Q * .99 else "rosewood"))
+            if BASS:      # 低音：1拍に1音。小さめ・まん中・余韻の長い板
+                for i in range(8): a.note(r * P + i * M.Q, M.BMID[i], vel=float(os.environ.get("BVEL", ".42")), pan=.5, mat="rosewoodlong")
         a.write(sys.argv[2] + ".raw.wav", room=(.07, .7), under=None, target_rms=.13)
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(P), "-t", str(P), "-i", sys.argv[2] + ".raw.wav", "-af", "highshelf=f=4500:g=-3", sys.argv[2]], check=True)
     if c == "still":
