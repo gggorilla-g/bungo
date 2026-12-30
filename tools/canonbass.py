@@ -9,8 +9,11 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 src = open(os.path.join(HERE, "canonbowl.py")).read()
 assert "CYS = 2600.0, 2130.0, 1010.0" in src
-# 輪を下に置く場所をあけるため、坂を少し上へ寄せる
-src = src.replace("CYS = 2600.0, 2130.0, 1010.0", "CYS = 2600.0, 2130.0, 800.0")
+# 12/30 持ち主「なんか離れてるのは違う気がする」→ 低音の輪を坂のまん中に置く。
+#   輪は外の半径が約308なので、坂のいちばん内側がそれより外で終わるよう、坂の始まりの半径を 477→600 に広げる（板の並び・傾きのきまりは同じ）。全体が入るよう少し引く
+assert "ROUT, PIT, VEL, HT, RB, G = 477.0," in src
+src = src.replace("ROUT, PIT, VEL, HT, RB, G = 477.0,", "ROUT, PIT, VEL, HT, RB, G = 600.0,")
+src = src.replace("CYS = 2600.0, 2130.0, 1010.0", "CYS = 2600.0, 1740.0, 1000.0")
 # 坂のショートの文字（「同じ木琴の坂に…」など）は出さない。日本語はカウントダウンだけにする決まり
 assert "return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)" in src
 src = src.replace("return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)", "return T.to_frame(np.clip(buf, 0, 1), None, grain=fi)")
@@ -21,7 +24,7 @@ BASS = [50, 45, 47, 42, 43, 38, 43, 45]                    # レ3 ラ2 シ2 フ�
 LEAD = 8 * Q                                               # 原曲どおり、低音が2小節先に始まる
 ENT = [LEAD + e for e in M.ENT]                            # 3声の入り
 END = ENT[2] + M.ONE
-RM = M.VEL * Q * 8 / (2 * math.pi); ZC, Y0 = 905.0, 92.0   # 輪の半径と置き場所（坂の手前）
+RM = M.VEL * Q * 8 / (2 * math.pi); ZC, Y0 = 0.0, 40.0   # 輪の半径と置き場所（坂の手前）
 GAP = math.radians(2.2)
 SERIF = "/usr/share/fonts/opentype/noto/NotoSerifCJK-Black.ttc"
 def fser(sz):
