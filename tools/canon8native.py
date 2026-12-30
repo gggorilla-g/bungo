@@ -18,7 +18,7 @@ LW, LH, SC, FPS = 180, 320, 6, 60; TK, DUR, MID, NK, ENT, ONE, Q = M.TK, M.DUR, 
 #   地＝黒 $0D、板の上の面5色（$21 $2A $23 $26 $27）、板の壁5色（$11 $1A $13 $16 $17）、白 $30（光る板と字）、黄 $38（カウントダウン）。明るい中間色の段はやめた
 BG = (0, 0, 0); HUE = [(76, 154, 236), (76, 208, 32), (176, 98, 236), (236, 106, 100), (212, 136, 32)]; WALL = [(8, 76, 196), (8, 124, 0), (92, 30, 228), (152, 34, 32), (120, 60, 0)]; WHITE = (236, 238, 236); YEL = (204, 210, 120); CHORD = [0, 1, 2, 3, 4, 0, 4, 1]
 sh = lambda c, k: tuple(int(min(255, v * k)) for v in c); lt = lambda c: tuple(int(v + (255 - v) * .55) for v in c)
-OY = 8                                                     # 絵を少し下へ（上に字が入る）
+OY = 14                                                     # 絵を少し下へ（上に字が入る）
 def P(x, y, z): X, Y, _ = M.proj(x, y, z); return int(round(float(X) / SC)), int(round(float(Y) / SC)) + OY
 PL = []                                                    # 板ごと：(奥行き, 色, [地面から上の面までの多角形を1ドットきざみで])
 for k in range(NK):
@@ -28,6 +28,28 @@ for k in range(NK):
     PL.append((float(M.PK[k, 1]), CHORD[int(TK[k] / Q + 1e-6) % 8], lay))
 ORDER = sorted(range(NK), key=lambda k: PL[k][0])
 BALL = [[" ooooo ", "ooooooo", "ooWWooo", "ooW.ooo", "oo...oo", "ooooooo", " ooooo "], ["  ooooo  ", "ooooooooo", "ooWW..ooo", "ooooooooo", "  ooooo  "]]      # ふつうの玉／着いた3コマのつぶれた玉
+# 12/30 持ち主「パッヘルベルカノンを英語で…ロゴ…モーションさせたい」→ 題名のロゴ。実在のロゴには似せず、自前のドット文字（5x7のます目を4倍）で作る
+#   動き：CANON の5文字が1つずつ上から落ちてきて、着いたら2ドットだけ沈んで戻る。玉が入るたび（0秒・2小節後・4小節後）に、光が左から右へ1回横切る
+GL = {"C": [".###.", "#...#", "#....", "#....", "#....", "#...#", ".###."], "A": [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"], "N": ["#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"], "O": [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."]}
+LS, LX0, LY0 = 4, (180 - (5 * 20 + 4 * 4)) // 2, 18
+def logo(d, t):
+    f = int(round(t * FPS)); a = min(1.0, f / 8); 
+    if f >= 4: d.text((LW // 2, 5), "PACHELBEL'S", font=C8.FNT, fill=WHITE, anchor="ma")
+    sweep = None
+    for e in ENT:
+        g = f - int(round(e * FPS)) - (44 if e == 0 else 0)
+        if 0 <= g < 30: sweep = LX0 - 6 + g * 5
+    for i, ch in enumerate("CANON"):
+        g = f - 6 * i
+        if g < 0: continue
+        y = LY0 - max(0, 40 - g * (g + 1) // 2) + (2 if 9 <= g < 12 else 1 if 12 <= g < 14 else 0); x = LX0 + i * 24
+        for pas, (ox, oy, col) in enumerate(((2, 2, WALL[3]), (0, 0, WHITE))):
+            for r, row in enumerate(GL[ch]):
+                for c, v in enumerate(row):
+                    if v != "#": continue
+                    px = x + c * LS + ox; cc = col
+                    if pas == 1 and sweep is not None and sweep <= px < sweep + 8: cc = YEL
+                    d.rectangle([px, y + r * LS + oy, px + LS - 1, y + r * LS + oy + LS - 1], fill=cc)
 def frame(t):
     fi = int(round(t * FPS)); im = Image.new("RGB", (LW, LH), BG); d = ImageDraw.Draw(im); d.fontmode = "1"; dip = np.zeros(NK, int); fl = np.full(NK, 99); taus = []
     for b in range(3):
@@ -58,11 +80,11 @@ def frame(t):
             for c, ch in enumerate(row):
                 if ch != " ": d.point((x0 + c, y0 + r), fill={"o": WHITE, "W": WHITE, ".": BG}[ch])
         d.rectangle([x0 - 1, y0 + 1, x0 - 1, y0 + h - 2], fill=BG); d.rectangle([x0 + w, y0 + 1, x0 + w, y0 + h - 2], fill=BG)
-    d.text((8, 6), "MELODY DATA  x1", font=C8.FNT, fill=WHITE); d.text((8, 17), "CHANNELS     x%d" % sum(1 for c in range(3) if 0 <= t - ENT[c] <= ONE), font=C8.FNT, fill=WHITE)
+    logo(d, t); d.text((8, LH - 13), "DATA x1", font=C8.FNT, fill=WHITE); d.text((LW - 8, LH - 13), "CH x%d" % sum(1 for c in range(3) if 0 <= t - ENT[c] <= ONE), font=C8.FNT, fill=WHITE, anchor="ra")
     left = ENT[2] - t; TD = 8 * 8 * Q
-    if left > 0: d.text((LW // 2, 40), "3つそろうまで あと%d秒" % math.ceil(left), font=C8.JP, fill=YEL, anchor="ma")
-    elif t < TD: d.text((LW // 2, 40), "有名なところまで あと%d秒" % math.ceil(TD - t), font=C8.JP, fill=YEL, anchor="ma")
-    d.text((LW // 2, LH - 30), "ONE SLOPE IN MEMORY", font=C8.FNT, fill=WHITE, anchor="ma"); d.text((LW // 2, LH - 19), "THREE BALLS READ IT", font=C8.FNT, fill=WHITE, anchor="ma")
+    if left > 0: d.text((LW // 2, 56), "3つそろうまで あと%d秒" % math.ceil(left), font=C8.JP, fill=YEL, anchor="ma")
+    elif t < TD: d.text((LW // 2, 56), "有名なところまで あと%d秒" % math.ceil(TD - t), font=C8.JP, fill=YEL, anchor="ma")
+    d.text((LW // 2, LH - 38), "ONE SLOPE IN MEMORY", font=C8.FNT, fill=WHITE, anchor="ma"); d.text((LW // 2, LH - 27), "THREE BALLS READ IT", font=C8.FNT, fill=WHITE, anchor="ma")
     return im.resize((LW * SC, LH * SC), Image.NEAREST)
 if __name__ == "__main__":
     if sys.argv[1] == "still":
