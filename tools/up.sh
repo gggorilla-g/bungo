@@ -13,7 +13,7 @@ case "$KIT" in /*) KP="$KIT";; *) KP="$ROOT/$KIT";; esac
 if [ "$TOKEN" = "YT_REFRESH_TOKEN_NAZO" ] && [ -z "$HOHOHO" ]; then echo "止めた：YT_REFRESH_TOKEN_NAZO はほほほブックス（絵本）。雑学なら YT_REFRESH_TOKEN。絵本を上げるときだけ HOHOHO=1"; exit 4; fi
 TAG="${TOKEN#YT_REFRESH_TOKEN}"; TAG="${TAG#_}"; [ -z "$TAG" ] && TAG=ZATSU
 if [ -z "$ALLOW_DUP" ] && [ -f "$KP" ]; then python3 "$ROOT/tools/dupcheck.py" check "$KP" "$TAG" || exit 3; fi
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT; cp "$ROOT/output/$ID.mp4" "$T/"; [ -n "$LOOPS" ] && cp "$ROOT/output/$ID.wav" "$T/"      # LOOPS=<回数>：1周ぶんの動画と音（output/<id>.wav）を置き、上げる側でくり返して長尺にする
+T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT; cp "$ROOT/output/$ID.mp4" "$T/"; if [ -n "$INTRO" ]; then cp "$ROOT/output/${ID}_intro.mp4" "$ROOT/output/${ID}_outro.mp4" "$ROOT/output/${ID}_intro.flac" "$ROOT/output/${ID}.flac" "$ROOT/output/${ID}_outro.flac" "$T/"; elif [ -n "$LOOPS" ]; then cp "$ROOT/output/$ID.wav" "$T/"; fi      # INTRO=1 LOOPS=<回数>：はじまり＋くり返し×回数＋おわり（<id>_intro.mp4 / <id>.mp4 / <id>_outro.mp4 と、同じ名前の flac）      # LOOPS=<回数>：1周ぶんの動画と音（output/<id>.wav）を置き、上げる側でくり返して長尺にする
 # GitHub は1ファイル100MBまで。超えるときは 90MB ずつに分けて置く（upload_file.yml がつなぎ直す）
 [ "$(stat -c %s "$T/$ID.mp4")" -gt 95000000 ] && ( cd "$T" && split -b 90000000 -d "$ID.mp4" "$ID.mp4.part" && rm "$ID.mp4" )
 ( cd "$T" && git init -q && git checkout -q -b "up-$ID" && git add . && git -c user.name=bot -c user.email=bot@example.com commit -qm up && git remote add origin "$URL" && git push -q -f origin "up-$ID" 2>&1 | grep -v -e "^remote:" -e "negotiation" || true )
