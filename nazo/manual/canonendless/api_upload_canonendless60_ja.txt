@@ -1,0 +1,17 @@
+{
+ "thumb": "nazo/manual/canonendless/canonendless60_thumb.jpg",
+ "thumb_error": "",
+ "id": "oIzuj5KA6Xs",
+ "url": "https://youtube.com/watch?v=oIzuj5KA6Xs",
+ "requested_publishAt": "2026-12-31T03:00:00Z",
+ "returned_status": {
+  "uploadStatus": "uploaded",
+  "privacyStatus": "private",
+  "publishAt": "2026-12-31T03:00:00Z",
+  "license": "youtube",
+  "embeddable": true,
+  "publicStatsViewable": true,
+  "selfDeclaredMadeForKids": false,
+  "containsSyntheticMedia": false
+ }
+}
