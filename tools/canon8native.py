@@ -34,17 +34,14 @@ BALL = [[" ooooo ", "ooooooo", "ooWWooo", "ooW.ooo", "oo...oo", "ooooooo", " ooo
 #   動き：CANON の5文字が1つずつ上から落ちてきて、着いたら2ドットだけ沈んで戻る。玉が入るたび（0秒・2小節後・4小節後）に、光が左から右へ1回横切る
 GL = {"C": [".###.", "#...#", "#....", "#....", "#....", "#...#", ".###."], "A": [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"], "N": ["#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"], "O": [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."]}
 LS, LX0, LY0 = 4, (180 - (5 * 20 + 4 * 4)) // 2, 49      # 持ち主「ロゴ見えてない」→ 画面の上の端はスマホの表示に隠れる。上から1割あまり下げ、下の字も上げる
-def logo(d, t):
-    f = int(round(t * FPS)); a = min(1.0, f / 8); 
-    if f >= 4: d.text((LW // 2, 36), "PACHELBEL'S", font=C8.FNT, fill=WHITE, anchor="ma")
-    sweep = None
+def logo(im, t):      # 12/30 持ち主「競り上がってくる感じ…ゆっくりずーんと」→ ロゴ全体が下の線の奥から、4コマに1ドットずつ、3秒かけて上がってくる（落ちてくる動きはやめた）
+    f = int(round(t * FPS)); off = max(0, 47 - f // 4); CLIP = LY0 + 7 * LS + 3; lay = Image.new("RGB", (LW, LH), BG); d = ImageDraw.Draw(lay); d.fontmode = "1"
+    d.text((LW // 2, 36 + off), "PACHELBEL'S", font=C8.FNT, fill=WHITE, anchor="ma"); sweep = None
     for e in ENT:
-        g = f - int(round(e * FPS)) - (44 if e == 0 else 0)
+        g = f - int(round(e * FPS)) - (200 if e == 0 else 0)
         if 0 <= g < 30: sweep = LX0 - 6 + g * 5
     for i, ch in enumerate("CANON"):
-        g = f - 6 * i
-        if g < 0: continue
-        y = LY0 - max(0, 40 - g * (g + 1) // 2) + (2 if 9 <= g < 12 else 1 if 12 <= g < 14 else 0); x = LX0 + i * 24
+        y = LY0 + off; x = LX0 + i * 24
         for pas, (ox, oy, col) in enumerate(((2, 2, WALL[3]), (0, 0, WHITE))):
             for r, row in enumerate(GL[ch]):
                 for c, v in enumerate(row):
@@ -52,6 +49,7 @@ def logo(d, t):
                     px = x + c * LS + ox; cc = col
                     if pas == 1 and sweep is not None and sweep <= px < sweep + 8: cc = YEL
                     d.rectangle([px, y + r * LS + oy, px + LS - 1, y + r * LS + oy + LS - 1], fill=cc)
+    im.paste(lay.crop((0, 30, LW, CLIP)), (0, 30))
 def frame(t):
     fi = int(round(t * FPS)); im = Image.new("RGB", (LW, LH), BG); d = ImageDraw.Draw(im); d.fontmode = "1"; dip = np.zeros(NK, int); fl = np.full(NK, 99); taus = []
     for b in range(3):
@@ -82,7 +80,7 @@ def frame(t):
             for c, ch in enumerate(row):
                 if ch != " ": d.point((x0 + c, y0 + r), fill={"o": WHITE, "W": WHITE, ".": BG}[ch])
         d.rectangle([x0 - 1, y0 + 1, x0 - 1, y0 + h - 2], fill=BG); d.rectangle([x0 + w, y0 + 1, x0 + w, y0 + h - 2], fill=BG)
-    logo(d, t); d.text((LX0, 83), "DATA x1", font=C8.FNT, fill=WHITE); d.text((LW - LX0, 83), "CH x%d" % sum(1 for c in range(3) if 0 <= t - ENT[c] <= ONE), font=C8.FNT, fill=WHITE, anchor="ra")
+    logo(im, t); d.text((LX0, 83), "DATA x1", font=C8.FNT, fill=WHITE); d.text((LW - LX0, 83), "CH x%d" % sum(1 for c in range(3) if 0 <= t - ENT[c] <= ONE), font=C8.FNT, fill=WHITE, anchor="ra")
     left = ENT[2] - t; TD = 8 * 8 * Q
     if left > 0: d.text((LW // 2, 96), "3つそろうまで あと%d秒" % math.ceil(left), font=C8.JP, fill=YEL, anchor="ma")
     elif t < TD: d.text((LW // 2, 96), "有名なところまで あと%d秒" % math.ceil(TD - t), font=C8.JP, fill=YEL, anchor="ma")
