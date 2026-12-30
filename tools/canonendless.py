@@ -91,7 +91,7 @@ if __name__ == "__main__":
             for r in range(3):
                 for i in range(8): bb.note(r * P + i * M.Q, M.BMID[i], vel=.7, pan=.5, mat="rosewoodlong")
             bb.write(sys.argv[2] + ".bass.wav", room=(.07, .7), under=None, target_rms=float(os.environ.get("BRMS", ".05")))
-            subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(P), "-t", str(P), "-i", sys.argv[2] + ".raw.wav", "-ss", str(P), "-t", str(P), "-i", sys.argv[2] + ".bass.wav", "-filter_complex", "[0:a]highshelf=f=4500:g=-3[m];[m][1:a]amix=inputs=2:normalize=0,alimiter=limit=0.89", sys.argv[2]], check=True)
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(P), "-t", str(P), "-i", sys.argv[2] + ".raw.wav", "-ss", str(P), "-t", str(P), "-i", sys.argv[2] + ".bass.wav", "-filter_complex", "[0:a]highshelf=f=4500:g=-3[m];[m][1:a]amix=inputs=2:normalize=0,alimiter=limit=0.89:level=0", sys.argv[2]], check=True)
         else: subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(P), "-t", str(P), "-i", sys.argv[2] + ".raw.wav", "-af", "highshelf=f=4500:g=-3", sys.argv[2]], check=True)
     if c == "still":
         for n, q in enumerate(sys.argv[3].split(",")): cv2.imwrite(sys.argv[2].replace(".jpg", f"_{n}.jpg"), M.frame(round(float(q) * M.FPS))[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 92])
