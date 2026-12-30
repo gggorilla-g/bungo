@@ -1,0 +1,41 @@
+# canon8bowl.py — カノンの坂（円い木琴の坂に玉3つ）を8ビット風に。12/30 持ち主「円でファミコン風とか」
+#   絵：canonbowl.py の1コマを 180x320 に縮め、決めた9色だけに置きかえ、ドットのまま拡大する。字はドットの字
+#   音：canon8bit.py の矩形波2つ＋三角波1つ（玉1つが音源1つ）
+#   任天堂のロゴ・キャラ・実機画面の写しは使わない
+#   使い方: python3 tools/canon8bowl.py still out.png 秒,秒 / part A B out.mp4 / wav out.wav
+import os, sys, math, types, subprocess
+import numpy as np
+from PIL import Image, ImageDraw
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+import canon8bit as C8
+src = open(os.path.join(HERE, "canonbowl.py")).read(); A = "return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)"; assert A in src
+src = src.replace(A, "return T.to_frame(np.clip(buf, 0, 1), None, grain=fi)")
+M = types.ModuleType("cb"); M.__file__ = os.path.join(HERE, "canonbowl.py"); exec(compile(src.split('if __name__ == "__main__":')[0], "canonbowl.py", "exec"), M.__dict__)
+LW, LH, SC = 180, 320, 6; ENT, ONE = M.ENT, M.ONE
+PAL = np.array([(8, 8, 24), (52, 24, 12), (104, 52, 20), (160, 92, 40), (212, 148, 84), (248, 212, 160), (255, 120, 0), (255, 240, 0), (255, 60, 200)], np.float32)
+def frame(t):
+    big = np.asarray(M.frame(int(round(t * M.FPS))))[..., :3]; sm = np.asarray(Image.fromarray(big).resize((LW, LH), Image.BOX)).astype(np.float32)
+    lum = sm.mean(-1, keepdims=True); sm = np.clip((sm - lum) * 1.0 + lum * 1.15, 0, 255)          # 縮めるとくすむので、色みと明るさを少し戻してから9色にする
+    idx = ((sm[:, :, None, :] - PAL[None, None]) ** 2).sum(-1).argmin(-1); im = Image.fromarray(PAL[idx].astype(np.uint8)); d = ImageDraw.Draw(im); d.fontmode = "1"
+    for b in range(3):                                        # 玉は縮めると消えるので、ドットで描き直す
+        tau = t - ENT[b]
+        if not -.6 < tau < ONE + .5: continue
+        x, y, z, al, e, gh = M.ball(tau)
+        if al <= .3: continue
+        X, Y, _ = M.proj(x, y + M.RB, z); cx, cy = int(round(X / SC)), int(round(Y / SC)); col = tuple(int(v) for v in PAL[6 + b])
+        d.rectangle([cx - 2, cy - 3, cx + 2, cy + 3], fill=col); d.rectangle([cx - 3, cy - 2, cx + 3, cy + 2], fill=col); d.rectangle([cx - 2, cy - 2, cx - 1, cy - 1], fill=(255, 255, 255))
+    d.text((8, 6), "MELODY DATA  x1", font=C8.FNT, fill=(200, 204, 220)); d.text((8, 17), "CHANNELS     x%d" % sum(1 for c in range(3) if 0 <= t - ENT[c] <= ONE), font=C8.FNT, fill=(200, 204, 220))
+    left = ENT[2] - t
+    if left > 0: d.text((LW // 2, 44), "3つそろうまで あと%d秒" % math.ceil(left), font=C8.JP, fill=(248, 216, 88), anchor="ma")
+    d.text((LW // 2, LH - 30), "ONE SLOPE IN MEMORY", font=C8.FNT, fill=(150, 154, 180), anchor="ma"); d.text((LW // 2, LH - 19), "THREE BALLS READ IT", font=C8.FNT, fill=(150, 154, 180), anchor="ma")
+    return im.resize((LW * SC, LH * SC), Image.NEAREST)
+if __name__ == "__main__":
+    if sys.argv[1] == "still":
+        ims = [frame(float(x)) for x in sys.argv[3].split(",")]; s = Image.new("RGB", (LW * SC * len(ims) + 30 * (len(ims) - 1), LH * SC), (0, 0, 0))
+        for i, im in enumerate(ims): s.paste(im, (i * (LW * SC + 30), 0))
+        s.resize((s.width * 1100 // (LH * SC), 1100), Image.NEAREST).save(sys.argv[2])
+    elif sys.argv[1] == "part":
+        ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{LW * SC}x{LH * SC}", "-r", str(M.FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p", sys.argv[4]], stdin=subprocess.PIPE)
+        for fi in range(int(sys.argv[2]), int(sys.argv[3])): ff.stdin.write(np.asarray(frame(fi / M.FPS)).tobytes())
+        ff.stdin.close(); ff.wait()
+    else: C8.audio(sys.argv[2], 24.0)
