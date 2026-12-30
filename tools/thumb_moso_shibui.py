@@ -164,7 +164,7 @@ def ball60_big():
         ((W / 2, 244), "1時間耐久カノンボール", fk(126), CREAM, [2, -6, -6, -8, -22, -30, -30, -16, -8, -12])])
 
 
-def canonslope60():
+def canonslope60(slow=False):
     """12/29 フルカノンの坂の1時間（canonlong）：ball60_big と同じ組み方（上に小さく「睡眠用・作業用」、下に大きく題。明朝・カタカナは詰める）。背景は tools/canonlong.py の75秒のコマを少し小さくして下へ寄せる"""
     import sys as _s; _s.path.insert(0, "tools"); import canonlong as L
     TT = 60.0; fr = Image.fromarray(L.frame(round(TT * 60))); k = .62; fr = fr.resize((int(1920 * k), int(1080 * k)), Image.LANCZOS)
@@ -182,7 +182,7 @@ def canonslope60():
         sp = L.SPR[b]; sp = (np.clip(sp, 0, 1) * 255).astype(np.uint8) if sp.dtype != np.uint8 else sp; sp = Image.fromarray(sp, "RGBA").resize((22, 22), Image.LANCZOS); ov.paste(sp, (int(px - 11), int(py - 11)), sp)
     img = Image.alpha_composite(img, ov)
     lines = [
-             ((W / 2, 204), "カノンの坂", fk(136), CREAM, [-30, -22, -14, -8, -10])]      # 「カノンの渦巻きとか」→「カノンの板でいいや」（動画の題は「坂」なので坂にした）。「睡眠用とか作業用とか」も上の行に      # 持ち主「カノンの渦巻きとか、なんか」      # 12/29「カノンの坂ってタイトルどうにかならんかね。あと英語のあしらいも入れて球は小さくていい」→ 曲名を大きく、英語を小さくそえる、玉は小さく
+             (((W / 2, 204), "スローカノン", fk(124), CREAM, [-26, -14, -4, -30, -22, 0]) if slow else ((W / 2, 204), "カノンの坂", fk(136), CREAM, [-30, -22, -14, -8, -10]))]      # 「カノンの渦巻きとか」→「カノンの板でいいや」（動画の題は「坂」なので坂にした）。「睡眠用とか作業用とか」も上の行に      # 持ち主「カノンの渦巻きとか、なんか」      # 12/29「カノンの坂ってタイトルどうにかならんかね。あと英語のあしらいも入れて球は小さくていい」→ 曲名を大きく、英語を小さくそえる、玉は小さく
     def draw(d, ox, oy, col=None):
         for xy, s_, f, fill, gaps in lines:
             w = sum(d.textlength(c, font=f) for c in s_) + sum(gaps); x = xy[0] - w / 2 + ox
@@ -195,20 +195,26 @@ def canonslope60():
     def on_line(txt, f, y, gaps=None, col=GOLD, sp=0):
         gaps = gaps or []; w = sum(d.textlength(c, font=f) for c in txt) + sum(gaps) + sp * (len(txt) - 1); x = W / 2 - w / 2; d.rectangle((x - 22, y - 12, x + w + 22, y + 12), fill=img.getpixel((int(x - 40), int(min(H - 4, max(3, y + (16 if y < H / 2 else -16))))))[:3])
         for i, c in enumerate(txt): d.text((x, y), c, font=f, fill=col, anchor="lm"); x += d.textlength(c, font=f) + (gaps[i] if i < len(gaps) else 0) + sp
-    on_line("睡眠用・作業用  全曲フル  1時間", fk(40), M + 2, [3, 3, -8, -8, 3, 3, 0, 0, 0, 3, 0, -7, 0, 0, 0, 3, 3])      # 「全曲とフルの間のカーニングがキモい」→ 曲とフの間をあけ、フとルを詰める
-    on_line("SAME SLOPE  ·  THREE BALLS  ·  TWO BARS APART", S.F(S.SERIF_K, 22, S.SKI), H - M - 3, col=(214, 196, 160), sp=3)
+    if slow: on_line("睡眠用・作業用  ゆっくり  1時間", fk(40), M + 2, [3, 3, -8, -8, 3, 3, 0, 0, 0, -3, -3, -3, 0, 0, 0, 3, 3])
+    else: on_line("睡眠用・作業用  全曲フル  1時間", fk(40), M + 2, [3, 3, -8, -8, 3, 3, 0, 0, 0, 3, 0, -7, 0, 0, 0, 3, 3])      # 「全曲とフルの間のカーニングがキモい」→ 曲とフの間をあけ、フとルを詰める
+    on_line("SAME SLOPE  ·  THREE BALLS  ·  SLOWER TEMPO" if slow else "SAME SLOPE  ·  THREE BALLS  ·  TWO BARS APART", S.F(S.SERIF_K, 22, S.SKI), H - M - 3, col=(214, 196, 160), sp=3)
     # 12/29「あんがいいいね。あとはバランスとって英語増やして英語のジャンプ率少し高めて」→ 英語に大小の差をつける（曲名を大きく、説明を小さく）。左右の枠の線にも縦に小さく
     def spaced(txt, f, y, col, sp):
         w = sum(d.textlength(c, font=f) for c in txt) + sp * (len(txt) - 1); x = W / 2 - w / 2
         for c in txt: d.text((x, y), c, font=f, fill=col, anchor="ls"); x += d.textlength(c, font=f) + sp
-    spaced("PACHELBEL'S CANON", S.F(S.SERIF_K, 50, S.SKI), 282, (236, 220, 184, 255), 7)
-    spaced("FULL VERSION  ·  1 HOUR  ·  18 LOOPS", S.F(S.SERIF_K, 19, S.SKI), 312, (196, 178, 144, 255), 4)
+    spaced("SLOW  PACHELBEL'S CANON" if slow else "PACHELBEL'S CANON", S.F(S.SERIF_K, 50, S.SKI), 282, (236, 220, 184, 255), 7)
+    spaced("SLOW VERSION  ·  1 HOUR  ·  11 LOOPS" if slow else "FULL VERSION  ·  1 HOUR  ·  18 LOOPS", S.F(S.SERIF_K, 19, S.SKI), 312, (196, 178, 144, 255), 4)
     def side(txt, xc, ang):
         f = S.F(S.SERIF_K, 17, S.SKI); w = int(sum(d.textlength(c, font=f) for c in txt) + 4 * (len(txt) - 1)); t = Image.new("RGBA", (w + 44, 30), img.getpixel((xc + (30 if xc < W / 2 else -30), H // 2))[:3] + (255,)); td = ImageDraw.Draw(t); x = 22
         for c in txt: td.text((x, 15), c, font=f, fill=(196, 178, 144, 255), anchor="lm"); x += td.textlength(c, font=f) + 4
         t = t.rotate(ang, expand=True); img.paste(t, (int(xc - t.width / 2), int(H / 2 - t.height / 2)))
     side("THREE BALLS FOLLOW ONE ANOTHER", M + 3, 90); side("EACH ENTERS TWO BARS LATER", W - M - 4, -90)
     return img.convert("RGB")
+
+def canonslow60():
+    # 12/30「ロとーを少し詰まりすぎないように」→ ロとーの間を -30 から -14 に
+    # 12/30 スロー版（1拍1.5秒）の1時間。持ち主「スローはもっと表に出したいね」→ 大きい題を「スローカノン」に、英語の大きい行にも SLOW
+    return canonslope60(True)
 
 def obs():
     img = S.ground(); d = ImageDraw.Draw(img)

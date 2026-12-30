@@ -13,6 +13,8 @@ W, H, FPS = 1920, 1080, 60; Q = float(__import__('os').environ.get('CQ', '.9'));
 _N0 = None; _N = F.notes(Q); NK = len(_N); ONE = _N[-1][0] + _N[-1][1]; TK = np.array([n[0] for n in _N] + [ONE]); DUR = np.array([n[1] for n in _N]); SND = np.array([n[2] for n in _N]); MID = np.array([n[3] for n in _N])      # 楽譜どおりの高さ（ショートの80音と同じ）
 ENT = [0.0, 8 * Q, 16 * Q]; LOOP = ONE + 16 * Q; NF = int(round(LOOP * FPS)); SC = .6
 ROUT, PIT, VEL, HT, RB, G = 645.0, 66.0, 250.0 * SC * .6 / Q, 250.0, 19.0 * SC, 2400.0 * SC; EL = math.radians(48); SE, CE = math.sin(EL), math.cos(EL); DD, FF, CYS = 2600.0, 2010.0, 600.0; A0 = -2.5
+# 12/30 スロー版（CQ=1.5）で玉が画面の上へ出てしまった（跳ぶ高さは音の長さの2乗に比例するため）。0.9秒より遅いときは重力を弱めて、跳ぶ高さを0.9秒版と同じにする（0.9秒版をゆっくり再生したのと同じ動き）
+G = G * min(1.0, .9 / Q) ** 2
 th = np.linspace(-.9, 2 * math.pi * 9.3, 400000); rr = ROUT - PIT * th / (2 * math.pi); dth = np.diff(th); CUM = np.concatenate([[0], np.cumsum(np.hypot(np.diff(rr), rr[:-1] * dth))]); CUM -= np.interp(0, th, CUM); LT = VEL * ONE
 def plan(s, off=0.0):
     t = np.interp(s, CUM, th); r = np.interp(s, CUM, rr) + off; return r * np.cos(A0 + t), r * np.sin(A0 + t)
