@@ -14,9 +14,11 @@ for a, b in [("ROUT, PIT, VEL, HT, RB, G = 477.0", "ENT = [4.8 * i for i in rang
              ("BCOL = [C.col(0), C.col(4.5), C.col(9)]", "BCOL = [C.col(12.0 * i / %d) for i in range(%d)]" % (NB, NB)), ("for b in range(3):", "for b in range(%d):" % NB),
              ("for b, b2 in ((0, 1), (1, 2), (2, 0)):", ("for b, b2 in [(i, (i + 1) %% %d) for i in range(%d)]:" % (NB, NB)) if INF else "for b, b2 in [(i, i + 1) for i in range(%d)]:" % (NB - 1)), ("return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)", "return T.to_frame(np.clip(buf, 0, 1), None, grain=fi)")]:
     assert a in src, a[:40]; src = src.replace(a, b, 1)
-src = src.replace("ENT = [4.8 * i", "INFV = %r; ENT = [4.8 * i" % INF, 1)
+# ENDT=<秒>：その時刻より後には新しい玉を入れない（12/30 持ち主「無限カノンも最初だけは1個ずつでいい。終わりは1つになっていい」）。坂の上の玉が1つずつ減り、最後の1つが弾き終えて落ちる
+ENDT = float(os.environ["ENDT"]) if os.environ.get("ENDT") else None
+src = src.replace("ENT = [4.8 * i", "INFV = %r; ENDT = %r; ENT = [4.8 * i" % (INF, ENDT), 1)
 if INF:
-    for a, b in [("t = (fi % NF) / FPS", "t = fi / FPS"), ("tau = (t - ENT[b]) % LOOP", "tau = ((t - ENT[b]) % LOOP if t >= ENT[b] - .62 else -9.0)"), ("if tau > ONE + .5: continue", "if tau > ONE + .5 or tau < -.7: continue")]: assert a in src, a; src = src.replace(a, b, 1)
+    for a, b in [("t = (fi % NF) / FPS", "t = fi / FPS"), ("tau = (t - ENT[b]) % LOOP", "tau = ((t - ENT[b]) % LOOP if t >= ENT[b] - .62 else -9.0)"), ("if tau > ONE + .5: continue", "if tau > ONE + .5 or tau < -.7 or (ENDT is not None and t - tau > ENDT + 1e-6): continue")]: assert a in src, a; src = src.replace(a, b, 1)
 M = types.ModuleType("cb"); M.__file__ = os.path.join(HERE, "canonbowl.py"); exec(compile(src.split('if __name__ == "__main__":')[0], "canonbowl.py", "exec"), M.__dict__)
 W, H, Q = M.W, M.H, M.Q; SERIF = "/usr/share/fonts/opentype/noto/NotoSerifCJK-Black.ttc"
 def fser(sz):
@@ -46,6 +48,6 @@ if __name__ == "__main__":
             g = (1, .9, .8, .68, .56)[b] if taper else 1.0
             for n in range(int((float(sys.argv[3]) if INF else 0) // M.LOOP) + 1 if INF else 1):
               for k in range(M.NK):
-                if INF and M.ENT[b] + n * M.LOOP + M.TK[k] >= float(sys.argv[3]): continue
+                if INF and (M.ENT[b] + n * M.LOOP + M.TK[k] >= float(sys.argv[3]) or (ENDT is not None and M.ENT[b] + n * M.LOOP > ENDT + 1e-6)): continue
                 a.note(M.ENT[b] + n * M.LOOP + M.TK[k], int(M.MID[k]), vel=g * (.70 if M.DUR[k] >= Q * .5 else .58 if M.DUR[k] >= Q * .25 else .50), pan=.28 + .11 * b, mat="rosewood")
         a.write(sys.argv[2], room=(.07, .7), under=None, target_rms=.13)
