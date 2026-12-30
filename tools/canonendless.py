@@ -46,8 +46,11 @@ REND = float(np.interp(LT, CUM, rr)); BRO = REND - klen(71) / 2 - 16; BRI = BRO 
 def chordcol(t):
     n = int(t / Q + 1e-6); e = t - n * Q; a, b = CCOL[CHD[(n - 1) % 8]], CCOL[CHD[n % 8]]; u = min(1.0, e / .25); return a * (1 - u) + b * u
 def bpos(k): a = A0 + math.radians(45 * k + 22.5); r = (BRO + BRI) / 2; return r * math.cos(a), r * math.sin(a)
+BEND = (math.floor(ENDT / (8 * Q)) * 8 * Q + ONE) if ENDT is not None else None      # 最後の玉が弾き終える時刻。そこで低音の玉も止まる
 def bassitems(t):
     n = int(t / Q + 1e-6); e = t - n * Q; out = []
+    if BEND is not None and t >= BEND:
+        n = int(BEND / Q + 1e-6); x, z = bpos(n % 8); return [(bpos(k)[1], 3, ("pl", k, 0.0, 0)) for k in range(8)] + [(z + 26, 3, ("ball", x, BHT, z, 9.0))]
     for k in range(8):
         lit = math.exp(-e / .35) if k == n % 8 else 0.0; out.append((bpos(k)[1], 3, ("pl", k, lit, CHD[n % 8])))
     (xa, za), (xb, zb) = bpos(n % 8), bpos((n + 1) % 8); u = e / Q; x, z = xa + (xb - xa) * u, za + (zb - za) * u; y = BHT + 4 * BPK * u * (1 - u); out.append((z + 26, 3, ("ball", x, y, z, e))); return out
@@ -67,7 +70,44 @@ def bassdraw(buf, d):
         if e < .2: k = 1 - .17 * math.exp(-e / .045); sp = C.squash(sp, k); Y += sz * (1 - k) * .3
         T.blit(buf, sp, X, Y, 1.0)
 def frame(fi):""", 1)
+# 12/30 本番は30コマ/秒（EFPS=30）。27個だと1コマ0.19秒かかり、60コマでは書き出しが2時間半になるため。ゆっくりの曲なので動きの差は小さい
+if os.environ.get("EFPS"): a = "W, H, FPS = 1920, 1080, 60"; assert a in src; src = src.replace(a, "W, H, FPS = 1920, 1080, %d" % int(os.environ["EFPS"]), 1)
 M = types.ModuleType("cl"); M.__file__ = os.path.join(HERE, "canonlong.py"); exec(compile(src, "canonlong.py", "exec"), M.__dict__)
+from PIL import Image, ImageDraw, ImageFont
+SERIF = "/usr/share/fonts/opentype/noto/NotoSerifCJK-Black.ttc"; SERB = "/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc"
+def fser(sz, path=SERIF):
+    i = next((i for i in range(8) if "JP" in " ".join(ImageFont.truetype(path, 20, index=i).getname())), 0); return ImageFont.truetype(path, sz, index=i)
+F1, F2, F3 = fser(40), fser(92), fser(19, SERB); FULL = 8 * M.Q * 26      # 27個目が入る時刻（312秒）
+def frame(fi):      # 画面の日本語はカウントダウンだけ（左の余白）。英語は小さな飾り
+    t = fi / M.FPS; a = M.frame(fi); left = FULL - t
+    img = Image.fromarray(a); d = ImageDraw.Draw(img, "RGBA")
+    if left > -1.2:
+        al = int(255 * min(1, max(0, (left + 1.2) / 1.2))) if left < 0 else int(255 * min(1, t / 1.0)); n = str(max(0, int(math.ceil(left))))
+        d.text((84, 470), "27個そろうまで", font=F1, fill=(236, 226, 205, al), anchor="ls"); d.text((84, 548), "あと", font=F1, fill=(236, 226, 205, al), anchor="ls"); x = 84 + d.textlength("あと", font=F1) + 10
+        d.text((x, 548), n, font=F2, fill=(222, 186, 110, al), anchor="ls"); d.text((x + d.textlength(n, font=F2) + 8, 548), "秒", font=F1, fill=(236, 226, 205, al), anchor="ls")
+    d.text((84, 1004), "ENDLESS CANON", font=F3, fill=(190, 178, 160, 255), anchor="ls"); d.text((84, 1032), "A NEW BALL EVERY TWO BARS", font=F3, fill=(150, 140, 126, 255), anchor="ls")
+    return np.asarray(img)
+def synth(evs, dur, bass=False):      # trendkit の Audio.write と同じ鳴らし方。ただし音量は外から決める（区間ごとに音量が変わらないように）。返すのは丸める前の波
+    T = M.T; a = T.Audio(dur, mat="rosewoodlong" if bass else "rosewood", max_same=8, window=.012); a.ev = evs
+    import trendkit as TT; K = TT.K; SR = TT.SR; N = int(SR * dur); st = np.zeros((N, 2), np.float32); ev = sorted(evs, key=lambda e: (e[0], e[1])); kept = []; i = 0
+    while i < len(ev):
+        j = i
+        while j < len(ev) and ev[j][0] - ev[i][0] < .012: j += 1
+        kept += sorted(ev[i:j], key=lambda e: -e[2])[:8]; i = j
+    for n, (t, m, vel, pan, mt) in enumerate(kept):
+        x = K.knock(m, vel, mt, n % 7); a0 = int(t * SR)
+        if a0 < 0 or a0 >= N: continue
+        k = min(len(x), N - a0); st[a0:a0 + k, 0] += x[:k] * math.cos(pan * math.pi / 2) * vel; st[a0:a0 + k, 1] += x[:k] * math.sin(pan * math.pi / 2) * vel
+    return K.room(st, .07, .7)
+def notes_of(E, lo, hi, org):      # 入る時刻 E の玉の音のうち、[lo, hi) にあるもの。時刻は org を0として
+    P = 8 * M.Q; out = []
+    for k in range(M.NK):
+        t = E + float(M.TK[k])
+        if lo <= t < hi: out.append((t - org, int(M.MID[k]), (.70 if M.DUR[k] >= M.Q * .5 else .58 if M.DUR[k] >= M.Q * .25 else .50), .3 + .4 * ((int(round(E / P)) * 5) % 27) / 26, "rosewoodlong" if M.DUR[k] >= M.Q * .99 else "rosewood"))
+    return out
+def wavout(path, x):
+    import wave
+    with wave.open(path, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(M.T.SR); w.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes())
 if __name__ == "__main__":
     c = sys.argv[1]
     if c == "info": print(M.NK, M.ONE, M.LOOP, M.Q)
@@ -94,9 +134,30 @@ if __name__ == "__main__":
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(P), "-t", str(P), "-i", sys.argv[2] + ".raw.wav", "-ss", str(P), "-t", str(P), "-i", sys.argv[2] + ".bass.wav", "-filter_complex", "[0:a]highshelf=f=4500:g=-3[m];[m][1:a]amix=inputs=2:normalize=0,alimiter=limit=0.89:level=0", sys.argv[2]], check=True)
         else: subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(P), "-t", str(P), "-i", sys.argv[2] + ".raw.wav", "-af", "highshelf=f=4500:g=-3", sys.argv[2]], check=True)
     if c == "still":
-        for n, q in enumerate(sys.argv[3].split(",")): cv2.imwrite(sys.argv[2].replace(".jpg", f"_{n}.jpg"), M.frame(round(float(q) * M.FPS))[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 92])
+        for n, q in enumerate(sys.argv[3].split(",")): cv2.imwrite(sys.argv[2].replace(".jpg", f"_{n}.jpg"), frame(round(float(q) * M.FPS))[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 92])
     if c == "part":
         import subprocess
         ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{M.W}x{M.H}", "-r", str(M.FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", sys.argv[4]], stdin=subprocess.PIPE)
-        for fi in range(int(sys.argv[2]), int(sys.argv[3])): ff.stdin.write(M.frame(fi).tobytes())
+        for fi in range(int(sys.argv[2]), int(sys.argv[3])): ff.stdin.write(frame(fi).tobytes())
         ff.stdin.close(); ff.wait()
+    if c == "chunks":      # chunks <はじめの秒> <おわりの秒> <出力の頭> <何番目の係 0|1>：20秒ずつに分けて書き出す。もうあるものは飛ばす（途中で止まっても続きから）
+        import subprocess; A, B, pre, w = float(sys.argv[2]), float(sys.argv[3]), sys.argv[4], int(sys.argv[5]); n = 0; t = A
+        while t < B - 1e-6:
+            e = min(B, t + 20); out = f"{pre}_{int(round(t)):04d}.mp4"
+            if n % 2 == w and not os.path.exists(out):
+                ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{M.W}x{M.H}", "-r", str(M.FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", out + ".tmp.mp4"], stdin=subprocess.PIPE)
+                for fi in range(int(round(t * M.FPS)), int(round(e * M.FPS))): ff.stdin.write(frame(fi).tobytes())
+                ff.stdin.close(); ff.wait(); os.rename(out + ".tmp.mp4", out)
+            n += 1; t = e
+    if c == "fullwav":      # fullwav <出力の頭>：はじまり（0〜336秒）・くり返し（336秒）・おわり（672秒〜）の音。音量は「そろったあとの12秒」で1度だけ決めて、全部に同じ倍率をかける
+        import subprocess; P = 8 * M.Q; SR = M.T.SR; pre = sys.argv[2]; LD = 1.0
+        def bassn(lo, hi, org): return [(i * M.Q - org, M.BMID[i % 8], .7, .5, "rosewoodlong") for i in range(int(lo / M.Q), int(math.ceil(hi / M.Q))) if lo <= i * M.Q < hi]
+        st = synth([n for j in range(-26, 3) for n in notes_of(j * P, 0, 3 * P, -LD)], 3 * P + 4 + LD); sb = synth(bassn(0, 3 * P, -LD), 3 * P + 4 + LD, True)
+        cut = lambda x, a, b: x[int((a + LD) * SR):int((b + LD) * SR)]
+        rm = float(np.sqrt((cut(st, P, 2 * P) ** 2).mean())); rb = float(np.sqrt((cut(sb, P, 2 * P) ** 2).mean())); BR = float(os.environ.get("BRMS", ".05"))
+        fin = lambda m, b: np.tanh(m / rm * .13 * 1.2) / 1.2 + np.tanh(b / rb * BR * 1.2) / 1.2
+        unit = fin(cut(st, P, 2 * P), cut(sb, P, 2 * P)); wavout(pre + "_loop.raw.wav", np.concatenate([unit] * 28))
+        st = synth([n for j in range(30) for n in notes_of(j * P, 0, 29 * P, -LD)], 29 * P + 4 + LD); sb = synth(bassn(0, 29 * P, -LD), 29 * P + 4 + LD, True); wavout(pre + "_intro.raw.wav", fin(cut(st, 0, 28 * P), cut(sb, 0, 28 * P)))
+        O = 53 * P; E1 = 55 * P; END = E1 + M.ONE      # おわり：636秒から鳴らしはじめ、672秒から使う。660秒に入った玉が最後。984秒で弾き終える
+        st = synth([n for j in range(27, 56) for n in notes_of(j * P, O, END + 1, O - LD)], END - O + 8 + LD); sb = synth(bassn(O, END, O - LD), END - O + 8 + LD, True); wavout(pre + "_outro.raw.wav", fin(cut(st, 56 * P - O, END - O + 6), cut(sb, 56 * P - O, END - O + 6)))
+        for nm in ("intro", "loop", "outro"): subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"{pre}_{nm}.raw.wav", "-af", "highshelf=f=4500:g=-3,alimiter=limit=0.89:level=0" + (",afade=t=out:st=%.1f:d=4" % (END - 56 * P + 2) if nm == "outro" else ""), f"{pre}_{nm}.wav"], check=True); os.remove(f"{pre}_{nm}.raw.wav")
