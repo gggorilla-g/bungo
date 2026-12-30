@@ -41,7 +41,7 @@ def frame(t):
     if left > 0: d.text((LW - 8, 6), "3つそろうまで", font=JP, fill=(248, 216, 88), anchor="ra"); d.text((LW - 8, 18), "あと%d秒" % math.ceil(left), font=JP, fill=(248, 216, 88), anchor="ra")
     d.text((LW // 2, LH - 26), "ONE MELODY IN MEMORY", font=FNT, fill=(150, 154, 180), anchor="ma"); d.text((LW // 2, LH - 15), "READ 3 TIMES, 2 BARS APART", font=FNT, fill=(150, 154, 180), anchor="ma")
     return im.resize((LW * SC, LH * SC), Image.NEAREST)
-def audio(path, dur):
+def audio(path, dur):      # 12/30 持ち主「最後おとすぼめなくていい」→ 終わりの1.5秒で音を絞るのをやめた（最後の音まで同じ大きさ）
     sr = 44100; n = int(sr * dur); out = np.zeros(n); tt = np.arange(n) / sr
     def osc(kind, f, m):
         ph = (f * np.arange(m) / sr) % 1.0
@@ -58,7 +58,7 @@ def audio(path, dur):
             s = osc(c, f, m); e = np.arange(m) / sr
             env = (np.floor(15 * np.maximum(.45, np.exp(-e / .35))) / 15 if c < 2 else np.ones(m)); env[:60] *= np.linspace(0, 1, 60)[:len(env[:60])]; env[-120:] *= np.linspace(1, 0, 120)[-len(env[-120:]):]
             out[a:a + m] += s * env * (.20, .16, .30)[c]
-    fo = np.clip((dur - tt) / 1.5, 0, 1); out *= fo; out *= .5 / max(1e-9, np.sqrt(np.mean(out ** 2))) * .12 / .5 * 1.0; out = np.clip(out, -1, 1)
+    out *= .5 / max(1e-9, np.sqrt(np.mean(out ** 2))) * .12 / .5 * 1.0; out = np.clip(out, -1, 1)
     w = wave.open(path, "wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((out * 32767).astype(np.int16).tobytes()); w.close()
 if __name__ == "__main__":
     if sys.argv[1] == "still":
