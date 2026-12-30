@@ -10,9 +10,16 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import canon8bit as C8
 src = open(os.path.join(HERE, "canonbowl.py")).read(); A = "return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)"; assert A in src
 src = src.replace(A, "return T.to_frame(np.clip(buf, 0, 1), None, grain=fi)")
+CHORDCOL = bool(os.environ.get("CHORD"))      # CHORD=1：板の色を「その板が鳴るときの和音」で分ける（レ・ラ・シm・ファ♯m・ソ の5色）。3つの玉はいつも同じ色の板にいる
+HUE = [(64, 124, 252), (0, 176, 80), (156, 84, 236), (236, 76, 104), (244, 168, 40)]
+if CHORDCOL:
+    OLD = "u = min(1, max(0, (MID[k] - 59) / 24)); tone = np.array([.66, .43, .26], np.float32) * (1 - u) + np.array([.95, .80, .56], np.float32) * u"; assert OLD in src
+    src = src.replace(OLD, "tone = CHCOL[CHORD[int(TK[k] / Q + 1e-6) % 8]]").replace("def klen(m):", "CHORD = [0, 1, 2, 3, 4, 0, 4, 1]\nCHCOL = [np.array(c, np.float32) / 255 for c in %r]\ndef klen(m):" % (HUE,), 1)
 M = types.ModuleType("cb"); M.__file__ = os.path.join(HERE, "canonbowl.py"); exec(compile(src.split('if __name__ == "__main__":')[0], "canonbowl.py", "exec"), M.__dict__)
 LW, LH, SC = 180, 320, 6; ENT, ONE = M.ENT, M.ONE
 PAL = np.array([(8, 8, 24), (52, 24, 12), (104, 52, 20), (160, 92, 40), (212, 148, 84), (248, 212, 160), (255, 120, 0), (255, 240, 0), (255, 60, 200)], np.float32)
+BALL = [tuple(int(v) for v in PAL[6 + b]) for b in range(3)]
+if CHORDCOL: PAL = np.array([(8, 8, 24), (20, 16, 40)] + [tuple(int(v * k) for v in h) for h in HUE for k in (1.0, .62, .36)] + [(255, 255, 255)], np.float32); BALL = [(255, 255, 255)] * 3
 def frame(t):
     big = np.asarray(M.frame(int(round(t * M.FPS))))[..., :3]; sm = np.asarray(Image.fromarray(big).resize((LW, LH), Image.BOX)).astype(np.float32)
     lum = sm.mean(-1, keepdims=True); sm = np.clip((sm - lum) * 1.0 + lum * 1.15, 0, 255)          # 縮めるとくすむので、色みと明るさを少し戻してから9色にする
@@ -22,8 +29,9 @@ def frame(t):
         if not -.6 < tau < ONE + .5: continue
         x, y, z, al, e, gh = M.ball(tau)
         if al <= .3: continue
-        X, Y, _ = M.proj(x, y + M.RB, z); cx, cy = int(round(X / SC)), int(round(Y / SC)); col = tuple(int(v) for v in PAL[6 + b])
+        X, Y, _ = M.proj(x, y + M.RB, z); cx, cy = int(round(X / SC)), int(round(Y / SC)); col = BALL[b]
         d.rectangle([cx - 2, cy - 3, cx + 2, cy + 3], fill=col); d.rectangle([cx - 3, cy - 2, cx + 3, cy + 2], fill=col); d.rectangle([cx - 2, cy - 2, cx - 1, cy - 1], fill=(255, 255, 255))
+        if CHORDCOL: d.rectangle([cx - 1, cy - 1, cx + 1, cy + 1], fill=(8, 8, 24))
     d.text((8, 6), "MELODY DATA  x1", font=C8.FNT, fill=(200, 204, 220)); d.text((8, 17), "CHANNELS     x%d" % sum(1 for c in range(3) if 0 <= t - ENT[c] <= ONE), font=C8.FNT, fill=(200, 204, 220))
     left = ENT[2] - t
     if left > 0: d.text((LW // 2, 44), "3つそろうまで あと%d秒" % math.ceil(left), font=C8.JP, fill=(248, 216, 88), anchor="ma")
