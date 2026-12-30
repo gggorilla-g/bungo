@@ -8,8 +8,10 @@ import numpy as np
 from PIL import Image, ImageDraw
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import canon8bit as C8
+# 12/30 持ち主「もう一節増やした方が3つがどぱるとこまで行けるのでは？秒数が厳しいか」→ まとまりを1つ足して11個に（1つめの玉が残っている間に、2つめ・3つめが速い旋律に入る）。
+#   60秒に収めるため、1拍 0.6秒 → 0.575秒（4%だけ速い）。全体 59.8秒
 src = open(os.path.join(HERE, "canonbowl2.py")).read()
-for a, b in [("Q = R.Q * 2; P0, P1 = 5, 12", "Q = R.Q; P0, P1 = 0, 10"), ("ROUT, PIT, VEL, HT, RB, G = 500.0, 74.0, 150.0, 215.0, 17.0, 600.0", "ROUT, PIT, VEL, HT, RB, G = 500.0, 74.0, 210.0, 215.0, 17.0, 2400.0")]: assert a in src, a[:30]; src = src.replace(a, b)
+for a, b in [("Q = R.Q * 2; P0, P1 = 5, 12", "Q = .575; P0, P1 = 0, 11"), ("ROUT, PIT, VEL, HT, RB, G = 500.0, 74.0, 150.0, 215.0, 17.0, 600.0", "ROUT, PIT, VEL, HT, RB, G = 500.0, 74.0, 199.2, 215.0, 17.0, 2400.0")]: assert a in src, a[:30]; src = src.replace(a, b)
 M = types.ModuleType("cb"); M.__file__ = os.path.join(HERE, "canonbowl2.py"); exec(compile(src.split('if __name__ == "__main__":')[0], "canonbowl2.py", "exec"), M.__dict__)
 LW, LH, SC, FPS = 180, 320, 6, 60; TK, DUR, MID, NK, ENT, ONE, Q = M.TK, M.DUR, M.MID, M.NK, M.ENT, M.ONE, M.Q
 BG = (8, 8, 24); HUE = [(64, 124, 252), (0, 176, 80), (156, 84, 236), (236, 76, 104), (244, 168, 40)]; CHORD = [0, 1, 2, 3, 4, 0, 4, 1]
