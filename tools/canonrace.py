@@ -8,14 +8,16 @@ import numpy as np, cv2
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import trendkit as T, chordwood as C, canonroad as R, canonfull as F
 cv2.setNumThreads(1)
-W, H, FPS = 1080, 1920, 60; Q = .575; P = 8 * Q; NB = 5; TOP = 8; NPH = 13; LEAD = .35; DUR_ALL = NPH * P
+W, H, FPS = 1080, 1920, 60; Q = float(os.environ.get('RQ', '.9')); P = 8 * Q; NB = 5; TOP = 8; NPH = int(os.environ.get('RN', '8'));      # 12/31 持ち主「あと早すぎるし」→ 1拍 .575秒 → .9秒（長尺と同じ速さ）。60秒に入るのは8節
+LEAD = .35; DUR_ALL = NPH * P
 SEED = int(os.environ.get("SEED", "1")); rnd = random.Random(SEED)
-while True:      # 落ちる節：3〜11節めの終わりから4つ。間は2節以上あける
-    cuts = sorted(rnd.sample(range(3, 12), 4))
-    if all(b - a >= 2 for a, b in zip(cuts, cuts[1:])): break
+GAP = 2 if NPH >= 12 else 1
+while True:      # 落ちる節：4つ。早すぎず（2節め以降）、間は GAP 節以上あける
+    cuts = sorted(rnd.sample(range(3 if NPH >= 12 else 2, NPH - (1 if NPH >= 12 else 0)), 4))
+    if all(b - a >= GAP for a, b in zip(cuts, cuts[1:])): break
 LENS = cuts + [NPH]; rnd.shuffle(LENS); LANE = list(range(NB)); rnd.shuffle(LANE)      # LENS[b]：玉bのレーンの長さ（節）。LANE[b]：玉bのレーン（0〜4、左から）
 VEL = 250 * .6 / Q; G = 2400 * (.6 / Q) ** 2; RB = 19.0; LW = 185.0; SL = .16; TH = 70.0
-EL = math.radians(52); SE, CE = math.sin(EL), math.cos(EL); DD, FF, CYS = 2600.0, 2300.0, 800.0
+EL = math.radians(40); SE, CE = math.sin(EL), math.cos(EL); DD, FF, CYS = 1500.0, 1500.0, 1380.0      # 12/31 持ち主「こっちから向こうに行くようなボールのイメージ」→ カメラは玉のうしろ。レーンは奥へのび、玉は向こうへ進む
 _ALL = F.notes(Q); PAL = [np.array(c, np.float32) for c in [(.45, .30, .19), (.76, .58, .39), (.55, .38, .24), (.84, .71, .52), (.66, .47, .30), (.91, .82, .65)]]
 def klen(m): return 62 * 2 ** (-(m - 71) / 120.0)
 class Ball: pass
@@ -29,9 +31,9 @@ for b in range(NB):
         bd = T.wood_stack(max(8, int(hw * 2)), max(8, int(o.zb[k] - o.za[k])), 1, seed=200 + b * 1000 + k, gap=0, tones=(tone, tone * .90)); bd = (bd[..., :3] * bd[..., 3:4] + tone * .9 * (1 - bd[..., 3:4])).astype(np.float32); o.tex.append((bd, tone, hw))
     BL.append(o)
 def proj(x, y, z, t):      # 玉の列を追うカメラ。zr・yr は「いま玉がいるところ」からの差
-    zr = z - VEL * t; yr = y + SL * VEL * t; s = FF / (DD - yr * SE - zr * CE); return W / 2 + x * s, CYS - (yr * CE - zr * SE) * s, s
-yy_, xx_ = np.mgrid[0:H, 0:W].astype(np.float32); dd_ = np.hypot((xx_ - W / 2) / 800, (yy_ - CYS) / 1150); BG = (np.array([.17, .115, .08], np.float32) * (np.clip(1.08 - dd_, .18, 1) ** 1.7)[..., None]).astype(np.float32)
-VEIL = (np.clip((yy_ - 400) / 260, 0, 1) ** 1.3)[..., None].astype(np.float32)
+    zr = VEL * t - z; yr = y + SL * VEL * t; s = FF / (DD - yr * SE - zr * CE); return W / 2 + x * s, CYS - (yr * CE - zr * SE) * s, s
+yy_, xx_ = np.mgrid[0:H, 0:W].astype(np.float32); dd_ = np.hypot((xx_ - W / 2) / 800, (yy_ - 1000) / 1150); BG = (np.array([.17, .115, .08], np.float32) * (np.clip(1.08 - dd_, .18, 1) ** 1.7)[..., None]).astype(np.float32)
+VEIL = (np.clip((yy_ - 760) / 240, 0, 1) ** 1.3)[..., None].astype(np.float32)
 def quad(buf, pts, col=None, tex=None, al=1.0):
     pts = np.array(pts, np.float32); x0, y0 = int(math.floor(pts[:, 0].min())) - 1, int(math.floor(pts[:, 1].min())) - 1; x1, y1 = int(math.ceil(pts[:, 0].max())) + 2, int(math.ceil(pts[:, 1].max())) + 2; a, b, c, d = max(0, x0), max(0, y0), min(W, x1), min(H, y1)
     if c <= a or d <= b: return
@@ -48,14 +50,14 @@ def ball(o, tau):      # (x, 玉の底の高さ, z, 濃さ, 着地からの秒, 
 def frame(fi):
     t = fi / FPS - LEAD; buf = BG.copy(); zc = VEL * t; items = []
     for b, o in enumerate(BL):
-        e = t - o.tk[:-1]; ks = np.nonzero((o.zb > zc - 1900) & (o.za < zc + 1500))[0]
+        e = t - o.tk[:-1]; ks = np.nonzero((o.zb > zc - 900) & (o.za < zc + 4200))[0]
         for k in ks: items.append((o.za[k], b, k, e[k]))
-    for za, b, k, e in sorted(items):
+    for za, b, k, e in sorted(items, reverse=True):      # 奥から手前へ
         o = BL[b]; bd, tone, hw = o.tex[k]; dip = 9 * math.exp(-e / .13) * math.cos(2 * math.pi * e / .26) if 0 <= e < .9 else 0.0; h = o.h[k] - dip; zA, zB = o.za[k], o.zb[k]; pr = lambda x, y, z: proj(x, y, z, t)[:2]
-        if DD - (h + SL * VEL * t) * SE - (zB - zc) * CE < 400: continue
+        if DD - (h + SL * VEL * t) * SE - (zc - zA) * CE < 400: continue
         sg = 1 if o.x < -1 else -1 if o.x > 1 else 0
         if sg: quad(buf, [pr(o.x + sg * hw, h, zA), pr(o.x + sg * hw, h, zB), pr(o.x + sg * hw, h - TH, zB), pr(o.x + sg * hw, h - TH, zA)], tone * .34)
-        quad(buf, [pr(o.x - hw, h, zB), pr(o.x + hw, h, zB), pr(o.x + hw, h - TH, zB), pr(o.x - hw, h - TH, zB)], tone * .52)
+        quad(buf, [pr(o.x - hw, h, zA), pr(o.x + hw, h, zA), pr(o.x + hw, h - TH, zA), pr(o.x - hw, h - TH, zA)], tone * .52)
         lit = .46 * math.exp(-e / .2) if 0 <= e < .7 else 0.0; quad(buf, [pr(o.x - hw, h, zA), pr(o.x + hw, h, zA), pr(o.x + hw, h, zB), pr(o.x - hw, h, zB)], tex=bd, col=(1 + lit * (.6 + .8 * np.array(o.col, np.float32) / 255)))
     for b, o in sorted(enumerate(BL), key=lambda q: q[1].x * 0):
         if t > o.end + 1.0: continue
