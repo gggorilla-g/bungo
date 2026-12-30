@@ -1,3 +1,4 @@
+import os
 # thumb_moso_shibui.py — 妄想科学の長尺サムネを、カノン進行の長尺と同じ渋いテイストにそろえる（持ち主 12/5「妄想の全サムネをこのテイストにして」→「長尺」）
 #   共通：暗い木の地、明朝（Noto Serif CJK JP）の生成りの大きい字＋淡い金の小さい字、主役は額か、つや消しの物。キャラなし。右下（再生時間）はあける
 #   写真は NASA のパブリックドメイン（assets/planets/meta.json）。ほかは自分で描いた線と面
@@ -164,25 +165,29 @@ def ball60_big():
         ((W / 2, 244), "1時間耐久カノンボール", fk(126), CREAM, [2, -6, -6, -8, -22, -30, -30, -16, -8, -12])])
 
 
-def canonslope60(slow=False):
+def canonslope60(slow=False, endless=False):
     """12/29 フルカノンの坂の1時間（canonlong）：ball60_big と同じ組み方（上に小さく「睡眠用・作業用」、下に大きく題。明朝・カタカナは詰める）。背景は tools/canonlong.py の75秒のコマを少し小さくして下へ寄せる"""
-    import sys as _s; _s.path.insert(0, "tools"); import canonlong as L
-    TT = 60.0; fr = Image.fromarray(L.frame(round(TT * 60))); k = .62; fr = fr.resize((int(1920 * k), int(1080 * k)), Image.LANCZOS)
+    import sys as _s; _s.path.insert(0, "tools")
+    if endless:      # 12/30 エンドレス・カノン（canonfive.py の横長・終わらない版。坂の上に玉5つ）
+        os.environ["LAND"] = "1"; os.environ["INF"] = "1"; import canonfive as C5; L = C5.M; TT = 40.0; NBL = [b for b in range(len(L.ENT)) if 0 <= (TT - L.ENT[b]) % L.LOOP <= L.ONE]; TAU = {b: (TT - L.ENT[b]) % L.LOOP for b in NBL}
+    else:
+        import canonlong as L; TT = 60.0; NBL = [0, 1, 2]; TAU = {b: TT - L.ENT[b] for b in NBL}
+    NBL = sorted(NBL, key=lambda b: TAU[b]); fr = Image.fromarray(np.asarray(L.frame(round(TT * 60)))[..., :3]); k = .62; fr = fr.resize((int(1920 * k), int(1080 * k)), Image.LANCZOS)
     bg = Image.new("RGB", (1920, 1080), fr.getpixel((3, 3))); mk = Image.new("L", fr.size, 0); ImageDraw.Draw(mk).rectangle((60, 60, fr.width - 60, fr.height - 1), fill=255); mk = mk.filter(ImageFilter.GaussianBlur(40)); bg.paste(fr, ((1920 - fr.width) // 2, 1080 - fr.height - 14), mk); im = bg.resize((W, H), Image.LANCZOS)
     a = np.asarray(im).astype(np.float32); y = np.linspace(0, 1, H)[:, None, None]; a *= (.55 + .45 * np.clip((y - .26) / .20, 0, 1)); a = np.clip(a * 1.12, 0, 255)
     img = Image.fromarray(a.astype(np.uint8)).convert("RGBA"); fk = lambda sz: S.F(S.SERIF_K, sz, S.SKI)
     # 12/29 持ち主「フルみたいな感じ入れたい。求めてるひとに伝えたい。あと追従感。3つの球とそれをむすぶ線はあしらいたい」→ 上の行を「全曲フル・1時間」に、玉3つと糸を大きく描き足す
     ox0, oy0, sc = (1920 - fr.width) // 2, 1080 - fr.height - 14, W / 1920; pts = []
-    for b in range(3):
-        x, y, z, al, e, gh = L.ball(TT - L.ENT[b]); X, Y, _ = L.proj(x, y + L.RB, z); pts.append(((X * k + ox0) * sc, (Y * k + oy0) * sc))
+    for b in NBL:
+        x, y, z, al, e, gh = L.ball(TAU[b]); X, Y, _ = L.proj(x, y + L.RB, z); pts.append(((X * k + ox0) * sc, (Y * k + oy0) * sc))
     ov = Image.new("RGBA", img.size, (0, 0, 0, 0)); od = ImageDraw.Draw(ov)
-    for i in range(3): od.line([pts[i], pts[(i + 1) % 3]], fill=(255, 240, 210, 225), width=3)
+    for i in range(len(pts) - (1 if endless else 0)): od.line([pts[i], pts[(i + 1) % len(pts)]], fill=(255, 240, 210, 225), width=3)
     img = Image.alpha_composite(img, ov); ov = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    for b, (px, py) in enumerate(pts):      # 玉は動画と同じ絵（L.SPR）を大きくして置く
+    for b, (px, py) in zip(NBL, pts):      # 玉は動画と同じ絵（L.SPR）を大きくして置く
         sp = L.SPR[b]; sp = (np.clip(sp, 0, 1) * 255).astype(np.uint8) if sp.dtype != np.uint8 else sp; sp = Image.fromarray(sp, "RGBA").resize((22, 22), Image.LANCZOS); ov.paste(sp, (int(px - 11), int(py - 11)), sp)
     img = Image.alpha_composite(img, ov)
     lines = [
-             (((W / 2, 204), "スローカノン", fk(124), CREAM, [-26, -14, -4, -30, -22, 0]) if slow else ((W / 2, 204), "カノンの坂", fk(136), CREAM, [-30, -22, -14, -8, -10]))]      # 「カノンの渦巻きとか」→「カノンの板でいいや」（動画の題は「坂」なので坂にした）。「睡眠用とか作業用とか」も上の行に      # 持ち主「カノンの渦巻きとか、なんか」      # 12/29「カノンの坂ってタイトルどうにかならんかね。あと英語のあしらいも入れて球は小さくていい」→ 曲名を大きく、英語を小さくそえる、玉は小さく
+             ((W / 2, 204), "エンドレス・カノン", fk(104), CREAM, [-16, -22, -20, -12, -34, -40, -24, -18, 0]) if endless else (((W / 2, 204), "スローカノン", fk(124), CREAM, [-26, -14, -4, -30, -22, 0]) if slow else ((W / 2, 204), "カノンの坂", fk(136), CREAM, [-30, -22, -14, -8, -10]))]      # 「カノンの渦巻きとか」→「カノンの板でいいや」（動画の題は「坂」なので坂にした）。「睡眠用とか作業用とか」も上の行に      # 持ち主「カノンの渦巻きとか、なんか」      # 12/29「カノンの坂ってタイトルどうにかならんかね。あと英語のあしらいも入れて球は小さくていい」→ 曲名を大きく、英語を小さくそえる、玉は小さく
     def draw(d, ox, oy, col=None):
         for xy, s_, f, fill, gaps in lines:
             w = sum(d.textlength(c, font=f) for c in s_) + sum(gaps); x = xy[0] - w / 2 + ox
@@ -195,21 +200,26 @@ def canonslope60(slow=False):
     def on_line(txt, f, y, gaps=None, col=GOLD, sp=0):
         gaps = gaps or []; w = sum(d.textlength(c, font=f) for c in txt) + sum(gaps) + sp * (len(txt) - 1); x = W / 2 - w / 2; d.rectangle((x - 22, y - 12, x + w + 22, y + 12), fill=img.getpixel((int(x - 40), int(min(H - 4, max(3, y + (16 if y < H / 2 else -16))))))[:3])
         for i, c in enumerate(txt): d.text((x, y), c, font=f, fill=col, anchor="lm"); x += d.textlength(c, font=f) + (gaps[i] if i < len(gaps) else 0) + sp
-    if slow: on_line("睡眠用・作業用  ゆっくり  1時間", fk(40), M + 2, [3, 3, -8, -8, 3, 3, 0, 0, 0, -3, -3, -3, 0, 0, 0, 3, 3])
+    if endless: on_line("睡眠用・作業用  終わらない  1時間", fk(40), M + 2, [3, 3, -8, -8, 3, 3, 0, 0, 0, 0, -2, -2, -2, 0, 0, 0, 3, 3])
+    elif slow: on_line("睡眠用・作業用  ゆっくり  1時間", fk(40), M + 2, [3, 3, -8, -8, 3, 3, 0, 0, 0, -3, -3, -3, 0, 0, 0, 3, 3])
     else: on_line("睡眠用・作業用  全曲フル  1時間", fk(40), M + 2, [3, 3, -8, -8, 3, 3, 0, 0, 0, 3, 0, -7, 0, 0, 0, 3, 3])      # 「全曲とフルの間のカーニングがキモい」→ 曲とフの間をあけ、フとルを詰める
-    on_line("SAME SLOPE  ·  THREE BALLS  ·  SLOWER TEMPO" if slow else "SAME SLOPE  ·  THREE BALLS  ·  TWO BARS APART", S.F(S.SERIF_K, 22, S.SKI), H - M - 3, col=(214, 196, 160), sp=3)
+    on_line("SAME SLOPE  ·  FIVE BALLS  ·  IT NEVER ENDS" if endless else "SAME SLOPE  ·  THREE BALLS  ·  SLOWER TEMPO" if slow else "SAME SLOPE  ·  THREE BALLS  ·  TWO BARS APART", S.F(S.SERIF_K, 22, S.SKI), H - M - 3, col=(214, 196, 160), sp=3)
     # 12/29「あんがいいいね。あとはバランスとって英語増やして英語のジャンプ率少し高めて」→ 英語に大小の差をつける（曲名を大きく、説明を小さく）。左右の枠の線にも縦に小さく
     def spaced(txt, f, y, col, sp):
         w = sum(d.textlength(c, font=f) for c in txt) + sp * (len(txt) - 1); x = W / 2 - w / 2
         for c in txt: d.text((x, y), c, font=f, fill=col, anchor="ls"); x += d.textlength(c, font=f) + sp
-    spaced("SLOW  PACHELBEL'S CANON" if slow else "PACHELBEL'S CANON", S.F(S.SERIF_K, 50, S.SKI), 282, (236, 220, 184, 255), 7)
-    spaced("SLOW VERSION  ·  1 HOUR  ·  11 LOOPS" if slow else "FULL VERSION  ·  1 HOUR  ·  18 LOOPS", S.F(S.SERIF_K, 19, S.SKI), 312, (196, 178, 144, 255), 4)
+    spaced("ENDLESS CANON" if endless else "SLOW  PACHELBEL'S CANON" if slow else "PACHELBEL'S CANON", S.F(S.SERIF_K, 50, S.SKI), 282, (236, 220, 184, 255), 7)
+    spaced("PACHELBEL'S CANON  ·  1 HOUR  ·  A NEW BALL EVERY TWO BARS" if endless else "SLOW VERSION  ·  1 HOUR  ·  11 LOOPS" if slow else "FULL VERSION  ·  1 HOUR  ·  18 LOOPS", S.F(S.SERIF_K, 19, S.SKI), 312, (196, 178, 144, 255), 4)
     def side(txt, xc, ang):
         f = S.F(S.SERIF_K, 17, S.SKI); w = int(sum(d.textlength(c, font=f) for c in txt) + 4 * (len(txt) - 1)); t = Image.new("RGBA", (w + 44, 30), img.getpixel((xc + (30 if xc < W / 2 else -30), H // 2))[:3] + (255,)); td = ImageDraw.Draw(t); x = 22
         for c in txt: td.text((x, 15), c, font=f, fill=(196, 178, 144, 255), anchor="lm"); x += td.textlength(c, font=f) + 4
         t = t.rotate(ang, expand=True); img.paste(t, (int(xc - t.width / 2), int(H / 2 - t.height / 2)))
-    side("THREE BALLS FOLLOW ONE ANOTHER", M + 3, 90); side("EACH ENTERS TWO BARS LATER", W - M - 4, -90)
+    side("FIVE BALLS FOLLOW ONE ANOTHER" if endless else "THREE BALLS FOLLOW ONE ANOTHER", M + 3, 90); side("ONE IN, ONE OUT, EVERY TWO BARS" if endless else "EACH ENTERS TWO BARS LATER", W - M - 4, -90)
     return img.convert("RGB")
+
+def canonendless60():
+    # 12/30 持ち主「エンドレス・カノンですね」→ 長尺の大きい題。カタカナは1字ずつ詰める
+    return canonslope60(endless=True)
 
 def canonslow60():
     # 12/30「ロとーを少し詰まりすぎないように」→ ロとーの間を -30 から -14 に

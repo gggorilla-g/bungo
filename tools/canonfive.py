@@ -19,7 +19,11 @@ ENDT = float(os.environ["ENDT"]) if os.environ.get("ENDT") else None
 src = src.replace("ENT = [4.8 * i", "INFV = %r; ENDT = %r; ENT = [4.8 * i" % (INF, ENDT), 1)
 if INF:
     for a, b in [("t = (fi % NF) / FPS", "t = fi / FPS"), ("tau = (t - ENT[b]) % LOOP", "tau = ((t - ENT[b]) % LOOP if t >= ENT[b] - .62 else -9.0)"), ("if tau > ONE + .5: continue", "if tau > ONE + .5 or tau < -.7 or (ENDT is not None and t - tau > ENDT + 1e-6): continue")]: assert a in src, a; src = src.replace(a, b, 1)
+LAND = bool(os.environ.get("LAND"))      # LAND=1：横長 1920x1080（長尺「エンドレス・カノン」用）。坂の大きさは同じで、画面のまん中に置く
+if LAND:
+    for a, b in [("W, H, FPS = 1080, 1920, 60", "W, H, FPS = 1920, 1080, 60"), ("2600.0, 2130.0, 1010.0", "2600.0, 2130.0, 585.0")]: assert a in src, a; src = src.replace(a, b, 1)
 M = types.ModuleType("cb"); M.__file__ = os.path.join(HERE, "canonbowl.py"); exec(compile(src.split('if __name__ == "__main__":')[0], "canonbowl.py", "exec"), M.__dict__)
+if LAND: import trendkit as _T; _T.W, _T.H = 1920, 1080; _T._GR = None      # 粒（to_frame）も横長にする。canonbowl の読みこみが済んでから
 W, H, Q = M.W, M.H, M.Q; SERIF = "/usr/share/fonts/opentype/noto/NotoSerifCJK-Black.ttc"
 def fser(sz):
     i = next((i for i in range(8) if "JP" in " ".join(ImageFont.truetype(SERIF, 20, index=i).getname())), 0); return ImageFont.truetype(SERIF, sz, index=i)
@@ -27,8 +31,8 @@ def frame(t):
     img = Image.fromarray(np.asarray(M.frame(int(round(t * M.FPS))))).convert("RGB"); d = ImageDraw.Draw(img); left = M.ENT[4] - t
     if left > 0:
         f1, f2 = fser(44), fser(84); s1, s2, s3 = "5つそろうまであと", str(int(math.ceil(left))), "秒"; x = W / 2 - (d.textlength(s1, font=f1) + d.textlength(s2, font=f2) + d.textlength(s3, font=f1) + 16) / 2
-        d.text((x, 250), s1, font=f1, fill=(236, 226, 205), anchor="ls"); x += d.textlength(s1, font=f1) + 8; d.text((x, 250), s2, font=f2, fill=(222, 186, 110), anchor="ls"); x += d.textlength(s2, font=f2) + 8; d.text((x, 250), s3, font=f1, fill=(236, 226, 205), anchor="ls")
-    d.text((W / 2, 1730), ("A NEW BALL EVERY TWO BARS  ·  IT NEVER ENDS" if INF else "SAME SLOPE  ·  FIVE BALLS  ·  TWO BARS APART"), font=ImageFont.truetype("/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc", 24), fill=(190, 178, 160), anchor="mm"); return img
+        yc = 150 if LAND else 250; d.text((x, yc), s1, font=f1, fill=(236, 226, 205), anchor="ls"); x += d.textlength(s1, font=f1) + 8; d.text((x, yc), s2, font=f2, fill=(222, 186, 110), anchor="ls"); x += d.textlength(s2, font=f2) + 8; d.text((x, yc), s3, font=f1, fill=(236, 226, 205), anchor="ls")
+    d.text((W / 2, 1020 if LAND else 1730), ("ENDLESS CANON  ·  A NEW BALL EVERY TWO BARS" if LAND else "A NEW BALL EVERY TWO BARS  ·  IT NEVER ENDS" if INF else "SAME SLOPE  ·  FIVE BALLS  ·  TWO BARS APART"), font=ImageFont.truetype("/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc", 24), fill=(190, 178, 160), anchor="mm"); return img
 if __name__ == "__main__":
     if sys.argv[1] == "still":
         ims = [frame(float(x)) for x in sys.argv[3].split(",")]; s = Image.new("RGB", (W * len(ims) + 30 * (len(ims) - 1), H), (20, 16, 14))
