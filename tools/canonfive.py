@@ -10,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 INF = bool(os.environ.get("INF"))
 src = open(os.path.join(HERE, "canonbowl.py")).read(); NB = 6 if INF else 5
 for a, b in [("ROUT, PIT, VEL, HT, RB, G = 477.0", "ENT = [4.8 * i for i in range(%d)]; LOOP = (4.8 * len(ENT) if INFV else ONE + ENT[-1] + 3.0); NF = int(round(LOOP * FPS))\nROUT, PIT, VEL, HT, RB, G = 477.0" % NB),
+             ("def klen(m): return 100 * 2 ** (-(m - 59) / 17.0)", "def klen(m): return 80 * 2 ** (-(m - 71) / 120.0)"),      # 12/30 持ち主「いたがボコボコなってるの気になる」→ 板の幅をほぼそろえる（長尺で決めた形と同じ考え。輪のふちがなめらかになる）
              ("BCOL = [C.col(0), C.col(4.5), C.col(9)]", "BCOL = [C.col(12.0 * i / %d) for i in range(%d)]" % (NB, NB)), ("for b in range(3):", "for b in range(%d):" % NB),
              ("for b, b2 in ((0, 1), (1, 2), (2, 0)):", ("for b, b2 in [(i, (i + 1) %% %d) for i in range(%d)]:" % (NB, NB)) if INF else "for b, b2 in [(i, i + 1) for i in range(%d)]:" % (NB - 1)), ("return T.to_frame(np.clip(buf, 0, 1), draw, grain=fi)", "return T.to_frame(np.clip(buf, 0, 1), None, grain=fi)")]:
     assert a in src, a[:40]; src = src.replace(a, b, 1)
