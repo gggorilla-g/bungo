@@ -10,8 +10,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import canonroad as R
 cv2.setNumThreads(1)
 W, H, SS, FPS = 1080, 1920, 2, 30; Q = R.Q; TK, DUR, MID, NK, ENT = R.TK, R.DUR, R.MID, R.NK, R.ENT
-TURN, V, RIN, ROUT, TH, RB = 9.6, 100.0, 150.0, 400.0, 16.0, 20.0; RM = (RIN + ROUT) / 2; OM = 2 * math.pi / TURN
-EL = math.radians(90); SE, CE = math.sin(EL), math.cos(EL); DD, FF, CY = 1500.0, 1800.0, 960.0; LEAD = .07
+TURN, V, RIN, ROUT, TH, RB = 9.6, 100.0, 315.0, 400.0, 16.0, 20.0; RM = (RIN + ROUT) / 2; OM = 2 * math.pi / TURN
+EL = math.radians(90); SE, CE = math.sin(EL), math.cos(EL); DD, FF, CY = 1100.0, 1320.0, 960.0; LEAD = .07
 PH = [math.radians(a) for a in (270, 30, 150)]            # 玉のいる方角（カメラから見て固定）。1つ目が手前
 def proj(x, y, z):
     yd = y * CE - z * SE; zu = z * CE + y * SE; s = FF / (DD + yd); return (W / 2 + x * s) * SS, (CY - zu * s) * SS, yd
