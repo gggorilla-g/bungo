@@ -8,9 +8,9 @@ import numpy as np, cv2
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 ENDT = float(os.environ["ENDT"]) if os.environ.get("ENDT") else None
 src = open(os.path.join(HERE, "canonlong.py")).read().split('if __name__ == "__main__":')[0]
-for a, b in [("ENT = [0.0, 8 * Q, 16 * Q]; LOOP = ONE + 16 * Q", "NB = 28; NOSTR = bool(__import__('os').environ.get('NOSTR')); ENDT = %r; ENT = [8 * Q * i for i in range(NB)]; LOOP = 8 * Q * NB" % ENDT),
+for a, b in [("ENT = [0.0, 8 * Q, 16 * Q]; LOOP = ONE + 16 * Q", "NB = 28; SAMEH = bool(__import__('os').environ.get('SAMEH')); NOSTR = bool(__import__('os').environ.get('NOSTR')); ENDT = %r; ENT = [8 * Q * i for i in range(NB)]; LOOP = 8 * Q * NB" % ENDT),
              ("BCOL = [C.col(0), C.col(4.5), C.col(9)]", "BCOL = [C.col(12.0 * ((i * 5) % NB) / NB) for i in range(NB)]"),      # となりの玉の色が近くなりすぎないよう、色の輪を5つとびで回る
-             ("for b in range(3):\n        tau", "for b in range(NB):\n        tau"), ("for b, b2 in ((0, 1), (1, 2), (2, 0)):", "for b, b2 in ([] if NOSTR else simpairs(bl)):"), ("* (.55 + .45 * pu)", "* pu"), ("pu = math.exp(-A[5] / .22)", "pu = math.exp(-A[5] / .45)"),
+             ("for b in range(3):\n        tau", "for b in range(NB):\n        tau"), ("for b, b2 in ((0, 1), (1, 2), (2, 0)):", "for b, b2 in ([] if NOSTR else simpairs(bl)):"), *([] if os.environ.get("SAMEH") else [("* (.55 + .45 * pu)", "* pu"), ("pu = math.exp(-A[5] / .22)", "pu = math.exp(-A[5] / .45)")]),
              ("t = (fi % NF) / FPS", "t = fi / FPS"), ("tau = (t - ENT[b]) % LOOP", "tau = ((t - ENT[b]) % LOOP if t >= ENT[b] - .62 else -9.0)"),
              ("if tau > ONE + .5: continue", "if tau > ONE + .5 or tau < -.7 or (ENDT is not None and t - tau > ENDT + 1e-6): continue")]:
     assert a in src, a[:40]; src = src.replace(a, b, 1)
@@ -18,7 +18,10 @@ for a, b in [("ENT = [0.0, 8 * Q, 16 * Q]; LOOP = ONE + 16 * Q", "NB = 28; NOSTR
 src = src.replace("def frame(fi):", """def simpairs(bl):
     g = {}
     for b, v in bl.items():
-        if v[4] >= 0 and v[5] < 1.6: g.setdefault(int(round(v[5] / .02)), []).append((v[4], b))
+        if SAMEH:      # 12/30 持ち主「同じタイミングの同じ高さだけひもでつながると」→ 同じ瞬間に着いて、同じ長さの音（＝同じ高さまで跳ぶ）の玉どうしだけ。跳んでいる間ずっと同じ高さなので、ひもは水平のまま上下する
+            j = int(np.searchsorted(TK, v[4], "right")) - 1
+            if v[4] >= 0 and j < NK - 1: g.setdefault((int(round(v[5] / .02)), int(round(DUR[j] / Q * 96))), []).append((v[4], b))
+        elif v[4] >= 0 and v[5] < 1.6: g.setdefault(int(round(v[5] / .02)), []).append((v[4], b))
     out = []
     for m in g.values():
         m.sort()
