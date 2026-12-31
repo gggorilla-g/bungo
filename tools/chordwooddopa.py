@@ -16,18 +16,27 @@ import os, sys, math
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 os.environ.setdefault("CYC", "12"); os.environ["LANG_OUT"] = "en"
-NC = 3
+# 12/31 持ち主「和音グループごとに落ちるとか。コードじゃ無いと聞いてられないわな」→ 旋律をなぞる案は没。
+#   玉15個を3個ずつ5組にする。同じ組の3個は同じ速さで同時に着地し、いまの和音の3つの音を鳴らす（1回の着地＝和音1つ）。
+#   組は左から 12, 13, 14, 15, 16 回はねる。鳴らす音は元と同じ「いまの和音の音」を低い方から。2周して、2周めは響きを足し、いちばん高い組に1オクターブ上を重ねる
+NC = 2; NBD, GRP = 15, 3
 src = open(os.path.join(HERE, "chordwood.py"), encoding="utf-8").read(); src = src[:src.index('if __name__ == "__main__":')]
 def rep(a, b):
     global src
     assert a in src, a[:60]; src = src.replace(a, b, 1)
 rep("DUR = INTRO + CYC + OUTRO", "DUR = INTRO + NC * CYC + OUTRO")
+rep("NB, CYC, INTRO, OUTRO = 10,", "NB, CYC, INTRO, OUTRO = NBD,")
+rep("PER = [CYC / (12 + i) for i in range(NB)]", "PER = [CYC / (12 + i // GRP) for i in range(NB)]")
+rep("def tones(ci): return K.canon_tones(ci, 52, 110)[:NB]", "def tones(ci): return K.canon_tones(ci, 45, 112)[:NB]")
+rep("u = i / (NB - 1); a, b, c =", "u = (i // GRP) / (NB // GRP - 1); a, b, c =")
+rep("f_note = T.fnt(40)", "f_note = T.fnt(30)")
+rep("XL, XR, PADY = 72, 1008, 1330; DX = (XR - XL) / NB; RB = 25", "XL, XR, PADY = 48, 1032, 1330; DX = (XR - XL) / NB; RB = 23")
 rep("t = fi / FPS; buf = BG.copy(); ci = chord_at(t); tn = tones(ci)", "t = fi / FPS; buf = BG.copy(); ci = chord_at(t); tn = [pit(i, t) for i in range(NB)]; hy = HY(t); buf += FLASH(t) * np.array([1.0, .86, .62], np.float32)")
 rep("(lg * .34)[..., None] * LCOL", "(lg * (.34 + .40 * hy))[..., None] * LCOL")
 rep(".55 * math.exp(-e_ / .16))", "(.55 + .40 * hy) * math.exp(-e_ / .16))")
 a = src.index('        T.fit_text(d, (W / 2, 168),'); b = src.index("        for i in range(NB):\n            x = XL + (i + .5) * DX; d.text((x, PADY + 80)")
 src = src[:a] + '''        tc = t - INTRO; left = (CYC - tc) if tc < CYC else (CYC - (tc % CYC)); n_ = int(math.ceil(max(0.0, left)))
-        if tc < NC * CYC - .05 and tc >= 0: T.fit_text(d, (W / 2, 190), (f"サビまで あと{n_}秒" if tc < CYC else f"そろうまで あと{n_}秒"), 78, 980, (255, 214, 128, 255))
+        if tc < NC * CYC - .05 and tc >= 0: T.fit_text(d, (W / 2, 190), f"そろうまで あと{n_}秒", 78, 980, (255, 214, 128, 255))
         d.text((W / 2, 286), "PACHELBEL'S CANON  ·  FALLING BALLS", font=T.fnt(30, False), fill=(214, 200, 180, 255), anchor="mm")
         d.text((W / 2, 344), f"NOTES {nland}", font=T.fnt(40), fill=(232, 224, 210, 255), anchor="mm")
 ''' + src[b:]
@@ -35,18 +44,15 @@ a = src.index("        cap = None; tc = t - INTRO"); b = src.index("    out = T.
 src = src[:a] + '''        cap = None; tc = t - INTRO; k_ = int(round(tc / CYC))
         if 1 <= k_ <= NC and -.1 <= tc - k_ * CYC < 2.2: cap = "ALL TOGETHER"; a0 = INTRO + k_ * CYC - .1
         if cap: T.fit_text(d, (W / 2, 1640), cap, 58, 980, (255, 226, 150, int(255 * min(1, (t - a0) / .2, max(0, (a0 + 2.3 - t) / .4)))))
-        T.fit_text(d, (W / 2, 1790), f"FROM LEFT: 12, 13 … 21 BOUNCES EVERY {SEC} s", 30, 980, (190, 178, 160, 255), bold=False)
+        T.fit_text(d, (W / 2, 1790), f"FIVE CHORD GROUPS  ·  12, 13, 14, 15, 16 BOUNCES EVERY {SEC} s", 30, 980, (190, 178, 160, 255), bold=False)
 ''' + src[b:]
 import canonfull as F
-G_ = {"NC": NC, "__name__": "chordwooddopa_base", "__file__": os.path.join(HERE, "chordwood.py")}
+G_ = {"NC": NC, "NBD": NBD, "GRP": GRP, "__name__": "chordwooddopa_base", "__file__": os.path.join(HERE, "chordwood.py")}
 CYC_ = float(os.environ["CYC"]); Q_ = CYC_ / 8; P0 = 7
 MELN = [n for n in F.notes(Q_) if (P0 - 1) * 8 * Q_ <= n[0] < (P0 + NC + 1) * 8 * Q_]; MST = np.array([n[0] for n in MELN]); BASS = [50, 45, 47, 42, 43, 38, 43, 45]
 def mel(tc): k = int(np.searchsorted(MST, tc + P0 * 8 * Q_ + 1e-6, "right")) - 1; return int(MELN[max(0, k)][3])
 def pit(i, t):
-    INTRO = G_["INTRO"]; tc = max(0.0, t - INTRO); ci = int(math.floor(tc / (CYC_ / 8) + 1e-6)) % 8
-    if i < 2: return BASS[ci] + 12 * i
-    if i < 4: return G_["tones"](ci)[i + 1]
-    m = mel(tc); return m - 12 if i < 6 else m
+    tc = max(0.0, t - G_["INTRO"]); ci = int(math.floor(tc / (CYC_ / 8) + 1e-6)) % 8; return G_["tones"](ci)[i]
 def HY(t): return float(min(1.0, max(0.0, (t - (G_["INTRO"] + CYC_ - .1)) / .3)))
 def FLASH(t):
     tc = t - G_["INTRO"]; k = int(round(tc / CYC_)); e = tc - k * CYC_; return .10 * math.exp(-e / .40) if (1 <= k <= NC and e >= 0) else 0.0
@@ -67,6 +73,10 @@ if __name__ == "__main__":
                 if k > 0: st[a0:a0 + k, 0] += x[:k] * math.cos(pan * math.pi / 2) * vel; st[a0:a0 + k, 1] += x[:k] * math.sin(pan * math.pi / 2) * vel
             return K.room(st, send, rt)
         x = synth([e for e in EV if e[0] < cut], .12, 1.0) + synth([e for e in EV if e[0] >= cut], .24, 1.7)
+        hi = np.zeros((N, 2), np.float32)
+        for n, (t_, i) in enumerate(EV):
+            if t_ >= cut and i >= NB - GRP: xk = K.knock(pit(i, t_) + 12, .3, 'wood', n % 7); a0 = int(t_ * SR); k = min(len(xk), N - a0); hi[a0:a0 + k] += xk[:k, None] * .22
+        x = x + K.room(hi, .24, 1.7)
         under = K.pad([(r, r + 12, f5 + 12) for (r, t3, f5) in K.CANON], CYC_ / 8, DUR + .5, .035); under = np.concatenate([np.zeros(int(SR * INTRO), np.float32), under])[:N]
         rm = float(np.sqrt((x[np.abs(x).max(1) > 1e-4] ** 2).mean())); x = x / rm * .15; x[:len(under)] += under[:, None]; x = x[:int(SR * DUR)]
         tt = np.arange(len(x)) / SR; x *= np.minimum(1, (DUR - tt) / .5)[:, None]
