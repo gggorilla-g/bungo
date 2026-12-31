@@ -13,11 +13,14 @@ for e in EV:
     G.append(dict(e))
 YTOP = min(e['c'][1] for e in G) - 30; NP = 18; HT = float(half(YTOP)); ED = [yb - (HT * (p['neck'] / HT) ** (i / NP) - p['neck']) / math.tan(al) for i in range(NP + 1)]; SC = [50, 52, 54, 57, 59]; NT = [SC[i % 5] - 12 + 12 * (i // 5) for i in range(NP)]   # ニ長調の5音。下の板ほど高い
 for e in G: e['i'] = int(np.clip(np.searchsorted(ED, e['c'][1]) - 1, 0, NP - 1))
+MEL = []   # 1/1 持ち主「四角の方はあくまで山の魔王の音階は踏む」→ 当たるたびに、旋律の次の音が1つ鳴る。順番は曲、時刻は物理
+for m, b in [(M.MB, 59), (M.MB, 59), (M.MF, 59), (M.MF, 71), (M.MB, 59), (M.MB, 71), (M.MB, 71), (M.MF, 71), (M.MB, 71), (M.MB, 71)]: MEL += [b + q for _, q in m]
+for j, e in enumerate(G): e['m'] = MEL[j % len(MEL)]
 VM = np.percentile([e['v'] for e in G], 92); gain = lambda v: min(1.15, (v / VM)) ** .62
 def wav(out):
     import kalimba as K, soundfile as sf; SR = K.SR; st = np.zeros((int(SR * (DUR + 2)), 2), np.float32)
     for j, e in enumerate(G):
-        g = gain(e['v']); x = K.knock(NT[e['i']], .35 + .6 * min(1, g), 'iron', j % 7); a = int(e['t'] * SR); st[a:a + len(x)] += x[:len(st) - a, None] * g * .5 * (np.array([.66, .34]) if e['k'] < 0 else np.array([.34, .66]))
+        g = gain(e['v']); x = K.knock(e['m'], .35 + .6 * min(1, g), 'iron', j % 7); a = int(e['t'] * SR); st[a:a + len(x)] += x[:len(st) - a, None] * g * .5 * (np.array([.66, .34]) if e['k'] < 0 else np.array([.34, .66]))
     x = K.room(st, .13, 1.2)[:int(SR * DUR)]; tt = np.arange(len(x)) / SR; x *= np.minimum(1, (DUR - tt) / .5)[:, None]; sf.write(out, x * (.89 / np.abs(x).max()), SR, subtype='PCM_24')
 F = M.FB.__new__(M.FB); rng = np.random.default_rng(5); F.tex = np.clip(1 + .07 * cv2.resize(rng.normal(0, 1, (60, 60)).astype(np.float32), (760, 760), interpolation=cv2.INTER_CUBIC) + .05 * cv2.resize(rng.normal(0, 1, (240, 240)).astype(np.float32), (760, 760), interpolation=cv2.INTER_CUBIC), .7, 1.3)
 def shard(t, P0, v, om):
@@ -51,13 +54,13 @@ def frame(t):
     for e in G:
         a = t - e['t']
         if a < 0: break
-        if a < 1.2: z = gain(e['v']) * math.exp(-a / .20); q = lit.setdefault((e['k'], e['i']), [0, 0, 0]); q[0] = max(q[0], z); q[1] += 13 * gain(e['v']) * math.exp(-a / .09) * math.sin(a * 48)
+        if a < 1.2: z = gain(e['v']) * math.exp(-a / .20); q = lit.setdefault((e['k'], e['i']), [0, 0, 0]); q[2] = e['m'] if z >= q[0] else q[2]; q[0] = max(q[0], z); q[1] += 13 * gain(e['v']) * math.exp(-a / .09) * math.sin(a * 48)
     for k in (-1, 1):
         for A, B in (((540 + k * float(half(-40)), -40), (540 + k * float(half(YTOP)), YTOP)), ((540 + k * p['neck'], yb), (540 + k * p['neck'], H + 40))):
             n = np.array([k * ca, sa]) if B[1] < yb else np.array([k, 0.]); A, B = np.array(A), np.array(B)
             for q in range(5): cv2.line(im, tuple(int(v * 16) for v in A + n * (4 + 8 * q)), tuple(int(v * 16) for v in B + n * (4 + 8 * q)), tuple(float(v) for v in np.array([96, 106, 116]) * .55 ** q + [22, 26, 33]), 9, cv2.LINE_AA, 4)
         for i in range(NP):
-            f, o, _ = lit.get((k, i), (0, 0, 0)); c = M.pal(54 + 41 * i / (NP - 1)); q = plate(k, i, max(-3, min(16, o))); MS.poly(im, q, c * .40 + c * warm * f * 1.3); n = np.array([k * ca, sa]); MS.poly(im, np.array([q[0], q[1], q[1] + n * 7, q[0] + n * 7]), c * .72 + c * warm * f)
+            f, o, m_ = lit.get((k, i), (0, 0, 0)); c = M.pal(66) * .9; c = c + (M.pal(m_) * 1.15 - c) * min(1, f * 2) if m_ else c; q = plate(k, i, max(-3, min(16, o))); MS.poly(im, q, c * .40 + c * warm * f * 1.3); n = np.array([k * ca, sa]); MS.poly(im, np.array([q[0], q[1], q[1] + n * 7, q[0] + n * 7]), c * .72 + c * warm * f)
             if f > .02: MS.poly(g, q, c * warm * min(1, f))
     for tt, q, P1 in DB:
         u = (t - tt) * 120
