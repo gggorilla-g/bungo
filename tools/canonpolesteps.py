@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 # 12/31 持ち主「くぐもりすぎてる」→ 旋律の音色を木琴（rosewood）に戻す。高い成分の落としは -5dB のまま（やわらかい木 woodsoft は元の音がこもっていて、落としを変えても差が出なかった）。MMAT・SHELF で変えられる
 # 12/31 持ち主「割れてんだよな」（木琴に戻した版）→ 波そのものに切れや丸めは見つからず。違いは音量の作りで、山だけが高く平均が小さかった（山と平均の差 21.6dB。通ったずらしカノンは17dB）。ずらしカノンと同じ仕上げに合わせる：平均 -17.5dB にそろえ、高い成分 -3dB（4.5kHz）、山はリミッターでおさえる
 # 12/31 持ち主「割れてるようなノイズが入ってる」→ 原因：音割れ対策で trendkit の write を小さい音量（16ビット）で書き出し、あとで15dBほど持ち上げていた。消えぎわの音が16ビットの段々に乗ってざらついた。write を通さず、小数のまま合成して最後まで運ぶ
+# 12/31 持ち主「揺れてる」→ リミッターが山のたびに全体の音量を引いて戻していた。リミッターをやめ、山が-1dBになるよう全体を一度だけそろえる（平均は小さくなる）
 # 12/31 持ち主「最後は余韻があるように1玉ずつリタイアする感じで回転もゆっくりなったりしたらいい」→ 階段は7節。先頭の玉が弾き終えるころ回転とカメラがゆっくり止まり、残りの玉が1個ずつ下りきって消える
 os.environ.setdefault("SNPH", "7"); os.environ.setdefault("SNB", "4")
 import canonsteps as S
@@ -146,6 +147,6 @@ if __name__ == "__main__":
         rm_ = lambda z: float(np.sqrt((z[np.abs(z).max(1) > 1e-4] ** 2).mean()))
         sf.write(sys.argv[2] + ".m.wav", mel / rm_(mel) * .13, SR, subtype="FLOAT"); sf.write(sys.argv[2] + ".b.wav", bas / rm_(bas) * float(os.environ.get("BRMS", ".05")), SR, subtype="FLOAT")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", sys.argv[2] + ".m.wav", "-i", sys.argv[2] + ".b.wav", "-filter_complex", f"[0:a]highshelf=f=4500:g={SHELF}[m];[m][1:a]amix=inputs=2:normalize=0", "-c:a", "pcm_f32le", sys.argv[2] + ".x.wav"], check=True)
-        import soundfile as sf; x, sr = sf.read(sys.argv[2] + ".x.wav"); n_ = int(round(LOOP * sr)); tail = x[n_:n_ + n_]; x = x[:n_].copy(); x[:len(tail)] += tail; x = x * (10 ** (-17.5 / 20) / np.sqrt((x.mean(1) ** 2).mean())); sf.write(sys.argv[2] + ".x.wav", x, sr, subtype="FLOAT")
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", sys.argv[2] + ".x.wav", "-af", "alimiter=limit=0.89:level=0", "-c:a", "pcm_s24le", sys.argv[2]], check=True); os.remove(sys.argv[2] + ".x.wav")
+        import soundfile as sf; x, sr = sf.read(sys.argv[2] + ".x.wav"); n_ = int(round(LOOP * sr)); tail = x[n_:n_ + n_]; x = x[:n_].copy(); x[:len(tail)] += tail; x = x * (.89 / np.abs(x).max()); sf.write(sys.argv[2] + ".x.wav", x, sr, subtype="FLOAT")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", sys.argv[2] + ".x.wav", "-af", "volume=1.0", "-c:a", "pcm_s24le", sys.argv[2]], check=True); os.remove(sys.argv[2] + ".x.wav")
         if not os.environ.get("KEEP"): os.remove(sys.argv[2] + ".m.wav"); os.remove(sys.argv[2] + ".b.wav")
