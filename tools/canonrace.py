@@ -20,13 +20,13 @@ VEL = 250 * .6 / Q; G = 2400 * (.6 / Q) ** 2; RB = 24.0; LW = 150.0; SL = .10; T
 EL = math.radians(47); SE, CE = math.sin(EL), math.cos(EL); DD, FF, CYS = 1700.0, 1700.0, 1230.0      # 12/31 持ち主「こっちから向こうに行くようなボールのイメージ」→ カメラは玉のうしろ。レーンは奥へのび、玉は向こうへ進む
 _ALL = F.notes(Q); PAL = [np.array(c, np.float32) for c in [(.90, .84, .70), (.80, .72, .57)]]      # タイルはアイボリー。2小節のまとまりごとに少しだけ色を変える
 def klen(m): return LW - 5
-GAPF = float(os.environ.get('GAPF', '.2'))
+GAPF = float(os.environ.get('GAPF', '.2'))      # 12/31 持ち主「板の間開けて落ちるか落ちないかみたいなスリル感にしたら」→ タイルは音の長さの6割だけ。残りはすきま（長い音ほど広いすきまを跳びこえる）
 class Ball: pass
 BL = []
 for b in range(NB):
     o = Ball(); sp = TOP - b; t0 = sp * P; ns = [n for n in _ALL if t0 - 1e-6 <= n[0] < t0 + LENS[b] * P - 1e-6]; o.n = len(ns)
     o.tk = np.array([n[0] - t0 for n in ns] + [LENS[b] * P]); o.dur = np.array([n[1] for n in ns]); o.mid = np.array([n[3] for n in ns]); o.ph = np.array([int((n[0] + 1e-6) / P) for n in ns]); o.x = (LANE[b] - 2) * LW; o.end = LENS[b] * P
-    _a = VEL * o.tk[:-1]; _b = VEL * o.tk[1:]; o.za = _a + GAPF * (_b - _a); o.zb = _b - GAPF * (_b - _a);      # 12/31 持ち主「板の間開けて落ちるか落ちないかみたいなスリル感にしたら」→ タイルは音の長さの6割だけ。残りはすきま（長い音ほど広いすきまを跳びこえる） o.zc = (o.za + o.zb) / 2; o.h = -SL * o.zc; o.col = C.col(12.0 * ((b * 2) % NB) / NB); o.spr = T.sprite(o.col, 26); o.tex = []
+    _a = VEL * o.tk[:-1]; _b = VEL * o.tk[1:]; o.za = _a + GAPF * (_b - _a); o.zb = _b - GAPF * (_b - _a); o.zc = (o.za + o.zb) / 2; o.h = -SL * o.zc; o.col = C.col(12.0 * ((b * 2) % NB) / NB); o.spr = T.sprite(o.col, 26); o.tex = []
     for k in range(o.n):
         u = min(1, max(0, (o.mid[k] - 55) / 31)); tone = (PAL[o.ph[k] % len(PAL)] * (.88 + .16 * u)).astype(np.float32); hw = klen(o.mid[k]) / 2
         bd = T.wood_stack(max(8, int(hw * 2)), max(8, int(o.zb[k] - o.za[k])), 1, seed=200 + b * 1000 + k, gap=0, tones=(tone, tone * .90)); bd = (bd[..., :3] * bd[..., 3:4] + tone * .9 * (1 - bd[..., 3:4])).astype(np.float32); o.tex.append((bd, tone, hw))
