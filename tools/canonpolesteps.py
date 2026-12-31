@@ -24,11 +24,13 @@ import trendkit as T, chordwood as C, canonroad as R
 from PIL import Image, ImageDraw
 # 12/31 持ち主「最後ループできない？」→ 階段を輪にする（7節のあとにまた1節めが続く）。4個めの玉だけは最後まで下りきらず、そのまま次の周の1個めになる。
 #   動画の長さ＝10節ぶん（LOOP）。終わりの絵と音が、はじまりの絵と音にそのままつながる
-W, H, FPS, NK, NB, P, LEAD, G = S.W, S.H, S.FPS, S.NK, S.NB, S.P, 0.0, 1700.0
+# 長尺（持ち主「ユニバース螺旋版のフルスロー長尺も作って」）：SQ=1.5 SNPH=27 EFPS=30 で曲ぜんぶ・1拍1.5秒。輪の1周は30節＝6分
+LAND = bool(os.environ.get('LAND'))
+W, H, FPS, NK, NB, P, LEAD, G = (1920 if LAND else S.W), (1080 if LAND else S.H), int(os.environ.get('EFPS', S.FPS)), S.NK, S.NB, S.P, 0.0, 1700.0
 LOOP = S.ENT[-1] + S.ONE
 R1, R2, RISE, TKN, A0 = 150.0, 315.0, 240.0, 16.0, -math.pi / 2
 EL = math.radians(24); SE, CE = math.sin(EL), math.cos(EL); TH = 2 * math.pi * S.TK / P; HT = RISE * TH[-1] / (2 * math.pi)
-SC, DIST, CY0 = 1.02, 1500.0, 1000.0; CAM = [HT / 2]      # CAM[0]：カメラが見ている高さ
+SC, DIST, CY0 = (.60, 1500.0, 560.0) if LAND else (1.02, 1500.0, 1000.0); CAM = [HT / 2]      # CAM[0]：カメラが見ている高さ
 ROT = [0.0, 1.0, 0.0]      # いまの回転角, cos, sin
 def cam(x, y, z):      # → (画面x, 画面y, 手前ほど大きい奥行き, 大きさの倍率)
     xr = x * ROT[1] - z * ROT[2]; zr = x * ROT[2] + z * ROT[1]; yy = y - CAM[0]; up = yy * CE - zr * SE; dep = yy * SE + zr * CE; s = DIST / (DIST - dep); return W / 2 + xr * SC * s, CY0 - up * SC * s, dep, s
@@ -37,8 +39,8 @@ THA = TH[:-1]; THB = TH[1:]; THC = (THA + THB) / 2; HK = HT - RISE * THC / (2 * 
 MLO, MHI = int(S.MID.min()), int(S.MID.max())
 def tone(m): u = (m - MLO) / max(1, MHI - MLO); return np.array(colorsys.hsv_to_rgb(.78 * (1 - u), .55, 1.0), np.float32)
 yy_, xx_ = np.mgrid[0:H, 0:W].astype(np.float32)
-_r = np.random.RandomState(7); BG = (np.array([.022, .026, .050], np.float32) * (1.0 + .9 * np.clip(1 - np.hypot((xx_ - W / 2) / 900, (yy_ - 980) / 1300), 0, 1) ** 2)[..., None]).astype(np.float32)
-for (cx_, cy_, rr_, col_) in [(300, 520, 420, (.030, .012, .050)), (820, 1300, 520, (.008, .028, .045)), (640, 880, 300, (.020, .018, .040))]:
+_r = np.random.RandomState(7); BG = (np.array([.022, .026, .050], np.float32) * (1.0 + .9 * np.clip(1 - np.hypot((xx_ - W / 2) / (1500 if LAND else 900), (yy_ - H * .51) / (900 if LAND else 1300)), 0, 1) ** 2)[..., None]).astype(np.float32)
+for (cx_, cy_, rr_, col_) in ([(520, 300, 460, (.030, .012, .050)), (1450, 760, 560, (.008, .028, .045)), (960, 520, 320, (.020, .018, .040))] if LAND else [(300, 520, 420, (.030, .012, .050)), (820, 1300, 520, (.008, .028, .045)), (640, 880, 300, (.020, .018, .040))]):
     BG += np.exp(-(((xx_ - cx_) ** 2 + (yy_ - cy_) ** 2) / (2 * rr_ ** 2)))[..., None] * np.array(col_, np.float32)
 for _ in range(900):
     sx, sy, sb = _r.randint(0, W), _r.randint(0, H), _r.uniform(.10, .85) ** 1.6; BG[sy, sx] += sb * np.array([.9, .92, 1.0], np.float32)
@@ -82,7 +84,7 @@ SPR = T.sprite((244, 240, 232), 26); DMAX = R2 * CE + 2.2 * RISE * SE
 #   先頭の玉が画面の下のほう・手前に来た時（T0＝3.45周め）から、階段が回りはじめ、カメラが玉を追って下りる（切りかわりは0.8秒ほどでなめらかに）
 T0 = (2 + (math.pi / 2 - .30 - A0) / (2 * math.pi) % 1.0) * P
 def _sm(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
-_tg = np.arange(0, LOOP + 1e-9, 1 / 240); _sp = _sm((_tg - (T0 - .9)) / 1.8) - _sm((_tg - (T0 + S.ONE - 3.0)) / 6.0); _TT = np.concatenate([[0], np.cumsum((_sp[1:] + _sp[:-1]) / 2) / 240]); _TT = T0 + _TT * (S.ONE / _TT[-1])
+_tg = np.arange(0, LOOP + 1e-9, 1 / 240); _sp = _sm((_tg - (T0 - .9)) / 1.8) - _sm((_tg - (T0 + S.ONE - .52 * P)) / (1.04 * P)); _TT = np.concatenate([[0], np.cumsum((_sp[1:] + _sp[:-1]) / 2) / 240]); _TT = T0 + _TT * (S.ONE / _TT[-1])
 def frame(fi):
     t = fi / FPS - LEAD; tt = float(np.interp(t, _tg, _TT)); a = math.pi / 2 - .30 - (A0 + 2 * math.pi * tt / P); ROT[0], ROT[1], ROT[2] = a, math.cos(a), math.sin(a); CAM[0] = HT - RISE * tt / P + RISE * 1.5; buf = BG.copy(); lit = np.zeros(NK); dip = np.zeros(NK); litg = np.zeros(NK); dipg = np.zeros(NK)
     for i in range(NB):
@@ -104,12 +106,12 @@ def frame(fi):
         f = .35 + .65 * min(1, max(0, (dep + DMAX) / (2 * DMAX)))
         if kind == 0: k, cy = d; hh = HK[k] - cy * HT; l_, d_, m_ = (lit[k], dip[k], mult[k]) if cy == 0 else (litg[k], dipg[k], 1 / NB) if cy == -1 else (0.0, 0.0, 0.0); plate(buf, k, hh - d_, l_, f * min(1.0, max(0.0, (2.3 * RISE - abs(hh - CAM[0])) / (.5 * RISE))), cc, m_)
         else:
-            x, z, y, e, gh, al = d; X, Y, _, s = cam(x, y + 23 / SC, z); sz = max(8, int(round(46 * s)))
+            x, z, y, e, gh, al = d; X, Y, _, s = cam(x, y + 23 / SC, z); sz = max(8, int(round(46 * SC / 1.02 * s)))
             sp = cv2.resize(SPR, (sz, sz), interpolation=cv2.INTER_AREA)
             if 0 <= e < .2: kq = 1 - .17 * math.exp(-e / .045); sp = C.squash(sp, kq); Y += sz * (1 - kq) * .3
             T.blit(buf, sp, X, Y, al * (.55 + .45 * f))
-    img = Image.fromarray(T.to_frame(np.clip(buf, 0, 1), None, grain=fi)); dr = ImageDraw.Draw(img, "RGBA")
-    dr.text((W / 2, 1720), f"{NB} MARBLES  ·  TWO BARS APART  ·  ALWAYS ON THE SAME CHORD", font=S.F3, fill=(230, 228, 235, 255), anchor="mm"); return np.asarray(img)
+    img = Image.fromarray(T.to_frame(np.clip(buf, 0, 1), None, grain=(None if LAND else fi))); dr = ImageDraw.Draw(img, "RGBA")
+    dr.text((W / 2, 1030 if LAND else 1720), f"{NB} MARBLES  ·  TWO BARS APART  ·  ALWAYS ON THE SAME CHORD", font=S.F3, fill=(230, 228, 235, 255), anchor="mm"); return np.asarray(img)
 if __name__ == "__main__":
     c = sys.argv[1]
     if c == "still":
