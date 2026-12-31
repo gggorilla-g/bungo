@@ -1,0 +1,85 @@
+# shadowcanon_mv.py — 影のカノンの動画。絵のきまりは shadowcanon.py と同じ
+#   明かりは2小節（8拍）ごとに1つ灯る。灯った時に、その明かりの影の列の先頭（曲の1音め）がちょうど線に来る＝カノンの声部の入り。明かりが消えれば影も音も無い
+#   python3 tools/shadowcanon_mv.py wav a.wav ／ still out.jpg t,t ／ part a b out.mp4 ／ info
+import os, sys, math, subprocess
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numpy as np, cv2
+import shadowcanon as C, trendkit as T
+from PIL import Image, ImageDraw
+W, H, FPS = C.W, C.H, 60; Q = float(os.environ.get("SQ", ".75")); T0 = 1.1; TEND = 40; DUR = T0 + TEND * Q + 1.5; NF = round(DUR * FPS)
+ON = [.1, T0 + 7.5 * Q, T0 + 15.5 * Q]; OFF = T0 + (TEND + .14) * Q; sm = lambda x: float(np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1)))
+amp = lambda i, t: sm((t - ON[i]) / .28) * (1 - sm((t - OFF) / .45))
+EV = sorted((T0 + (n[0] + 8 * i) * Q, i, n) for i in range(3) for n in C.NS if n[0] + 8 * i <= TEND + .01)
+xs = (np.arange(W) + .5 - W / 2).astype(np.float32); ys = (np.arange(H) + .5).astype(np.float32); dx, dy = np.meshgrid(xs, (C.BASE - C.CAMY) - ys); dy = dy.astype(np.float32); wy = C.CAMY + dy; fl = wy < 0
+SCM = 2.0; HM = 480; SO = C.CAMZ / (C.CAMZ - C.DOBJ); SL = C.CAMZ / (C.CAMZ - C.LZ)
+def P(x, y, z): k = C.CAMZ / (C.CAMZ - z); return W / 2 + x * k, C.BASE - C.CAMY - (y - C.CAMY) * k
+def prep():
+    tf = np.where(fl, C.CAMY / np.maximum(-dy, 1e-3), 1.0); px, py, pz = dx * tf, np.where(fl, 0, wy), np.where(fl, C.CAMZ * (1 - tf), 0); alb = np.where(fl[..., None], np.array([.50, .47, .44], np.float32), np.array([.86, .84, .80], np.float32)); rng = np.random.default_rng(2)
+    g = cv2.resize(cv2.GaussianBlur(rng.normal(0, 1, (H // 2, W // 2)).astype(np.float32), (0, 0), 3), (W, H)) * .10 + cv2.GaussianBlur(rng.normal(0, 1, (H, W)).astype(np.float32), (0, 0), .8) * .025; alb = alb * (1 + g)[..., None]; ao = np.exp(-np.abs(np.where(fl, pz, wy)) / 40) * .35; L = []
+    for i in range(3):
+        ex, ey, ez = C.LX[i] - px, C.LY - py, C.LZ - pz; d = np.sqrt(ex * ex + ey * ey + ez * ez); nl = np.where(fl, ey, ez) / d; s = (C.DOBJ - pz) / np.where(np.abs(ez) < 1e-3, 1e-3, ez); hit = (s > 0) & (s < 1); I = np.maximum(nl, 0) * 1.18 * (620 / (d + 170)) ** 1.35; I = np.where(fl & (pz > C.LZ - 26), 0, I) * (1 - ao)
+        mx = np.where(hit, (px + ex * s + 800) * SCM, -9).astype(np.float32); my = np.where(hit, (HM - py - ey * s) * SCM, -9).astype(np.float32); L.append(((alb * C.LC[i] * I[..., None]).astype(np.float32), mx, my))
+    vg = 1 - .35 * np.clip(np.hypot((np.arange(W)[None] - 540) / 760, (np.arange(H)[:, None] - 1000) / 1180) - .45, 0, 1); gl, bk, rim = [], np.zeros((H, W), np.float32), []
+    for i in range(3):
+        cx, cy = P(C.LX[i], C.LY, C.LZ); f = lambda a: int(round(a * 16)); g = np.zeros((H // 4, W // 4), np.float32); cv2.circle(g, (int(cx / 4), int((cy - 5 * SL) / 4)), int(20 * SL / 4), 1, -1, cv2.LINE_AA); gl.append(cv2.resize(cv2.GaussianBlur(g, (0, 0), 14), (W, H))); r = np.zeros((H, W), np.uint8); cv2.circle(r, (f(cx), f(cy - 3 * SL)), f(21 * SL), 255, -1, cv2.LINE_AA, 4); rim.append(r.astype(np.float32) / 255)
+        b = np.zeros((H, W), np.uint8); cv2.circle(b, (f(cx), f(cy)), f(20 * SL), 255, -1, cv2.LINE_AA, 4); cv2.rectangle(b, (int(cx - 5 * SL), int(cy)), (int(cx + 5 * SL), int(cy + 40 * SL)), 255, -1); cv2.rectangle(b, (int(cx - 17 * SL), int(cy + 36 * SL)), (int(cx + 17 * SL), int(cy + 41 * SL)), 255, -1); bk = np.maximum(bk, b.astype(np.float32) / 255)
+    return L, (alb * .010).astype(np.float32), vg.astype(np.float32)[..., None], gl, rim, bk
+PR = None
+def mask(q):
+    w, h = int(1600 * SCM), int(HM * SCM); m = np.zeros((h, w), np.uint8); f = lambda x, y: (int((x + 800) * SCM * 16), int((HM - y) * SCM * 16))
+    for x, y, _ in q: cv2.line(m, f(x, 0), f(x, y), 110, 1, cv2.LINE_AA, 4); cv2.circle(m, f(x, y), int(C.RB * SCM * 16), 255, -1, cv2.LINE_AA, 4)
+    cv2.rectangle(m, (0, int((HM - 60) * SCM)), (w, int((HM - 55) * SCM)), 255, -1); return cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), .9 * SCM)
+def frame(fi):
+    global PR
+    if PR is None: PR = prep()
+    L, amb, vg, gl, rim, bk = PR; t = fi / FPS; b = (t - T0) / Q - 8; A = [amp(i, t) for i in range(3)]; q = C.notes_at(b); mk = mask(q); out = amb.copy()
+    for i in range(3):
+        if A[i] > .002: out += L[i][0] * (A[i] * (1 - cv2.remap(mk, L[i][1], L[i][2], cv2.INTER_LINEAR, borderValue=0)))[..., None]
+    v = np.array([0, 0, 1.0])
+    def lit(n, p, base, spec):
+        c = np.zeros(n.shape, np.float32)
+        for i in range(3):
+            if A[i] < .002: continue
+            l = np.array([C.LX[i] - p[0], C.LY - p[1], C.LZ - p[2]]); d = np.linalg.norm(l); l /= d; hv = (l + v) / np.linalg.norm(l + v); c += A[i] * (base * C.LC[i] * (np.clip(n @ l, 0, 1) * 2.0 * (620 / (d + 170)) ** 1.35)[..., None] + C.LC[i] * (np.clip(n @ hv, 0, 1) ** 60 * spec)[..., None])
+        return c + base * .012
+    y0, y1 = int(P(0, 60, C.DOBJ)[1]), int(P(0, 55, C.DOBJ)[1]) + 1; wx = xs / SO; r = np.zeros((W, 3), np.float32)
+    for i in range(3): r += A[i] * C.LC[i] * (1.6 * (190 / np.sqrt((C.LX[i] - wx) ** 2 + 190 ** 2 + 45 ** 2)) ** 2.2)[:, None]
+    out[y0:y1] = (r * np.array([.42, .27, .15]))[None] + .003; R = C.RB * SO; k = int(R) + 2; g = np.arange(-k, k + 1, dtype=np.float32)
+    for x, y, n in q:
+        cx, cy = P(x, y, C.DOBJ)
+        if not 14 < cx < W - 15: continue
+        xi = int(math.floor(cx - .5)); fr = cx - .5 - xi; col = lit(np.array([[.1, 0, .99]], np.float32), (x, y / 2, C.DOBJ), np.array([.55, .40, .20], np.float32), .6)[0]
+        for j, w_ in ((xi, 1 - fr), (xi + 1, fr)): out[int(cy):y0, j] = out[int(cy):y0, j] * (1 - w_ * .85) + col * w_ * .85
+        X0, Y0 = int(cx) - k, int(cy) - k; xx, yy = np.meshgrid(g + int(cx) + .5 - cx, g + int(cy) + .5 - cy); u, w2 = xx / R, -yy / R; rr = u * u + w2 * w2; nn = np.stack([u, w2, np.sqrt(np.clip(1 - rr, 0, 1))], -1); al = np.clip((1 - np.sqrt(rr)) * R + .5, 0, 1)[..., None]; c = lit(nn, (x, y, C.DOBJ), np.array([.80, .77, .72], np.float32), .5); s = out[Y0:Y0 + 2 * k + 1, X0:X0 + 2 * k + 1]; s[:] = s * (1 - al) + c * al
+    for i in range(3):
+        if A[i] > .002: out += gl[i][..., None] * C.LC[i] * (.75 * A[i]); out = out * (1 - rim[i][..., None]) + C.LC[i] * (rim[i][..., None] * 1.4 * A[i])
+    out = out * (1 - bk[..., None]) + .013 * bk[..., None]
+    # 壁の線：影の玉が通った高さが、その瞬間だけ明るくなる
+    ya, yb = 430, 1290; yy = np.arange(ya, yb) + .5; fade = np.clip(np.minimum(yy - ya, yb - yy) / 70, 0, 1); base = .10 + .55 * min(1, sum(A)); gw = np.zeros(yb - ya)
+    for te, i, n in EV:
+        e = t - te
+        if 0 <= e < 1.2: sy = C.BASE - (C.M * C.YP(n[3]) - (C.M - 1) * C.LY); gw += np.exp(-((yy - sy) / 17) ** 2) * math.exp(-e / .22)
+    a = (fade * np.clip(.42 * base + gw, 0, 1))[:, None]; col = np.array([1.5, 1.40, 1.2])[None] * (.35 + gw[:, None])
+    for j, w_ in ((W // 2 - 1, 1), (W // 2, 1)): out[ya:yb, j] = out[ya:yb, j] * (1 - a * w_) + col * a * w_
+    for d in range(1, 9): z = (gw * math.exp(-(d / 3.6) ** 2) * .42)[:, None]; out[ya:yb, W // 2 - 1 - d] += z * np.array([1.2, 1.1, .9]); out[ya:yb, W // 2 + d] += z * np.array([1.2, 1.1, .9])
+    o = np.clip(1 - np.exp(-out * 1.15), 0, 1) ** (1 / 2.2) * vg; o += np.random.default_rng(fi % 7).normal(0, .005, (H // 2, W // 2, 1)).repeat(2, 0).repeat(2, 1); p = Image.fromarray((np.clip(o, 0, 1) * 255).astype(np.uint8)); d = ImageDraw.Draw(p, "RGBA")
+    nx = [x for x in ON[1:] if t < x]
+    if nx and t > .5: al = int(235 * min(1, (t - .5) / .3)); d.text((W / 2, 250), f"次の明かりまで あと{math.ceil(nx[0] - t)}秒", font=T.fnt(54), fill=(250, 244, 232, al), anchor="mm")
+    n = sum(t >= x for x in ON); tx = f"ONE MELODY   ·   {['NO LIGHT', 'ONE LIGHT', 'TWO LIGHTS', 'THREE LIGHTS'][n]}"; f = T.fnt(25, False); wd = sum(d.textlength(c, font=f) + 5 for c in tx) - 5; x = W / 2 - wd / 2
+    for c in tx: d.text((x, 1800), c, font=f, fill=(196, 190, 178, 210), anchor="lm"); x += d.textlength(c, font=f) + 5
+    return np.asarray(p)
+if __name__ == "__main__":
+    c = sys.argv[1]
+    if c == "info": print("長さ", round(DUR, 2), "コマ", NF, "音", len(EV), "明かり", [round(x, 2) for x in ON])
+    if c == "wav":
+        import soundfile as sf; K, SR = T.K, T.SR; N = int(SR * (DUR + 1)); st = np.zeros((N, 2), np.float32)
+        for k_, (te, i, n) in enumerate(EV):
+            vel = .70 if n[1] >= .5 else .58; x = K.knock(int(n[3]), vel, "ironlong" if n[1] >= .99 else "iron", k_ % 7); a0 = int(te * SR); k = min(len(x), N - a0); pan = [.68, .5, .32][i]
+            if k > 0: st[a0:a0 + k, 0] += x[:k] * math.cos(pan * math.pi / 2) * vel; st[a0:a0 + k, 1] += x[:k] * math.sin(pan * math.pi / 2) * vel
+        x = K.room(st, .09, .9)[:int(SR * DUR)]; tt = np.arange(len(x)) / SR; x *= np.minimum(1, (DUR - tt) / .6)[:, None]; sf.write(sys.argv[2], x * (.89 / np.abs(x).max()), SR, subtype="PCM_24")
+    if c == "still":
+        for n, tt in enumerate(sys.argv[3].split(",")): Image.fromarray(frame(round(float(tt) * FPS))).save(sys.argv[2].replace(".jpg", f"_{n}.jpg"), quality=93)
+    if c == "part":
+        a, b = int(sys.argv[2]), min(NF, int(sys.argv[3])); pr = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-crf", "16", "-preset", "veryfast", "-pix_fmt", "yuv420p", sys.argv[4]], stdin=subprocess.PIPE)
+        for fi in range(a, b): pr.stdin.write(np.ascontiguousarray(frame(fi)).tobytes())
+        pr.stdin.close(); pr.wait(); print("done", a, b)
