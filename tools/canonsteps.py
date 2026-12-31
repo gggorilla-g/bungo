@@ -72,8 +72,9 @@ if __name__ == "__main__":
         for fi in range(int(sys.argv[2]), int(sys.argv[3])): ff.stdin.write(frame(fi).tobytes())
         ff.stdin.close(); ff.wait()
     if c == "wav":
-        MAT = os.environ.get("SMAT", "rosewood")
+        MAT = os.environ.get("SMAT", "rosewood"); THR = (int(MID.min()) + int(MID.max())) / 2
+        # SMAT=split：音の高さのまん中より低い音は「少し空洞のある石」、高い音は「ガラス」（12/31 持ち主「低音と高音のメリハリが出てないので音色変えた方がいい」）
         a = T.Audio(TOTAL + LEAD + 3, mat=MAT, max_same=8, window=.012)
         for i in range(NB):
-            for k in range(NK): a.note(LEAD + ENT[i] + float(TK[k]), int(MID[k]), vel=(.70 if DUR[k] >= Q * .5 else .58 if DUR[k] >= Q * .25 else .50), pan=.35 + .3 * i / max(1, NB - 1), mat=MAT)
+            for k in range(NK): a.note(LEAD + ENT[i] + float(TK[k]), int(MID[k]), vel=(.70 if DUR[k] >= Q * .5 else .58 if DUR[k] >= Q * .25 else .50), pan=.35 + .3 * i / max(1, NB - 1), mat=(("stone" if MID[k] < THR else "glass") if MAT == "split" else MAT))
         a.write(sys.argv[2], room=(.07, .7), under=None, target_rms=.13)
