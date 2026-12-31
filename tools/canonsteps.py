@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import trendkit as T, chordwood as C, canonroad as R, canonfull as F
 cv2.setNumThreads(1)
 # 段を太く見せるため、階段は曲の頭の3節（32段）。玉は8個（坂の上にはいつも3個＝原曲どおりの3声）
-W, H, FPS = 1080, 1920, 60; Q = float(os.environ.get("SQ", ".72")); P = 8 * Q; P0, NPH, NB = 0, 3, int(os.environ.get("SNB", "8")); LEAD = .35
+W, H, FPS = 1080, 1920, 60; Q = float(os.environ.get("SQ", ".72")); P = 8 * Q; P0, NPH, NB = 0, int(os.environ.get("SNPH", "3")), int(os.environ.get("SNB", "8")); LEAD = .35
 _A = [n for n in F.notes(Q) if P0 * P - 1e-6 <= n[0] < (P0 + NPH) * P - 1e-6]; NK = len(_A); ONE = NPH * P; TK = np.array([n[0] - P0 * P for n in _A] + [ONE]); DUR = np.array([n[1] for n in _A]); MID = np.array([n[3] for n in _A])
 ENT = [P * i for i in range(NB)]; TOTAL = ENT[-1] + ONE + 1.3
 VX, SLP, WS, G = 100.0 / Q, .62, 230.0, 2400 * (.6 / Q) ** 2 * .45      # 1拍＝100。段は進んだ長さの .62 倍だけ下がる
@@ -72,7 +72,8 @@ if __name__ == "__main__":
         for fi in range(int(sys.argv[2]), int(sys.argv[3])): ff.stdin.write(frame(fi).tobytes())
         ff.stdin.close(); ff.wait()
     if c == "wav":
-        a = T.Audio(TOTAL + LEAD + 3, mat="rosewood", max_same=8, window=.012)
+        MAT = os.environ.get("SMAT", "rosewood")
+        a = T.Audio(TOTAL + LEAD + 3, mat=MAT, max_same=8, window=.012)
         for i in range(NB):
-            for k in range(NK): a.note(LEAD + ENT[i] + float(TK[k]), int(MID[k]), vel=(.70 if DUR[k] >= Q * .5 else .58 if DUR[k] >= Q * .25 else .50), pan=.35 + .3 * i / max(1, NB - 1), mat="rosewood")
+            for k in range(NK): a.note(LEAD + ENT[i] + float(TK[k]), int(MID[k]), vel=(.70 if DUR[k] >= Q * .5 else .58 if DUR[k] >= Q * .25 else .50), pan=.35 + .3 * i / max(1, NB - 1), mat=MAT)
         a.write(sys.argv[2], room=(.07, .7), under=None, target_rms=.13)
