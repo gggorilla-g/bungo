@@ -131,14 +131,15 @@ def frame(fi):
     mv = lambda e: W / 2 - e / Q * C.SPAN / 8; R_ = RU * C.M + .8
     for te, v, c in TRP:
         e = t - te
-        if not 0 <= e < 1.6: continue
-        k = math.exp(-e / .50) * min(1, sum(A)); x = mv(e); vs = sorted((SYW(n), i) for i, n in v); ya_, yb_ = vs[0][0], vs[-1][0]; Y0, Y1 = int(ya_), int(yb_) + 1; yy_ = np.arange(Y0, Y1) + .5; cl_ = np.stack([np.interp(yy_, [q[0] for q in vs], [GC[q[1]][j] for q in vs]) for j in range(3)], -1)[:, None]; X0 = max(0, int(x) - 9); xx_ = np.arange(X0, min(W, int(x) + 10)) + .5; mm = (np.clip((3.0 - np.abs(xx_ - x)) / 4 + .5, 0, 1) * k)[None, :, None]; z = out[Y0:Y1, X0:X0 + len(xx_)]; z[:] = z * (1 - mm) + cl_ * mm
+        if not 0 <= e < .55: continue
+        # 持ち主「瞬間的な感じかな」→ 当たった瞬間だけ光って、次の和音の前に影へ戻る
+        k = math.exp(-max(0, e - .05) / .10) * min(1, sum(A)); x = mv(e); vs = sorted((SYW(n), i) for i, n in v); ya_, yb_ = vs[0][0], vs[-1][0]; Y0, Y1 = int(ya_), int(yb_) + 1; yy_ = np.arange(Y0, Y1) + .5; cl_ = np.stack([np.interp(yy_, [q[0] for q in vs], [GC[q[1]][j] for q in vs]) for j in range(3)], -1)[:, None]; X0 = max(0, int(x) - 9); xx_ = np.arange(X0, min(W, int(x) + 10)) + .5; mm = (np.clip((3.0 - np.abs(xx_ - x)) / 4 + .5, 0, 1) * k)[None, :, None]; z = out[Y0:Y1, X0:X0 + len(xx_)]; z[:] = z * (1 - mm) + cl_ * mm
         for (a1, i1), (a2, i2) in zip(vs, vs[1:]): cv2.line(g3, (int(x / 4), int(a1 / 4)), (int(x / 4), int(a2 / 4)), tuple(float(q) for q in (GC[i1] + GC[i2]) / 2 * k * .42), 2)
     ks = {(round(te, 4), i) for te, v, _ in TRP for i, _ in v}
     for te, i, n in EV:
         e = t - te; big = (round(te, 4), i) in ks
-        if not 0 <= e < (1.6 if big else .8): continue
-        k = (math.exp(-e / .50) if big else .62 * math.exp(-e / .17)) * min(1, sum(A)); x, y = mv(e), SYW(n)
+        if not 0 <= e < (.55 if big else .4): continue
+        k = (math.exp(-max(0, e - .05) / .10) if big else .62 * math.exp(-e / .08)) * min(1, sum(A)); x, y = mv(e), SYW(n)
         if not 30 < x < W - 30: continue
         Y0, X0 = int(y) - 26, int(x) - 26; yy_, xx_ = np.mgrid[Y0:Y0 + 52, X0:X0 + 52] + .5; d_ = np.hypot(xx_ - x, yy_ - y); mm = (np.clip((R_ - d_) / 6.5 + .5, 0, 1) * k)[..., None]; hot = (.92 + .6 * np.clip(1 - d_ / R_, 0, 1))[..., None]; z = out[Y0:Y0 + 52, X0:X0 + 52]; z[:] = z * (1 - mm) + GC[i] * hot * mm; cv2.circle(g3, (int(x / 4), int(y / 4)), 4, tuple(float(q) for q in GC[i] * k * (1.0 if big else .45)), -1, cv2.LINE_AA)
     if g3.any(): out += cv2.resize(cv2.GaussianBlur(g3, (0, 0), 6), (W, H)) * .55
