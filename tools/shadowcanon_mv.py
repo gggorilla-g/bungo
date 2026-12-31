@@ -112,13 +112,9 @@ def frame(fi):
     out = out * (1 - bk[..., :1]) + (.011 + .045 * bk[..., 1:]) * bk[..., :1]
     # 壁の線：影の玉が通った高さが、その瞬間だけ明るくなる
     ya, yb = 430, 1290; yy = np.arange(ya, yb) + .5; fade = np.clip(np.minimum(yy - ya, yb - yy) / 70, 0, 1); base = .10 + .55 * min(1, sum(A)); gw = np.zeros(yb - ya)
-    for te, i, n in EV:
-        e = t - te
-        if 0 <= e < 1.2: sy = C.BASE - (C.M * C.YP(n[3]) - (C.M - 1) * C.LY); gw += np.exp(-((yy - sy) / 17) ** 2) * math.exp(-e / .22)
     a = (fade * np.clip(.42 * base + gw, 0, 1))[:, None]; col = np.array([1.5, 1.40, 1.2])[None] * (.35 + gw[:, None])
     for j, w_ in ((W // 2 - 1, 1), (W // 2, 1)): out[ya:yb, j] = out[ya:yb, j] * (1 - a * w_) + col * a * w_
-    for d in range(1, 9): z = (gw * math.exp(-(d / 3.6) ** 2) * .42)[:, None]; out[ya:yb, W // 2 - 1 - d] += z * np.array([1.2, 1.1, .9]); out[ya:yb, W // 2 + d] += z * np.array([1.2, 1.1, .9])
-    LIT = {}; g3 = np.zeros((H // 2, W // 2), np.float32); kb = math.floor((t - T0) / Q + 1e-6)
+    LIT = {}; g3 = np.zeros((H // 4, W // 4, 3), np.float32); kb = math.floor((t - T0) / Q + 1e-6)
     # 和音の名前8つの列：鳴った名前が光り、少しずつ消える。光が左から右へ走り、また頭に戻る＝くり返し
     if sum(A) > .02:
         on = min(1, sum(A))
@@ -129,14 +125,23 @@ def frame(fi):
         for j in range(8):
             if j in LIT and (kb < 8 and j > kb) : LIT.pop(j)
         for j, k in LIT.items(): out += NG[j][0] * (k * .85); out[NY0:NY0 + 160] = out[NY0:NY0 + 160] * (1 - NG[j][1] * min(1, k)) + np.array([1.9, 1.65, 1.15]) * NG[j][1] * min(1, k)
-    for te, v, c in CHD:
+    # 12/31 持ち主「陰の上に丸を付け足すというより影の丸そのものが発光し繋がるイメージ」→ 線に着いた影の玉が、その影の色のまま内側から光り、流れながら消える。和音がそろった時は長く光り、光る3つの影が同じ色の移り変わりでつながる
+    al_ = np.array([C.LC[i] * A[i] for i in range(3)]); GC = []
+    for i in range(3): q_ = al_.sum(0) - al_[i]; q_ = q_ if q_.max() > .15 else C.LC[i] * max(A[i], .001); q_ = q_ / q_.max(); GC.append((.90 * q_ ** 1.15 + .10) * 1.75)
+    mv = lambda e: W / 2 - e / Q * C.SPAN / 8; R_ = RU * C.M + .8
+    for te, v, c in TRP:
         e = t - te
-        if not 0 <= e < 1.0: continue
-        y_ = sorted(SYW(n) for _, n in v); tri = ISC(v, c); k = math.exp(-e / (.30 if tri else .16)); w_ = 4.5 if tri else 2.2; ya_, yb_ = int(y_[0]), int(y_[-1]) + 1; dd = np.clip(w_ - np.abs(xs[W // 2 - 8:W // 2 + 8]) + .5, 0, 1)[None, :, None]; z = out[ya_:yb_, W // 2 - 8:W // 2 + 8]; z[:] = z * (1 - dd * k) + np.array([1.7, 1.55, 1.25]) * dd * k; cv2.line(g3, (W // 4, ya_ // 2), (W // 4, yb_ // 2), float(k * (.9 if tri else .3)), 3)
-        if tri:
-            R_ = RU * C.M + 1.5
-            for y in y_: Y0, X0 = int(y) - 40, W // 2 - 40; yy_, xx_ = np.mgrid[Y0:Y0 + 80, X0:X0 + 80] + .5; m_ = (np.clip(R_ - np.hypot(xx_ - W / 2, yy_ - y) + .5, 0, 1) * k)[..., None]; z = out[Y0:Y0 + 80, X0:X0 + 80]; z[:] = z * (1 - m_) + np.array([1.9, 1.7, 1.35]) * m_; cv2.circle(g3, (W // 4, int(y / 2)), int(R_ / 2), float(k), -1, cv2.LINE_AA)
-    if g3.any(): out += cv2.resize(cv2.GaussianBlur(g3, (0, 0), 14), (W, H))[..., None] * np.array([1.0, .82, .52], np.float32) * .75
+        if not 0 <= e < 1.6: continue
+        k = math.exp(-e / .50) * min(1, sum(A)); x = mv(e); vs = sorted((SYW(n), i) for i, n in v); ya_, yb_ = vs[0][0], vs[-1][0]; Y0, Y1 = int(ya_), int(yb_) + 1; yy_ = np.arange(Y0, Y1) + .5; cl_ = np.stack([np.interp(yy_, [q[0] for q in vs], [GC[q[1]][j] for q in vs]) for j in range(3)], -1)[:, None]; X0 = max(0, int(x) - 9); xx_ = np.arange(X0, min(W, int(x) + 10)) + .5; mm = (np.clip((3.0 - np.abs(xx_ - x)) / 4 + .5, 0, 1) * k)[None, :, None]; z = out[Y0:Y1, X0:X0 + len(xx_)]; z[:] = z * (1 - mm) + cl_ * mm
+        for (a1, i1), (a2, i2) in zip(vs, vs[1:]): cv2.line(g3, (int(x / 4), int(a1 / 4)), (int(x / 4), int(a2 / 4)), tuple(float(q) for q in (GC[i1] + GC[i2]) / 2 * k * .42), 2)
+    ks = {(round(te, 4), i) for te, v, _ in TRP for i, _ in v}
+    for te, i, n in EV:
+        e = t - te; big = (round(te, 4), i) in ks
+        if not 0 <= e < (1.6 if big else .8): continue
+        k = (math.exp(-e / .50) if big else .62 * math.exp(-e / .17)) * min(1, sum(A)); x, y = mv(e), SYW(n)
+        if not 30 < x < W - 30: continue
+        Y0, X0 = int(y) - 26, int(x) - 26; yy_, xx_ = np.mgrid[Y0:Y0 + 52, X0:X0 + 52] + .5; d_ = np.hypot(xx_ - x, yy_ - y); mm = (np.clip((R_ - d_) / 6.5 + .5, 0, 1) * k)[..., None]; hot = (.92 + .6 * np.clip(1 - d_ / R_, 0, 1))[..., None]; z = out[Y0:Y0 + 52, X0:X0 + 52]; z[:] = z * (1 - mm) + GC[i] * hot * mm; cv2.circle(g3, (int(x / 4), int(y / 4)), 4, tuple(float(q) for q in GC[i] * k * (1.0 if big else .45)), -1, cv2.LINE_AA)
+    if g3.any(): out += cv2.resize(cv2.GaussianBlur(g3, (0, 0), 6), (W, H)) * .55
     o = np.clip(1 - np.exp(-out * 1.15), 0, 1) ** (1 / 2.2) * vg; o += np.random.default_rng(fi % 7).normal(0, .005, (H // 2, W // 2, 1)).repeat(2, 0).repeat(2, 1); p = Image.fromarray((np.clip(o, 0, 1) * 255).astype(np.uint8)); ov = Image.new("RGBA", p.size, (255, 243, 218, 0)); d = ImageDraw.Draw(ov)
     nx = [x for x in ON[1:] if t < x]
     if nx and t > .5: al = int(235 * min(1, (t - .5) / .3)); d.text((W / 2, 200), f"次の明かりまで あと{math.ceil(nx[0] - t)}秒", font=T.fnt(54), fill=(250, 244, 232, al), anchor="mm")
