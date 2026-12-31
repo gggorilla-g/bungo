@@ -71,7 +71,7 @@ if __name__ == "__main__":
         ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", sys.argv[4]], stdin=subprocess.PIPE)
         for fi in range(int(sys.argv[2]), int(sys.argv[3])): ff.stdin.write(frame(fi).tobytes())
         ff.stdin.close(); ff.wait()
-    if c == "wav" and os.environ.get("SMAT") == "kalimba":      # カリンバ（金属の細い板をはじく音。低い音は丸く、高い音はきらっとする）。12/31 持ち主「音が良くない」→ 石とガラスの組をやめる。「もう少しつぶ立つといい」→ 強めにはじく・音を短く切る（音の長さの2倍まで）・残響を薄く短く（.10/.9秒 → .035/.35秒）
+    if c == "wav" and os.environ.get("SMAT") == "kalimba":      # カリンバ（金属の細い板をはじく音。低い音は丸く、高い音はきらっとする）。12/31 持ち主「音が良くない」→ 石とガラスの組をやめる。低音（D A B F# G D G A を1拍に1音、先頭の玉が弾き終えるまで）も同じ音色で小さく流す。「もう少しつぶ立つといい」→ 強めにはじく・音を短く切る（音の長さの2倍まで）・残響を薄く短く（.10/.9秒 → .035/.35秒）
         import kalimba as K, wave
         N = int(K.SR * (TOTAL + LEAD + 4)) if hasattr(K, "SR") else int(T.SR * (TOTAL + LEAD + 4)); SR = getattr(K, "SR", T.SR); st = np.zeros((N, 2), np.float32)
         for i in range(NB):
@@ -79,6 +79,9 @@ if __name__ == "__main__":
             for k in range(NK):
                 x = K.note(int(MID[k]), (.95 if DUR[k] >= Q * .5 else .85 if DUR[k] >= Q * .25 else .78), length=float(min(1.5, max(.40, DUR[k] * 2.0)))); x = x * np.exp(-np.arange(len(x), dtype=np.float32) / SR / float(min(.55, max(.10, DUR[k] * .85)))); a0 = int((LEAD + ENT[i] + float(TK[k])) * SR); n = min(len(x), N - a0)
                 if n > 0: st[a0:a0 + n, 0] += x[:n] * math.cos(pan * math.pi / 2); st[a0:a0 + n, 1] += x[:n] * math.sin(pan * math.pi / 2)
+        if os.environ.get('SBASS', '1') != '0':
+            for n_ in range(int(ONE / Q)):
+                x = K.note([50, 45, 47, 42, 43, 38, 43, 45][n_ % 8], .7, length=1.6) * float(os.environ.get('SBASSG', '.55')); a0 = int((LEAD + n_ * Q) * SR); n = min(len(x), N - a0); st[a0:a0 + n, 0] += x[:n] * .707; st[a0:a0 + n, 1] += x[:n] * .707
         st = K.room(st, float(os.environ.get('SROOM', '.035')), .35); act = np.abs(st).max(1) > 1e-4; rms = float(np.sqrt((st[act] ** 2).mean())); st = np.tanh(st / rms * .13 * 1.2) / 1.2
         with wave.open(sys.argv[2], "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((st * 32767).astype(np.int16).tobytes())
         sys.exit()

@@ -9,6 +9,7 @@ import numpy as np, cv2
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 # 12/31 持ち主「回して下のフレーズまで行きましょう」→ 階段を10節（有名な速い旋律まで）にのばす。玉は3個（原曲どおりの3声）。
 # 12/31 持ち主「5玉くらいまでみれるようにしたい」→ 1周の下がり幅をつめて（300→205）、5周ぶんが画面に入るようにする。玉は5個
+# 12/31 持ち主「和音で光らせたいのと低音は流しとこうかな」→ 玉が着いた板は、いまのコードの色（5色）で光る。同じ瞬間に着いた玉が多いほど強く光る＝和音がそろう瞬間が見える。低音（通奏低音の8音）は音だけ流す
 # 12/31 持ち主「サビ前に終わろうか？」→ 階段は8節まで（有名な速い旋律の手前で終わる。続きは長尺へ）
 # 12/31 持ち主「大きい板のところがやっぱ挙動が不自然」「たま4こで」→ 玉は4個。跳ねの重力を強くする（750→1700。長い音でふわっと浮いて見えたのを、高くはっきり跳ぶ形に）
 #   階段ぜんたいが玉に合わせて回り（1周＝2小節）、画面は先頭の玉を追って下りる。玉は手前の同じ場所で縦に並んだまま、板のほうが回って上がってくる
@@ -52,10 +53,12 @@ def outline(k):
     da = (THB[k] - THA[k]) * .40; n = max(3, int(da * 2 / math.radians(6)) + 2); aa = np.linspace(-da, da, n); return [(R2, q) for q in aa] + [(R1, q) for q in aa[::-1]], n
 OUTL = [outline(k) for k in range(NK)]
 def wxz(k, r, q): a = A0 + THC[k] + q; return r * math.cos(a), r * math.sin(a)
-def plate(buf, k, h, lit, f):      # f：奥行きの明るさ（奥 .35 〜 手前 1）
+CHD = [0, 1, 2, 3, 4, 0, 4, 1]; CCOL = [np.array(c_, np.float32) / 255 * .7 + .3 for c_ in [(76, 154, 236), (76, 208, 32), (176, 98, 236), (236, 106, 100), (212, 136, 32)]]
+def plate(buf, k, h, lit, f, cc=None, mult=0.0):      # f：奥行きの明るさ（奥 .35 〜 手前 1）。cc：いまのコードの色、mult：同じ瞬間に着いた玉の割合
     c = tone(int(S.MID[k])); pts, n = OUTL[k]; o = [wxz(k, r, q) for r, q in pts]
     top = [proj(x, h, z) for x, z in o]; bot = [proj(x, h - TKN, z) for x, z in o]
-    add(buf, top, c, (.17 + lit * .55) * f); add(buf, bot, c, .05 * f)
+    add(buf, top, c, (.17 + lit * .30) * f); add(buf, bot, c, .05 * f)
+    if cc is not None and lit > .02: add(buf, top, cc, lit * (.25 + .55 * mult) * f); stroke(buf, top, cc, 4, min(1.0, lit * (.35 + .65 * mult)) * f)
     stroke(buf, bot, c * .8, 1, .40 * f)
     for i in (0, n - 1, n, 2 * n - 1): stroke(buf, [top[i], bot[i]], c * .9, 1, .55 * f, False)
     stroke(buf, top, c * .45 + .55, 2 if f > .6 else 1, min(1.0, (.80 + lit * .2) * f + .05))
@@ -73,7 +76,12 @@ def frame(fi):
     t = fi / FPS - LEAD; u = min(t, S.ONE) - T0; tt = T0 + (u + math.sqrt(u * u + .64)) / 2; a = math.pi / 2 - .30 - (A0 + 2 * math.pi * tt / P); ROT[0], ROT[1], ROT[2] = a, math.cos(a), math.sin(a); CAM[0] = HT - RISE * tt / P + RISE * 1.5; buf = BG.copy(); lit = np.zeros(NK); dip = np.zeros(NK)
     for i in range(NB):
         e = (t - S.ENT[i]) - S.TK[:-1]; f = (e >= 0) & (e < .9); lit = np.maximum(lit, np.where(f, np.exp(-np.maximum(e, 0) / .22), 0)); dip += np.where(f, 6 * np.exp(-np.maximum(e, 0) / .13) * np.cos(2 * np.pi * e / .26), 0)
-    items = []
+    items = []; cc = CCOL[CHD[int(max(t, 0) / S.Q + 1e-6) % 8]]; land = {}; mult = np.zeros(NK)
+    for i in range(NB):
+        tau = t - S.ENT[i]
+        if 0 <= tau < S.ONE: j = min(NK - 1, int(np.searchsorted(S.TK, tau, 'right')) - 1); land.setdefault(int(round((t - (tau - S.TK[j])) / .02)), []).append(j)
+    for js in land.values():
+        for j in js: mult[j] = len(js) / NB
     for k in np.nonzero(np.abs(HK - CAM[0]) < 2.3 * RISE)[0]: x, z = wxz(k, RM, 0); items.append((cam(x, HK[k], z)[2], 0, int(k)))
     for i in range(NB):
         tau = t - S.ENT[i]
@@ -81,7 +89,7 @@ def frame(fi):
         x, z, y, e, gh, al = ball(tau); items.append((cam(x, y, z)[2] + 8, 1, (x, z, y, e, gh, al)))
     for dep, kind, d in sorted(items, key=lambda q: q[0]):
         f = .35 + .65 * min(1, max(0, (dep + DMAX) / (2 * DMAX)))
-        if kind == 0: plate(buf, d, HK[d] - dip[d], lit[d], f * min(1.0, max(0.0, (2.3 * RISE - abs(HK[d] - CAM[0])) / (.5 * RISE))))
+        if kind == 0: plate(buf, d, HK[d] - dip[d], lit[d], f * min(1.0, max(0.0, (2.3 * RISE - abs(HK[d] - CAM[0])) / (.5 * RISE))), cc, mult[d])
         else:
             x, z, y, e, gh, al = d; X, Y, _, s = cam(x, y + 23 / SC, z); sz = max(8, int(round(46 * s)))
             sp = cv2.resize(SPR, (sz, sz), interpolation=cv2.INTER_AREA)
