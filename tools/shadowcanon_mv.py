@@ -22,7 +22,7 @@ amp = lambda i, t: sm((t - ON[i]) / .28) * (1 - sm((t - OFF[i]) / .40))
 EV = sorted((T0 + (n[0] + 8 * i) * Q, i, n) for i in range(3) for n in C.NS)
 _h = {}
 for te, i, n in EV: _h.setdefault(round(te, 4), []).append((i, n))
-CHD = [(te, v, int((te - T0) / Q + 1e-6) % 8) for te, v in sorted(_h.items()) if len({n[3] for _, n in v}) > 1]; ISC = lambda v, c: len(v) == 3 and all(n[3] % 12 in TRI[c] for _, n in v); TRP = [(te, v, c) for te, v, c in CHD if ISC(v, c)]; FCH = __import__("PIL.ImageFont", fromlist=["x"]).truetype(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bigface", "fonts", "ZenOldMincho-SemiBold.ttf"), 92)
+CHD = [(te, v, int((te - T0) / Q + 1e-6) % 8) for te, v in sorted(_h.items()) if len({n[3] for _, n in v}) > 1]; ISC = lambda v, c: len(v) == 3 and all(n[3] % 12 in TRI[c] for _, n in v); TRP = [(te, v, c) for te, v, c in CHD if ISC(v, c)]; FCH = __import__("PIL.ImageFont", fromlist=["x"]).truetype(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bigface", "fonts", "ZenOldMincho-SemiBold.ttf"), 56); NY = 345; NY0 = NY - 80; NX = lambda j: W / 2 + (j - 3.5) * 122
 SYW = lambda n: C.BASE - (C.M * C.YP(n[3]) - (C.M - 1) * C.LY)
 xs = (np.arange(W) + .5 - W / 2).astype(np.float32); ys = (np.arange(H) + .5).astype(np.float32); dx, dy = np.meshgrid(xs, (C.BASE - C.CAMY) - ys); dy = dy.astype(np.float32); wy = C.CAMY + dy; fl = wy < 0
 # 12/31 持ち主「コードが繰り返されてるみたいな視覚化も欲しい」→ 模型の上の段に、低音の8音（D A B F# G D G A）を針金と玉で作り、2小節ごとにくり返す。
@@ -46,6 +46,12 @@ def sheet_ink():
         for sx in (-.17, .17): [dot(x + sx * U, y + v * U - sx * .25 * U, .045 * U) for v in np.linspace(-1.32, 1.32, 200)]
         for sy in (-.5, .5): [dot(x + v * U, y + sy * U - v * .34 * U, .115 * U) for v in np.linspace(-.40, .40, 90)]
     z = cv2.resize(m, (420, H // 2), interpolation=cv2.INTER_AREA).astype(np.float32) / 255; o = np.zeros((H, W), np.float32); o[Y0:Y0 + H // 2, :420] = z; return cv2.GaussianBlur(o, (0, 0), .7)
+# 12/31 持ち主「ト音記号いらない。下の街みたいなのがなんか違う。今あるギミックにエフェクトを足す形でコードが繰り返されてる感じ」→ 記号と台の段をやめ、和音の名前8つを同じ場所に並べて光を走らせる
+NG = None
+def names():
+    o = []
+    for j in range(8): m = Image.new("L", (W, 160), 0); ImageDraw.Draw(m).text((NX(j), 80), CHN[j], font=FCH, fill=255, anchor="mm"); a = np.asarray(m).astype(np.float32) / 255; z = np.zeros((H, W), np.float32); z[NY0:NY0 + 160] = a; g = cv2.resize(cv2.GaussianBlur(cv2.resize(z, (W // 4, H // 4), interpolation=cv2.INTER_AREA), (0, 0), 6), (W, H)); o.append(((g[..., None] * np.array([1.0, .80, .48], np.float32) * 1.6).astype(np.float32), a[..., None]))
+    return o
 def prep():
     tf = np.where(fl, C.CAMY / np.maximum(-dy, 1e-3), 1.0); px, py, pz = dx * tf, np.where(fl, 0, wy), np.where(fl, C.CAMZ * (1 - tf), 0); alb = np.where(fl[..., None], np.array([.50, .47, .44], np.float32), np.array([.86, .84, .80], np.float32)); rng = np.random.default_rng(2)
     g = cv2.resize(cv2.GaussianBlur(rng.normal(0, 1, (H // 2, W // 2)).astype(np.float32), (0, 0), 3), (W, H)) * .10 + cv2.GaussianBlur(rng.normal(0, 1, (H, W)).astype(np.float32), (0, 0), .8) * .025; alb = alb * (1 + g)[..., None]; ao = np.exp(-np.abs(np.where(fl, pz, wy)) / 40) * .35; L = []
@@ -68,17 +74,15 @@ def mask(q, b):
     w, h = int(1600 * SCM), int(HM * SCM); m = np.zeros((h, w), np.uint8); f = lambda x, y: (int((x + 800) * SCM * 16), int((HM - y) * SCM * 16))
     for x, y, n in q: cv2.line(m, f(x, 0), f(x, y), 80, 1, cv2.LINE_AA, 4)
     for y in LINES: cv2.line(m, f(-800, y), f(800, y), 235, 2, cv2.LINE_AA, 4)
-    for k in BB:
-        x = (k - b) * C.V
-        if abs(x) < 830: cv2.fillPoly(m, [np.array([f(x - .5 * C.V, 0), f(x - .5 * C.V, BY(k)), f(x + .5 * C.V, BY(k)), f(x + .5 * C.V, 0)], np.int32)], 255, cv2.LINE_AA, 4)
+    cv2.rectangle(m, (0, int((HM - 60) * SCM)), (w, int((HM - 55) * SCM)), 255, -1)
     for x, y, n in q:      # 加線
         st = round((y - 314) / GAP)
         if abs(st) >= 6: ly_ = 314 + GAP * (6 if st > 0 else -6); cv2.line(m, f(x - 11.5, ly_), f(x + 11.5, ly_), 240, 2, cv2.LINE_AA, 4)
     for x, y, n in q: cv2.circle(m, f(x, y), int(rad(n) * SCM * 16), 255, -1, cv2.LINE_AA, 4)
     return cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), .9 * SCM)
 def frame(fi):
-    global PR
-    if PR is None: PR = prep(); ink_ = (1 - .58 * sheet_ink())[..., None]; [np.multiply(q_[0], ink_, out=q_[0]) for q_ in PR[0]]
+    global PR, NG
+    if PR is None: PR = prep(); NG = names()
     L, amb, vg, gl, rim, bk = PR; t = fi / FPS; b = (t - T0) / Q - 8; A = [amp(i, t) for i in range(3)]; q = C.notes_at(b); mk = mask(q, b); out = amb.copy()
     for i in range(3):
         if A[i] > .002: out += L[i][0] * (A[i] * (1 - cv2.remap(mk, L[i][1], L[i][2], cv2.INTER_LINEAR, borderValue=0)))[..., None]
@@ -91,6 +95,7 @@ def frame(fi):
         return c + base * .012
     y0, y1 = int(P(0, 60, C.DOBJ)[1]), int(P(0, 55, C.DOBJ)[1]) + 1; wx = xs / SO; r = np.zeros((W, 3), np.float32)
     for i in range(3): r += A[i] * C.LC[i] * (1.6 * (190 / np.sqrt((C.LX[i] - wx) ** 2 + 190 ** 2 + 45 ** 2)) ** 2.2)[:, None]
+    out[y0:y1] = (r * np.array([.42, .27, .15]))[None] + .003
     for y in LINES:
         yc = P(0, y, C.DOBJ)[1] - .5; j = int(math.floor(yc)); fr = yc - j; wr = np.zeros((W, 3), np.float32)
         for i in range(3): wr += A[i] * C.LC[i] * (3.4 * (330 / np.sqrt((C.LX[i] - wx) ** 2 + 190 ** 2 + (y - 40) ** 2)) ** 1.6)[:, None]
@@ -101,11 +106,6 @@ def frame(fi):
         xi = int(math.floor(cx - .5)); fr = cx - .5 - xi; col = lit(np.array([[.1, 0, .99]], np.float32), (x, y / 2, C.DOBJ), np.array([.55, .40, .20], np.float32), .6)[0]
         for j, w_ in ((xi, 1 - fr), (xi + 1, fr)) if n else (): out[int(cy):y0, j] = out[int(cy):y0, j] * (1 - w_ * .24) + col * w_ * .24
         R = r_ * SO; k = int(R) + 2; g = np.arange(-k, k + 1, dtype=np.float32); X0, Y0 = int(cx) - k, int(cy) - k; xx, yy = np.meshgrid(g + int(cx) + .5 - cx, g + int(cy) + .5 - cy); u, w2 = xx / R, -yy / R; rr = u * u + w2 * w2; nn = np.stack([u, w2, np.sqrt(np.clip(1 - rr, 0, 1))], -1); al = np.clip((1 - np.sqrt(rr)) * R + .5, 0, 1)[..., None]; c = lit(nn, (x, y, C.DOBJ), np.array([.80, .77, .72], np.float32), .5); s = out[Y0:Y0 + 2 * k + 1, X0:X0 + 2 * k + 1]; s[:] = s * (1 - al) + c * al
-    # 模型の台（低音の段）
-    for k in BB:
-        x = (k - b) * C.V; xa, ya0 = P(x - .5 * C.V, BY(k), C.DOBJ); xb = P(x + .5 * C.V, 0, C.DOBJ)[0]
-        if xb < 1 or xa > W - 1: continue
-        a_, b_ = max(0, xa), min(W, xb); ia, ib, yt, yb_ = int(a_), int(math.ceil(b_)), int(round(ya0)), int(P(0, 0, C.DOBJ)[1]); cv_ = np.clip(np.minimum(np.arange(ia, ib) + 1 - xa - .6, xb - .6 - np.arange(ia, ib)), 0, 1)[None, :, None]; c_ = (r[ia:ib] * np.array([.30, .19, .105]))[None] * np.linspace(1.0, .62, yb_ - yt)[:, None, None] + .003; c_[:2] = c_[:2] * 1.9; z = out[yt:yb_, ia:ib]; z[:] = z * (1 - cv_) + c_ * cv_
     for i in range(3):
         if A[i] > .002: out += gl[i][..., None] * C.LC[i] * (.75 * A[i]); out = out * (1 - rim[i][..., None]) + C.LC[i] * (rim[i][..., None] * 1.4 * A[i])
     out = out * (1 - bk[..., :1]) + (.011 + .045 * bk[..., 1:]) * bk[..., :1]
@@ -117,9 +117,17 @@ def frame(fi):
     a = (fade * np.clip(.42 * base + gw, 0, 1))[:, None]; col = np.array([1.5, 1.40, 1.2])[None] * (.35 + gw[:, None])
     for j, w_ in ((W // 2 - 1, 1), (W // 2, 1)): out[ya:yb, j] = out[ya:yb, j] * (1 - a * w_) + col * a * w_
     for d in range(1, 9): z = (gw * math.exp(-(d / 3.6) ** 2) * .42)[:, None]; out[ya:yb, W // 2 - 1 - d] += z * np.array([1.2, 1.1, .9]); out[ya:yb, W // 2 + d] += z * np.array([1.2, 1.1, .9])
-    g3 = np.zeros((H // 2, W // 2), np.float32); kb = math.floor((t - T0) / Q + 1e-6)
-    if 0 <= kb <= TEND + 16 and sum(A) > .05:      # 低音の玉が線に着いた時の光。和音がそろった時は強く光る
-        e = t - T0 - kb * Q; big = any(abs(te - T0 - kb * Q) < 1e-3 for te, _, _ in TRP); k = math.exp(-e / (.36 if big else .20)) * min(1, sum(A)) * (.95 if big else .42); x = W / 2 - e / Q * C.SPAN / 8; hw = C.SPAN / 16 - 2; yt = int(C.BASE - (C.M * BY(kb) - (C.M - 1) * C.LY)); yb_ = int(P(0, BY(kb), C.DOBJ)[1]); xx_ = np.arange(W) + .5; cv_ = (np.clip(hw - np.abs(xx_ - x) + .5, 0, 1) * k)[None, :, None] * np.linspace(1, .25, yb_ - yt)[:, None, None]; z = out[yt:yb_]; cz = z.copy(); z[:] = z * (1 - cv_) + np.array([1.7, 1.35, .85]) * cv_
+    LIT = {}; g3 = np.zeros((H // 2, W // 2), np.float32); kb = math.floor((t - T0) / Q + 1e-6)
+    # 和音の名前8つの列：鳴った名前が光り、少しずつ消える。光が左から右へ走り、また頭に戻る＝くり返し
+    if sum(A) > .02:
+        on = min(1, sum(A))
+        for j in range(max(0, kb - 7), min(kb, TEND + 16) + 1):
+            e = t - T0 - j * Q
+            if e < 0: continue
+            big = any(abs(te - T0 - j * Q) < 1e-3 for te, _, _ in TRP); LIT[j % 8] = on * (.95 * math.exp(-e / .55) + (.75 if big else .15) * math.exp(-e / .22))
+        for j in range(8):
+            if j in LIT and (kb < 8 and j > kb) : LIT.pop(j)
+        for j, k in LIT.items(): out += NG[j][0] * (k * .85); out[NY0:NY0 + 160] = out[NY0:NY0 + 160] * (1 - NG[j][1] * min(1, k)) + np.array([1.9, 1.65, 1.15]) * NG[j][1] * min(1, k)
     for te, v, c in CHD:
         e = t - te
         if not 0 <= e < 1.0: continue
@@ -130,10 +138,8 @@ def frame(fi):
     if g3.any(): out += cv2.resize(cv2.GaussianBlur(g3, (0, 0), 14), (W, H))[..., None] * np.array([1.0, .82, .52], np.float32) * .75
     o = np.clip(1 - np.exp(-out * 1.15), 0, 1) ** (1 / 2.2) * vg; o += np.random.default_rng(fi % 7).normal(0, .005, (H // 2, W // 2, 1)).repeat(2, 0).repeat(2, 1); p = Image.fromarray((np.clip(o, 0, 1) * 255).astype(np.uint8)); ov = Image.new("RGBA", p.size, (255, 243, 218, 0)); d = ImageDraw.Draw(ov)
     nx = [x for x in ON[1:] if t < x]
-    if nx and t > .5: al = int(235 * min(1, (t - .5) / .3)); d.text((W / 2, 250), f"次の明かりまで あと{math.ceil(nx[0] - t)}秒", font=T.fnt(54), fill=(250, 244, 232, al), anchor="mm")
-    tr = [q_ for q_ in TRP if q_[0] <= t + 1e-6]
-    if tr:
-        e = t - tr[-1][0]; al = (1 if e < .5 else max(0, 1 - (e - .5) / .5)) * (.72 + .28 * math.exp(-e / .18)) * min(A); d.text((W / 2, 340), CHN[tr[-1][2]], font=FCH, fill=(255, 243, 218, int(255 * al)), anchor="mm")
+    if nx and t > .5: al = int(235 * min(1, (t - .5) / .3)); d.text((W / 2, 200), f"次の明かりまで あと{math.ceil(nx[0] - t)}秒", font=T.fnt(54), fill=(250, 244, 232, al), anchor="mm")
+    for j in range(8): d.text((NX(j), NY), CHN[j], font=FCH, fill=(255, 243, 218, int(74 * min(1, sum(A)))), anchor="mm")
     n = sum(x <= t < y for x, y in zip(ON, OFF)); tx = '' if not n else f"ONE MELODY   ·   {['NO LIGHT', 'ONE LIGHT', 'TWO LIGHTS', 'THREE LIGHTS'][n]}"; f = T.fnt(25, False); wd = sum(d.textlength(c, font=f) + 5 for c in tx) - 5; x = W / 2 - wd / 2
     for c in tx: d.text((x, 1800), c, font=f, fill=(196, 190, 178, 210), anchor="lm"); x += d.textlength(c, font=f) + 5
     return np.asarray(Image.alpha_composite(p.convert("RGBA"), ov).convert("RGB"))
