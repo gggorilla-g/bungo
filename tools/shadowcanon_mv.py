@@ -81,6 +81,7 @@ def mask(q, b):
         if abs(st) >= 6: ly_ = 314 + GAP * (6 if st > 0 else -6); cv2.line(m, f(x - 11.5, ly_), f(x + 11.5, ly_), 240, 2, cv2.LINE_AA, 4)
     for x, y, n in q: cv2.circle(m, f(x, y), int(rad(n) * SCM * 16), 255, -1, cv2.LINE_AA, 4)
     return cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), .9 * SCM)
+SEP = [float(q) for q in __import__('os').environ.get('SEP', '').split(',') if q]
 def frame(fi):
     global PR, NG
     if PR is None: PR = prep(); NG = names()
@@ -143,6 +144,8 @@ def frame(fi):
         if not 30 < x < W - 30: continue
         Y0, X0 = int(y) - 26, int(x) - 26; yy_, xx_ = np.mgrid[Y0:Y0 + 52, X0:X0 + 52] + .5; d_ = np.hypot(xx_ - x, yy_ - y); mm = (np.clip((R_ - d_) / 6.5 + .5, 0, 1) * k)[..., None]; hot = (.92 + .6 * np.clip(1 - d_ / R_, 0, 1))[..., None]; z = out[Y0:Y0 + 52, X0:X0 + 52]; z[:] = z * (1 - mm) + GC[i] * hot * mm; cv2.circle(g3, (int(x / 4), int(y / 4)), 4, tuple(float(q) for q in GC[i] * k * (1.0 if big else .45)), -1, cv2.LINE_AA)
     if g3.any(): out += cv2.resize(cv2.GaussianBlur(g3, (0, 0), 6), (W, H)) * .55
+    # 12/31 持ち主「セピア調が綺麗」→ 壁をセピア色の紙にする（光の色はそのまま、紙の色を掛けるだけ）
+    if SEP: g_ = out @ np.array([.30, .55, .15], np.float32); out = (out * (1 - SEP[3]) + g_[..., None] * SEP[3]) * np.array(SEP[:3], np.float32)
     o = np.clip(1 - np.exp(-out * 1.15), 0, 1) ** (1 / 2.2) * vg; o += np.random.default_rng(fi % 7).normal(0, .005, (H // 2, W // 2, 1)).repeat(2, 0).repeat(2, 1); p = Image.fromarray((np.clip(o, 0, 1) * 255).astype(np.uint8)); ov = Image.new("RGBA", p.size, (255, 243, 218, 0)); d = ImageDraw.Draw(ov)
     nx = [x for x in ON[1:] if t < x]
     if nx and t > .5: al = int(235 * min(1, (t - .5) / .3)); d.text((W / 2, 200), f"次の明かりまで あと{math.ceil(nx[0] - t)}秒", font=T.fnt(54), fill=(250, 244, 232, al), anchor="mm")
