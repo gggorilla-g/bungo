@@ -8,6 +8,18 @@ import shadowcanon as C, trendkit as T
 # 12/31 持ち主「ライト消して行った方がいんじゃね右から」→ 物（旋律）は40拍で終わる。弾き終えた影の明かりから順に、右→真ん中→左と2小節おきに消える。声も3→2→1と減る＝カノンの終わり方
 C.NS = [n for n in C.NS if n[0] <= 40.01]
 from PIL import Image, ImageDraw
+# 12/31 持ち主「手前の模型は粒がダブらないようにしたい」→ 玉の大きさ＝音の長さ（短い音ほど小さい）。となりの玉と重ならない大きさまでにする
+# 12/31 持ち主「あと五線譜つけるとどうだろう」→ 模型に針金を5本張る。明かり3つは同じ高さなので、針金の影は横にずれても重なり、部屋が何色でも黒い5本の線になる。玉の高さも五線譜の読み方（ニ長調のト音記号）に合わせる
+_ST = {0: 0, 1: 0, 2: 1, 3: 1, 4: 2, 5: 3, 6: 3, 7: 4, 8: 4, 9: 5, 10: 6, 11: 6}; STEP = lambda m: (m // 12) * 7 + _ST[m % 12]; GAP = 14.6; C.YP = lambda m: 314 + GAP * (STEP(m) - STEP(71)); LINES = [314 + GAP * k for k in (-4, -2, 0, 2, 4)]
+def _radii():
+    q = [(n[0] * C.V, C.YP(n[3])) for n in C.NS]; R = [min(8.8, 3.3 + 0 * n[1]) if n[1] < .3 else min(8.8, 13.0 * n[1]) for n in C.NS]
+    for _ in range(40):
+        for i in range(len(q)):
+            for j in range(i + 1, min(i + 9, len(q))):
+                d = math.hypot(q[i][0] - q[j][0], q[i][1] - q[j][1]) - .7; o = R[i] + R[j] - d
+                if o > 0: k = i if R[i] > R[j] else j; R[k] = max(2.6, R[k] - o)
+    return {round(n[0], 4): a for n, a in zip(C.NS, R)}, max(R[i] + R[j] - math.hypot(q[i][0] - q[j][0], q[i][1] - q[j][1]) for i in range(len(q)) for j in range(i + 1, min(i + 9, len(q)))), (min(R), max(R))
+RAD, OVER, RNG = _radii(); rad = lambda n: RAD[round(n[0], 4)]
 W, H, FPS = C.W, C.H, 60; Q = float(os.environ.get("SQ", ".75")); T0 = 1.1; TEND = 40; DUR = T0 + (TEND + 16) * Q + 1.7; NF = round(DUR * FPS)
 ON = [.1, T0 + 7.5 * Q, T0 + 15.5 * Q]; OFF = [T0 + (TEND + 8 * i + .55) * Q for i in range(3)]; sm = lambda x: float(np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1)))
 amp = lambda i, t: sm((t - ON[i]) / .28) * (1 - sm((t - OFF[i]) / .40))
@@ -29,7 +41,9 @@ def prep():
 PR = None
 def mask(q):
     w, h = int(1600 * SCM), int(HM * SCM); m = np.zeros((h, w), np.uint8); f = lambda x, y: (int((x + 800) * SCM * 16), int((HM - y) * SCM * 16))
-    for x, y, _ in q: cv2.line(m, f(x, 0), f(x, y), 110, 1, cv2.LINE_AA, 4); cv2.circle(m, f(x, y), int(C.RB * SCM * 16), 255, -1, cv2.LINE_AA, 4)
+    for x, y, n in q: cv2.line(m, f(x, 0), f(x, y), 80, 1, cv2.LINE_AA, 4)
+    for y in LINES: cv2.line(m, f(-800, y), f(800, y), 235, 2, cv2.LINE_AA, 4)
+    for x, y, n in q: cv2.circle(m, f(x, y), int(rad(n) * SCM * 16), 255, -1, cv2.LINE_AA, 4)
     cv2.rectangle(m, (0, int((HM - 60) * SCM)), (w, int((HM - 55) * SCM)), 255, -1); return cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), .9 * SCM)
 def frame(fi):
     global PR
@@ -46,13 +60,17 @@ def frame(fi):
         return c + base * .012
     y0, y1 = int(P(0, 60, C.DOBJ)[1]), int(P(0, 55, C.DOBJ)[1]) + 1; wx = xs / SO; r = np.zeros((W, 3), np.float32)
     for i in range(3): r += A[i] * C.LC[i] * (1.6 * (190 / np.sqrt((C.LX[i] - wx) ** 2 + 190 ** 2 + 45 ** 2)) ** 2.2)[:, None]
-    out[y0:y1] = (r * np.array([.42, .27, .15]))[None] + .003; R = C.RB * SO; k = int(R) + 2; g = np.arange(-k, k + 1, dtype=np.float32)
+    out[y0:y1] = (r * np.array([.42, .27, .15]))[None] + .003; 
+    for y in LINES:
+        yc = P(0, y, C.DOBJ)[1] - .5; j = int(math.floor(yc)); fr = yc - j; wr = np.zeros((W, 3), np.float32)
+        for i in range(3): wr += A[i] * C.LC[i] * (3.4 * (330 / np.sqrt((C.LX[i] - wx) ** 2 + 190 ** 2 + (y - 40) ** 2)) ** 1.6)[:, None]
+        for jj, w_ in ((j, 1 - fr), (j + 1, fr)): out[jj] = out[jj] * (1 - .8 * w_) + (wr * np.array([.70, .60, .46]) + .003) * .8 * w_
     for x, y, n in q:
         cx, cy = P(x, y, C.DOBJ)
         if not 14 < cx < W - 15: continue
         xi = int(math.floor(cx - .5)); fr = cx - .5 - xi; col = lit(np.array([[.1, 0, .99]], np.float32), (x, y / 2, C.DOBJ), np.array([.55, .40, .20], np.float32), .6)[0]
         for j, w_ in ((xi, 1 - fr), (xi + 1, fr)): out[int(cy):y0, j] = out[int(cy):y0, j] * (1 - w_ * .85) + col * w_ * .85
-        X0, Y0 = int(cx) - k, int(cy) - k; xx, yy = np.meshgrid(g + int(cx) + .5 - cx, g + int(cy) + .5 - cy); u, w2 = xx / R, -yy / R; rr = u * u + w2 * w2; nn = np.stack([u, w2, np.sqrt(np.clip(1 - rr, 0, 1))], -1); al = np.clip((1 - np.sqrt(rr)) * R + .5, 0, 1)[..., None]; c = lit(nn, (x, y, C.DOBJ), np.array([.80, .77, .72], np.float32), .5); s = out[Y0:Y0 + 2 * k + 1, X0:X0 + 2 * k + 1]; s[:] = s * (1 - al) + c * al
+        R = rad(n) * SO; k = int(R) + 2; g = np.arange(-k, k + 1, dtype=np.float32); X0, Y0 = int(cx) - k, int(cy) - k; xx, yy = np.meshgrid(g + int(cx) + .5 - cx, g + int(cy) + .5 - cy); u, w2 = xx / R, -yy / R; rr = u * u + w2 * w2; nn = np.stack([u, w2, np.sqrt(np.clip(1 - rr, 0, 1))], -1); al = np.clip((1 - np.sqrt(rr)) * R + .5, 0, 1)[..., None]; c = lit(nn, (x, y, C.DOBJ), np.array([.80, .77, .72], np.float32), .5); s = out[Y0:Y0 + 2 * k + 1, X0:X0 + 2 * k + 1]; s[:] = s * (1 - al) + c * al
     for i in range(3):
         if A[i] > .002: out += gl[i][..., None] * C.LC[i] * (.75 * A[i]); out = out * (1 - rim[i][..., None]) + C.LC[i] * (rim[i][..., None] * 1.4 * A[i])
     out = out * (1 - bk[..., None]) + .013 * bk[..., None]
@@ -72,7 +90,7 @@ def frame(fi):
     return np.asarray(p)
 if __name__ == "__main__":
     c = sys.argv[1]
-    if c == "info": print("長さ", round(DUR, 2), "コマ", NF, "音", len(EV), "明かり", [round(x, 2) for x in ON])
+    if c == "info": print("長さ", round(DUR, 2), "コマ", NF, "音", len(EV), "明かり", [round(x, 2) for x in ON], "玉の重なり（負なら重ならない）", round(OVER, 2), "玉の半径", RNG)
     if c == "wav":
         import soundfile as sf; K, SR = T.K, T.SR; N = int(SR * (DUR + 1)); st = np.zeros((N, 2), np.float32)
         for k_, (te, i, n) in enumerate(EV):
