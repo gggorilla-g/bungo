@@ -102,6 +102,41 @@ class FA:   # 持ち主「aは転がる感じにしたらかなり綺麗な気�
         if t >= END:   # 重い玉に当たって終わる
             f = math.exp(-(t - END) / .5); m = np.zeros((H, W), np.float32); cv2.circle(m, (int(s.mp[0]), int(s.mp[1])), int(s.mr), 1, -1, cv2.LINE_AA); im += m[..., None] * np.array([255, 214, 150]) * f * .55; g += m[..., None] * np.array([255, 200, 130]) * f * .8
         return im.astype(np.float32), g.astype(np.float32)
+class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い玉だけでなく、回る玉も布をへこませる。布・格子・板を毎コマ、2つのへこみを足した形で描く
+    BR = .40; DD, DB = 1.35, 1.05
+    def __init__(s):
+        super().__init__(); T = math.radians(57); cT, sT = math.cos(T), math.sin(T)
+        def C(P): P = np.asarray(P, float); z = 15.5 - P[..., 1] * cT - P[..., 2] * sT; return np.stack([W / 2 + 1400 * P[..., 0] / z, 980 + 1400 * (P[..., 1] * sT - P[..., 2] * cT) / z], -1), z
+        s.C = C; s.eye = np.array([0, cT, sT]); s.up = np.array([0, -sT, cT]); g = s.gx = np.arange(-11.2, 11.21, .35); gy = np.arange(-11.2, 11.21, .35); X, Y = np.meshgrid(g, gy); s.X, s.Y = X, Y; s.zc = s.z(np.hypot(X, Y)); s.L = np.array([-.45, -.35, .82]); s.L /= np.linalg.norm(s.L); s.hv = s.L + s.eye; s.hv /= np.linalg.norm(s.hv)
+        u = np.linspace(-11.2, 11.2, 260); s.ln = [(np.full(260, v), u) for v in np.arange(-11.2, 11.21, .8)] + [(u, np.full(260, v)) for v in np.arange(-11.2, 11.21, .8)]; Q = []
+        for n, m in NOTES: ro, ri = s.r(n), s.r(n + 32); w = ro - ri; ro, ri = ro - w * .07, ri + w * .07; a = s.ang(n); d = 2 * math.pi / 32 * .86; A = np.linspace(a - d / 2, a + d / 2, 5); Q.append(np.concatenate([np.stack([ro * np.cos(A), ro * np.sin(A)], 1), np.stack([ri * np.cos(A[::-1]), ri * np.sin(A[::-1])], 1)]))
+        s.pq = np.array(Q); s.pc = np.array([pal(m) for _, m in NOTES]); s.fade = lambda R: np.clip(1 - (R / 11.4) ** 2, 0, 1) ** 1.4
+    def dent(s, X, Y, b): return -s.DD * (1 + ((X - b[0]) ** 2 + (Y - b[1]) ** 2) / s.DB ** 2) ** -1.5
+    def norm(s, X, Y, b):
+        h = .02; f = lambda x, y: s.z(np.hypot(x, y)) + s.dent(x, y, b); dx = (f(X + h, Y) - f(X - h, Y)) / 2 / h; dy = (f(X, Y + h) - f(X, Y - h)) / 2 / h; n = np.stack([-dx, -dy, np.ones_like(dx)], -1); return n / np.linalg.norm(n, axis=-1, keepdims=True)
+    def frame(s, t):
+        i = min(len(s.P) - 1, int(t / s.dt)); c0 = s.P[i]; a_ = math.atan2(c0[1], c0[0]); rr = math.hypot(c0[0], c0[1]); b = c0[:2]; Z = s.zc + s.dent(s.X, s.Y, b); pt, dq = s.C(np.stack([s.X, s.Y, Z], -1)); xm, ym = (s.X[:-1, :-1] + s.X[1:, 1:]) / 2, (s.Y[:-1, :-1] + s.Y[1:, 1:]) / 2; N = s.norm(xm, ym, b); df = .16 + .84 * np.clip(N @ s.L, 0, 1) ** 1.6; sp = np.clip(N @ s.hv, 0, 1) ** 22; Rm = np.hypot(xm, ym); fd = s.fade(Rm)[..., None]; bg_ = np.array([11, 14, 19.])
+        col = (np.array([40, 52, 72.]) * df[..., None] + np.array([70, 80, 92.]) * .55 * sp[..., None]) * fd * np.minimum(1, .35 + Rm / 3)[..., None] + bg_ * (1 - fd); h2 = np.zeros((H // 2, W // 2, 3), np.float32) + bg_.astype(np.float32); dep = np.full((H // 2, W // 2), 99, np.float32); P4 = np.stack([pt[:-1, :-1], pt[:-1, 1:], pt[1:, 1:], pt[1:, :-1]], 2) / 2; dm = (dq[:-1, :-1] + dq[1:, 1:]) / 2
+        for k in np.argsort(-dm, axis=None):
+            j, l = divmod(int(k), dm.shape[1]); q = np.round(P4[j, l] * 16).astype(np.int32); cv2.fillConvexPoly(h2, q, col[j, l].tolist(), cv2.LINE_8, 4); cv2.fillConvexPoly(dep, q, float(dm[j, l]), cv2.LINE_8, 4)
+        im = cv2.resize(cv2.GaussianBlur(h2, (0, 0), 3.2), (W, H), interpolation=cv2.INTER_LINEAR); m = np.zeros((H, W), np.float32)
+        for x, y in s.ln:
+            z = s.z(np.hypot(x, y)) + s.dent(x, y, b); pp, _ = s.C(np.stack([x, y, z], 1)); vis = s.norm(x, y, b) @ s.eye > .03; f = s.fade(np.hypot(x, y)); ip = np.round(np.clip(pp, -4000, 6000) * 16).astype(np.int32)
+            for q in range(0, 256, 4):
+                if vis[q:q + 5].all() and f[q] > .01: cv2.polylines(m, [ip[q:q + 5]], False, float(f[q]), 1, cv2.LINE_AA, 4)
+        im += m[..., None] * np.array([66, 92, 118], np.float32); g = np.zeros_like(im); warm = np.array([1.15, .95, .66]); X, Y = s.pq[..., 0], s.pq[..., 1]; pz, _ = s.C(np.stack([X, Y, s.z(np.hypot(X, Y)) + s.dent(X, Y, b)], -1)); mx, my = X.mean(1), Y.mean(1); N = s.norm(mx, my, b); vis = N @ s.eye; df = .40 + .85 * np.clip(N @ s.L, 0, 1); sp = np.clip(N @ s.hv, 0, 1) ** 26
+        for k in range(len(NOTES)):
+            if vis[k] < .03: continue
+            a = t - s.nt[k]; c = s.pc[k]; f = math.exp(-a / .24) if a >= 0 else 0; MS.poly(im, pz[k], c * (.13 + .12 * df[k]) + 40 * sp[k] if a < 0 else c * df[k] * .80 + 110 * sp[k] + c * warm * f * .95)
+            if f > .02: MS.poly(g, pz[k], c * warm * f)
+        n0 = s.nrm(max(rr, .5), a_); surf = np.array([b[0], b[1], float(s.z(rr)) - s.DD]); fade_ = 1; c = surf + n0 * s.BR * .96; O = [(s.mc, s.MR, None), (c, s.BR, s.R[i])]; O.sort(key=lambda o: -float(s.C(o[0][None])[1][0]))
+        for (cc, BR, Rt) in O:
+            (p,), (dd,) = s.C(cc[None]); rad = 1440 / dd * BR; m2 = np.zeros((H // 2, W // 2), np.float32); (q,), _ = s.C((cc - np.array([0, 0, BR]) + [.10, -.06, 0])[None]); cv2.ellipse(m2, (int(q[0] / 2), int(q[1] / 2)), (int(rad * .62), int(rad * .50)), 0, 0, 360, 1, -1); im *= (1 - .62 * cv2.resize(cv2.GaussianBlur(m2, (0, 0), 7), (W, H)))[..., None]
+            y0, x0 = int(p[1] - rad - 2), int(p[0] - rad - 2); k = int(2 * rad + 5); yy, xx = np.mgrid[y0:y0 + k, x0:x0 + k]; u = (xx + .5 - p[0]) / rad; w = -(yy + .5 - p[1]) / rad; d = np.hypot(u, w); al = np.clip((1 - d) * rad + .5, 0, 1); nz = np.sqrt(np.clip(1 - u * u - w * w, 0, 1)); Nw = u[..., None] * s.rt + w[..., None] * s.up + nz[..., None] * s.eye; df = np.clip(Nw @ s.L, 0, 1)[..., None]; sp = np.clip(Nw @ s.hv, 0, 1)[..., None]
+            if Rt is None: f = math.exp(-(t - END) / .5) if t >= END else 0; col = np.array([92, 100, 112.]) * (.10 + .80 * df) + 190 * sp ** 40 + np.array([255, 214, 150]) * f * .6
+            else: B = Nw @ Rt; band = np.clip((.20 - np.abs(B[..., 0])) * rad / 2.2 + .5, 0, 1) + np.clip((np.abs(B[..., 0]) - .90) * rad / 2.2 + .5, 0, 1); col = (np.array([238, 214, 170.]) * (1 - band[..., None]) + np.array([120, 58, 34.]) * band[..., None]) * (.20 + .95 * df) + 200 * sp ** 70; f = 0
+            al = (al * (dep[np.clip(yy // 2, 0, H // 2 - 1), np.clip(xx // 2, 0, W // 2 - 1)] > dd - BR * 1.05))[..., None]; z = im[y0:y0 + k, x0:x0 + k]; z[:] = z * (1 - al) + col * al; g[y0:y0 + k, x0:x0 + k] = g[y0:y0 + k, x0:x0 + k] * (1 - al) + np.array([255, 200, 130.]) * f * .8 * al
+        return im, g
 class FC:   # 持ち主「もう少しなんか、物理を感じるような」→ 重力 G は一定。横の速さも一定。すきまが狭いほど空中にいる時間が短いので、山が低くなる（高さ＝G×時間²÷8）
     def __init__(s):
         s.nt = dict((n, m) for n, m in NOTES); s.G0 = 340.; s.DY = 34.; s.VY = s.DY / E0; s.R = 24; s.G = 150 * 8 / E0 ** 2; s.gap = lambda n: s.G0 * RHO ** n; s.y = lambda n: s.VY * (float(tn(n)) - T0); s.base = np.zeros((H, W, 3), np.float32) + np.array([30, 33, 38], np.float32); s.Y = s.VY * E0 / (1 - RHO)
@@ -240,22 +275,95 @@ class FV:   # 持ち主「角が取れるやつは逆三のロート型の中で
         c, ph, A, R = s.at(t)
         if c[1] < H + 200: s.rock(im, c, A, ph, R)
         return im, g
+def clip(V, d, h):   # 凸多角形 V を、向き d の先端が h になる所で切る。残りと、切れたかけらを返す
+    K, C_ = [], []; n = len(V)
+    for i in range(n):
+        a, b = V[i], V[(i + 1) % n]; da, db = a @ d - h, b @ d - h
+        (K if da <= 0 else C_).append(a)
+        if da * db < 0: q = a + (b - a) * da / (da - db); K.append(q); C_.append(q)
+    return np.array(K), np.array(C_)
+class FB(FV):   # 持ち主「物理演算というかある程度弾性とかバウンドを持たせてバウンドするたびに角が取れていく」→ 空中は放物線（重力は一定）、当たるとへしゃげて戻る、当たった角がその場でつぶれて欠ける。当たる時刻だけを拍に合わせる
+    def __init__(s):
+        super().__init__(); rng = np.random.default_rng(11); nb = NS // 2; s.G = 3300.; al = s.al; R0 = 285.
+        T = lambda b: max(.585 * s.w(2 * b), 0) if b > 64 else .585 * s.w(128) + (R0 - .585 * s.w(128)) * (1 - b / 64) ** 1.25   # 大きさの目安
+        pat = [-1, 1, -1, 1, -1, -1, 1, 1, -1, 1, -1, 1, 1, -1, 1]; B = []   # 1回の旋律で当たる拍と壁。最後の1拍はとばして高く跳ぶ
+        for k in range(12): B += [(16 * k + i, pat[i] * (1 if k % 2 == 0 else -1)) for i in range(15)]
+        B.append((nb, -1)); s.ev = []; V = R0 * np.stack([np.cos(np.arange(3) * 2 * math.pi / 3), np.sin(np.arange(3) * 2 * math.pi / 3)], 1); V *= np.array([1, 1.0]); phi = 0.; s.sh = []; t0 = float(tn(0)); pdir = 1
+        rot = lambda a: np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]])
+        for j, (b, sg) in enumerate(B):
+            t = float(tn(2 * b)); w = s.w(2 * b); y = s.yy(w) + (rng.uniform(-1, 1) * 46 * w / s.W0 if 0 < b < nb else 0); nrm = np.array([sg * math.cos(al), math.sin(al)]); want = phi + pdir * min(2.4, 3.4 * (t - t0) * (s.W0 / w) ** .55); rad = np.hypot(*V.T); far = rad.max(); cand = [i for i in range(len(V)) if rad[i] > far * .90]; best = None
+            for i in cand:   # 出っぱった角のうち、今の回り方でいちばん自然に壁へ向くもの
+                q = math.atan2(nrm[1], nrm[0]) - math.atan2(V[i][1], V[i][0]); q += 2 * math.pi * round((want - q) / 2 / math.pi)
+                if best is None or abs(q - want) < abs(best - want): best = q
+            phi = best; d = nrm @ rot(phi); h0 = (V @ d).max(); cut = None; V0 = V; h1 = T(b)
+            if h1 < h0 - (9 if b < 100 else 2.5) and b < nb: V, cut = clip(V, d, h1)
+            hw = float(s.half(np.array(y))); c = np.array([540 + sg * max(0, hw - h0 / math.cos(al)), y]); s.ev.append(dict(t=t, c=c, phi=phi, V0=V0, V=V, n=nrm, d=d, h=h0, sg=sg, w=w)); p = c + rot(phi) @ (d * h0)
+            if j == 0: y = y
+            if cut is not None and len(cut) > 2: s.shard(t, c + rot(phi) @ cut.mean(0), (cut - cut.mean(0)) @ rot(phi).T, sg, rng)
+            for _ in range(2 if w > 160 else 1): L = rng.uniform(.012, .026) * w + 2; a = np.sort(rng.uniform(0, 6.28, 5)); s.shard(t, p - nrm * 8, L * np.stack([np.cos(a), np.sin(a)], 1), sg, rng)
+            t0 = t; pdir = 1 if sg > 0 else -1
+        s.te = np.array([e['t'] for e in s.ev])
+        s.bars = [(b, float(tn(2 * b)), s.nt_at(2 * b), s.nt_at(2 * b + 1)) for b in range(nb)]
+    def nt_at(s, n): return next((m for q, m, *_ in s.nt if q == n), None)
+    def shard(s, t, p, P, sg, rng):   # かけら：重力で落ち、壁で少し跳ねる
+        v = np.array([-sg * rng.uniform(60, 420), -rng.uniform(80, 520)]); om = rng.uniform(-14, 14); a = 0.; dt = 1 / 120; q = []; p = p.astype(float).copy(); ca, sa = math.cos(s.al), math.sin(s.al); rr = np.hypot(*P.T).max() * .6
+        for _ in range(420):
+            q.append((p[0], p[1], a)); v[1] += s.G * .75 * dt; p = p + v * dt; a += om * dt; hw = float(s.half(np.array(p[1])))
+            for g in (-1, 1):
+                n = np.array([-g * ca, -sa]) if p[1] < s.YN else np.array([-g, 0.]); over = g * (p[0] - 540) - (hw - rr)
+                if over > 0: p[0] -= g * over; vn = v @ n; v = v - (1.42 * vn) * n if vn < 0 else v; om = om * .7 + g * abs(vn) * .012 if vn < 0 else om
+            if p[1] > H + 80: break
+        s.sh.append((t, np.array(q), P))
+    def state(s, t):
+        E = s.ev
+        if t < E[0]['t']: e = E[0]; u = e['t'] - t; return e['c'] + np.array([u * 260, -.5 * s.G * u * u * .5 - 40 * u]), e['phi'] - 1.6 * u, e['V0'], None, 0, 0
+        i = int(np.searchsorted(s.te, t, 'right')) - 1; e = E[i]; tau = t - e['t']; sc = (e['w'] / s.W0) ** .6
+        fq = 6.5 / sc; A = .21 * math.exp(-tau / (.10 * sc)) * math.sin(min(tau * fq, 6) * 2 * math.pi)   # ばね：へこんで、のびて、しずまる
+        if i + 1 < len(E): g = E[i + 1]; D = g['t'] - e['t']; f = tau / D; q = e['c'] + (g['c'] - e['c']) * f; q = q - np.array([0, s.G * D * D / 2 * f * (1 - f)]); return q, e['phi'] + (g['phi'] - e['phi']) * f, e['V'], e, A, tau
+        q, _, _, R = super().at(max(t, TE)); return q, e['phi'] - 3 * (t - TE), e['V'] * (R / max(np.hypot(*e['V'].T).max(), 1)), None, 0, tau
+    def body(s, im, C, V, ph, e, A):
+        Rm = np.array([[math.cos(ph), -math.sin(ph)], [math.sin(ph), math.cos(ph)]]); P = V @ Rm.T; I = V * .80 @ Rm.T; C = np.asarray(C, float)
+        if e is not None and abs(A) > .002: n = e['n']; t_ = np.array([-n[1], n[0]]); S_ = (1 - A) * np.outer(n, n) + (1 + A * .65) * np.outer(t_, t_); P = P @ S_; I = I @ S_; C = C + n * e['h'] * max(0, A) * .8
+        P = P + C; I = I + C; k_ = len(V); Lt = np.array([-.55, -.83]); m0 = C
+        for k in range(k_):
+            a, b = P[k], P[(k + 1) % k_]; ed = b - a
+            if np.hypot(*ed) < .3: continue
+            nn = np.array([ed[1], -ed[0]]) / np.hypot(*ed); nn = -nn if nn @ ((a + b) / 2 - m0) < 0 else nn; MS.poly(im, np.array([a, b, I[(k + 1) % k_], I[k]]), np.array([158, 153, 144.]) * (.30 + .85 * max(0, nn @ Lt)))
+        m = np.zeros((H, W), np.float32); cv2.fillPoly(m, [np.round(I * 16).astype(np.int32)], 1., cv2.LINE_AA, 4); M = cv2.getRotationMatrix2D((380, 380), -math.degrees(ph), 1.); M[:, 2] += C - 380; tx = cv2.warpAffine(s.tex.astype(np.float32), M, (W, H), borderValue=1.)[..., None]; mm = m[..., None]; im[:] = im * (1 - mm) + np.array([120, 117, 111.]) * tx * mm
+    def frame(s, t):
+        im = s.bg.copy(); g = np.zeros_like(im); warm = np.array([1.15, .95, .66])
+        for b, tt, m1, m2 in s.bars:   # 壁の外の棒＝1拍ずつの旋律
+            w = s.w(2 * b); y = s.yy(w) + 40 * w / s.W0; sg = -1 if b % 2 == 0 else 1; hh = max(3.2, (s.yy(s.w(2 * b + 4)) - s.yy(w)) * .66); m = m1 or m2 or 54; a = t - tt; f = math.exp(-a / .22) if a >= 0 else 0; k = 14 * math.exp(-a / .10) * math.sin(a * 50) if 0 <= a < .6 else 0; x = 540 + sg * (float(s.half(np.array(y))) + 12 + k); ln = 26 + 110 * (m - 54) / 41; c = pal(m); q = np.array([[x, y - hh / 2], [x + sg * ln, y - hh / 2], [x + sg * ln, y + hh / 2], [x, y + hh / 2]]); MS.poly(im, q, c * (.18 if a < 0 else .62) + c * warm * f)
+            if f > .02: MS.poly(g, q, c * warm * f)
+        i = int(np.searchsorted(s.te, t, 'right')) - 1
+        for e in s.ev[max(0, i - 3):i + 1]:   # 当たった所の壁が光る
+            f = math.exp(-(t - e['t']) / .13); p = e['c'] + e['n'] * e['h']; u = np.array([-e['n'][1], e['n'][0]]) * (30 + 60 * e['w'] / s.W0)
+            if f > .03: a_, b_ = (p - u) * 16, (p + u) * 16; cl = tuple(float(v) for v in np.array([255, 226, 170]) * f); cv2.line(im, tuple(int(v) for v in a_), tuple(int(v) for v in b_), tuple(max(120., v) for v in cl), 5, cv2.LINE_AA, 4); cv2.line(g, tuple(int(v) for v in a_), tuple(int(v) for v in b_), cl, 9, cv2.LINE_AA, 4)
+        for tt, q, P in s.sh:
+            u = (t - tt) * 120
+            if 0 <= u < len(q) - 1:
+                j = int(u); x, y, a = q[j] + (q[j + 1] - q[j]) * (u - j); Rm = np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]]); pp = P @ Rm.T + [x, y]; MS.poly(im, pp, (92, 89, 83)); MS.poly(im, (P * .72) @ Rm.T + [x - 1, y - 1.5], (158, 153, 144))
+        c, ph, V, e, A, _ = s.state(t)
+        if c[1] < H + 200: s.body(im, c, V, ph, e, A)
+        return im, g
 def cap(im, t):
     from PIL import Image, ImageDraw
     import trendkit as TK
     nx = min(12, int(slot(max(t, T0)) // 32) + 1); bpm = 60 / (2 * E0 * RHO ** min(NS - 1, max(0, slot(max(t, T0))))); q = Image.fromarray(im.astype(np.uint8)).convert('RGBA'); o = Image.new('RGBA', q.size); d = ImageDraw.Draw(o)
     if ROCK and T0 <= t < TE: d.text((W / 2, 190), f"{nx + 2} sides", font=TK.fnt(58), fill=(250, 244, 232, 240), anchor='mm'); d.text((W / 2, 246), f"{nx + 2} Seiten", font=TK.fnt(28, False), fill=(250, 244, 232, 170), anchor='mm')
-    elif sys.argv[1] == 'V' and T0 <= t < TE: d.text((W / 2, 150), f"{nx + 2} sides", font=TK.fnt(58), fill=(250, 244, 232, 240), anchor='mm'); d.text((W / 2, 206), f"{nx + 2} Seiten", font=TK.fnt(28, False), fill=(250, 244, 232, 170), anchor='mm')
+    elif sys.argv[1] == 'B':
+        if T0 <= t < TE: d.text((W / 2, 150), f"{int(round(bpm))} BPM", font=TK.fnt(58), fill=(250, 244, 232, 240), anchor='mm'); d.text((W / 2, 206), f"Round {nx} / 12   ·   Runde {nx} / 12", font=TK.fnt(28, False), fill=(250, 244, 232, 170), anchor='mm')
+    elif sys.argv[1] in 'VB' and T0 <= t < TE: d.text((W / 2, 150), f"{nx + 2} sides", font=TK.fnt(58), fill=(250, 244, 232, 240), anchor='mm'); d.text((W / 2, 206), f"{nx + 2} Seiten", font=TK.fnt(28, False), fill=(250, 244, 232, 170), anchor='mm')
     elif T0 <= t < TE: d.text((W / 2, 190), f"{int(round(bpm))} BPM", font=TK.fnt(58), fill=(250, 244, 232, 240), anchor='mm'); d.text((W / 2, 246), f"Round {nx} / 12   ·   Runde {nx} / 12", font=TK.fnt(28, False), fill=(250, 244, 232, 170), anchor='mm')
     return np.asarray(Image.alpha_composite(q, o).convert('RGB'))
 if __name__ == '__main__':
     if sys.argv[1] == 'info': print(TE, END, DUR, RHO, [round(float(tn(32 * k)), 2) for k in range(13)])
     elif sys.argv[1] in ('wav', 'wavR'): wav(sys.argv[2])
     else:
-        F = dict(A=FA, C=FC, R=FR, V=FV)[sys.argv[1]](); fr = lambda t: cap(finish(*F.frame(t)), t)
+        F = dict(A=FA, C=FC, R=FR, V=FV, B=FB, G=FG)[sys.argv[1]](); fr = lambda t: cap(finish(*F.frame(t)), t)
         if sys.argv[3:4] == ['still']:
             z = np.concatenate([cv2.resize(fr(float(v)), (540, 960), interpolation=cv2.INTER_AREA) for v in sys.argv[4].split(',')], 1); cv2.imwrite(sys.argv[2], z[..., ::-1], [1, 92])
         else:
             p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '720x1280', '-r', '60', '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', sys.argv[2]], stdin=subprocess.PIPE)
-            for i in range(int(DUR * 60)): p.stdin.write(cv2.resize(fr(i / 60), (720, 1280), interpolation=cv2.INTER_AREA).tobytes())
+            for i in (range(int(sys.argv[4]), int(sys.argv[5])) if sys.argv[3:4] == ['part'] else range(int(DUR * 60))): p.stdin.write(cv2.resize(fr(i / 60), (720, 1280), interpolation=cv2.INTER_AREA).tobytes())
             p.stdin.close(); p.wait(); print('done', sys.argv[1])
