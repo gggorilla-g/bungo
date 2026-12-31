@@ -25,7 +25,10 @@ for te, i, n in EV: _h.setdefault(round(te, 4), []).append((i, n))
 CHD = [(te, v, int((te - T0) / Q + 1e-6) % 8) for te, v in sorted(_h.items()) if len({n[3] for _, n in v}) > 1]; ISC = lambda v, c: len(v) == 3 and all(n[3] % 12 in TRI[c] for _, n in v); TRP = [(te, v, c) for te, v, c in CHD if ISC(v, c)]; FCH = __import__("PIL.ImageFont", fromlist=["x"]).truetype(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bigface", "fonts", "ZenOldMincho-SemiBold.ttf"), 92)
 SYW = lambda n: C.BASE - (C.M * C.YP(n[3]) - (C.M - 1) * C.LY)
 xs = (np.arange(W) + .5 - W / 2).astype(np.float32); ys = (np.arange(H) + .5).astype(np.float32); dx, dy = np.meshgrid(xs, (C.BASE - C.CAMY) - ys); dy = dy.astype(np.float32); wy = C.CAMY + dy; fl = wy < 0
-SCM = 2.0; HM = 480; SO = C.CAMZ / (C.CAMZ - C.DOBJ); SL = C.CAMZ / (C.CAMZ - C.LZ)
+# 12/31 持ち主「コードが繰り返されてるみたいな視覚化も欲しい」→ 模型の上の段に、低音の8音（D A B F# G D G A）を針金と玉で作り、2小節ごとにくり返す。
+#   影のずれもちょうど2小節なので、3つの明かりの影が全部重なる。旋律は3色に分かれても、低音は黒い1本のまま＝なぜずらしても合うのか、がそのまま見える。くり返しの頭には縦の針金（これも重なる）。低音は線に着くたびに鳴る
+BST = [STEP(m) for m in BAS]; BY = lambda k: 452 + 8.2 * (BST[k % 8] - min(BST)); BB = range(-24, 90)
+SCM = 2.0; HM = 560; SO = C.CAMZ / (C.CAMZ - C.DOBJ); SL = C.CAMZ / (C.CAMZ - C.LZ)
 def P(x, y, z): k = C.CAMZ / (C.CAMZ - z); return W / 2 + x * k, C.BASE - C.CAMY - (y - C.CAMY) * k
 AIM = (0.0, 640.0)
 def prep():
@@ -46,16 +49,20 @@ def prep():
         t_ = np.zeros((H, W), np.uint8); E(t_, bx, cy, R0, 255); E(t_, bx, cy, R0 - 2.2, 0); face = np.maximum(face, t_.astype(np.float32) / 255)
     return L, (alb * .010).astype(np.float32), vg.astype(np.float32)[..., None], gl, rim, np.stack([bk, face], -1)
 PR = None
-def mask(q):
+def mask(q, b):
     w, h = int(1600 * SCM), int(HM * SCM); m = np.zeros((h, w), np.uint8); f = lambda x, y: (int((x + 800) * SCM * 16), int((HM - y) * SCM * 16))
     for x, y, n in q: cv2.line(m, f(x, 0), f(x, y), 80, 1, cv2.LINE_AA, 4)
     for y in LINES: cv2.line(m, f(-800, y), f(800, y), 235, 2, cv2.LINE_AA, 4)
+    bp = [((k - b) * C.V, BY(k), k) for k in BB if abs(k - b) * C.V < 790]; cv2.polylines(m, [np.array([f(x, y) for x, y, _ in bp], np.int32)], False, 235, 3, cv2.LINE_AA, 4)
+    for x, y, k in bp:
+        cv2.circle(m, f(x, y), int(5.6 * SCM * 16), 255, -1, cv2.LINE_AA, 4)
+        if k % 8 == 0: cv2.line(m, f(x - .5 * C.V, LINES[0]), f(x - .5 * C.V, 512), 225, 2, cv2.LINE_AA, 4)
     for x, y, n in q: cv2.circle(m, f(x, y), int(rad(n) * SCM * 16), 255, -1, cv2.LINE_AA, 4)
     cv2.rectangle(m, (0, int((HM - 60) * SCM)), (w, int((HM - 55) * SCM)), 255, -1); return cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), .9 * SCM)
 def frame(fi):
     global PR
     if PR is None: PR = prep()
-    L, amb, vg, gl, rim, bk = PR; t = fi / FPS; b = (t - T0) / Q - 8; A = [amp(i, t) for i in range(3)]; q = C.notes_at(b); mk = mask(q); out = amb.copy()
+    L, amb, vg, gl, rim, bk = PR; t = fi / FPS; b = (t - T0) / Q - 8; A = [amp(i, t) for i in range(3)]; q = C.notes_at(b); mk = mask(q, b); out = amb.copy()
     for i in range(3):
         if A[i] > .002: out += L[i][0] * (A[i] * (1 - cv2.remap(mk, L[i][1], L[i][2], cv2.INTER_LINEAR, borderValue=0)))[..., None]
     v = np.array([0, 0, 1.0])
@@ -72,24 +79,33 @@ def frame(fi):
         yc = P(0, y, C.DOBJ)[1] - .5; j = int(math.floor(yc)); fr = yc - j; wr = np.zeros((W, 3), np.float32)
         for i in range(3): wr += A[i] * C.LC[i] * (3.4 * (330 / np.sqrt((C.LX[i] - wx) ** 2 + 190 ** 2 + (y - 40) ** 2)) ** 1.6)[:, None]
         for jj, w_ in ((j, 1 - fr), (j + 1, fr)): out[jj] = out[jj] * (1 - .8 * w_) + (wr * np.array([.70, .60, .46]) + .003) * .8 * w_
-    for x, y, n in q:
+    # 模型の低音の針金と玉、くり返しの頭の縦の針金
+    bp = [((k - b) * C.V, BY(k), k) for k in BB if abs(k - b) * C.V < 560]; ba = np.zeros((420, W), np.uint8); YO = 1060; fp_ = lambda x, y: (int(P(x, y, C.DOBJ)[0] * 16), int((P(x, y, C.DOBJ)[1] - YO) * 16)); cv2.polylines(ba, [np.array([fp_(x, y) for x, y, _ in bp], np.int32)], False, 200, 1, cv2.LINE_AA, 4)
+    for x, y, k in bp:
+        if k % 8 == 0: cv2.line(ba, fp_(x - .5 * C.V, LINES[0]), fp_(x - .5 * C.V, 512), 200, 1, cv2.LINE_AA, 4)
+    wr = np.zeros((W, 3), np.float32)
+    for i in range(3): wr += A[i] * C.LC[i] * (2.6 * (330 / np.sqrt((C.LX[i] - wx) ** 2 + 190 ** 2 + 420 ** 2)) ** 1.6)[:, None]
+    ba = (ba.astype(np.float32) / 255)[..., None]; out[YO:YO + 420] = out[YO:YO + 420] * (1 - ba) + (wr * np.array([.80, .66, .46]) + .003)[None] * ba
+    for x, y, n, r_ in [(x, y, None, 5.6) for x, y, _ in bp] + [(x, y, n, RU) for x, y, n in q]:
         cx, cy = P(x, y, C.DOBJ)
         if not 14 < cx < W - 15: continue
         xi = int(math.floor(cx - .5)); fr = cx - .5 - xi; col = lit(np.array([[.1, 0, .99]], np.float32), (x, y / 2, C.DOBJ), np.array([.55, .40, .20], np.float32), .6)[0]
-        for j, w_ in ((xi, 1 - fr), (xi + 1, fr)): out[int(cy):y0, j] = out[int(cy):y0, j] * (1 - w_ * .85) + col * w_ * .85
-        R = rad(n) * SO; k = int(R) + 2; g = np.arange(-k, k + 1, dtype=np.float32); X0, Y0 = int(cx) - k, int(cy) - k; xx, yy = np.meshgrid(g + int(cx) + .5 - cx, g + int(cy) + .5 - cy); u, w2 = xx / R, -yy / R; rr = u * u + w2 * w2; nn = np.stack([u, w2, np.sqrt(np.clip(1 - rr, 0, 1))], -1); al = np.clip((1 - np.sqrt(rr)) * R + .5, 0, 1)[..., None]; c = lit(nn, (x, y, C.DOBJ), np.array([.80, .77, .72], np.float32), .5); s = out[Y0:Y0 + 2 * k + 1, X0:X0 + 2 * k + 1]; s[:] = s * (1 - al) + c * al
+        for j, w_ in ((xi, 1 - fr), (xi + 1, fr)) if n else (): out[int(cy):y0, j] = out[int(cy):y0, j] * (1 - w_ * .85) + col * w_ * .85
+        R = r_ * SO; k = int(R) + 2; g = np.arange(-k, k + 1, dtype=np.float32); X0, Y0 = int(cx) - k, int(cy) - k; xx, yy = np.meshgrid(g + int(cx) + .5 - cx, g + int(cy) + .5 - cy); u, w2 = xx / R, -yy / R; rr = u * u + w2 * w2; nn = np.stack([u, w2, np.sqrt(np.clip(1 - rr, 0, 1))], -1); al = np.clip((1 - np.sqrt(rr)) * R + .5, 0, 1)[..., None]; c = lit(nn, (x, y, C.DOBJ), np.array([.80, .77, .72], np.float32), .5); s = out[Y0:Y0 + 2 * k + 1, X0:X0 + 2 * k + 1]; s[:] = s * (1 - al) + c * al
     for i in range(3):
         if A[i] > .002: out += gl[i][..., None] * C.LC[i] * (.75 * A[i]); out = out * (1 - rim[i][..., None]) + C.LC[i] * (rim[i][..., None] * 1.4 * A[i])
     out = out * (1 - bk[..., :1]) + (.011 + .045 * bk[..., 1:]) * bk[..., :1]
     # 壁の線：影の玉が通った高さが、その瞬間だけ明るくなる
-    ya, yb = 430, 1290; yy = np.arange(ya, yb) + .5; fade = np.clip(np.minimum(yy - ya, yb - yy) / 70, 0, 1); base = .10 + .55 * min(1, sum(A)); gw = np.zeros(yb - ya)
+    ya, yb = 400, 1290; yy = np.arange(ya, yb) + .5; fade = np.clip(np.minimum(yy - ya, yb - yy) / 70, 0, 1); base = .10 + .55 * min(1, sum(A)); gw = np.zeros(yb - ya)
     for te, i, n in EV:
         e = t - te
         if 0 <= e < 1.2: sy = C.BASE - (C.M * C.YP(n[3]) - (C.M - 1) * C.LY); gw += np.exp(-((yy - sy) / 17) ** 2) * math.exp(-e / .22)
     a = (fade * np.clip(.42 * base + gw, 0, 1))[:, None]; col = np.array([1.5, 1.40, 1.2])[None] * (.35 + gw[:, None])
     for j, w_ in ((W // 2 - 1, 1), (W // 2, 1)): out[ya:yb, j] = out[ya:yb, j] * (1 - a * w_) + col * a * w_
     for d in range(1, 9): z = (gw * math.exp(-(d / 3.6) ** 2) * .42)[:, None]; out[ya:yb, W // 2 - 1 - d] += z * np.array([1.2, 1.1, .9]); out[ya:yb, W // 2 + d] += z * np.array([1.2, 1.1, .9])
-    g3 = np.zeros((H // 2, W // 2), np.float32)
+    g3 = np.zeros((H // 2, W // 2), np.float32); kb = math.floor((t - T0) / Q + 1e-6)
+    if 0 <= kb <= TEND + 16 and sum(A) > .05:      # 低音の玉が線に着いた時の光。和音がそろった時は強く光る
+        e = t - T0 - kb * Q; big = any(abs(te - T0 - kb * Q) < 1e-3 for te, _, _ in TRP); k = math.exp(-e / (.34 if big else .20)) * min(1, sum(A)); y = C.BASE - (C.M * BY(kb) - (C.M - 1) * C.LY); x = W / 2 - e / Q * C.SPAN / 8; R_ = 5.6 * C.M + (2 if big else 0); Y0, X0 = int(y) - 40, int(x) - 40; yy_, xx_ = np.mgrid[Y0:Y0 + 80, X0:X0 + 80] + .5; m_ = (np.clip(R_ - np.hypot(xx_ - x, yy_ - y) + .5, 0, 1) * k)[..., None]; z = out[Y0:Y0 + 80, X0:X0 + 80]; z[:] = z * (1 - m_) + np.array([1.9, 1.6, 1.1]) * m_; cv2.circle(g3, (int(x / 2), int(y / 2)), int(R_ / 2), float(k * (1 if big else .5)), -1, cv2.LINE_AA)
     for te, v, c in CHD:
         e = t - te
         if not 0 <= e < 1.0: continue
@@ -100,10 +116,10 @@ def frame(fi):
     if g3.any(): out += cv2.resize(cv2.GaussianBlur(g3, (0, 0), 14), (W, H))[..., None] * np.array([1.0, .82, .52], np.float32) * .75
     o = np.clip(1 - np.exp(-out * 1.15), 0, 1) ** (1 / 2.2) * vg; o += np.random.default_rng(fi % 7).normal(0, .005, (H // 2, W // 2, 1)).repeat(2, 0).repeat(2, 1); p = Image.fromarray((np.clip(o, 0, 1) * 255).astype(np.uint8)); ov = Image.new("RGBA", p.size, (255, 243, 218, 0)); d = ImageDraw.Draw(ov)
     nx = [x for x in ON[1:] if t < x]
-    if nx and t > .5: al = int(235 * min(1, (t - .5) / .3)); d.text((W / 2, 250), f"次の明かりまで あと{math.ceil(nx[0] - t)}秒", font=T.fnt(54), fill=(250, 244, 232, al), anchor="mm")
+    if nx and t > .5: al = int(235 * min(1, (t - .5) / .3)); d.text((W / 2, 230), f"次の明かりまで あと{math.ceil(nx[0] - t)}秒", font=T.fnt(54), fill=(250, 244, 232, al), anchor="mm")
     tr = [q_ for q_ in TRP if q_[0] <= t + 1e-6]
     if tr:
-        e = t - tr[-1][0]; al = (1 if e < .5 else max(0, 1 - (e - .5) / .5)) * (.72 + .28 * math.exp(-e / .18)) * min(A); d.text((W / 2, 340), CHN[tr[-1][2]], font=FCH, fill=(255, 243, 218, int(255 * al)), anchor="mm")
+        e = t - tr[-1][0]; al = (1 if e < .5 else max(0, 1 - (e - .5) / .5)) * (.72 + .28 * math.exp(-e / .18)) * min(A); d.text((W / 2, 318), CHN[tr[-1][2]], font=FCH, fill=(255, 243, 218, int(255 * al)), anchor="mm")
     n = sum(x <= t < y for x, y in zip(ON, OFF)); tx = '' if not n else f"ONE MELODY   ·   {['NO LIGHT', 'ONE LIGHT', 'TWO LIGHTS', 'THREE LIGHTS'][n]}"; f = T.fnt(25, False); wd = sum(d.textlength(c, font=f) + 5 for c in tx) - 5; x = W / 2 - wd / 2
     for c in tx: d.text((x, 1800), c, font=f, fill=(196, 190, 178, 210), anchor="lm"); x += d.textlength(c, font=f) + 5
     return np.asarray(Image.alpha_composite(p.convert("RGBA"), ov).convert("RGB"))
@@ -115,7 +131,10 @@ if __name__ == "__main__":
         for k_, (te, i, n) in enumerate(EV):
             vel = .70 if n[1] >= .5 else .58; x = K.knock(int(n[3]), vel, "ironlong" if n[1] >= .99 or n[0] >= TEND - .01 else "iron", k_ % 7); a0 = int(te * SR); k = min(len(x), N - a0); pan = [.68, .5, .32][i]
             if k > 0: st[a0:a0 + k, 0] += x[:k] * math.cos(pan * math.pi / 2) * vel; st[a0:a0 + k, 1] += x[:k] * math.sin(pan * math.pi / 2) * vel
-        for te, v, c in TRP: x = K.knock(BAS[c], .8, "ironlong", c); a0 = int(te * SR); k = min(len(x), N - a0); st[a0:a0 + k] += x[:k, None] * .62
+        big = {round((te - T0) / Q, 3) for te, _, _ in TRP}
+        for kb in range(TEND + 17): x = K.knock(BAS[kb % 8], .75, "ironlong", kb % 7); a0 = int((T0 + kb * Q) * SR); k = min(len(x), N - a0); st[a0:a0 + k] += x[:k, None] * (.56 if float(kb) in big else .36)
+        for te, v, c in TRP:
+            if abs((te - T0) / Q - round((te - T0) / Q)) > .01: x = K.knock(BAS[c], .75, "ironlong", c); a0 = int(te * SR); k = min(len(x), N - a0); st[a0:a0 + k] += x[:k, None] * .30
         x = K.room(st, .09, .9)[:int(SR * DUR)]; tt = np.arange(len(x)) / SR; x *= np.minimum(1, (DUR - tt) / .6)[:, None]; sf.write(sys.argv[2], x * (.89 / np.abs(x).max()), SR, subtype="PCM_24")
     if c == "still":
         for n, tt in enumerate(sys.argv[3].split(",")): Image.fromarray(frame(round(float(tt) * FPS))).save(sys.argv[2].replace(".jpg", f"_{n}.jpg"), quality=93)
