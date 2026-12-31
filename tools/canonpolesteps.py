@@ -9,9 +9,10 @@ import numpy as np, cv2
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 # 12/31 持ち主「回して下のフレーズまで行きましょう」→ 階段を10節（有名な速い旋律まで）にのばす。玉は3個（原曲どおりの3声）。
 # 12/31 持ち主「5玉くらいまでみれるようにしたい」→ 1周の下がり幅をつめて（300→205）、5周ぶんが画面に入るようにする。玉は5個
+# 12/31 持ち主「サビ前に終わろうか？」→ 階段は8節まで（有名な速い旋律の手前で終わる。続きは長尺へ）
 # 12/31 持ち主「大きい板のところがやっぱ挙動が不自然」「たま4こで」→ 玉は4個。跳ねの重力を強くする（750→1700。長い音でふわっと浮いて見えたのを、高くはっきり跳ぶ形に）
 #   階段ぜんたいが玉に合わせて回り（1周＝2小節）、画面は先頭の玉を追って下りる。玉は手前の同じ場所で縦に並んだまま、板のほうが回って上がってくる
-os.environ.setdefault("SNPH", "10"); os.environ.setdefault("SNB", "4")
+os.environ.setdefault("SNPH", "8"); os.environ.setdefault("SNB", "4")
 import canonsteps as S
 import trendkit as T, chordwood as C, canonroad as R
 from PIL import Image, ImageDraw
