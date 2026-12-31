@@ -86,7 +86,9 @@ T0 = (2 + (math.pi / 2 - .30 - A0) / (2 * math.pi) % 1.0) * P
 # 12/31 持ち主「ユニバースショートはキャプションつけていい。カウントダウンはいらない」→ 上に1行ずつ。読点・体言止め・助詞止め・擬人化なし。長尺（SNPH が7でない）では出さない
 from PIL import ImageFont
 FCAP = ImageFont.truetype(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bigface", "fonts", "ZenOldMincho-SemiBold.ttf"), 54)
-CAPS = [(.6, 5.2, "板の色は和音を表す"), (6.2, 11.0, "同じ向きの板は同じ色になる"), (11.8, 16.8, "玉は2小節おくれて1つずつ入る"), (18.0, 24.0, "4つの玉は別々の音を鳴らす"), (24.6, 31.0, "それでも4つとも同じ色の上にいる"), (31.6, 38.6, "だからずれても音がにごらない"), (41.0, 47.0, "玉は14小節で階段を離れる"), (52.2, 57.1, "最後の1つが次の先頭になる")] if (S.NPH == 7 and not os.environ.get("NOCAP")) else []
+# 12/31 持ち主「ユニバースのキャプションはもはや英語でいいよ」「英語のカウントでもいい」→ 英語に。4個そろうまでの秒数を小さく添える
+FCAP = S.fser(50); FCNT = S.fser(28)
+CAPS = [(.6, 5.2, "Each color is a chord"), (6.2, 11.0, "Same direction, same color"), (11.8, 16.8, "A new marble enters every two bars"), (18.0, 24.0, "Four marbles play four different notes"), (24.6, 31.0, "Yet all four sit on the same color"), (31.6, 38.6, "So the shifted melodies still fit"), (41.0, 47.0, "Each marble leaves after 14 bars"), (52.2, 57.1, "The last one becomes the first")] if (S.NPH == 7 and not os.environ.get("NOCAP")) else []
 def _sm(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
 _tg = np.arange(0, LOOP + 1e-9, 1 / 240); _sp = _sm((_tg - (T0 - .9)) / 1.8) - _sm((_tg - (T0 + S.ONE - .52 * P)) / (1.04 * P)); _TT = np.concatenate([[0], np.cumsum((_sp[1:] + _sp[:-1]) / 2) / 240]); _TT = T0 + _TT * (S.ONE / _TT[-1])
 def frame(fi):
@@ -117,6 +119,7 @@ def frame(fi):
     img = Image.fromarray(T.to_frame(np.clip(buf, 0, 1), None, grain=(None if LAND else fi))); dr = ImageDraw.Draw(img, "RGBA")
     for a_, b_, tx in CAPS:
         if a_ <= t <= b_: al = int(255 * min(1, (t - a_) / .3, (b_ - t) / .3)); dr.text((W / 2, 330), tx, font=FCAP, fill=(240, 238, 244, al), anchor="mm", stroke_width=3, stroke_fill=(8, 10, 22, int(al * .8)))
+    if CAPS and .3 < t < S.ENT[-1]: al = int(255 * min(1, (t - .3) / .3, (S.ENT[-1] - t) / .3)); dr.text((W / 2, 400), f"ALL {NB} MARBLES IN {int(math.ceil(S.ENT[-1] - t))}", font=FCNT, fill=(214, 212, 224, al), anchor="mm")
     dr.text((W / 2, 1030 if LAND else 1720), f"{NB} MARBLES  ·  TWO BARS APART  ·  ALWAYS ON THE SAME CHORD", font=S.F3, fill=(230, 228, 235, 255), anchor="mm"); return np.asarray(img)
 if __name__ == "__main__":
     c = sys.argv[1]

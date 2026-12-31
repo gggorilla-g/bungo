@@ -189,7 +189,7 @@ def canonslope60(slow=False, endless=False, zura=False):
         sp = L.SPR[b]; sp = (np.clip(sp, 0, 1) * 255).astype(np.uint8) if sp.dtype != np.uint8 else sp; sp = Image.fromarray(sp, "RGBA").resize((22, 22), Image.LANCZOS); ov.paste(sp, (int(px - 11), int(py - 11)), sp)
     img = Image.alpha_composite(img, ov)
     lines = [
-             ((W / 2, 204), "ずらしカノン", fk(124), CREAM, [-12, -16, -8, -30, -22, 0]) if zura else ((W / 2, 204), "エンドレス・カノン", fk(104), CREAM, [-16, -22, -20, -12, -34, -40, -24, -18, 0]) if endless else (((W / 2, 204), "スローカノン", fk(124), CREAM, [-26, -14, -4, -30, -22, 0]) if slow else ((W / 2, 204), "カノンの坂", fk(136), CREAM, [-30, -22, -14, -8, -10]))]      # 「カノンの渦巻きとか」→「カノンの板でいいや」（動画の題は「坂」なので坂にした）。「睡眠用とか作業用とか」も上の行に      # 持ち主「カノンの渦巻きとか、なんか」      # 12/29「カノンの坂ってタイトルどうにかならんかね。あと英語のあしらいも入れて球は小さくていい」→ 曲名を大きく、英語を小さくそえる、玉は小さく
+             ((W / 2, 204), "エンドレスカノン", fk(112), CREAM, [-16, -22, -20, -14, -22, -30, -22, 0]) if (zura and os.environ.get("ZHEAD") == "endless") else ((W / 2, 204), "ずらしカノン", fk(124), CREAM, [-12, -16, -8, -30, -22, 0]) if zura else ((W / 2, 204), "エンドレス・カノン", fk(104), CREAM, [-16, -22, -20, -12, -34, -40, -24, -18, 0]) if endless else (((W / 2, 204), "スローカノン", fk(124), CREAM, [-26, -14, -4, -30, -22, 0]) if slow else ((W / 2, 204), "カノンの坂", fk(136), CREAM, [-30, -22, -14, -8, -10]))]      # 「カノンの渦巻きとか」→「カノンの板でいいや」（動画の題は「坂」なので坂にした）。「睡眠用とか作業用とか」も上の行に      # 持ち主「カノンの渦巻きとか、なんか」      # 12/29「カノンの坂ってタイトルどうにかならんかね。あと英語のあしらいも入れて球は小さくていい」→ 曲名を大きく、英語を小さくそえる、玉は小さく
     def draw(d, ox, oy, col=None):
         for xy, s_, f, fill, gaps in lines:
             w = sum(d.textlength(c, font=f) for c in s_) + sum(gaps); x = xy[0] - w / 2 + ox
@@ -202,7 +202,8 @@ def canonslope60(slow=False, endless=False, zura=False):
     def on_line(txt, f, y, gaps=None, col=GOLD, sp=0):
         gaps = gaps or []; w = sum(d.textlength(c, font=f) for c in txt) + sum(gaps) + sp * (len(txt) - 1); x = W / 2 - w / 2; d.rectangle((x - 22, y - 12, x + w + 22, y + 12), fill=img.getpixel((int(x - 40), int(min(H - 4, max(3, y + (16 if y < H / 2 else -16))))))[:3])
         for i, c in enumerate(txt): d.text((x, y), c, font=f, fill=col, anchor="lm"); x += d.textlength(c, font=f) + (gaps[i] if i < len(gaps) else 0) + sp
-    if zura: on_line("睡眠用・作業用  12小節ずらし  1時間", fk(40), M + 2, [3, 3, -8, -8, 3, 3, 0, 0, 0, 0, 0, 0, -2, -2, -2, 0, 0, 0, 3, 3])
+    if zura and os.environ.get("ZHEAD") == "endless": on_line("睡眠用・作業用  12小節ごとに1玉  1時間", fk(40), M + 2, [3, 3, -8, -8, 3, 3, 0, 0, 0, 0, 0, 0, 0, -2, -2, -2, 0, 0, 0, 0, 3, 3])
+    elif zura: on_line("睡眠用・作業用  12小節ずらし  1時間", fk(40), M + 2, [3, 3, -8, -8, 3, 3, 0, 0, 0, 0, 0, 0, -2, -2, -2, 0, 0, 0, 3, 3])
     elif endless: on_line("睡眠用・作業用  終わらない  1時間", fk(40), M + 2, [3, 3, -8, -8, 3, 3, 0, 0, 0, 0, -2, -2, -2, 0, 0, 0, 3, 3])
     elif slow: on_line("睡眠用・作業用  ゆっくり  1時間", fk(40), M + 2, [3, 3, -8, -8, 3, 3, 0, 0, 0, -3, -3, -3, 0, 0, 0, 3, 3])
     else: on_line("睡眠用・作業用  全曲フル  1時間", fk(40), M + 2, [3, 3, -8, -8, 3, 3, 0, 0, 0, 3, 0, -7, 0, 0, 0, 3, 3])      # 「全曲とフルの間のカーニングがキモい」→ 曲とフの間をあけ、フとルを詰める
@@ -211,7 +212,7 @@ def canonslope60(slow=False, endless=False, zura=False):
     def spaced(txt, f, y, col, sp):
         w = sum(d.textlength(c, font=f) for c in txt) + sp * (len(txt) - 1); x = W / 2 - w / 2
         for c in txt: d.text((x, y), c, font=f, fill=col, anchor="ls"); x += d.textlength(c, font=f) + sp
-    spaced("SHIFTED CANON" if zura else "ENDLESS CANON" if endless else "SLOW  PACHELBEL'S CANON" if slow else "PACHELBEL'S CANON", S.F(S.SERIF_K, 50, S.SKI), 282, (236, 220, 184, 255), 7)
+    spaced("ENDLESS CANON" if (zura and os.environ.get("ZHEAD") == "endless") else "SHIFTED CANON" if zura else "ENDLESS CANON" if endless else "SLOW  PACHELBEL'S CANON" if slow else "PACHELBEL'S CANON", S.F(S.SERIF_K, 50, S.SKI), 282, (236, 220, 184, 255), 7)
     spaced("PACHELBEL'S CANON  ·  1 HOUR  ·  A NEW BALL EVERY 12 BARS" if zura else "PACHELBEL'S CANON  ·  1 HOUR  ·  A NEW BALL EVERY TWO BARS" if endless else "SLOW VERSION  ·  1 HOUR  ·  11 LOOPS" if slow else "FULL VERSION  ·  1 HOUR  ·  18 LOOPS", S.F(S.SERIF_K, 19, S.SKI), 312, (196, 178, 144, 255), 4)
     def side(txt, xc, ang):
         f = S.F(S.SERIF_K, 17, S.SKI); w = int(sum(d.textlength(c, font=f) for c in txt) + 4 * (len(txt) - 1)); t = Image.new("RGBA", (w + 44, 30), img.getpixel((xc + (30 if xc < W / 2 else -30), H // 2))[:3] + (255,)); td = ImageDraw.Draw(t); x = 22
@@ -221,6 +222,7 @@ def canonslope60(slow=False, endless=False, zura=False):
     return img.convert("RGB")
 
 def canonzurashi60():
+    # 12/31 持ち主「サムネはエンドレスカノンでタイトルでそのことがわかるように」→ ZHEAD=endless で大きい題だけ「エンドレスカノン」に（絵は同じ）
     # 12/31 持ち主「今回のはエンドレスというかむしろズラしの方がメインでは」「任せる」→ 大きい題を「ずらしカノン」に。カタカナの部分だけ強く詰める
     return canonslope60(zura=True)
 
