@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw
 _ST = {0: 0, 1: 0, 2: 1, 3: 1, 4: 2, 5: 3, 6: 3, 7: 4, 8: 4, 9: 5, 10: 6, 11: 6}; STEP = lambda m: (m // 12) * 7 + _ST[m % 12]; GAP = 14.6; C.YP = lambda m: 314 + GAP * (STEP(m) - STEP(71)); LINES = [314 + GAP * k for k in (-4, -2, 0, 2, 4)]
 # 12/31 持ち主「粒の大きさは統一して欲しい」→ 全部同じ大きさ。となりと重ならないいちばん大きい半径を計算して使う
 _q = [(n[0] * C.V, C.YP(n[3])) for n in C.NS]; DMIN = min(math.hypot(_q[i][0] - _q[j][0], _q[i][1] - _q[j][1]) for i in range(len(_q)) for j in range(i + 1, min(i + 9, len(_q)))); RU = min(8.8, DMIN / 2 - .35); OVER = 2 * RU - DMIN; RNG = round(RU, 2); rad = lambda n: RU
+# 12/31 持ち主「球が繋がるところはカノンコードが当たったところだけにしたい」→ つなぐのは、和音が替わる拍の上で、3声とも和音の音で、長短を決める3度の音もある時だけ
 # 12/31 持ち主「コードになったとき(重なった時)アピールしたい」→ 2つ以上の影が同時に線に着いた時、その音どうしが1本の光の棒でつながる（楽譜の和音と同じ形）。3つ同時で3音とも和音の音の時だけ、玉の形に光り、和音の名前が出て、低音が鳴る
 CHN = ["D", "A", "Bm", "F#m", "G", "D", "G", "A"]; BAS = [50, 45, 47, 42, 43, 38, 43, 45]; TRI = [{2, 6, 9}, {9, 1, 4}, {11, 2, 6}, {6, 9, 1}, {7, 11, 2}, {2, 6, 9}, {7, 11, 2}, {9, 1, 4}]
 W, H, FPS = C.W, C.H, 60; Q = float(os.environ.get("SQ", ".75")); T0 = 1.1; TEND = 48; DUR = T0 + (TEND + 16) * Q + 1.7; NF = round(DUR * FPS)
@@ -22,7 +23,7 @@ amp = lambda i, t: sm((t - ON[i]) / .28) * (1 - sm((t - OFF[i]) / .40))
 EV = sorted((T0 + (n[0] + 8 * i) * Q, i, n) for i in range(3) for n in C.NS)
 _h = {}
 for te, i, n in EV: _h.setdefault(round(te, 4), []).append((i, n))
-CHD = [(te, v, int((te - T0) / Q + 1e-6) % 8) for te, v in sorted(_h.items()) if len({n[3] for _, n in v}) > 1]; ISC = lambda v, c: len(v) == 3 and all(n[3] % 12 in TRI[c] for _, n in v); TRP = [(te, v, c) for te, v, c in CHD if ISC(v, c)]; FCH = __import__("PIL.ImageFont", fromlist=["x"]).truetype(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bigface", "fonts", "ZenOldMincho-SemiBold.ttf"), 56); NY = 345; NY0 = NY - 80; NX = lambda j: W / 2 + (j - 3.5) * 122
+CHD = [(te, v, int((te - T0) / Q + 1e-6) % 8) for te, v in sorted(_h.items()) if len({n[3] for _, n in v}) > 1]; ISC = lambda v, c: len(v) == 3 and all(n[3] % 12 in TRI[c] for _, n in v) and (BAS[c] + (3 if CHN[c].endswith('m') else 4)) % 12 in {n[3] % 12 for _, n in v}; TRP = [(te, v, c) for te, v, c in CHD if ISC(v, c) and abs((te - T0) / Q - round((te - T0) / Q)) < .01]; CHD = TRP; FCH = __import__("PIL.ImageFont", fromlist=["x"]).truetype(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bigface", "fonts", "ZenOldMincho-SemiBold.ttf"), 56); NY = 345; NY0 = NY - 80; NX = lambda j: W / 2 + (j - 3.5) * 122
 SYW = lambda n: C.BASE - (C.M * C.YP(n[3]) - (C.M - 1) * C.LY)
 xs = (np.arange(W) + .5 - W / 2).astype(np.float32); ys = (np.arange(H) + .5).astype(np.float32); dx, dy = np.meshgrid(xs, (C.BASE - C.CAMY) - ys); dy = dy.astype(np.float32); wy = C.CAMY + dy; fl = wy < 0
 # 12/31 持ち主「コードが繰り返されてるみたいな視覚化も欲しい」→ 模型の上の段に、低音の8音（D A B F# G D G A）を針金と玉で作り、2小節ごとにくり返す。
