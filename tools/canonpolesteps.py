@@ -13,7 +13,10 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 # 12/31 持ち主「サビ前に終わろうか？」→ 階段は8節まで（有名な速い旋律の手前で終わる。続きは長尺へ）
 # 12/31 持ち主「大きい板のところがやっぱ挙動が不自然」「たま4こで」→ 玉は4個。跳ねの重力を強くする（750→1700。長い音でふわっと浮いて見えたのを、高くはっきり跳ぶ形に）
 #   階段ぜんたいが玉に合わせて回り（1周＝2小節）、画面は先頭の玉を追って下りる。玉は手前の同じ場所で縦に並んだまま、板のほうが回って上がってくる
-os.environ.setdefault("SNPH", "8"); os.environ.setdefault("SNB", "4")
+# 12/31 持ち主「和音が共通してるからずれても気持ちいいというのを視覚的に見せたい」→ 板の色を「音の高さ」から「その拍のコード」に変える。1周＝2小節なので、同じ向きの板は何周めでも同じコード＝同じ色の柱が縦に通る。
+#   玉どうしを結ぶ細い線も、いまのコードの色にする。拍の頭で4個が同じ色の柱の上にまっすぐ並ぶ
+# 12/31 持ち主「最後は余韻があるように1玉ずつリタイアする感じで回転もゆっくりなったりしたらいい」→ 階段は7節。先頭の玉が弾き終えるころ回転とカメラがゆっくり止まり、残りの玉が1個ずつ下りきって消える
+os.environ.setdefault("SNPH", "7"); os.environ.setdefault("SNB", "4")
 import canonsteps as S
 import trendkit as T, chordwood as C, canonroad as R
 from PIL import Image, ImageDraw
@@ -55,10 +58,10 @@ OUTL = [outline(k) for k in range(NK)]
 def wxz(k, r, q): a = A0 + THC[k] + q; return r * math.cos(a), r * math.sin(a)
 CHD = [0, 1, 2, 3, 4, 0, 4, 1]; CCOL = [np.array(c_, np.float32) / 255 * .7 + .3 for c_ in [(76, 154, 236), (76, 208, 32), (176, 98, 236), (236, 106, 100), (212, 136, 32)]]
 def plate(buf, k, h, lit, f, cc=None, mult=0.0):      # f：奥行きの明るさ（奥 .35 〜 手前 1）。cc：いまのコードの色、mult：同じ瞬間に着いた玉の割合
-    c = tone(int(S.MID[k])); pts, n = OUTL[k]; o = [wxz(k, r, q) for r, q in pts]
+    c = CCOL[CHD[int(S.TK[k] / S.Q + 1e-6) % 8]]; pts, n = OUTL[k]; o = [wxz(k, r, q) for r, q in pts]
     top = [proj(x, h, z) for x, z in o]; bot = [proj(x, h - TKN, z) for x, z in o]
     add(buf, top, c, (.17 + lit * .30) * f); add(buf, bot, c, .05 * f)
-    if cc is not None and lit > .02: add(buf, top, cc, lit * (.25 + .55 * mult) * f); stroke(buf, top, cc, 4, min(1.0, lit * (.35 + .65 * mult)) * f)
+    if cc is not None and lit > .02: add(buf, top, c * .5 + .5, lit * (.25 + .55 * mult) * f); stroke(buf, top, c * .4 + .6, 4, min(1.0, lit * (.35 + .65 * mult)) * f)
     stroke(buf, bot, c * .8, 1, .40 * f)
     for i in (0, n - 1, n, 2 * n - 1): stroke(buf, [top[i], bot[i]], c * .9, 1, .55 * f, False)
     stroke(buf, top, c * .45 + .55, 2 if f > .6 else 1, min(1.0, (.80 + lit * .2) * f + .05))
@@ -73,7 +76,7 @@ SPR = T.sprite((244, 240, 232), 26); DMAX = R2 * CE + 2.2 * RISE * SE
 #   先頭の玉が画面の下のほう・手前に来た時（T0＝3.45周め）から、階段が回りはじめ、カメラが玉を追って下りる（切りかわりは0.8秒ほどでなめらかに）
 T0 = (2 + (math.pi / 2 - .30 - A0) / (2 * math.pi) % 1.0) * P
 def frame(fi):
-    t = fi / FPS - LEAD; u = min(t, S.ONE) - T0; tt = T0 + (u + math.sqrt(u * u + .64)) / 2; a = math.pi / 2 - .30 - (A0 + 2 * math.pi * tt / P); ROT[0], ROT[1], ROT[2] = a, math.cos(a), math.sin(a); CAM[0] = HT - RISE * tt / P + RISE * 1.5; buf = BG.copy(); lit = np.zeros(NK); dip = np.zeros(NK)
+    t = fi / FPS - LEAD; u = t - T0; tt = T0 + (u + math.sqrt(u * u + .64)) / 2; v = S.ONE - tt; tt = S.ONE - (v + math.sqrt(v * v + 6.0)) / 2; a = math.pi / 2 - .30 - (A0 + 2 * math.pi * tt / P); ROT[0], ROT[1], ROT[2] = a, math.cos(a), math.sin(a); CAM[0] = HT - RISE * tt / P + RISE * 1.5; buf = BG.copy(); lit = np.zeros(NK); dip = np.zeros(NK)
     for i in range(NB):
         e = (t - S.ENT[i]) - S.TK[:-1]; f = (e >= 0) & (e < .9); lit = np.maximum(lit, np.where(f, np.exp(-np.maximum(e, 0) / .22), 0)); dip += np.where(f, 6 * np.exp(-np.maximum(e, 0) / .13) * np.cos(2 * np.pi * e / .26), 0)
     items = []; cc = CCOL[CHD[int(max(t, 0) / S.Q + 1e-6) % 8]]; land = {}; mult = np.zeros(NK)
@@ -87,6 +90,8 @@ def frame(fi):
         tau = t - S.ENT[i]
         if tau < -.45 or tau > S.ONE + .95: continue
         x, z, y, e, gh, al = ball(tau); items.append((cam(x, y, z)[2] + 8, 1, (x, z, y, e, gh, al)))
+    bp = sorted([(d[2], cam(d[0], d[2] + 23 / SC, d[1])[:2]) for dep_, kind_, d in items if kind_ == 1 and d[5] > .5], reverse=True)
+    if len(bp) > 1: stroke(buf, [q[1] for q in bp], cc, 2, .55, False)
     for dep, kind, d in sorted(items, key=lambda q: q[0]):
         f = .35 + .65 * min(1, max(0, (dep + DMAX) / (2 * DMAX)))
         if kind == 0: plate(buf, d, HK[d] - dip[d], lit[d], f * min(1.0, max(0.0, (2.3 * RISE - abs(HK[d] - CAM[0])) / (.5 * RISE))), cc, mult[d])
@@ -96,7 +101,7 @@ def frame(fi):
             if 0 <= e < .2: kq = 1 - .17 * math.exp(-e / .045); sp = C.squash(sp, kq); Y += sz * (1 - kq) * .3
             T.blit(buf, sp, X, Y, al * (.55 + .45 * f))
     img = Image.fromarray(T.to_frame(np.clip(buf, 0, 1), None, grain=fi)); dr = ImageDraw.Draw(img, "RGBA")
-    dr.text((W / 2, 1720), f"{NB} MARBLES  ·  ONE SPIRAL STAIRCASE  ·  ONE CANON", font=S.F3, fill=(230, 228, 235, 255), anchor="mm"); return np.asarray(img)
+    dr.text((W / 2, 1720), f"{NB} MARBLES  ·  TWO BARS APART  ·  ALWAYS ON THE SAME CHORD", font=S.F3, fill=(230, 228, 235, 255), anchor="mm"); return np.asarray(img)
 if __name__ == "__main__":
     c = sys.argv[1]
     if c == "still":
@@ -106,3 +111,12 @@ if __name__ == "__main__":
         ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", sys.argv[4]], stdin=subprocess.PIPE)
         for fi in range(int(sys.argv[2]), int(sys.argv[3])): ff.stdin.write(frame(fi).tobytes())
         ff.stdin.close(); ff.wait()
+    if c == "wav":      # 音：カノン坂・ずらしカノンと同じ作り（木琴。長い音だけ余韻の長い板）＋通奏低音を小さく。12/31 持ち主「音が微妙」→ ガラス・石・カリンバをやめて、これまで通ってきた音に戻す
+        import subprocess; END = S.ENT[-1] + S.ONE; a = T.Audio(END + LEAD + 4, mat="rosewood", max_same=8, window=.012)
+        for i in range(NB):
+            for k in range(NK): a.note(LEAD + S.ENT[i] + float(S.TK[k]), int(S.MID[k]), vel=(.70 if S.DUR[k] >= S.Q * .5 else .58 if S.DUR[k] >= S.Q * .25 else .50), pan=.35 + .3 * i / max(1, NB - 1), mat=("rosewoodlong" if S.DUR[k] >= S.Q * .99 else "rosewood"))
+        a.write(sys.argv[2] + ".m.wav", room=(.07, .7), under=None, target_rms=.13)
+        b = T.Audio(END + LEAD + 4, mat="rosewoodlong", max_same=8, window=.012)
+        for n in range(int(round(END / S.Q))): b.note(LEAD + n * S.Q, [50, 45, 47, 42, 43, 38, 43, 45][n % 8], vel=.7, pan=.5, mat="rosewoodlong")
+        b.write(sys.argv[2] + ".b.wav", room=(.07, .7), under=None, target_rms=float(os.environ.get("BRMS", ".05")))
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", sys.argv[2] + ".m.wav", "-i", sys.argv[2] + ".b.wav", "-filter_complex", "[0:a]highshelf=f=4500:g=-3[m];[m][1:a]amix=inputs=2:normalize=0,alimiter=limit=0.89:level=0", sys.argv[2]], check=True); os.remove(sys.argv[2] + ".m.wav"); os.remove(sys.argv[2] + ".b.wav")
