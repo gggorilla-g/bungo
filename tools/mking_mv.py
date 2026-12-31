@@ -48,23 +48,34 @@ def ball(im, g, x, y, r):
 lit_t = lambda t, te, tau=.22: math.exp(-(t - te) / tau) if t >= te else 0
 def pal(m):   # 金属の板。低い音は暗い青緑、高い音は明るい銀
     x = float(np.clip((m - 54) / 41, 0, 1)); a, b, c = np.array([38, 84, 104.]), np.array([96, 168, 176.]), np.array([240, 240, 222.]); return a + (b - a) * x * 2 if x < .5 else b + (c - b) * (x * 2 - 1)
+# 1/1 持ち主「重力っぽいへこみ」→ 重い玉が布に沈んだ形。1周の時間 ∝ (r²+a²)^(3/4)
 class FA:   # 持ち主「aは転がる感じにしたらかなり綺麗な気もする」→ 玉は面から離れない。板は面に埋めてある。玉の回転は、進んだ道のり÷半径（すべらない）
     BR = .30
     def __init__(s):
-        T = math.radians(60); R0 = 5.0; s.r = lambda n: R0 * RHO ** (n * 2 / 3); z = lambda r: -4.6 * (1 / np.maximum(r, .3) - 1 / R0); s.z = z; s.C = lambda P: MS.cam(P, T, 15, 1440, 1060); s.ang = lambda n: 2 * math.pi * n / 32 - math.pi / 2
+        T = math.radians(60); R0 = 5.0; K_, a2 = 8.6, 1.7 ** 2; s.a2 = a2; s.r = lambda n: math.sqrt((R0 * R0 + a2) * RHO ** (n * 4 / 3) - a2); z = lambda r: -K_ * (1 / np.sqrt(np.asarray(r, float) ** 2 + a2) - 1 / math.sqrt(R0 * R0 + a2)); s.z = z; s.C = lambda P: MS.cam(P, T, 15, 1440, 1060); s.ang = lambda n: 2 * math.pi * n / 32 - math.pi / 2
         s.eye = np.array([0, -math.cos(T), math.sin(T)]); s.up = np.array([0, math.sin(T), math.cos(T)]); s.rt = np.array([1., 0, 0])
-        im = MS.bg(540, 1100, 1250, (30, 34, 40), (7, 8, 11)); th = np.linspace(0, 2 * math.pi, 241); rr = 5.3 * (.40 / 5.3) ** np.linspace(0, 1, 60); Q = []; Lt = np.array([-.45, .35, .82]); Lt /= np.linalg.norm(Lt)
-        def nrm(r, a): d = 4.6 / r ** 2; n = np.array([-d * math.cos(a), -d * math.sin(a), 1.]); return n / np.linalg.norm(n)
+        im = np.zeros((H, W, 3), np.float32) + np.array([11, 14, 19], np.float32); th = np.linspace(0, 2 * math.pi, 241); rr = 13 * (.05 / 13) ** np.linspace(0, 1, 130); Q = []; Lt = np.array([-.45, .35, .82]); Lt /= np.linalg.norm(Lt)
+        def nrm(r, a): d = K_ * r / (r * r + a2) ** 1.5; n = np.array([-d * math.cos(a), -d * math.sin(a), 1.]); return n / np.linalg.norm(n)
         s.nrm = nrm; hv = Lt + s.eye; hv /= np.linalg.norm(hv); sh = lambda r, a: (.22 + .62 * max(0, nrm(r, a) @ Lt), max(0, nrm(r, a) @ hv) ** 26)
-        for k in range(59):
+        for k in range(129):
             for j in range(240):
-                a, b = th[j], th[j + 1]; q = np.array([[r * math.cos(x), r * math.sin(x), z(r)] for r, x in ((rr[k], a), (rr[k], b), (rr[k + 1], b), (rr[k + 1], a))]); pt, dd = s.C(q); d_, sp = sh((rr[k] + rr[k + 1]) / 2, (a + b) / 2); dk = min(1, (rr[k] / 1.9) ** 1.1); Q.append((dd.mean(), pt, (np.array([46, 50, 56.]) * d_ + 70 * sp) * dk + 3, None, -1, dd.mean()))
+                a, b = th[j], th[j + 1]; q = np.array([[r * math.cos(x), r * math.sin(x), z(r)] for r, x in ((rr[k], a), (rr[k], b), (rr[k + 1], b), (rr[k + 1], a))]); pt, dd = s.C(q); d_, sp = sh((rr[k] + rr[k + 1]) / 2, (a + b) / 2); ed = max(0, 1 - (rr[k] / 11.5) ** 2) ** 1.5; dk = ed * min(1, .35 + rr[k] / 3); Q.append((dd.mean(), pt, (np.array([30, 38, 52.]) * d_ + 26 * sp) * dk + np.array([11, 14, 19]) * (1 - ed) + 4 * ed, None, -1, dd.mean()))
         for i, (n, m) in enumerate(NOTES):
             ro, ri = s.r(n), s.r(n + 32); w = ro - ri; ro, ri = ro - w * .07, ri + w * .07; a = s.ang(n); d = 2 * math.pi / 32 * .86; A = np.linspace(a - d / 2, a + d / 2, 5); q = np.array([[ro * math.cos(x), ro * math.sin(x), z(ro)] for x in A] + [[ri * math.cos(x), ri * math.sin(x), z(ri)] for x in A[::-1]]); pt, dd = s.C(q); d_, sp = sh((ro + ri) / 2, a); c = pal(m); 
             if nrm((ro + ri) / 2, a) @ s.eye > .03: Q.append((-1e3 - i, pt, c * (.10 + .16 * d_) + 60 * sp, c * (.45 + .75 * d_) + 150 * sp, i, dd.mean()))
         dk, lit = im.copy(), im.copy(); s.id = np.full((H, W), -1, np.int32); s.dep = np.full((H, W), 99, np.float32)
         for _, pt, c, cl, i, dm in sorted(Q, key=lambda e: -e[0]):
             MS.poly(dk, pt, c); MS.poly(lit, pt, c if cl is None else cl); ip = [np.round(pt).astype(np.int32)]; cv2.fillPoly(s.id, ip, i); cv2.fillPoly(s.dep, ip, float(dm))
+        MSK = np.zeros((H, W), np.float32)   # 布の格子
+        for ax in (0, 1):
+            for v in np.arange(-11, 11.01, .8):
+                u = np.linspace(-12, 12, 400); X, Y_ = (np.full(400, v), u) if ax else (u, np.full(400, v)); R_ = np.hypot(X, Y_); pp, dq = s.C(np.stack([X, Y_, z(R_)], 1)); vis = [nrm(max(a_, .05), math.atan2(y_, x_)) @ s.eye > .02 for a_, x_, y_ in zip(R_, X, Y_)]
+                for q in range(399):
+                    if vis[q] and vis[q + 1] and abs(pp[q]).max() < 6000: cv2.line(MSK, tuple(int(e * 16) for e in pp[q]), tuple(int(e * 16) for e in pp[q + 1]), float(max(0, 1 - (R_[q] / 11.5) ** 2)), 1, cv2.LINE_AA, 4)
+        for I_ in (dk, lit): I_ += MSK[..., None] * np.array([52, 74, 96.], np.float32) * (np.where(s.id >= 0, .25, 1)[..., None])
+        s.MR = .85; mc = np.array([0, 0, float(z(0)) + s.MR]); (mp,), (md,) = s.C(mc[None]); mr = 1440 / md * s.MR; yy, xx = np.mgrid[0:H, 0:W]; u = (xx - mp[0]) / mr; w_ = -(yy - mp[1]) / mr; nz = np.sqrt(np.clip(1 - u * u - w_ * w_, 0, 1)); Nw = u[..., None] * s.rt + w_[..., None] * s.up + nz[..., None] * s.eye; df = np.clip(Nw @ Lt, 0, 1); sp_ = np.clip(Nw @ (hv), 0, 1) ** 40; al = np.clip((1 - np.hypot(u, w_)) * mr + .5, 0, 1)[..., None]; cc = np.array([92, 100, 112.]) * (.10 + .75 * df[..., None]) + 190 * sp_[..., None]
+        for I_ in (dk, lit): I_[:] = I_ * (1 - al) + cc * al
+        s.id[al[..., 0] > .5] = -1; m_ = al[..., 0] > .5; s.dep[m_] = (md - s.MR * nz)[m_]; s.mc = mc; s.mp = mp; s.mr = mr
         s.lit, s.dk = lit, dk; s.nt = np.array([float(tn(n)) for n, _ in NOTES]); s.track()
     def track(s):   # 1/480秒ごとに位置と向きを先に計算。終わりは同じ速さのまま穴へ回りこんで落ちる
         dt = 1 / 480; N = int(DUR / dt) + 2; P = np.zeros((N, 3)); R = np.zeros((N, 3, 3)); M = np.eye(3); re = s.r(NS + 16); a = s.ang(NS); r = re; vz = 0; zz = None; last = None
@@ -72,9 +83,8 @@ class FA:   # 持ち主「aは転がる感じにしたらかなり綺麗な気�
             t = i * dt
             if t < T0: n = (t - T0) / E0; r_, a_ = s.r(n + 16), s.ang(n)
             elif t < TE: n = slot(t); r_, a_ = s.r(n + 16), s.ang(n)
-            else: u = min(1, (t - TE) / (END - .35 - TE)); r = re + (.60 - re) * u ** 1.25 if u < 1 else max(.05, r - 1.2 * dt); a += 2 * math.pi / 32 / E1 * (re / max(r, .55)) ** 1.5 * dt; r_, a_ = r, a
+            else: u = min(1, (t - TE) / (END - .35 - TE)); u = min(1, (t - TE) / (END - TE)); r = re + (1.05 - re) * u ** 1.4; a += (2 * math.pi / 32 / E1 * ((re * re + s.a2) / (r * r + s.a2)) ** .75 * dt if u < 1 else 0); r_, a_ = r, a
             nn = s.nrm(max(r_, .5), a_); c = np.array([r_ * math.cos(a_), r_ * math.sin(a_), s.z(r_)]) + nn * s.BR
-            if t > END - .35: vz -= 26 * dt; zz = (last[2] if zz is None else zz) + vz * dt; c = np.array([c[0], c[1], zz])
             if last is not None:
                 d = c - last; L = np.linalg.norm(d)
                 if L > 1e-7: ax = np.cross(nn, d / L); ax /= np.linalg.norm(ax) + 1e-9; q = L / s.BR; K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]]); M = (np.eye(3) + math.sin(q) * K + (1 - math.cos(q)) * K @ K) @ M
@@ -84,11 +94,13 @@ class FA:   # 持ち主「aは転がる感じにしたらかなり綺麗な気�
         e = np.zeros(len(NOTES) + 1, np.float32); fl = np.zeros(len(NOTES) + 1, np.float32); on = t >= s.nt; e[:-1][on] = 1; fl[:-1][on] = np.exp(-(t - s.nt[on]) / .24); M = e[s.id][..., None]; F = fl[s.id][..., None]
         im = s.dk * (1 - M) + s.lit * M * .80; warm = np.array([1.15, .95, .66], np.float32); im += s.lit * warm * F * .95; g = s.lit * warm * (F * 1.0)
         i = min(len(s.P) - 1, int(t / s.dt)); c = s.P[i]; r_ = math.hypot(c[0], c[1]); a_ = math.atan2(c[1], c[0]); (p,), (dd,) = s.C(c[None]); rad = 1440 / dd * s.BR
-        if t < END + .2 and rad + 4 < p[0] < W - rad - 4:
+        if rad + 4 < p[0] < W - rad - 4:
             nn = s.nrm(max(r_, .5), a_); f = c - nn * s.BR; (q,), _ = s.C((f + np.array([.07, -.05, 0]))[None]); m = np.zeros((H // 2, W // 2), np.float32); cv2.ellipse(m, (int(q[0] / 2), int(q[1] / 2)), (int(rad * .56), int(rad * .42)), 0, 0, 360, 1, -1); im *= (1 - .72 * cv2.resize(cv2.GaussianBlur(m, (0, 0), 3.5), (W, H)))[..., None] if r_ > .8 else 1
             y0, x0 = int(p[1] - rad - 2), int(p[0] - rad - 2); k = int(2 * rad + 5); yy, xx = np.mgrid[y0:y0 + k, x0:x0 + k]; u = (xx + .5 - p[0]) / rad; w = -(yy + .5 - p[1]) / rad; d = np.hypot(u, w); al = np.clip((1 - d) * rad + .5, 0, 1); nz = np.sqrt(np.clip(1 - u * u - w * w, 0, 1)); Nw = u[..., None] * s.rt + w[..., None] * s.up + nz[..., None] * s.eye
             B = Nw @ s.R[i]; band = np.clip((.20 - np.abs(B[..., 0])) * rad / 2.2 + .5, 0, 1) + np.clip((np.abs(B[..., 0]) - .90) * rad / 2.2 + .5, 0, 1); Lt = np.array([-.45, .35, .82]); Lt = Lt / np.linalg.norm(Lt); hv = Lt + s.eye; hv /= np.linalg.norm(hv); df = np.clip(Nw @ Lt, 0, 1); sp = np.clip(Nw @ hv, 0, 1) ** 70
-            col = (np.array([238, 214, 170.]) * (1 - band[..., None]) + np.array([120, 58, 34.]) * band[..., None]) * (.20 + .95 * df[..., None]) + 255 * .8 * sp[..., None]; al = al * (s.dep[y0:y0 + k, x0:x0 + k] > dd - s.BR * 1.0) * (1 if r_ > .4 else max(0, 1 - (c[2] < -7))); al = al[..., None]; z = im[y0:y0 + k, x0:x0 + k]; z[:] = z * (1 - al) + col * al; g[y0:y0 + k, x0:x0 + k] *= 1 - al
+            col = (np.array([238, 214, 170.]) * (1 - band[..., None]) + np.array([120, 58, 34.]) * band[..., None]) * (.20 + .95 * df[..., None]) + 255 * .8 * sp[..., None]; al = al * (s.dep[y0:y0 + k, x0:x0 + k] > dd - s.BR * .6); al = al[..., None]; z = im[y0:y0 + k, x0:x0 + k]; z[:] = z * (1 - al) + col * al; g[y0:y0 + k, x0:x0 + k] *= 1 - al
+        if t >= END:   # 重い玉に当たって終わる
+            f = math.exp(-(t - END) / .5); m = np.zeros((H, W), np.float32); cv2.circle(m, (int(s.mp[0]), int(s.mp[1])), int(s.mr), 1, -1, cv2.LINE_AA); im += m[..., None] * np.array([255, 214, 150]) * f * .55; g += m[..., None] * np.array([255, 200, 130]) * f * .8
         return im.astype(np.float32), g.astype(np.float32)
 class FC:   # 持ち主「もう少しなんか、物理を感じるような」→ 重力 G は一定。横の速さも一定。すきまが狭いほど空中にいる時間が短いので、山が低くなる（高さ＝G×時間²÷8）
     def __init__(s):
@@ -175,18 +187,72 @@ class FR:   # 持ち主「大きな三角→四角とか角が落ちていくよ
         if n >= NS: return -(float(t) - TE) * s.V / s.RR - sum(16 * 2 * math.pi / (j + 3) for j in range(len(PH)))
         k = int(n // 32); N = k + 3; f = ((n - 32 * k) / 2) % 1; kp = 2.3 * (3 / N) ** .8; return -(int((n - 32 * k) // 2) + .5 + .5 * math.sinh(kp * (2 * f - 1)) / math.sinh(kp)) * 2 * math.pi / N - sum(16 * 2 * math.pi / (j + 3) for j in range(k))
 def self_ang(N): return -math.pi / 2 + math.pi / N + np.arange(N) * 2 * math.pi / N
+class FV:   # 持ち主「角が取れるやつは逆三のロート型の中で」→ 大きな三角がV字の中で左右の壁に当たり、角が欠けて小さく丸くなるほど下へ落ちる。横の速さは一定なので、すきまの幅に比例して1拍が短くなる
+    W0, Y0, Y1, WN, YN = 440., 590., 1450., 78., 1600.
+    def __init__(s):
+        s.w = lambda n: s.W0 * RHO ** n; s.sl = (s.W0 - s.w(NS)) / (s.Y1 - s.Y0); s.al = math.atan(s.sl); s.yy = lambda w: s.Y0 + (s.W0 - w) / s.sl; s.Rn = lambda n: .60 * s.w(n) if n < NS else .60 * s.w(NS)
+        s.nt = [(n, m, float(tn(n)), s.yy(s.w(n)) + s.Rn(n) * math.sin(s.al)) for n, m in NOTES]; nb = NS // 2; s.G = 95 * 8 / (2 * E0) ** 2; s.ph = []; phi = None; s.bt = [float(tn(2 * b)) for b in range(nb + 1)]
+        for b in range(nb + 1):   # 当たる瞬間は、いつも角が壁を向く
+            N = min(14, b // 16 + 3); sg = -1 if b % 2 == 0 else 1; d = math.pi - s.al * -1 if sg < 0 else -s.al; st = 2 * math.pi / N; t = -(math.pi - s.al) if sg < 0 else -s.al
+            if phi is None: phi = t
+            else: q = (phi - .55 - t) % st; phi = phi - .55 - q
+            s.ph.append(phi)
+        rng = np.random.default_rng(5); s.tex = np.clip(1 + .07 * cv2.resize(rng.normal(0, 1, (60, 60)).astype(np.float32), (760, 760), interpolation=cv2.INTER_CUBIC) + .05 * cv2.resize(rng.normal(0, 1, (240, 240)).astype(np.float32), (760, 760), interpolation=cv2.INTER_CUBIC), .7, 1.3); s.fr = []
+        for k in range(1, 12): t = float(tn(32 * k)); c, ph, A, R = s.at(t - 1e-4); sg = -1 if (16 * k) % 2 == 0 else 1; s.fr.append((t, c + R * .9 * np.array([sg * math.cos(s.al), math.sin(s.al)]), R, k + 2, k))
+        im = np.zeros((H, W, 3), np.float32); y = np.linspace(0, 1, H)[:, None, None]; im += np.array([20, 24, 31.]) * (1 - y) + np.array([34, 38, 45.]) * y; s.bg = im; L, Rr = s.walls(); MS.poly(im, np.concatenate([L, Rr[::-1]]), (11, 13, 17))
+        for sgn, E in ((-1, L), (1, Rr)):
+            for q in range(6): cv2.polylines(im, [np.round((E + [sgn * (3 + q * 8), 0]) * 16).astype(np.int32)], False, tuple(float(v) for v in np.array([120, 132, 144]) * .55 ** q + [22, 26, 33]), 9, cv2.LINE_AA, 4)
+    def half(s, y): return np.where(y < s.Y1, s.W0 - (y - s.Y0) * s.sl, np.where(y < s.YN, s.w(NS) + (s.WN - s.w(NS)) * np.clip((y - s.Y1) / (s.YN - s.Y1), 0, 1), s.WN))
+    def walls(s): Y = np.concatenate([np.linspace(s.Y0 - 190, s.YN, 60), [H + 20]]); g = s.half(Y); return np.stack([540 - g, Y], 1), np.stack([540 + g, Y], 1)
+    def con(s, b): n = 2 * b; w = s.w(n); sg = -1 if b % 2 == 0 else 1; return np.array([540 + sg * max(0, w - s.Rn(n) / math.cos(s.al)), s.yy(w)])
+    def at(s, t):
+        nb = NS // 2
+        if t < T0: c = s.con(0); u = T0 - t; return c + [u * 330, -.5 * s.G * u * u * .22 - 60 * u], s.ph[0] + 1.2 * u, s.angs(0, t), s.Rn(0)
+        if t < TE:
+            n = slot(t); b = int(n // 2); f = (t - s.bt[b]) / (s.bt[b + 1] - s.bt[b]); a, c = s.con(b), s.con(b + 1); e = s.bt[b + 1] - s.bt[b]; q = a + (c - a) * f; q[1] -= s.G * e * e / 2 * f * (1 - f); return q, s.ph[b] + (s.ph[b + 1] - s.ph[b]) * f, s.angs(n, t), s.Rn(n)
+        u = t - TE; c = s.con(nb); ys = [0, 45, 80, 120, 160]; tt = [0, .30, 1.10, 1.40, 2.0]; R = s.Rn(NS) * (1 - .10 * min(1, u / 1.4))
+        for k in range(4):   # 終わりの和音のたびに壁に当たり、口まで落ちて抜ける
+            if tt[k] <= u < tt[k + 1]:
+                f = (u - tt[k]) / (tt[k + 1] - tt[k]); sg = -1 if k % 2 == 0 else 1; g = lambda y: max(0, float(s.half(np.array(y))) - R / math.cos(s.al)); y0, y1 = c[1] + ys[k], c[1] + ys[k + 1]; h = min(150, s.G * (tt[k + 1] - tt[k]) ** 2 / 8) * .8; y = y0 + (y1 - y0) * f; x = sg * (g(y0) * (1 - f) - (g(y1) if k < 3 else 0) * f); return np.array([540 + x, y - 4 * h * f * (1 - f)]), s.ph[nb] - 3 * u, s.angs(NS, t), R
+        v = u - 2.0; return np.array([540., c[1] + 160 + 90 * v + s.G * .16 * v * v]), s.ph[nb] - 6 - 3 * v, s.angs(NS, t), R
+    def angs(s, n, t):   # いま欠けた角だけ、2つの角に分かれて整う
+        k = min(11, int(n // 32)); N = k + 3; reg = np.arange(N) * 2 * math.pi / N
+        if n >= NS: w = min(1, (t - TE) / .5); return np.linspace(0, 2 * math.pi, 42, endpoint=False) if w >= .0 else reg
+        if k == 0: return reg
+        o = np.arange(N - 1) * 2 * math.pi / (N - 1); o = np.concatenate([[0], o[0:]]); o[0] = 0; r_ = np.concatenate([[-2 * math.pi / N * 0], reg[1:], []]); w = min(1, (t - float(tn(32 * k))) / .22); w = w * w * (3 - 2 * w); return o + (reg - o) * w
+    def rock(s, im, C, ang, ph, R, tex=True):
+        V = R * np.stack([np.cos(ang + ph), -np.sin(ang + ph)], 1); P = V + C; I = V * .80 + C; Lt = np.array([-.55, -.83]); k_ = len(V)
+        for k in range(k_):
+            e = V[(k + 1) % k_] - V[k]; 
+            if np.linalg.norm(e) < .5: continue
+            nn = np.array([e[1], -e[0]]) / np.linalg.norm(e); nn = -nn if nn @ (V[k] + V[(k + 1) % k_]) < 0 else nn; MS.poly(im, np.array([P[k], P[(k + 1) % k_], I[(k + 1) % k_], I[k]]), np.array([158, 153, 144.]) * (.30 + .85 * max(0, nn @ Lt)))
+        m = np.zeros((H, W), np.float32); cv2.fillPoly(m, [np.round(I * 16).astype(np.int32)], 1., cv2.LINE_AA, 4); M = cv2.getRotationMatrix2D((380, 380), math.degrees(ph), 1.); M[:, 2] += np.asarray(C) - 380; tx = cv2.warpAffine(s.tex.astype(np.float32), M, (W, H), borderValue=1.)[..., None] if tex else 1.; mm = m[..., None]; im[:] = im * (1 - mm) + np.array([120, 117, 111.]) * tx * mm
+    def frame(s, t):
+        im = s.bg.copy(); g = np.zeros_like(im); warm = np.array([1.15, .95, .66]); nw = slot(max(t, T0))
+        for i, (n, m, tt, y) in enumerate(s.nt):   # 壁の外の棒＝旋律。当たっている高さに1音ずつ残る
+            a = t - tt; sg = -1 if (n // 2) % 2 == 0 else 1; hf = s.w(n); hh = max(1.6, (s.yy(s.w(n + 4)) - s.yy(s.w(n))) / 2 * .72); y_ = y; x = 540 + sg * (float(s.half(np.array(y_))) + 12); ln = 22 + 105 * (m - 54) / 41; f = math.exp(-a / .22) if a >= 0 else 0; k = 12 * math.exp(-a / .10) * math.sin(min(a, 1) * 2 * math.pi * 8) if 0 <= a < .6 else 0; c = pal(m); q = np.array([[x + sg * k, y_ - hh / 2], [x + sg * (ln + k), y_ - hh / 2], [x + sg * (ln + k), y_ + hh / 2], [x + sg * k, y_ + hh / 2]]); MS.poly(im, q, c * (.17 if a < 0 else .62) + c * warm * f)
+            if f > .02: MS.poly(g, q + [[-sg * 4, -2], [sg * 6, -2], [sg * 6, 2], [-sg * 4, 2]], c * warm * f)
+        for (tt, p0, R, N, k) in s.fr:   # 欠けた角は、先に口から落ちていく
+            u = t - tt
+            if 0 <= u < 2.2:
+                y = p0[1] - 90 * u + 1500 * u * u; sc = min(1, float(s.half(np.array(y))) / max(1, float(s.half(np.array(p0[1]))))); x = 540 + (p0[0] - 540) * sc * .86
+                if y < H + 60: L = max(14, R * math.sin(math.pi / N) * .42); s.rock(im, np.array([x, y]), np.array([0, 2.3, 4.0]), -6 * u + k, L, False)
+        c, ph, A, R = s.at(t)
+        if c[1] < H + 200: s.rock(im, c, A, ph, R)
+        return im, g
 def cap(im, t):
     from PIL import Image, ImageDraw
     import trendkit as TK
     nx = min(12, int(slot(max(t, T0)) // 32) + 1); bpm = 60 / (2 * E0 * RHO ** min(NS - 1, max(0, slot(max(t, T0))))); q = Image.fromarray(im.astype(np.uint8)).convert('RGBA'); o = Image.new('RGBA', q.size); d = ImageDraw.Draw(o)
     if ROCK and T0 <= t < TE: d.text((W / 2, 190), f"{nx + 2} sides", font=TK.fnt(58), fill=(250, 244, 232, 240), anchor='mm'); d.text((W / 2, 246), f"{nx + 2} Seiten", font=TK.fnt(28, False), fill=(250, 244, 232, 170), anchor='mm')
+    elif sys.argv[1] == 'V' and T0 <= t < TE: d.text((W / 2, 150), f"{nx + 2} sides", font=TK.fnt(58), fill=(250, 244, 232, 240), anchor='mm'); d.text((W / 2, 206), f"{nx + 2} Seiten", font=TK.fnt(28, False), fill=(250, 244, 232, 170), anchor='mm')
     elif T0 <= t < TE: d.text((W / 2, 190), f"{int(round(bpm))} BPM", font=TK.fnt(58), fill=(250, 244, 232, 240), anchor='mm'); d.text((W / 2, 246), f"Round {nx} / 12   ·   Runde {nx} / 12", font=TK.fnt(28, False), fill=(250, 244, 232, 170), anchor='mm')
     return np.asarray(Image.alpha_composite(q, o).convert('RGB'))
 if __name__ == '__main__':
     if sys.argv[1] == 'info': print(TE, END, DUR, RHO, [round(float(tn(32 * k)), 2) for k in range(13)])
     elif sys.argv[1] in ('wav', 'wavR'): wav(sys.argv[2])
     else:
-        F = dict(A=FA, C=FC, R=FR)[sys.argv[1]](); fr = lambda t: cap(finish(*F.frame(t)), t)
+        F = dict(A=FA, C=FC, R=FR, V=FV)[sys.argv[1]](); fr = lambda t: cap(finish(*F.frame(t)), t)
         if sys.argv[3:4] == ['still']:
             z = np.concatenate([cv2.resize(fr(float(v)), (540, 960), interpolation=cv2.INTER_AREA) for v in sys.argv[4].split(',')], 1); cv2.imwrite(sys.argv[2], z[..., ::-1], [1, 92])
         else:
