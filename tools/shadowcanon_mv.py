@@ -81,7 +81,7 @@ def mask(q, b):
         if abs(st) >= 6: ly_ = 314 + GAP * (6 if st > 0 else -6); cv2.line(m, f(x - 11.5, ly_), f(x + 11.5, ly_), 240, 2, cv2.LINE_AA, 4)
     for x, y, n in q: cv2.circle(m, f(x, y), int(rad(n) * SCM * 16), 255, -1, cv2.LINE_AA, 4)
     return cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), .9 * SCM)
-SEP = [float(q) for q in __import__('os').environ.get('SEP', '').split(',') if q]
+SEP = [float(q) for q in __import__('os').environ.get('SEP', '1.28,.90,.50,.22').split(',') if q]
 def frame(fi):
     global PR, NG
     if PR is None: PR = prep(); NG = names()
