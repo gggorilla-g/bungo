@@ -5,11 +5,13 @@ import os, sys, math, subprocess
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cv2
 import shadowcanon as C, trendkit as T
+# 12/31 持ち主「ライト消して行った方がいんじゃね右から」→ 物（旋律）は40拍で終わる。弾き終えた影の明かりから順に、右→真ん中→左と2小節おきに消える。声も3→2→1と減る＝カノンの終わり方
+C.NS = [n for n in C.NS if n[0] <= 40.01]
 from PIL import Image, ImageDraw
-W, H, FPS = C.W, C.H, 60; Q = float(os.environ.get("SQ", ".75")); T0 = 1.1; TEND = 40; DUR = T0 + TEND * Q + 1.5; NF = round(DUR * FPS)
-ON = [.1, T0 + 7.5 * Q, T0 + 15.5 * Q]; OFF = T0 + (TEND + .14) * Q; sm = lambda x: float(np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1)))
-amp = lambda i, t: sm((t - ON[i]) / .28) * (1 - sm((t - OFF) / .45))
-EV = sorted((T0 + (n[0] + 8 * i) * Q, i, n) for i in range(3) for n in C.NS if n[0] + 8 * i <= TEND + .01)
+W, H, FPS = C.W, C.H, 60; Q = float(os.environ.get("SQ", ".75")); T0 = 1.1; TEND = 40; DUR = T0 + (TEND + 16) * Q + 1.7; NF = round(DUR * FPS)
+ON = [.1, T0 + 7.5 * Q, T0 + 15.5 * Q]; OFF = [T0 + (TEND + 8 * i + .55) * Q for i in range(3)]; sm = lambda x: float(np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1)))
+amp = lambda i, t: sm((t - ON[i]) / .28) * (1 - sm((t - OFF[i]) / .40))
+EV = sorted((T0 + (n[0] + 8 * i) * Q, i, n) for i in range(3) for n in C.NS)
 xs = (np.arange(W) + .5 - W / 2).astype(np.float32); ys = (np.arange(H) + .5).astype(np.float32); dx, dy = np.meshgrid(xs, (C.BASE - C.CAMY) - ys); dy = dy.astype(np.float32); wy = C.CAMY + dy; fl = wy < 0
 SCM = 2.0; HM = 480; SO = C.CAMZ / (C.CAMZ - C.DOBJ); SL = C.CAMZ / (C.CAMZ - C.LZ)
 def P(x, y, z): k = C.CAMZ / (C.CAMZ - z); return W / 2 + x * k, C.BASE - C.CAMY - (y - C.CAMY) * k
@@ -65,7 +67,7 @@ def frame(fi):
     o = np.clip(1 - np.exp(-out * 1.15), 0, 1) ** (1 / 2.2) * vg; o += np.random.default_rng(fi % 7).normal(0, .005, (H // 2, W // 2, 1)).repeat(2, 0).repeat(2, 1); p = Image.fromarray((np.clip(o, 0, 1) * 255).astype(np.uint8)); d = ImageDraw.Draw(p, "RGBA")
     nx = [x for x in ON[1:] if t < x]
     if nx and t > .5: al = int(235 * min(1, (t - .5) / .3)); d.text((W / 2, 250), f"次の明かりまで あと{math.ceil(nx[0] - t)}秒", font=T.fnt(54), fill=(250, 244, 232, al), anchor="mm")
-    n = sum(t >= x for x in ON); tx = f"ONE MELODY   ·   {['NO LIGHT', 'ONE LIGHT', 'TWO LIGHTS', 'THREE LIGHTS'][n]}"; f = T.fnt(25, False); wd = sum(d.textlength(c, font=f) + 5 for c in tx) - 5; x = W / 2 - wd / 2
+    n = sum(x <= t < y for x, y in zip(ON, OFF)); tx = '' if not n else f"ONE MELODY   ·   {['NO LIGHT', 'ONE LIGHT', 'TWO LIGHTS', 'THREE LIGHTS'][n]}"; f = T.fnt(25, False); wd = sum(d.textlength(c, font=f) + 5 for c in tx) - 5; x = W / 2 - wd / 2
     for c in tx: d.text((x, 1800), c, font=f, fill=(196, 190, 178, 210), anchor="lm"); x += d.textlength(c, font=f) + 5
     return np.asarray(p)
 if __name__ == "__main__":
@@ -74,7 +76,7 @@ if __name__ == "__main__":
     if c == "wav":
         import soundfile as sf; K, SR = T.K, T.SR; N = int(SR * (DUR + 1)); st = np.zeros((N, 2), np.float32)
         for k_, (te, i, n) in enumerate(EV):
-            vel = .70 if n[1] >= .5 else .58; x = K.knock(int(n[3]), vel, "ironlong" if n[1] >= .99 else "iron", k_ % 7); a0 = int(te * SR); k = min(len(x), N - a0); pan = [.68, .5, .32][i]
+            vel = .70 if n[1] >= .5 else .58; x = K.knock(int(n[3]), vel, "ironlong" if n[1] >= .99 or n[0] >= TEND - .01 else "iron", k_ % 7); a0 = int(te * SR); k = min(len(x), N - a0); pan = [.68, .5, .32][i]
             if k > 0: st[a0:a0 + k, 0] += x[:k] * math.cos(pan * math.pi / 2) * vel; st[a0:a0 + k, 1] += x[:k] * math.sin(pan * math.pi / 2) * vel
         x = K.room(st, .09, .9)[:int(SR * DUR)]; tt = np.arange(len(x)) / SR; x *= np.minimum(1, (DUR - tt) / .6)[:, None]; sf.write(sys.argv[2], x * (.89 / np.abs(x).max()), SR, subtype="PCM_24")
     if c == "still":
