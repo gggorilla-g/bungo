@@ -64,8 +64,11 @@ def ball(tau):      # (x, z, 玉の底の高さ, 着地からの秒, 影の高�
     j = min(NK - 1, int(np.searchsorted(S.TK, tau, "right")) - 1); e = tau - S.TK[j]; D = S.DUR[j]; u = e / D; tn = THC[j + 1] if j + 1 < NK else THC[j]; hn = HK[j + 1] if j + 1 < NK else HK[j]; x, z = at(THC[j] + (tn - THC[j]) * u, RM)
     return x, z, HK[j] + (hn - HK[j]) * u + .5 * G * e * (D - e), e, HK[j] + (hn - HK[j]) * u, 1.0
 SPR = T.sprite((244, 240, 232), 26); DMAX = R2 * CE + 2.6 * RISE * SE
+# 12/31 持ち主「最初は球が動くようにして一定まできたらかめらがうごくようにします」→ はじめは階段もカメラも止まっていて、玉が回りながら下りる。
+#   先頭の玉が画面の下のほう・手前に来た時（T0＝3.45周め）から、階段が回りはじめ、カメラが玉を追って下りる（切りかわりは0.8秒ほどでなめらかに）
+T0 = (3 + (math.pi / 2 - .30 - A0) / (2 * math.pi) % 1.0) * P
 def frame(fi):
-    t = fi / FPS - LEAD; tt = min(max(t, 0.0), S.ONE); a = math.pi / 2 - .30 - (A0 + 2 * math.pi * tt / P); ROT[0], ROT[1], ROT[2] = a, math.cos(a), math.sin(a); CAM[0] = HT - RISE * tt / P + RISE * 1.95; buf = BG.copy(); lit = np.zeros(NK); dip = np.zeros(NK)
+    t = fi / FPS - LEAD; u = min(t, S.ONE) - T0; tt = T0 + (u + math.sqrt(u * u + .64)) / 2; a = math.pi / 2 - .30 - (A0 + 2 * math.pi * tt / P); ROT[0], ROT[1], ROT[2] = a, math.cos(a), math.sin(a); CAM[0] = HT - RISE * tt / P + RISE * 1.95; buf = BG.copy(); lit = np.zeros(NK); dip = np.zeros(NK)
     for i in range(NB):
         e = (t - S.ENT[i]) - S.TK[:-1]; f = (e >= 0) & (e < .9); lit = np.maximum(lit, np.where(f, np.exp(-np.maximum(e, 0) / .22), 0)); dip += np.where(f, 6 * np.exp(-np.maximum(e, 0) / .13) * np.cos(2 * np.pi * e / .26), 0)
     items = []
