@@ -32,6 +32,20 @@ BY = lambda k: 62 + 6.8 * (BST[k % 8] - min(BST)); BB = range(-24, 90)
 SCM = 2.0; HM = 560; SO = C.CAMZ / (C.CAMZ - C.DOBJ); SL = C.CAMZ / (C.CAMZ - C.LZ)
 def P(x, y, z): k = C.CAMZ / (C.CAMZ - z); return W / 2 + x * k, C.BASE - C.CAMY - (y - C.CAMY) * k
 AIM = (0.0, 640.0)
+# 12/31 持ち主「五線譜って準拠してんの」「せっかくなら」→ 左端の壁にト音記号とシャープ2つ（ファ・ド）を墨で描き、五線の外の音には加線（短い針金）を付ける。記号は止まっているので影でなく壁の絵。形は自作の曲線
+def sheet_ink():
+    U = 2 * GAP * C.M; Yw = lambda st: C.BASE - (C.M * (314 + GAP * st) - (C.M - 1) * C.LY); K_ = 3; m = np.zeros((H * K_ // 2, 420 * K_), np.uint8); Y0 = 500
+    dot = lambda x, y, r_: cv2.circle(m, (int(x * K_ * 16), int((y - Y0) * K_ * 16)), int(r_ * K_ * 16), 255, -1, cv2.LINE_AA, 4)
+    pt = np.array([(.10, -.52, .10), (-.36, -.20, .15), (-.30, .42, .20), (.28, .74, .26), (.95, .36, .32), (1.02, -.42, .30), (.36, -1.02, .20), (-.52, -.92, .22), (-1.16, -.22, .32), (-1.08, .82, .40), (-.42, 1.76, .42), (.34, 2.62, .38), (.70, 3.48, .30), (.52, 4.22, .16), (.16, 4.10, .13), (-.08, 3.30, .15), (.02, 2.10, .15), (.26, .40, .14), (.50, -1.20, .14), (.52, -1.92, .15), (.18, -2.44, .15), (-.34, -2.40, .14), (-.52, -2.06, .20)], np.float64); cx, gy = 112, Yw(-2)
+    for i in range(len(pt) - 1):
+        a, b, c, d = pt[max(0, i - 1)], pt[i], pt[i + 1], pt[min(len(pt) - 1, i + 2)]
+        for u in np.linspace(0, 1, 90): q = .5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u ** 3); dot(cx + q[0] * U, gy - q[1] * U, max(.05, q[2]) * U / 2)
+    dot(cx - .36 * U, gy + 2.02 * U, .27 * U)
+    for x, st in ((236, 4), (300, 1)):
+        y = Yw(st)
+        for sx in (-.17, .17): [dot(x + sx * U, y + v * U - sx * .25 * U, .045 * U) for v in np.linspace(-1.32, 1.32, 200)]
+        for sy in (-.5, .5): [dot(x + v * U, y + sy * U - v * .34 * U, .115 * U) for v in np.linspace(-.40, .40, 90)]
+    z = cv2.resize(m, (420, H // 2), interpolation=cv2.INTER_AREA).astype(np.float32) / 255; o = np.zeros((H, W), np.float32); o[Y0:Y0 + H // 2, :420] = z; return cv2.GaussianBlur(o, (0, 0), .7)
 def prep():
     tf = np.where(fl, C.CAMY / np.maximum(-dy, 1e-3), 1.0); px, py, pz = dx * tf, np.where(fl, 0, wy), np.where(fl, C.CAMZ * (1 - tf), 0); alb = np.where(fl[..., None], np.array([.50, .47, .44], np.float32), np.array([.86, .84, .80], np.float32)); rng = np.random.default_rng(2)
     g = cv2.resize(cv2.GaussianBlur(rng.normal(0, 1, (H // 2, W // 2)).astype(np.float32), (0, 0), 3), (W, H)) * .10 + cv2.GaussianBlur(rng.normal(0, 1, (H, W)).astype(np.float32), (0, 0), .8) * .025; alb = alb * (1 + g)[..., None]; ao = np.exp(-np.abs(np.where(fl, pz, wy)) / 40) * .35; L = []
@@ -57,11 +71,14 @@ def mask(q, b):
     for k in BB:
         x = (k - b) * C.V
         if abs(x) < 830: cv2.fillPoly(m, [np.array([f(x - .5 * C.V, 0), f(x - .5 * C.V, BY(k)), f(x + .5 * C.V, BY(k)), f(x + .5 * C.V, 0)], np.int32)], 255, cv2.LINE_AA, 4)
+    for x, y, n in q:      # 加線
+        st = round((y - 314) / GAP)
+        if abs(st) >= 6: ly_ = 314 + GAP * (6 if st > 0 else -6); cv2.line(m, f(x - 11.5, ly_), f(x + 11.5, ly_), 240, 2, cv2.LINE_AA, 4)
     for x, y, n in q: cv2.circle(m, f(x, y), int(rad(n) * SCM * 16), 255, -1, cv2.LINE_AA, 4)
     return cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), .9 * SCM)
 def frame(fi):
     global PR
-    if PR is None: PR = prep()
+    if PR is None: PR = prep(); ink_ = (1 - .58 * sheet_ink())[..., None]; [np.multiply(q_[0], ink_, out=q_[0]) for q_ in PR[0]]
     L, amb, vg, gl, rim, bk = PR; t = fi / FPS; b = (t - T0) / Q - 8; A = [amp(i, t) for i in range(3)]; q = C.notes_at(b); mk = mask(q, b); out = amb.copy()
     for i in range(3):
         if A[i] > .002: out += L[i][0] * (A[i] * (1 - cv2.remap(mk, L[i][1], L[i][2], cv2.INTER_LINEAR, borderValue=0)))[..., None]
