@@ -153,10 +153,12 @@ def frame(fi):
     if SEP and not MONO: g_ = out @ np.array([.30, .55, .15], np.float32); out = (out * (1 - SEP[3]) + g_[..., None] * SEP[3]) * np.array(SEP[:3], np.float32)
     o = np.clip(1 - np.exp(-out * 1.15), 0, 1) ** (1 / 2.2) * vg; o += np.random.default_rng(fi % 7).normal(0, .005, (H // 2, W // 2, 1)).repeat(2, 0).repeat(2, 1); p = Image.fromarray((np.clip(o, 0, 1) * 255).astype(np.uint8)); ov = Image.new("RGBA", p.size, (255, 243, 218, 0)); d = ImageDraw.Draw(ov)
     nx = [x for x in ON[1:] if t < x]
-    if nx and t > .5: al = int(235 * min(1, (t - .5) / .3)); d.text((W / 2, 200), f"次の明かりまで あと{math.ceil(nx[0] - t)}秒", font=T.fnt(54), fill=(250, 244, 232, al), anchor="mm")
+    if nx and t > .5: al = int(235 * min(1, (t - .5) / .3)); k_ = math.ceil(nx[0] - t); d.text((W / 2, 190), f"Next light in {k_}", font=T.fnt(58), fill=(250, 244, 232, al), anchor="mm"); d.text((W / 2, 246), f"Nächstes Licht in {k_}", font=T.fnt(28, False), fill=(250, 244, 232, int(al * .72)), anchor="mm")
     for j in range(8): d.text((NX(j), NY), CHN[j], font=FCH, fill=(255, 243, 218, int(74 * min(1, sum(A)))), anchor="mm")
     n = sum(x <= t < y for x, y in zip(ON, OFF)); tx = '' if not n else f"ONE MELODY   ·   {['NO LIGHT', 'ONE LIGHT', 'TWO LIGHTS', 'THREE LIGHTS'][n]}"; f = T.fnt(25, False); wd = sum(d.textlength(c, font=f) + 5 for c in tx) - 5; x = W / 2 - wd / 2
     for c in tx: d.text((x, 1800), c, font=f, fill=(196, 190, 178, 210), anchor="lm"); x += d.textlength(c, font=f) + 5
+    tg = '' if not n else f"EINE MELODIE   ·   {['', 'EIN LICHT', 'ZWEI LICHTER', 'DREI LICHTER'][n]}"; fg = T.fnt(18, False); wd = sum(d.textlength(c, font=fg) + 4 for c in tg) - 4; x = W / 2 - wd / 2
+    for c in tg: d.text((x, 1840), c, font=fg, fill=(196, 190, 178, 160), anchor="lm"); x += d.textlength(c, font=fg) + 4
     return np.asarray(Image.alpha_composite(p.convert("RGBA"), ov).convert("RGB"))
 if __name__ == "__main__":
     c = sys.argv[1]
