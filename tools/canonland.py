@@ -37,63 +37,77 @@ def fnt(sz, bold=True):
         if os.path.exists(p): return ImageFont.truetype(p, sz * SS)
     return ImageFont.load_default()
 def ell(d, c, rx, ry, **kw): d.ellipse([c[0] - rx * SS, c[1] - ry * SS, c[0] + rx * SS, c[1] + ry * SS], **kw)
+# 12/31 持ち主「もうちょい入り組んだ方がいいのでは」→ 輪1本をやめる。道は1本のまま、14の区画を星形の順（5つとばし）にめぐる。
+#   道どうしが何度も交差し、高さのちがう所は橋になる。区画の中では、道そのものがアトラクションの形になる（観覧車＝たての輪、回転木馬＝横の輪、螺旋塔＝上って下りるらせん…）。
+#   板は道の上に並ぶ（1枚＝1音、高さ＝音の高さ）。大時計からは全部の区画へ軸がのびる（時計が全体を回す）
+KEYS = sorted(ATTR); NA = len(KEYS); RC = 400.0
+CEN = [(RC * math.cos(math.radians(100) + k * 2 * math.pi * 5 / NA), RC * math.sin(math.radians(100) + k * 2 * math.pi * 5 / NA)) for k in range(NA)]
+LEV = [0, 46, 0, 46, 92, 0, 46, 0, 92, 46, 0, 46, 0, 92]
+def mid(a, b): return ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+def shape(p0, u):      # → (道に沿う向き, 道に直角の向き, 高さ) のずれ
+    w = math.sin(math.pi * u) ** .7; t = 2 * math.pi * u
+    if p0 == 1: return 46 * math.sin(2 * t) * w, 0, 50 * (1 - math.cos(2 * t)) * w              # 観覧車：たての輪を2つ
+    if p0 == 3: return 44 * math.sin(2 * t) * w, 44 * (1 - math.cos(2 * t)) * w, 0             # 回転木馬：横の輪
+    if p0 == 4: return 0, 40 * math.sin(4 * t) * w, 14 * abs(math.sin(4 * t)) * w              # 振り子：左右にふれる
+    if p0 == 5: return 34 * math.sin(5 * t) * w, 34 * (1 - math.cos(5 * t)) * w, 130 * math.sin(math.pi * u) ** 1.2   # 螺旋塔：上って下りる
+    if p0 == 7: return 20 * math.sin(4 * t) * w, 20 * (1 - math.cos(4 * t)) * w, 170 * math.sin(math.pi * u)          # 展望塔：細く高い
+    if p0 == 9: return 0, 30 * math.sin(3 * t) * w, 60 * (math.sin(3.5 * t) ** 2) * w + 40 * w                        # コースター：山と谷
+    if p0 == 11: return 0, 0, 90 * (1 - abs(2 * u - 1))                                                               # 大階段：上って下りる
+    if p0 == 13: return 0, 22 * math.sin(2 * t) * w, 70 * abs(math.sin(2.5 * t)) * w                                  # 波の軌道
+    if p0 == 15: return 20 * math.sin(7 * t) * w, 20 * math.cos(7 * t) * w * (1 if int(u * 7) % 2 else -1), 0         # 歯車の迷宮：小さい輪を逆回りに
+    if p0 == 17: return (34 * math.sin(2 * t) + 14 * math.sin(9 * t)) * w, (34 * (1 - math.cos(2 * t)) + 14 * math.cos(9 * t)) * w, 0   # コーヒーカップ：輪の上の輪
+    if p0 == 19: return 0, 0, 12 * w                                                                                  # 鐘の列：まっすぐ
+    if p0 == 21: return 0, 34 * math.sin(1.5 * t) * w, 0                                                              # 水路：ゆるく曲がる
+    if p0 == 23: return 0, 0, 110 * math.sin(math.pi * u)                                                             # 橋：高い弓なり
+    return 50 * math.sin(2 * t) * w, 40 * math.sin(t) * w, 30 * w                                                     # 交差する鉄道：8の字
+def route(beat):       # 拍 → (x, y, 道の高さ, 区画の番号 k)
+    ph = beat / 8; k = max(i for i in range(NA) if KEYS[i] - 1 <= ph + 1e-9); p0 = KEYS[k]; u = min(1.0, max(0.0, (ph - (p0 - 1)) / SPAN[p0]))
+    E = mid(CEN[k - 1], CEN[k]); X = mid(CEN[k], CEN[(k + 1) % NA]); C = (2 * CEN[k][0] - (E[0] + X[0]) / 2, 2 * CEN[k][1] - (E[1] + X[1]) / 2)      # 曲線のまん中が区画の中心を通るように
+    def bez(v): return ((1 - v) ** 2 * E[0] + 2 * v * (1 - v) * C[0] + v * v * X[0], (1 - v) ** 2 * E[1] + 2 * v * (1 - v) * C[1] + v * v * X[1])
+    x, y = bez(u); x2, y2 = bez(min(1, u + 1e-3)); x1, y1 = bez(max(0, u - 1e-3)); tx, ty = x2 - x1, y2 - y1; L = math.hypot(tx, ty) or 1; tx, ty = tx / L, ty / L
+    ds, dn, dz = shape(p0, u); zb = (LEV[k - 1] + LEV[k]) / 2 * (1 - u) ** 2 + LEV[k] * 2 * u * (1 - u) + (LEV[k] + LEV[(k + 1) % NA]) / 2 * u * u
+    return x + tx * ds - ty * dn, y + ty * ds + tx * dn, zb + dz, k
 def draw_map(path):
-    im = Image.new("RGB", (W * SS, H * SS), PAPER); sh = Image.new("L", im.size, 0); ds = ImageDraw.Draw(sh)
-    ell(ds, P(0, 26), (R + 150) * S, (R + 150) * S * KY, fill=120); im.paste((150, 138, 120), mask=sh.filter(ImageFilter.GaussianBlur(26 * SS)).point(lambda v: int(v * .55)))
+    im = Image.new("RGB", (W * SS, H * SS), PAPER); sh = Image.new("L", im.size, 0); ds_ = ImageDraw.Draw(sh)
+    ell(ds_, P(0, 26), (RC + 190) * S, (RC + 190) * S * KY, fill=120); im.paste((150, 138, 120), mask=sh.filter(ImageFilter.GaussianBlur(26 * SS)).point(lambda v: int(v * .55)))
     d = ImageDraw.Draw(im, "RGBA")
-    ell(d, P(0, 0), (R + 140) * S, (R + 140) * S * KY, fill=GROUND, outline=(206, 196, 178), width=2 * SS)
-    for rr, wd in ((R - 46, 1), (R + 46, 1)): ell(d, P(0, 0), rr * S, rr * S * KY, outline=(214, 205, 188), width=wd * SS)
+    ell(d, P(0, 0), (RC + 180) * S, (RC + 180) * S * KY, fill=GROUND, outline=(206, 196, 178), width=2 * SS)
+    # 大時計から区画へのびる軸（地面）
+    for k in range(NA):
+        d.line([P(0, 0), P(*CEN[k])], fill=(196, 184, 164, 255), width=2 * SS)
+        for f in (.45, .72): g = P(CEN[k][0] * f, CEN[k][1] * f); ell(d, g, 9, 9 * KY, fill=(226, 216, 198, 255), outline=(150, 136, 116, 255), width=SS)
+        ell(d, P(*CEN[k]), 62, 62 * KY, fill=(236, 229, 214, 255), outline=(200, 188, 168, 255), width=SS)
+    # 道のかげ（地面）
+    pts = [route(b / 6) for b in range(NPH * 8 * 6)]; d.line([P(q[0], q[1]) for q in pts] + [P(pts[0][0], pts[0][1])], fill=(206, 194, 174, 255), width=3 * SS)
     items = []
-    # 区画の線と番号
     for p in range(NPH):
-        a = ang(p * 8); d.line([ring(a, R - 60), ring(a, R + 128)], fill=(206, 196, 178, 255), width=1 * SS)
-        am = ang(p * 8 + 4); d.text(ring(am, R + 112), str(p + 1), font=fnt(13, False), fill=(150, 138, 120, 255), anchor="mm")
-    # 音の板（輪の上。1枚＝1音）
-    for p in range(NPH):
-        for k, n in enumerate(PHR[p]):
-            a1, a2 = ang(n[0] + .04), ang(n[0] + n[1] - .04); z = hz(n[3]); col = WOOD[(p + k) % 4]
-            am = (a1 + a2) / 2; items.append((R * math.sin(am), "plate", (a1, a2, z, col)))
-    # 建物（下絵：形だけ）
-    for p0, (ja, en, col, why) in ATTR.items():
-        am = ang((p0 - 1) * 8 + SPAN[p0] * 4); items.append((R * math.sin(am) + .5, "attr", (p0, am, ja, en, col, why)))
-    # 玉3個（9・8・7節めにいる所）
-    for i, (ph, col) in enumerate(((8.35, RED), (7.35, TEAL), (6.35, MUST))):
-        b = ph * 8; n = [q for q in NS if q[0] <= b < q[0] + q[1]]; z = hz(n[0][3]) if n else 60; a = ang(b); items.append((R * math.sin(a) + 1, "ball", (a, z + 16, col)))
-    def plate(a1, a2, z, col):
-        q = [ring(a1, R - 20, z), ring(a2, R - 20, z), ring(a2, R + 20, z), ring(a1, R + 20, z)]; am = (a1 + a2) / 2
-        d.line([ring(am, R, z), ring(am, R, 0)], fill=(150, 132, 108, 110), width=1 * SS)
-        d.polygon([ring(a1, R + 20, z), ring(a2, R + 20, z), ring(a2, R + 20, z - 7), ring(a1, R + 20, z - 7)], fill=tuple(int(v * .72) for v in col))
-        d.polygon(q, fill=col, outline=(120, 96, 66, 255))
-    def attr(p0, am, ja, en, col, why):
-        x, y = (R + 86) * math.cos(am), (R + 86) * math.sin(am); base = P(x, y)
-        ell(d, base, 30, 30 * KY, fill=(226, 216, 198, 255), outline=(196, 184, 164, 255), width=SS)
-        if p0 in (1, 9, 13, 26):      # 輪もの・軌道もの：たての輪
-            c = P(x, y, 62); ell(d, c, 44, 44, outline=col + (255,), width=3 * SS); d.line([P(x - 26, y), c, P(x + 26, y)], fill=LINE + (255,), width=2 * SS, joint="curve")
-            for g in range(8): ga = g * math.pi / 4; ell(d, (c[0] + 44 * SS * math.cos(ga), c[1] + 44 * SS * math.sin(ga)), 6, 6, fill=CREAM + (255,), outline=col + (255,), width=SS)
-        elif p0 in (5, 7, 11, 19):    # 塔もの
-            for k in range(6): ell(d, P(x, y, 14 + k * 20), 22 - k * 2, (22 - k * 2) * KY, fill=(CREAM if k % 2 else col) + (255,), outline=LINE + (255,), width=SS)
-            d.polygon([P(x - 12, y, 124), P(x + 12, y, 124), P(x, y, 156)], fill=col + (255,), outline=LINE + (255,))
-        else:                         # 台もの：円盤と屋根
-            ell(d, P(x, y, 10), 30, 30 * KY, fill=CREAM + (255,), outline=LINE + (255,), width=SS)
-            for g in range(8): ga = g * math.pi / 4; d.line([P(x + 26 * math.cos(ga), y + 26 * math.sin(ga), 10), P(x + 26 * math.cos(ga), y + 26 * math.sin(ga), 46)], fill=LINE + (255,), width=SS)
-            d.polygon([P(x - 34, y, 46), P(x + 34, y, 46), P(x, y, 84)], fill=col + (255,), outline=LINE + (255,)); ell(d, P(x, y, 46), 34, 34 * KY * .6, fill=col + (255,), outline=LINE + (255,), width=SS)
-        lx, ly = (R + 205) * math.cos(am), (R + 205) * math.sin(am); t = P(lx, ly, 20 if math.sin(am) < 0 else -10)
-        d.text(t, ja, font=fnt(17), fill=LINE + (255,), anchor="mm"); d.text((t[0], t[1] + 21 * SS), f"{en}  ·  {why}", font=fnt(11, False), fill=(120, 108, 92, 255), anchor="mm")
+        for kk, n in enumerate(PHR[p]):
+            b1, b2 = n[0] + .05, n[0] + n[1] - .05; q1, q2 = route(b1), route(b2); z = .34 * (hz(n[3]) - 26); items.append(((q1[1] + q2[1]) / 2, "plate", (q1, q2, z, WOOD[(p + kk) % 4], q1[3])))
+    for k, p0 in enumerate(KEYS): items.append((CEN[k][1] + 70, "label", (k, p0)))
+    for ph, col in ((8.35, RED), (6.35, TEAL), (4.35, MUST)):
+        q = route(ph * 8); n = [m for m in NS if m[0] <= ph * 8 < m[0] + m[1]]; items.append((q[1] + 1, "ball", (q, .34 * (hz(n[0][3]) - 26) if n else 0, col)))
+    def plate(q1, q2, z, col, k):
+        tx, ty = q2[0] - q1[0], q2[1] - q1[1]; L = math.hypot(tx, ty) or 1; nx, ny = -ty / L * 11, tx / L * 11; z1, z2 = q1[2] + z, q2[2] + z; mx, my, mz = (q1[0] + q2[0]) / 2, (q1[1] + q2[1]) / 2, (z1 + z2) / 2
+        d.line([P(mx, my, mz), P(mx, my, 0)], fill=(150, 132, 108, 70), width=1 * SS)
+        a_, b_, c_, e_ = P(q1[0] - nx, q1[1] - ny, z1), P(q2[0] - nx, q2[1] - ny, z2), P(q2[0] + nx, q2[1] + ny, z2), P(q1[0] + nx, q1[1] + ny, z1)
+        lo = (c_, e_) if (ny >= 0) else (a_, b_); d.polygon([lo[0], lo[1], (lo[1][0], lo[1][1] + 6 * SS), (lo[0][0], lo[0][1] + 6 * SS)], fill=tuple(int(v * .70) for v in col))
+        d.polygon([a_, b_, c_, e_], fill=col, outline=(120, 96, 66, 255))
+    def label(k, p0):
+        ja, en, col, why = ATTR[p0]; c = CEN[k]; f = (RC + 132) / RC; t = P(c[0] * f, c[1] * f, 0)
+        d.text(t, ja, font=fnt(16), fill=LINE + (255,), anchor="mm", stroke_width=3 * SS, stroke_fill=GROUND + (255,)); d.text((t[0], t[1] + 20 * SS), f"{p0}–{p0 + SPAN[p0] - 1}  ·  {why}" if SPAN[p0] > 1 else f"{p0}  ·  {why}", font=fnt(10, False), fill=(120, 108, 92, 255), anchor="mm")
     for y_, kind, a in sorted(items, key=lambda q: q[0]):
         if kind == "plate": plate(*a)
-        elif kind == "attr": attr(*a)
+        elif kind == "label": label(*a)
         else:
-            c = ring(a[0], R, a[1]); ell(d, ring(a[0], R, a[1] - 15), 10, 5, fill=(60, 50, 40, 70)); ell(d, c, 13, 13, fill=a[2] + (255,), outline=LINE + (255,), width=SS); ell(d, (c[0] - 4 * SS, c[1] - 4 * SS), 4, 4, fill=(255, 255, 255, 150))
+            q, z, col = a; c = P(q[0], q[1], q[2] + z + 15); ell(d, c, 13, 13, fill=col + (255,), outline=LINE + (255,), width=SS); ell(d, (c[0] - 4 * SS, c[1] - 4 * SS), 4, 4, fill=(255, 255, 255, 150))
     # まん中の大時計＝低音
-    ell(d, P(0, 0), 150, 150 * KY, fill=CREAM + (255,), outline=LINE + (255,), width=2 * SS); BASS = [50, 45, 47, 42, 43, 38, 43, 45]; NM = ["D", "A", "B", "F#", "G", "D", "G", "A"]
-    for k in range(8):
-        a = -math.pi / 2 + k * math.pi / 4 + math.pi / 8; x, y = 112 * math.cos(a), 112 * math.sin(a); z = 30 + (BASS[k] - 38) * 6
-        d.polygon([P(x - 9, y), P(x + 9, y), P(x + 9, y, z), P(x - 9, y, z)], fill=NAVY + (255,), outline=LINE + (255,)); ell(d, P(x, y, z), 9, 9 * KY, fill=(86, 104, 132, 255), outline=LINE + (255,), width=SS)
-        d.text(P(x * 1.36, y * 1.36), NM[k], font=fnt(13), fill=NAVY + (255,), anchor="mm")
-    d.line([P(0, 0, 6), P(86 * math.cos(-math.pi / 2 + 2.6), 86 * math.sin(-math.pi / 2 + 2.6), 6)], fill=RED + (255,), width=5 * SS); ell(d, P(0, 0, 6), 9, 9 * KY, fill=RED + (255,), outline=LINE + (255,), width=SS)
-    d.text(P(0, 0, -30), "大時計＝低音", font=fnt(15), fill=LINE + (255,), anchor="mm"); d.text((P(0, 0, -30)[0], P(0, 0, -30)[1] + 19 * SS), "1 TURN = 2 BARS = 8 BASS NOTES", font=fnt(10, False), fill=(120, 108, 92, 255), anchor="mm")
-    d.text((70 * SS, 58 * SS), "CANON LAND", font=fnt(44), fill=LINE + (255,), anchor="lm"); d.text((72 * SS, 100 * SS), "カノンの遊園地  全体図（下絵）", font=fnt(18, False), fill=(110, 98, 84, 255), anchor="lm")
-    for i, tx in enumerate(("輪の1周＝曲ぜんぶ（27節・54小節）", "板1枚＝音1つ。長さ＝音の長さ、高さ＝音の高さ", "玉3個は2小節おき＝となりの区画", "大時計の1周＝2小節＝玉の間隔")): d.text((72 * SS, (980 + i * 22) * SS - 66 * SS), tx, font=fnt(13, False), fill=(110, 98, 84, 255), anchor="lm")
+    ell(d, P(0, 0), 118, 118 * KY, fill=CREAM + (255,), outline=LINE + (255,), width=2 * SS); BASS = [50, 45, 47, 42, 43, 38, 43, 45]; NM = ["D", "A", "B", "F#", "G", "D", "G", "A"]
+    for k in sorted(range(8), key=lambda k: math.sin(-math.pi / 2 + k * math.pi / 4 + math.pi / 8)):
+        a = -math.pi / 2 + k * math.pi / 4 + math.pi / 8; x, y = 86 * math.cos(a), 86 * math.sin(a); z = 30 + (BASS[k] - 38) * 6
+        d.polygon([P(x - 8, y), P(x + 8, y), P(x + 8, y, z), P(x - 8, y, z)], fill=NAVY + (255,), outline=LINE + (255,)); ell(d, P(x, y, z), 8, 8 * KY, fill=(86, 104, 132, 255), outline=LINE + (255,), width=SS)
+    d.line([P(0, 0, 6), P(64 * math.cos(1.0), 64 * math.sin(1.0), 6)], fill=RED + (255,), width=5 * SS); ell(d, P(0, 0, 6), 8, 8 * KY, fill=RED + (255,), outline=LINE + (255,), width=SS)
+    d.text((70 * SS, 58 * SS), "CANON LAND", font=fnt(44), fill=LINE + (255,), anchor="lm"); d.text((72 * SS, 100 * SS), "カノンの遊園地  全体図（下絵 2）", font=fnt(18, False), fill=(110, 98, 84, 255), anchor="lm")
+    for i, tx in enumerate(("道は1本。14の区画を星形の順にめぐる", "板1枚＝音1つ（592枚）。高さ＝音の高さ", "区画の中では道がアトラクションの形になる", "まん中の大時計＝低音。軸で全部の区画を回す")): d.text((72 * SS, (914 + i * 22) * SS), tx, font=fnt(13, False), fill=(110, 98, 84, 255), anchor="lm")
     im.resize((W, H), Image.LANCZOS).save(path, quality=93)
 if __name__ == "__main__":
     if sys.argv[1] == "map": draw_map(sys.argv[2]); print("ok", sum(len(p) for p in PHR), "枚")
