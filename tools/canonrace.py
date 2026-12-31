@@ -69,9 +69,9 @@ def frame(fi):
         if 0 <= e < .2: k = 1 - .17 * math.exp(-e / .045); sp = C.squash(sp, k); Y += sz * (1 - k) * .3
         T.blit(buf, sp, X, Y, al)
     buf = BG + (buf - BG) * VEIL
-    for b, o in enumerate(BL):      # 下の箱：落ちた玉がレーンの順に入る
+    for b, o in enumerate(BL):      # 下の箱：落ちた玉がレーンの順に入る。12/31 持ち主「最後球落として欲しい」→ 最後の1個も弾き終えたら落ちて箱に入る（動画は57.6秒＋1.3秒）
         cx = W / 2 + (LANE[b] - 2) * 128; cv2.rectangle(buf, (int(cx - 54), 1560), (int(cx + 54), 1668), (.095, .075, .06), -1, cv2.LINE_AA); cv2.rectangle(buf, (int(cx - 54), 1560), (int(cx + 54), 1668), (.30, .24, .18), 2, cv2.LINE_AA)
-        if t > o.end + .7: a_      # 12/31 持ち主「最後球落として欲しい」→ 最後の1個も弾き終えたら落ちて箱に入る（動画は57.6秒＋1.3秒） = min(1.0, (t - o.end - .7) / .25); sp = cv2.resize(o.spr, (72, 72), interpolation=cv2.INTER_AREA); T.blit(buf, sp, cx, 1614, a_)      # 通りすぎた板は奥で闇にとける（上の文字に重ならないように）
+        if t > o.end + .7: a_ = min(1.0, (t - o.end - .7) / .25); sp = cv2.resize(o.spr, (72, 72), interpolation=cv2.INTER_AREA); T.blit(buf, sp, cx, 1614, a_)      # 通りすぎた板は奥で闇にとける（上の文字に重ならないように）
     a = T.to_frame(np.clip(buf, 0, 1), None, grain=fi)
     from PIL import Image, ImageDraw
     img = Image.fromarray(a); d = ImageDraw.Draw(img, "RGBA"); last = sorted(LENS)[-2] * P; left = last - t      # 画面の日本語はカウントダウンだけ：最後の1個になるまで
