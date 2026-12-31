@@ -185,6 +185,88 @@ def wheel_wav(path):
     for b in range(int(round(TOTW / QW))): put(bas, b * QW, [50, 45, 47, 42, 43, 38, 43, 45][b % 8], .7, .5, "rosewoodlong", b % 7)
     rm = lambda z: float(np.sqrt((z[np.abs(z).max(1) > 1e-4] ** 2).mean())); x = K.room(mel, .08, .8) / rm(mel) * .13 + K.room(bas, .08, .8) / rm(bas) * .06
     x = x[:int(SR * (TOTW + 1.6))]; tt = np.arange(len(x)) / SR; x *= np.minimum(1, (TOTW + 1.6 - tt) / 1.4)[:, None]; x = x * (.89 / np.abs(x).max()); sf.write(path, x, SR, subtype="PCM_24")
+# ---------- 段階2の2：コースター（9〜10節め＝いちばん有名な速い旋律。56音ずつ） ----------
+#   ・まくら木1本＝音1つ。まくら木の長さ（進む向き）＝音の長さ、高さ＝音の高さ。だから速い所は細かい木が並び、線路は旋律の形に上下する
+#   ・玉は同じ速さで転がる。まくら木に乗った瞬間に鳴る
+#   ・手前の線路＝9節め（左→右）、奥の線路＝10節め（右→左）。2小節おくれの玉は、手前と奥ですれちがう
+#   ・橋脚8本＝8拍。玉が橋脚を通る瞬間に、大時計の針が低音の柱を打つ
+CP = (8, 9); CX0, CX1, CYF, CYB, CCLX, CCLY = -380.0, 830.0, 80.0, -330.0, -690.0, 60.0
+def cz(m): return 70 + (m - 59) * 12.5
+def ctrack(ph, lane):      # → [(x0, x1, z, 音)]
+    out = []
+    for n in PHR[ph]:
+        b0 = n[0] - ph * 8; b1 = b0 + n[1]; xa = CX0 + (CX1 - CX0) * b0 / 8; xb = CX0 + (CX1 - CX0) * b1 / 8
+        if lane == 1: xa, xb = CX0 + CX1 - xa, CX0 + CX1 - xb
+        out.append((xa, xb, cz(n[3]), n, b0))
+    return out
+CTR = [ctrack(CP[0], 0), ctrack(CP[1], 1)]
+def cpos(lane, bb):        # 拍 → 玉の (x, z)
+    tr = CTR[lane]; k = max(i for i in range(len(tr)) if tr[i][4] <= bb + 1e-9); xa, xb, z, n, b0 = tr[k]; u = min(1.0, (bb - b0) / n[1]); x = xa + (xb - xa) * u
+    z2 = tr[k + 1][2] if k + 1 < len(tr) else z; v = max(0.0, (u - .55) / .45); return x, z + (z2 - z) * v * v * (3 - 2 * v), k
+def coaster_frame(fi):
+    t = fi / FPSW; im = Image.new("RGB", (W * SS, H * SS), PAPER); sh = Image.new("L", im.size, 0); ds_ = ImageDraw.Draw(sh)
+    ell(ds_, PJ(60, -90), 960, 290, fill=110); im.paste((150, 138, 120), mask=sh.filter(ImageFilter.GaussianBlur(30 * SS)).point(lambda v: int(v * .5)))
+    d = ImageDraw.Draw(im, "RGBA"); ell(d, PJ(60, -120), 940, 280, fill=GROUND, outline=(206, 196, 178), width=2 * SS)
+    om = 2 * math.pi / PW_
+    # 大時計と軸
+    d.line([PJ(CCLX, CCLY), PJ(CX0, (CYF + CYB) / 2)], fill=(170, 156, 134, 255), width=5 * SS)
+    ell(d, PJ(CCLX, CCLY), 150, 63, fill=CREAM + (255,), outline=LINE + (255,), width=2 * SS); BASS = [50, 45, 47, 42, 43, 38, 43, 45]; hand = -math.pi / 2 + om * t; posts = []
+    for k in range(8):
+        a = -math.pi / 2 + k * math.pi / 4; e = (t - k * QW) % PW_; posts.append((math.sin(a), k, a, math.exp(-e / .25) if e < 1.2 else 0.0))
+    def post(k, a, hit):
+        x, y = CCLX + 108 * math.cos(a), CCLY + 108 * math.sin(a); z = 30 + (BASS[k] - 38) * 6 - 5 * hit * math.cos(2 * math.pi * ((t - k * QW) % PW_) / .2); col = lighten(NAVY, .45 * hit)
+        d.polygon([PJ(x - 10, y), PJ(x + 10, y), PJ(x + 10, y, z), PJ(x - 10, y, z)], fill=col + (255,), outline=LINE + (255,)); ell(d, PJ(x, y, z), 10, 4.2, fill=lighten(col, .25) + (255,), outline=LINE + (255,), width=SS)
+    for sy_, k, a, hit in sorted(posts)[:4]: post(k, a, hit)
+    d.line([PJ(CCLX, CCLY, 10), PJ(CCLX + 98 * math.cos(hand), CCLY + 98 * math.sin(hand), 10)], fill=RED + (255,), width=6 * SS); ell(d, PJ(CCLX, CCLY, 10), 9, 3.8, fill=RED + (255,), outline=LINE + (255,), width=SS)
+    for sy_, k, a, hit in sorted(posts)[4:]: post(k, a, hit)
+    # 玉の位置
+    bl = [[], []]
+    for i in range(NBALL):
+        tau = t - i * PW_; col = BALLC[i % 3]
+        if -QW <= tau < 0: u = 1 + tau / QW; x0, z0, _ = cpos(0, 0); bl[0].append((x0 - 260 * (1 - u), CYF, z0 + 130 * 4 * u * (1 - u) + 90 * (1 - u), col, min(1, u * 3), -1))
+        elif 0 <= tau < PW_:
+            bb = tau / QW; x, z, k = cpos(0, bb); y = CYF; hop = 0.0
+            if bb > 7.75: u = (bb - 7.75) / .25; y = CYF + (CYB - CYF) * u; x1, z1, _ = cpos(1, 0); x = x + (x1 - x) * u; z = z + (z1 - z) * u; hop = 70 * 4 * u * (1 - u)
+            bl[0 if y > (CYF + CYB) / 2 else 1].append((x, y, z + hop, col, 1.0, k))
+        elif PW_ <= tau < 2 * PW_: x, z, k = cpos(1, tau / QW - 8); bl[1].append((x, CYB, z, col, 1.0, k))
+        elif 2 * PW_ <= tau < 2 * PW_ + QW: u = (tau - 2 * PW_) / QW; x0, z0, _ = cpos(1, 7.999); bl[1].append((x0 - 280 * u, CYB, z0 + 120 * 4 * u * (1 - u) - 40 * u, col, max(0, 1 - u * 1.2), -1))
+    def track(lane, y, col):
+        tr = CTR[lane]; ph = CP[lane]
+        for b in range(9):      # 橋脚＝拍
+            x = CX0 + (CX1 - CX0) * b / 8; x = x if lane == 0 else CX0 + CX1 - x; zt = max(q[2] for q in tr if min(q[0], q[1]) - 30 <= x <= max(q[0], q[1]) + 30)
+            d.line([PJ(x, y - 22), PJ(x, y - 22, zt - 6)], fill=(120, 108, 92, 255), width=3 * SS); d.line([PJ(x, y + 22), PJ(x, y + 22, zt - 6)], fill=(96, 86, 74, 255), width=4 * SS)
+            if b < 8: x2 = CX0 + (CX1 - CX0) * (b + 1) / 8; x2 = x2 if lane == 0 else CX0 + CX1 - x2; d.line([PJ(x, y + 22), PJ(x2, y + 22, 90)], fill=(150, 136, 116, 150), width=1 * SS); d.line([PJ(x2, y + 22), PJ(x, y + 22, 90)], fill=(150, 136, 116, 150), width=1 * SS)
+        hits = {}
+        for (bx, by, bz, bc, al, k) in bl[lane]:
+            if k >= 0:
+                bb_ = None
+                for i in range(NBALL):
+                    tau = t - i * PW_ - lane * PW_
+                    if 0 <= tau < PW_ and cpos(lane, tau / QW)[2] == k: bb_ = tau - tr[k][4] * QW
+                if bb_ is not None: hits[k] = math.exp(-max(0, bb_) / .18)
+        for side in (-22, 22): d.line([PJ((q[0] + q[1]) / 2, y + side, q[2]) for q in tr], fill=col + (255,), width=3 * SS, joint="curve")
+        for k, (xa, xb, z, n, b0) in enumerate(tr):
+            h = hits.get(k, 0.0); wc = lighten(WOOD[k % 4], .55 * h); g = 2.0 if xb > xa else -2.0; xa2, xb2 = xa + g, xb - g; zz = z - 4 * h
+            d.polygon([PJ(xa2, y + 26, zz), PJ(xb2, y + 26, zz), PJ(xb2, y + 26, zz - 7), PJ(xa2, y + 26, zz - 7)], fill=tuple(int(v * .7) for v in wc) + (255,))
+            d.polygon([PJ(xa2, y - 26, zz), PJ(xb2, y - 26, zz), PJ(xb2, y + 26, zz), PJ(xa2, y + 26, zz)], fill=wc + (255,), outline=(120, 96, 66, 255))
+        for (bx, by, bz, bc, al, k) in bl[lane]:
+            c = PJ(bx, by, bz + 17); a8 = int(255 * al); ell(d, c, 17, 17, fill=bc + (a8,), outline=LINE + (a8,), width=SS); ell(d, (c[0] - 5 * SS, c[1] - 5 * SS), 5, 5, fill=(255, 255, 255, int(150 * al)))
+    track(1, CYB, TEAL); track(0, CYF, RED)
+    d.text((70 * SS, 56 * SS), "CANON LAND", font=fnt(40), fill=LINE + (255,), anchor="lm"); d.text((72 * SS, 96 * SS), "COASTER  ·  BARS 17–20  ·  56 SLEEPERS = 56 NOTES", font=fnt(15, False), fill=(110, 98, 84, 255), anchor="lm")
+    return np.asarray(im.resize((W, H), Image.LANCZOS))
+def coaster_wav(path):
+    import soundfile as sf, trendkit as T; K = T.K; SR = T.SR; N = int(SR * (TOTW + 3)); mel = np.zeros((N, 2), np.float32); bas = np.zeros((N, 2), np.float32); k_ = 0
+    def put(buf, t_, m, vel, pan, mt, var):
+        x = K.knock(m, vel, mt, var); a0 = int(t_ * SR); k = min(len(x), N - a0)
+        if k > 0: buf[a0:a0 + k, 0] += x[:k] * math.cos(pan * math.pi / 2) * vel; buf[a0:a0 + k, 1] += x[:k] * math.sin(pan * math.pi / 2) * vel
+    for i in range(NBALL):
+        for j, ph in enumerate(CP):
+            for n in PHR[ph]:
+                t_ = (i + j) * PW_ + (n[0] - ph * 8) * QW
+                if t_ < TOTW - 1e-6: put(mel, t_, int(n[3]), (.66 if n[1] >= .5 else .56 if n[1] >= .25 else .50), .35 + .15 * i, ("rosewoodlong" if n[1] >= .99 else "rosewood"), k_ % 7); k_ += 1
+    for b in range(int(round(TOTW / QW))): put(bas, b * QW, [50, 45, 47, 42, 43, 38, 43, 45][b % 8], .7, .5, "rosewoodlong", b % 7)
+    rm = lambda z: float(np.sqrt((z[np.abs(z).max(1) > 1e-4] ** 2).mean())); x = K.room(mel, .08, .8) / rm(mel) * .13 + K.room(bas, .08, .8) / rm(bas) * .06
+    x = x[:int(SR * (TOTW + 1.6))]; tt = np.arange(len(x)) / SR; x *= np.minimum(1, (TOTW + 1.6 - tt) / 1.4)[:, None]; x = x * (.89 / np.abs(x).max()); sf.write(path, x, SR, subtype="PCM_24")
 if __name__ == "__main__":
     if sys.argv[1] == "map": draw_map(sys.argv[2]); print("ok", sum(len(p) for p in PHR), "枚")
     if sys.argv[1] == "wstill":
@@ -194,4 +276,12 @@ if __name__ == "__main__":
         import subprocess; a, b = int(sys.argv[2]), int(sys.argv[3])
         pr = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPSW), "-i", "-", "-c:v", "libx264", "-crf", "18", "-preset", "veryfast", "-pix_fmt", "yuv420p", sys.argv[4]], stdin=subprocess.PIPE)
         for fi in range(a, b): pr.stdin.write(np.ascontiguousarray(wheel_frame(fi)).tobytes())
+        pr.stdin.close(); pr.wait(); print("done", a, b)
+    if sys.argv[1] == "cstill":
+        for i, tt in enumerate(sys.argv[3].split(",")): Image.fromarray(coaster_frame(int(round(float(tt) * FPSW)))).save(sys.argv[2].replace(".jpg", f"_{i}.jpg"), quality=92)
+    if sys.argv[1] == "cwav": coaster_wav(sys.argv[2])
+    if sys.argv[1] == "cpart":
+        import subprocess; a, b = int(sys.argv[2]), int(sys.argv[3])
+        pr = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPSW), "-i", "-", "-c:v", "libx264", "-crf", "18", "-preset", "veryfast", "-pix_fmt", "yuv420p", sys.argv[4]], stdin=subprocess.PIPE)
+        for fi in range(a, b): pr.stdin.write(np.ascontiguousarray(coaster_frame(fi)).tobytes())
         pr.stdin.close(); pr.wait(); print("done", a, b)
