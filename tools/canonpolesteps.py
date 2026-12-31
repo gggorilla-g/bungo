@@ -83,6 +83,10 @@ SPR = T.sprite((244, 240, 232), 26); DMAX = R2 * CE + 2.2 * RISE * SE
 # 12/31 持ち主「最初は球が動くようにして一定まできたらかめらがうごくようにします」→ はじめは階段もカメラも止まっていて、玉が回りながら下りる。
 #   先頭の玉が画面の下のほう・手前に来た時（T0＝3.45周め）から、階段が回りはじめ、カメラが玉を追って下りる（切りかわりは0.8秒ほどでなめらかに）
 T0 = (2 + (math.pi / 2 - .30 - A0) / (2 * math.pi) % 1.0) * P
+# 12/31 持ち主「ユニバースショートはキャプションつけていい。カウントダウンはいらない」→ 上に1行ずつ。読点・体言止め・助詞止め・擬人化なし。長尺（SNPH が7でない）では出さない
+from PIL import ImageFont
+FCAP = ImageFont.truetype(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bigface", "fonts", "ZenOldMincho-SemiBold.ttf"), 54)
+CAPS = [(.6, 5.2, "板の色は和音を表す"), (6.2, 11.0, "同じ向きの板は同じ色になる"), (11.8, 16.8, "玉は2小節おくれて1つずつ入る"), (18.0, 24.0, "4つの玉は別々の音を鳴らす"), (24.6, 31.0, "それでも4つとも同じ色の上にいる"), (31.6, 38.6, "だからずれても音がにごらない"), (41.0, 47.0, "玉は14小節で階段を離れる"), (52.2, 57.1, "最後の1つが次の先頭になる")] if (S.NPH == 7 and not os.environ.get("NOCAP")) else []
 def _sm(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
 _tg = np.arange(0, LOOP + 1e-9, 1 / 240); _sp = _sm((_tg - (T0 - .9)) / 1.8) - _sm((_tg - (T0 + S.ONE - .52 * P)) / (1.04 * P)); _TT = np.concatenate([[0], np.cumsum((_sp[1:] + _sp[:-1]) / 2) / 240]); _TT = T0 + _TT * (S.ONE / _TT[-1])
 def frame(fi):
@@ -111,6 +115,8 @@ def frame(fi):
             if 0 <= e < .2: kq = 1 - .17 * math.exp(-e / .045); sp = C.squash(sp, kq); Y += sz * (1 - kq) * .3
             T.blit(buf, sp, X, Y, al * (.55 + .45 * f))
     img = Image.fromarray(T.to_frame(np.clip(buf, 0, 1), None, grain=(None if LAND else fi))); dr = ImageDraw.Draw(img, "RGBA")
+    for a_, b_, tx in CAPS:
+        if a_ <= t <= b_: al = int(255 * min(1, (t - a_) / .3, (b_ - t) / .3)); dr.text((W / 2, 330), tx, font=FCAP, fill=(240, 238, 244, al), anchor="mm", stroke_width=3, stroke_fill=(8, 10, 22, int(al * .8)))
     dr.text((W / 2, 1030 if LAND else 1720), f"{NB} MARBLES  ·  TWO BARS APART  ·  ALWAYS ON THE SAME CHORD", font=S.F3, fill=(230, 228, 235, 255), anchor="mm"); return np.asarray(img)
 if __name__ == "__main__":
     c = sys.argv[1]
