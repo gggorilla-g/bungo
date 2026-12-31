@@ -92,8 +92,12 @@ T0 = (2 + (math.pi / 2 - .30 - A0) / (2 * math.pi) % 1.0) * P
 from PIL import ImageFont
 FCAP = ImageFont.truetype(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bigface", "fonts", "ZenOldMincho-SemiBold.ttf"), 54)
 # 12/31 持ち主「ユニバースのキャプションはもはや英語でいいよ」「英語のカウントでもいい」→ 英語に。4個そろうまでの秒数を小さく添える
-FCAP = S.fser(50); FCNT = S.fser(28)
-CAPS = [(.6, 5.2, "Each color is a chord"), (6.2, 11.0, "Same direction, same color"), (11.8, 16.8, "A new marble enters every two bars"), (18.0, 24.0, "Four marbles play four different notes"), (24.6, 31.0, "Yet all four sit on the same color"), (31.6, 38.6, "So the shifted melodies still fit"), (41.0, 47.0, "Each marble leaves after 14 bars"), (52.2, 57.1, "The last one becomes the first")] if (S.NPH == 7 and not os.environ.get("NOCAP")) else []
+# 12/31 持ち主「キャプションはもう少し二段とかでキレイに文字組みして」→ 2段組み：上は小さい大文字を字間をあけて、下は大きく。間に細い線
+FCAP = S.fser(62); FSUB = S.fser(27); FCNT = S.fser(24)
+CAPS = [(.6, 5.2, "EACH COLOR IS", "a chord"), (6.2, 11.0, "SAME DIRECTION", "same color"), (11.8, 16.8, "EVERY TWO BARS", "a new marble enters"), (18.0, 24.0, "FOUR MARBLES", "four different notes"), (24.6, 31.0, "YET ALL FOUR SIT ON", "the same color"), (31.6, 38.6, "SO THE SHIFTED MELODIES", "still fit together"), (41.0, 47.0, "AFTER 14 BARS", "each marble leaves"), (52.2, 57.1, "THE LAST ONE", "becomes the first")] if (S.NPH == 7 and not os.environ.get("NOCAP")) else []
+def _spaced(dr, cx, y, tx, font, fill, sp):
+    ws = [dr.textlength(ch, font=font) for ch in tx]; x = cx - (sum(ws) + sp * (len(tx) - 1)) / 2
+    for ch, w_ in zip(tx, ws): dr.text((x, y), ch, font=font, fill=fill, anchor="ls"); x += w_ + sp
 def _sm(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
 _tg = np.arange(0, LOOP + 1e-9, 1 / 240); _sp = _sm((_tg - (T0 - .9)) / 1.8) - _sm((_tg - (T0 + S.ONE - .52 * P)) / (1.04 * P)); _TT = np.concatenate([[0], np.cumsum((_sp[1:] + _sp[:-1]) / 2) / 240]); _TT = T0 + _TT * (S.ONE / _TT[-1])
 def frame(fi):
@@ -122,9 +126,9 @@ def frame(fi):
             if 0 <= e < .2: kq = 1 - .17 * math.exp(-e / .045); sp = C.squash(sp, kq); Y += sz * (1 - kq) * .3
             T.blit(buf, sp, X, Y, al * (.55 + .45 * f))
     img = Image.fromarray(T.to_frame(np.clip(buf, 0, 1), None, grain=(None if LAND else fi))); dr = ImageDraw.Draw(img, "RGBA")
-    for a_, b_, tx in CAPS:
-        if a_ <= t <= b_: al = int(255 * min(1, (t - a_) / .3, (b_ - t) / .3)); dr.text((W / 2, 330), tx, font=FCAP, fill=(240, 238, 244, al), anchor="mm", stroke_width=3, stroke_fill=(8, 10, 22, int(al * .8)))
-    if CAPS and .3 < t < S.ENT[-1]: al = int(255 * min(1, (t - .3) / .3, (S.ENT[-1] - t) / .3)); dr.text((W / 2, 400), f"ALL {NB} MARBLES IN {int(math.ceil(S.ENT[-1] - t))}", font=FCNT, fill=(214, 212, 224, al), anchor="mm")
+    for a_, b_, t1, t2 in CAPS:
+        if a_ <= t <= b_: al = int(255 * min(1, (t - a_) / .3, (b_ - t) / .3)); _spaced(dr, W / 2, 292, t1, FSUB, (206, 204, 222, al), 7); dr.line([(W / 2 - 34, 312), (W / 2 + 34, 312)], fill=(206, 204, 222, int(al * .55)), width=1); dr.text((W / 2, 386), t2, font=FCAP, fill=(244, 242, 248, al), anchor="ms", stroke_width=2, stroke_fill=(8, 10, 22, int(al * .7)))
+    if CAPS and .3 < t < S.ENT[-1]: al = int(255 * min(1, (t - .3) / .3, (S.ENT[-1] - t) / .3)); _spaced(dr, W / 2, 446, f"ALL {NB} MARBLES IN {int(math.ceil(S.ENT[-1] - t))}", FCNT, (170, 168, 190, al), 5)
     dr.text((W / 2, 1030 if LAND else 1720), f"{NB} MARBLES  ·  TWO BARS APART  ·  ALWAYS ON THE SAME CHORD", font=S.F3, fill=(230, 228, 235, 255), anchor="mm"); return np.asarray(img)
 if __name__ == "__main__":
     c = sys.argv[1]
