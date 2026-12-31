@@ -16,7 +16,8 @@ T, S = M.T, M.S
 from PIL import Image, ImageDraw
 W, H, FPS = 1080, 1920, int(os.environ.get("EFPS", 60))
 PR = [2, 3, 5, 7]; LCM = 210; TURN = 30
-BEAT = float(os.environ.get("PBEAT", ".27")); LOOP = LCM * BEAT
+# 12/31 持ち主「リズムの違いが出ないとメリハリがない」→ 1拍を .27→.18 秒に速める（1周 37.8 秒）。玉ごとに音色と強さを変える：2拍＝鉄の高い音を軽く、3拍＝木、5拍＝鉄の長い音、7拍＝木の低い音を強く。左右にも広げる
+BEAT = float(os.environ.get("PBEAT", ".18")); LOOP = LCM * BEAT
 SCALE = [0, 2, 4, 7, 9]
 MEL = [5, 4, 3, 2, 3, 4, 5, 7, 6, 5, 4, 3, 4, 5, 3, 2,  3, 5, 4, 3, 2, 1, 2, 0, 2, 3, 4, 5, 4, 3, 5, 7,  8, 7, 5, 7, 6, 5, 4, 5, 3, 4, 5, 7, 5, 4, 3, 2,
        5, 4, 3, 2, 3, 4, 5, 7, 8, 7, 6, 5, 7, 5, 4, 3,  2, 3, 5, 4, 3, 2, 1, 0, 1, 2, 3, 5, 4, 5, 7, 8,  9, 8, 7, 5, 6, 5, 4, 3, 5, 4, 3, 2, 1, 2, 3, 5,  4, 3, 2, 1, 2, 3, 1, 0, 0]
@@ -61,6 +62,7 @@ def frame(fi):
         if lit > .02: M.stroke(buf, top, c * .4 + .6, 4, min(1.0, lit) * f)
     im = Image.fromarray((np.clip(buf, 0, 1) * 255).astype(np.uint8)).convert("RGBA"); ov = Image.new("RGBA", im.size, (0, 0, 0, 0)); dr = ImageDraw.Draw(ov)
     for a_, b_, t1, t2 in CAPS:
+        a_ *= LOOP / 56.7; b_ *= LOOP / 56.7
         if a_ <= t <= b_: al = int(255 * min(1, (t - a_) / .3, (b_ - t) / .3)); M._spaced(dr, W / 2, 292, t1, FS, (206, 204, 222, al), 7); dr.line([(W / 2 - 34, 312), (W / 2 + 34, 312)], fill=(206, 204, 222, int(al * .55)), width=1); dr.text((W / 2, 386), t2, font=FB, fill=(244, 242, 248, al), anchor="ms", stroke_width=2, stroke_fill=(8, 10, 22, int(al * .7)))
     left = LCM - b
     if .3 < t < LOOP - .2: M._spaced(dr, W / 2, 446, f"ALL 4 TOGETHER IN {int(math.ceil(left))} BEATS", FC, (170, 168, 190, 235), 5)
@@ -69,7 +71,7 @@ def frame(fi):
 def events():
     ev = []
     for i, p in enumerate(PR):
-        for n in range(LCM // p): ev.append((n * p * BEAT, midi(p, n), {2: .50, 3: .56, 5: .62, 7: .68}[p], .30 + .13 * i, "ironlong" if p * BEAT >= .8 else "iron"))
+        for n in range(LCM // p): ev.append((n * p * BEAT, midi(p, n), {2: .40, 3: .60, 5: .62, 7: .85}[p], .18 + .21 * i, {2: "iron", 3: "rosewood", 5: "ironlong", 7: "rosewoodlong"}[p]))
     return ev
 if __name__ == "__main__":
     c = sys.argv[1]
