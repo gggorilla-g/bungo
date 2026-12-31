@@ -71,6 +71,17 @@ if __name__ == "__main__":
         ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", sys.argv[4]], stdin=subprocess.PIPE)
         for fi in range(int(sys.argv[2]), int(sys.argv[3])): ff.stdin.write(frame(fi).tobytes())
         ff.stdin.close(); ff.wait()
+    if c == "wav" and os.environ.get("SMAT") == "kalimba":      # カリンバ（金属の細い板をはじく音。低い音は丸く、高い音はきらっとする）。12/31 持ち主「音が良くない」→ 石とガラスの組をやめる
+        import kalimba as K, wave
+        N = int(K.SR * (TOTAL + LEAD + 4)) if hasattr(K, "SR") else int(T.SR * (TOTAL + LEAD + 4)); SR = getattr(K, "SR", T.SR); st = np.zeros((N, 2), np.float32)
+        for i in range(NB):
+            pan = .35 + .3 * i / max(1, NB - 1)
+            for k in range(NK):
+                x = K.note(int(MID[k]), (.80 if DUR[k] >= Q * .5 else .66 if DUR[k] >= Q * .25 else .56)); a0 = int((LEAD + ENT[i] + float(TK[k])) * SR); n = min(len(x), N - a0)
+                if n > 0: st[a0:a0 + n, 0] += x[:n] * math.cos(pan * math.pi / 2); st[a0:a0 + n, 1] += x[:n] * math.sin(pan * math.pi / 2)
+        st = K.room(st, .10, .9); act = np.abs(st).max(1) > 1e-4; rms = float(np.sqrt((st[act] ** 2).mean())); st = np.tanh(st / rms * .13 * 1.2) / 1.2
+        with wave.open(sys.argv[2], "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((st * 32767).astype(np.int16).tobytes())
+        sys.exit()
     if c == "wav":
         MAT = os.environ.get("SMAT", "rosewood"); THR = (int(MID.min()) + int(MID.max())) / 2
         # SMAT=split：音の高さのまん中より低い音は「少し空洞のある石」、高い音は「ガラス」（12/31 持ち主「低音と高音のメリハリが出てないので音色変えた方がいい」）

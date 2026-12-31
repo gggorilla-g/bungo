@@ -9,13 +9,14 @@ import numpy as np, cv2
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 # 12/31 持ち主「回して下のフレーズまで行きましょう」→ 階段を10節（有名な速い旋律まで）にのばす。玉は3個（原曲どおりの3声）。
 # 12/31 持ち主「5玉くらいまでみれるようにしたい」→ 1周の下がり幅をつめて（300→205）、5周ぶんが画面に入るようにする。玉は5個
+# 12/31 持ち主「大きい板のところがやっぱ挙動が不自然」「たま4こで」→ 玉は4個。跳ねの重力を強くする（750→1700。長い音でふわっと浮いて見えたのを、高くはっきり跳ぶ形に）
 #   階段ぜんたいが玉に合わせて回り（1周＝2小節）、画面は先頭の玉を追って下りる。玉は手前の同じ場所で縦に並んだまま、板のほうが回って上がってくる
-os.environ.setdefault("SNPH", "10"); os.environ.setdefault("SNB", "5")
+os.environ.setdefault("SNPH", "10"); os.environ.setdefault("SNB", "4")
 import canonsteps as S
 import trendkit as T, chordwood as C, canonroad as R
 from PIL import Image, ImageDraw
-W, H, FPS, NK, NB, P, LEAD, G = S.W, S.H, S.FPS, S.NK, S.NB, S.P, S.LEAD, S.G
-R1, R2, RISE, TKN, A0 = 150.0, 315.0, 205.0, 16.0, -math.pi / 2
+W, H, FPS, NK, NB, P, LEAD, G = S.W, S.H, S.FPS, S.NK, S.NB, S.P, S.LEAD, 1700.0
+R1, R2, RISE, TKN, A0 = 150.0, 315.0, 240.0, 16.0, -math.pi / 2
 EL = math.radians(24); SE, CE = math.sin(EL), math.cos(EL); TH = 2 * math.pi * S.TK / P; HT = RISE * TH[-1] / (2 * math.pi)
 SC, DIST, CY0 = 1.02, 1500.0, 1000.0; CAM = [HT / 2]      # CAM[0]：カメラが見ている高さ
 ROT = [0.0, 1.0, 0.0]      # いまの回転角, cos, sin
@@ -63,23 +64,23 @@ def ball(tau):      # (x, z, 玉の底の高さ, 着地からの秒, 影の高�
     if tau >= S.ONE: e = tau - S.ONE; x, z = at(THC[-1] + .5 * e, RM + 70 * e); y = HK[-1] + .5 * G * .2 * e - .5 * G * e * e; return x, z, y, 9.0, None, max(0.0, min(1.0, 1 - e / .9))
     j = min(NK - 1, int(np.searchsorted(S.TK, tau, "right")) - 1); e = tau - S.TK[j]; D = S.DUR[j]; u = e / D; tn = THC[j + 1] if j + 1 < NK else THC[j]; hn = HK[j + 1] if j + 1 < NK else HK[j]; x, z = at(THC[j] + (tn - THC[j]) * u, RM)
     return x, z, HK[j] + (hn - HK[j]) * u + .5 * G * e * (D - e), e, HK[j] + (hn - HK[j]) * u, 1.0
-SPR = T.sprite((244, 240, 232), 26); DMAX = R2 * CE + 2.6 * RISE * SE
+SPR = T.sprite((244, 240, 232), 26); DMAX = R2 * CE + 2.2 * RISE * SE
 # 12/31 持ち主「最初は球が動くようにして一定まできたらかめらがうごくようにします」→ はじめは階段もカメラも止まっていて、玉が回りながら下りる。
 #   先頭の玉が画面の下のほう・手前に来た時（T0＝3.45周め）から、階段が回りはじめ、カメラが玉を追って下りる（切りかわりは0.8秒ほどでなめらかに）
-T0 = (3 + (math.pi / 2 - .30 - A0) / (2 * math.pi) % 1.0) * P
+T0 = (2 + (math.pi / 2 - .30 - A0) / (2 * math.pi) % 1.0) * P
 def frame(fi):
-    t = fi / FPS - LEAD; u = min(t, S.ONE) - T0; tt = T0 + (u + math.sqrt(u * u + .64)) / 2; a = math.pi / 2 - .30 - (A0 + 2 * math.pi * tt / P); ROT[0], ROT[1], ROT[2] = a, math.cos(a), math.sin(a); CAM[0] = HT - RISE * tt / P + RISE * 1.95; buf = BG.copy(); lit = np.zeros(NK); dip = np.zeros(NK)
+    t = fi / FPS - LEAD; u = min(t, S.ONE) - T0; tt = T0 + (u + math.sqrt(u * u + .64)) / 2; a = math.pi / 2 - .30 - (A0 + 2 * math.pi * tt / P); ROT[0], ROT[1], ROT[2] = a, math.cos(a), math.sin(a); CAM[0] = HT - RISE * tt / P + RISE * 1.5; buf = BG.copy(); lit = np.zeros(NK); dip = np.zeros(NK)
     for i in range(NB):
         e = (t - S.ENT[i]) - S.TK[:-1]; f = (e >= 0) & (e < .9); lit = np.maximum(lit, np.where(f, np.exp(-np.maximum(e, 0) / .22), 0)); dip += np.where(f, 6 * np.exp(-np.maximum(e, 0) / .13) * np.cos(2 * np.pi * e / .26), 0)
     items = []
-    for k in np.nonzero(np.abs(HK - CAM[0]) < 2.75 * RISE)[0]: x, z = wxz(k, RM, 0); items.append((cam(x, HK[k], z)[2], 0, int(k)))
+    for k in np.nonzero(np.abs(HK - CAM[0]) < 2.3 * RISE)[0]: x, z = wxz(k, RM, 0); items.append((cam(x, HK[k], z)[2], 0, int(k)))
     for i in range(NB):
         tau = t - S.ENT[i]
         if tau < -.45 or tau > S.ONE + .95: continue
         x, z, y, e, gh, al = ball(tau); items.append((cam(x, y, z)[2] + 8, 1, (x, z, y, e, gh, al)))
     for dep, kind, d in sorted(items, key=lambda q: q[0]):
         f = .35 + .65 * min(1, max(0, (dep + DMAX) / (2 * DMAX)))
-        if kind == 0: plate(buf, d, HK[d] - dip[d], lit[d], f * min(1.0, max(0.0, (2.75 * RISE - abs(HK[d] - CAM[0])) / (.5 * RISE))))
+        if kind == 0: plate(buf, d, HK[d] - dip[d], lit[d], f * min(1.0, max(0.0, (2.3 * RISE - abs(HK[d] - CAM[0])) / (.5 * RISE))))
         else:
             x, z, y, e, gh, al = d; X, Y, _, s = cam(x, y + 23 / SC, z); sz = max(8, int(round(46 * s)))
             sp = cv2.resize(SPR, (sz, sz), interpolation=cv2.INTER_AREA)
