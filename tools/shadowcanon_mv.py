@@ -11,19 +11,18 @@ from PIL import Image, ImageDraw
 # 12/31 持ち主「手前の模型は粒がダブらないようにしたい」→ 玉の大きさ＝音の長さ（短い音ほど小さい）。となりの玉と重ならない大きさまでにする
 # 12/31 持ち主「あと五線譜つけるとどうだろう」→ 模型に針金を5本張る。明かり3つは同じ高さなので、針金の影は横にずれても重なり、部屋が何色でも黒い5本の線になる。玉の高さも五線譜の読み方（ニ長調のト音記号）に合わせる
 _ST = {0: 0, 1: 0, 2: 1, 3: 1, 4: 2, 5: 3, 6: 3, 7: 4, 8: 4, 9: 5, 10: 6, 11: 6}; STEP = lambda m: (m // 12) * 7 + _ST[m % 12]; GAP = 14.6; C.YP = lambda m: 314 + GAP * (STEP(m) - STEP(71)); LINES = [314 + GAP * k for k in (-4, -2, 0, 2, 4)]
-def _radii():
-    q = [(n[0] * C.V, C.YP(n[3])) for n in C.NS]; R = [min(8.8, 3.3 + 0 * n[1]) if n[1] < .3 else min(8.8, 13.0 * n[1]) for n in C.NS]
-    for _ in range(40):
-        for i in range(len(q)):
-            for j in range(i + 1, min(i + 9, len(q))):
-                d = math.hypot(q[i][0] - q[j][0], q[i][1] - q[j][1]) - .7; o = R[i] + R[j] - d
-                if o > 0: k = i if R[i] > R[j] else j; R[k] = max(2.6, R[k] - o)
-    return {round(n[0], 4): a for n, a in zip(C.NS, R)}, max(R[i] + R[j] - math.hypot(q[i][0] - q[j][0], q[i][1] - q[j][1]) for i in range(len(q)) for j in range(i + 1, min(i + 9, len(q)))), (min(R), max(R))
-RAD, OVER, RNG = _radii(); rad = lambda n: RAD[round(n[0], 4)]
+# 12/31 持ち主「粒の大きさは統一して欲しい」→ 全部同じ大きさ。となりと重ならないいちばん大きい半径を計算して使う
+_q = [(n[0] * C.V, C.YP(n[3])) for n in C.NS]; DMIN = min(math.hypot(_q[i][0] - _q[j][0], _q[i][1] - _q[j][1]) for i in range(len(_q)) for j in range(i + 1, min(i + 9, len(_q)))); RU = min(8.8, DMIN / 2 - .35); OVER = 2 * RU - DMIN; RNG = round(RU, 2); rad = lambda n: RU
+# 12/31 持ち主「コードになったとき(重なった時)アピールしたい」→ 2つ以上の影が同時に線に着いた時、その音どうしが1本の光の棒でつながる（楽譜の和音と同じ形）。3つ同時で3音とも和音の音の時だけ、玉の形に光り、和音の名前が出て、低音が鳴る
+CHN = ["D", "A", "Bm", "F#m", "G", "D", "G", "A"]; BAS = [50, 45, 47, 42, 43, 38, 43, 45]; TRI = [{2, 6, 9}, {9, 1, 4}, {11, 2, 6}, {6, 9, 1}, {7, 11, 2}, {2, 6, 9}, {7, 11, 2}, {9, 1, 4}]
 W, H, FPS = C.W, C.H, 60; Q = float(os.environ.get("SQ", ".75")); T0 = 1.1; TEND = 40; DUR = T0 + (TEND + 16) * Q + 1.7; NF = round(DUR * FPS)
 ON = [.1, T0 + 7.5 * Q, T0 + 15.5 * Q]; OFF = [T0 + (TEND + 8 * i + .55) * Q for i in range(3)]; sm = lambda x: float(np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1)))
 amp = lambda i, t: sm((t - ON[i]) / .28) * (1 - sm((t - OFF[i]) / .40))
 EV = sorted((T0 + (n[0] + 8 * i) * Q, i, n) for i in range(3) for n in C.NS)
+_h = {}
+for te, i, n in EV: _h.setdefault(round(te, 4), []).append((i, n))
+CHD = [(te, v, int((te - T0) / Q + 1e-6) % 8) for te, v in sorted(_h.items()) if len({n[3] for _, n in v}) > 1]; ISC = lambda v, c: len(v) == 3 and all(n[3] % 12 in TRI[c] for _, n in v); TRP = [(te, v, c) for te, v, c in CHD if ISC(v, c)]; FCH = __import__("PIL.ImageFont", fromlist=["x"]).truetype(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bigface", "fonts", "ZenOldMincho-SemiBold.ttf"), 92)
+SYW = lambda n: C.BASE - (C.M * C.YP(n[3]) - (C.M - 1) * C.LY)
 xs = (np.arange(W) + .5 - W / 2).astype(np.float32); ys = (np.arange(H) + .5).astype(np.float32); dx, dy = np.meshgrid(xs, (C.BASE - C.CAMY) - ys); dy = dy.astype(np.float32); wy = C.CAMY + dy; fl = wy < 0
 SCM = 2.0; HM = 480; SO = C.CAMZ / (C.CAMZ - C.DOBJ); SL = C.CAMZ / (C.CAMZ - C.LZ)
 def P(x, y, z): k = C.CAMZ / (C.CAMZ - z); return W / 2 + x * k, C.BASE - C.CAMY - (y - C.CAMY) * k
@@ -82,20 +81,33 @@ def frame(fi):
     a = (fade * np.clip(.42 * base + gw, 0, 1))[:, None]; col = np.array([1.5, 1.40, 1.2])[None] * (.35 + gw[:, None])
     for j, w_ in ((W // 2 - 1, 1), (W // 2, 1)): out[ya:yb, j] = out[ya:yb, j] * (1 - a * w_) + col * a * w_
     for d in range(1, 9): z = (gw * math.exp(-(d / 3.6) ** 2) * .42)[:, None]; out[ya:yb, W // 2 - 1 - d] += z * np.array([1.2, 1.1, .9]); out[ya:yb, W // 2 + d] += z * np.array([1.2, 1.1, .9])
+    g3 = np.zeros((H // 2, W // 2), np.float32)
+    for te, v, c in CHD:
+        e = t - te
+        if not 0 <= e < 1.0: continue
+        y_ = sorted(SYW(n) for _, n in v); tri = ISC(v, c); k = math.exp(-e / (.30 if tri else .16)); w_ = 4.5 if tri else 2.2; ya_, yb_ = int(y_[0]), int(y_[-1]) + 1; dd = np.clip(w_ - np.abs(xs[W // 2 - 8:W // 2 + 8]) + .5, 0, 1)[None, :, None]; z = out[ya_:yb_, W // 2 - 8:W // 2 + 8]; z[:] = z * (1 - dd * k) + np.array([1.7, 1.55, 1.25]) * dd * k; cv2.line(g3, (W // 4, ya_ // 2), (W // 4, yb_ // 2), float(k * (.9 if tri else .3)), 3)
+        if tri:
+            R_ = RU * C.M + 1.5
+            for y in y_: Y0, X0 = int(y) - 40, W // 2 - 40; yy_, xx_ = np.mgrid[Y0:Y0 + 80, X0:X0 + 80] + .5; m_ = (np.clip(R_ - np.hypot(xx_ - W / 2, yy_ - y) + .5, 0, 1) * k)[..., None]; z = out[Y0:Y0 + 80, X0:X0 + 80]; z[:] = z * (1 - m_) + np.array([1.9, 1.7, 1.35]) * m_; cv2.circle(g3, (W // 4, int(y / 2)), int(R_ / 2), float(k), -1, cv2.LINE_AA)
+    if g3.any(): out += cv2.resize(cv2.GaussianBlur(g3, (0, 0), 14), (W, H))[..., None] * np.array([1.0, .82, .52], np.float32) * .75
     o = np.clip(1 - np.exp(-out * 1.15), 0, 1) ** (1 / 2.2) * vg; o += np.random.default_rng(fi % 7).normal(0, .005, (H // 2, W // 2, 1)).repeat(2, 0).repeat(2, 1); p = Image.fromarray((np.clip(o, 0, 1) * 255).astype(np.uint8)); d = ImageDraw.Draw(p, "RGBA")
     nx = [x for x in ON[1:] if t < x]
     if nx and t > .5: al = int(235 * min(1, (t - .5) / .3)); d.text((W / 2, 250), f"次の明かりまで あと{math.ceil(nx[0] - t)}秒", font=T.fnt(54), fill=(250, 244, 232, al), anchor="mm")
+    tr = [q_ for q_ in TRP if q_[0] <= t + 1e-6]
+    if tr:
+        e = t - tr[-1][0]; al = (1 if e < .5 else max(0, 1 - (e - .5) / .5)) * (.72 + .28 * math.exp(-e / .18)); d.text((W / 2, 340), CHN[tr[-1][2]], font=FCH, fill=(255, 243, 218, int(255 * al)), anchor="mm")
     n = sum(x <= t < y for x, y in zip(ON, OFF)); tx = '' if not n else f"ONE MELODY   ·   {['NO LIGHT', 'ONE LIGHT', 'TWO LIGHTS', 'THREE LIGHTS'][n]}"; f = T.fnt(25, False); wd = sum(d.textlength(c, font=f) + 5 for c in tx) - 5; x = W / 2 - wd / 2
     for c in tx: d.text((x, 1800), c, font=f, fill=(196, 190, 178, 210), anchor="lm"); x += d.textlength(c, font=f) + 5
     return np.asarray(p)
 if __name__ == "__main__":
     c = sys.argv[1]
-    if c == "info": print("長さ", round(DUR, 2), "コマ", NF, "音", len(EV), "明かり", [round(x, 2) for x in ON], "玉の重なり（負なら重ならない）", round(OVER, 2), "玉の半径", RNG)
+    if c == "info": print("長さ", round(DUR, 2), "コマ", NF, "音", len(EV), "明かり", [round(x, 2) for x in ON], "玉の重なり（負なら重ならない）", round(OVER, 2), "玉の半径", RNG, "3つ同時", len(TRP), "うち3音とも和音の音", sum(all(n[3] % 12 in TRI[c] for _, n in v) for _, v, c in TRP), "2つ以上", len(CHD))
     if c == "wav":
         import soundfile as sf; K, SR = T.K, T.SR; N = int(SR * (DUR + 1)); st = np.zeros((N, 2), np.float32)
         for k_, (te, i, n) in enumerate(EV):
             vel = .70 if n[1] >= .5 else .58; x = K.knock(int(n[3]), vel, "ironlong" if n[1] >= .99 or n[0] >= TEND - .01 else "iron", k_ % 7); a0 = int(te * SR); k = min(len(x), N - a0); pan = [.68, .5, .32][i]
             if k > 0: st[a0:a0 + k, 0] += x[:k] * math.cos(pan * math.pi / 2) * vel; st[a0:a0 + k, 1] += x[:k] * math.sin(pan * math.pi / 2) * vel
+        for te, v, c in TRP: x = K.knock(BAS[c], .8, "ironlong", c); a0 = int(te * SR); k = min(len(x), N - a0); st[a0:a0 + k] += x[:k, None] * .62
         x = K.room(st, .09, .9)[:int(SR * DUR)]; tt = np.arange(len(x)) / SR; x *= np.minimum(1, (DUR - tt) / .6)[:, None]; sf.write(sys.argv[2], x * (.89 / np.abs(x).max()), SR, subtype="PCM_24")
     if c == "still":
         for n, tt in enumerate(sys.argv[3].split(",")): Image.fromarray(frame(round(float(tt) * FPS))).save(sys.argv[2].replace(".jpg", f"_{n}.jpg"), quality=93)
