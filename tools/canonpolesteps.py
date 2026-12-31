@@ -22,7 +22,10 @@ os.environ.setdefault("SNPH", "7"); os.environ.setdefault("SNB", "4")
 import canonsteps as S
 import trendkit as T, chordwood as C, canonroad as R
 from PIL import Image, ImageDraw
-W, H, FPS, NK, NB, P, LEAD, G = S.W, S.H, S.FPS, S.NK, S.NB, S.P, S.LEAD, 1700.0
+# 12/31 持ち主「最後ループできない？」→ 階段を輪にする（7節のあとにまた1節めが続く）。4個めの玉だけは最後まで下りきらず、そのまま次の周の1個めになる。
+#   動画の長さ＝10節ぶん（LOOP）。終わりの絵と音が、はじまりの絵と音にそのままつながる
+W, H, FPS, NK, NB, P, LEAD, G = S.W, S.H, S.FPS, S.NK, S.NB, S.P, 0.0, 1700.0
+LOOP = S.ENT[-1] + S.ONE
 R1, R2, RISE, TKN, A0 = 150.0, 315.0, 240.0, 16.0, -math.pi / 2
 EL = math.radians(24); SE, CE = math.sin(EL), math.cos(EL); TH = 2 * math.pi * S.TK / P; HT = RISE * TH[-1] / (2 * math.pi)
 SC, DIST, CY0 = 1.02, 1500.0, 1000.0; CAM = [HT / 2]      # CAM[0]：カメラが見ている高さ
@@ -67,36 +70,39 @@ def plate(buf, k, h, lit, f, cc=None, mult=0.0):      # f：奥行きの明る�
     stroke(buf, bot, c * .8, 1, .40 * f)
     for i in (0, n - 1, n, 2 * n - 1): stroke(buf, [top[i], bot[i]], c * .9, 1, .55 * f, False)
     stroke(buf, top, c * .45 + .55, 2 if f > .6 else 1, min(1.0, (.80 + lit * .2) * f + .05))
-def ball(tau):      # (x, z, 玉の底の高さ, 着地からの秒, 影の高さ, 濃さ)
+def ball(tau, wrap=False):      # (x, z, 玉の底の高さ, 着地からの秒, 影の高さ, 濃さ)
     def at(th, r): a = A0 + th; return r * math.cos(a), r * math.sin(a)
-    if tau < 0: x, z = at(THC[0], RM); return x, z, HK[0] + .5 * G * 4 * tau * tau, 9.0, HK[0], 1.0
+    if tau < 0: e = -tau; x, z = at(THC[0] - .5 * e, RM + 320 * e); return x, z, HK[0] + .5 * G * (.5 * e + e * e), 9.0, None, max(0.0, min(1.0, (.45 - e) / .2))
     if tau >= S.ONE: e = tau - S.ONE; x, z = at(THC[-1] + .5 * e, RM + 70 * e); y = HK[-1] + .5 * G * .2 * e - .5 * G * e * e; return x, z, y, 9.0, None, max(0.0, min(1.0, 1 - e / .9))
-    j = min(NK - 1, int(np.searchsorted(S.TK, tau, "right")) - 1); e = tau - S.TK[j]; D = S.DUR[j]; u = e / D; tn = THC[j + 1] if j + 1 < NK else THC[j]; hn = HK[j + 1] if j + 1 < NK else HK[j]; x, z = at(THC[j] + (tn - THC[j]) * u, RM)
+    j = min(NK - 1, int(np.searchsorted(S.TK, tau, "right")) - 1); e = tau - S.TK[j]; D = S.DUR[j]; u = e / D; tn = THC[j + 1] if j + 1 < NK else (THC[0] + TH[-1] if wrap else THC[j]); hn = HK[j + 1] if j + 1 < NK else (HK[0] - HT if wrap else HK[j]); x, z = at(THC[j] + (tn - THC[j]) * u, RM)
     return x, z, HK[j] + (hn - HK[j]) * u + 4 * min(G * D * D / 8, HMAX) * u * (1 - u), e, HK[j] + (hn - HK[j]) * u, 1.0
 HMAX = float(os.environ.get('HMAX', '46'))
 SPR = T.sprite((244, 240, 232), 26); DMAX = R2 * CE + 2.2 * RISE * SE
 # 12/31 持ち主「最初は球が動くようにして一定まできたらかめらがうごくようにします」→ はじめは階段もカメラも止まっていて、玉が回りながら下りる。
 #   先頭の玉が画面の下のほう・手前に来た時（T0＝3.45周め）から、階段が回りはじめ、カメラが玉を追って下りる（切りかわりは0.8秒ほどでなめらかに）
 T0 = (2 + (math.pi / 2 - .30 - A0) / (2 * math.pi) % 1.0) * P
+def _sm(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
+_tg = np.arange(0, LOOP + 1e-9, 1 / 240); _sp = _sm((_tg - (T0 - .9)) / 1.8) - _sm((_tg - (T0 + S.ONE - 3.0)) / 6.0); _TT = np.concatenate([[0], np.cumsum((_sp[1:] + _sp[:-1]) / 2) / 240]); _TT = T0 + _TT * (S.ONE / _TT[-1])
 def frame(fi):
-    t = fi / FPS - LEAD; u = t - T0; tt = T0 + (u + math.sqrt(u * u + .64)) / 2; v = S.ONE - tt; tt = S.ONE - (v + math.sqrt(v * v + 6.0)) / 2; a = math.pi / 2 - .30 - (A0 + 2 * math.pi * tt / P); ROT[0], ROT[1], ROT[2] = a, math.cos(a), math.sin(a); CAM[0] = HT - RISE * tt / P + RISE * 1.5; buf = BG.copy(); lit = np.zeros(NK); dip = np.zeros(NK)
+    t = fi / FPS - LEAD; tt = float(np.interp(t, _tg, _TT)); a = math.pi / 2 - .30 - (A0 + 2 * math.pi * tt / P); ROT[0], ROT[1], ROT[2] = a, math.cos(a), math.sin(a); CAM[0] = HT - RISE * tt / P + RISE * 1.5; buf = BG.copy(); lit = np.zeros(NK); dip = np.zeros(NK); litg = np.zeros(NK); dipg = np.zeros(NK)
     for i in range(NB):
         e = (t - S.ENT[i]) - S.TK[:-1]; f = (e >= 0) & (e < .9); lit = np.maximum(lit, np.where(f, np.exp(-np.maximum(e, 0) / .22), 0)); dip += np.where(f, 6 * np.exp(-np.maximum(e, 0) / .13) * np.cos(2 * np.pi * e / .26), 0)
+    e = (t + LOOP - S.ENT[-1]) - S.TK[:-1]; f = (e >= 0) & (e < .9); litg = np.where(f, np.exp(-np.maximum(e, 0) / .22), 0); dipg = np.where(f, 6 * np.exp(-np.maximum(e, 0) / .13) * np.cos(2 * np.pi * e / .26), 0)
     items = []; cc = CCOL[CHD[int(max(t, 0) / S.Q + 1e-6) % 8]]; land = {}; mult = np.zeros(NK)
     for i in range(NB):
         tau = t - S.ENT[i]
         if 0 <= tau < S.ONE: j = min(NK - 1, int(np.searchsorted(S.TK, tau, 'right')) - 1); land.setdefault(int(round((t - (tau - S.TK[j])) / .02)), []).append(j)
     for js in land.values():
         for j in js: mult[j] = len(js) / NB
-    for k in np.nonzero(np.abs(HK - CAM[0]) < 2.3 * RISE)[0]: x, z = wxz(k, RM, 0); items.append((cam(x, HK[k], z)[2], 0, int(k)))
+    for cy in (-1, 0, 1):
+        for k in np.nonzero(np.abs(HK - cy * HT - CAM[0]) < 2.3 * RISE)[0]: x, z = wxz(k, RM, 0); items.append((cam(x, HK[k] - cy * HT, z)[2], 0, (int(k), cy)))
     for i in range(NB):
         tau = t - S.ENT[i]
         if tau < -.45 or tau > S.ONE + .95: continue
-        x, z, y, e, gh, al = ball(tau); items.append((cam(x, y, z)[2] + 8, 1, (x, z, y, e, gh, al)))
-    bp = sorted([(d[2], cam(d[0], d[2] + 23 / SC, d[1])[:2]) for dep_, kind_, d in items if kind_ == 1 and d[5] > .5], reverse=True)
+        x, z, y, e, gh, al = ball(tau, i == NB - 1); items.append((cam(x, y, z)[2] + 8, 1, (x, z, y, e, gh, al)))
     for dep, kind, d in sorted(items, key=lambda q: q[0]):
         f = .35 + .65 * min(1, max(0, (dep + DMAX) / (2 * DMAX)))
-        if kind == 0: plate(buf, d, HK[d] - dip[d], lit[d], f * min(1.0, max(0.0, (2.3 * RISE - abs(HK[d] - CAM[0])) / (.5 * RISE))), cc, mult[d])
+        if kind == 0: k, cy = d; hh = HK[k] - cy * HT; l_, d_, m_ = (lit[k], dip[k], mult[k]) if cy == 0 else (litg[k], dipg[k], 1 / NB) if cy == -1 else (0.0, 0.0, 0.0); plate(buf, k, hh - d_, l_, f * min(1.0, max(0.0, (2.3 * RISE - abs(hh - CAM[0])) / (.5 * RISE))), cc, m_)
         else:
             x, z, y, e, gh, al = d; X, Y, _, s = cam(x, y + 23 / SC, z); sz = max(8, int(round(46 * s)))
             sp = cv2.resize(SPR, (sz, sz), interpolation=cv2.INTER_AREA)
@@ -122,5 +128,5 @@ if __name__ == "__main__":
         for n in range(int(round(END / S.Q))): b.note(LEAD + n * S.Q, [50, 45, 47, 42, 43, 38, 43, 45][n % 8], vel=.7, pan=.5, mat="woodsoftlong")
         b.write(sys.argv[2] + ".b.wav", room=(.07, .7), under=None, target_rms=float(os.environ.get("BRMS", ".05")) / 5)
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", sys.argv[2] + ".m.wav", "-i", sys.argv[2] + ".b.wav", "-filter_complex", "[0:a]highshelf=f=3800:g=-5[m];[m][1:a]amix=inputs=2:normalize=0", "-c:a", "pcm_f32le", sys.argv[2] + ".x.wav"], check=True)
-        import soundfile as sf; x, sr = sf.read(sys.argv[2] + ".x.wav"); x = x * (.79 / np.abs(x).max()); sf.write(sys.argv[2], x, sr, subtype="PCM_24"); os.remove(sys.argv[2] + ".x.wav")
+        import soundfile as sf; x, sr = sf.read(sys.argv[2] + ".x.wav"); n_ = int(round(LOOP * sr)); tail = x[n_:n_ + n_]; x = x[:n_].copy(); x[:len(tail)] += tail; x = x * (.79 / np.abs(x).max()); sf.write(sys.argv[2], x, sr, subtype="PCM_24"); os.remove(sys.argv[2] + ".x.wav")
         if not os.environ.get("KEEP"): os.remove(sys.argv[2] + ".m.wav"); os.remove(sys.argv[2] + ".b.wav")
