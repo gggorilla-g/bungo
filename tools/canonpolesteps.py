@@ -21,6 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 # 12/31 持ち主「割れてんだよな」（木琴に戻した版）→ 波そのものに切れや丸めは見つからず。違いは音量の作りで、山だけが高く平均が小さかった（山と平均の差 21.6dB。通ったずらしカノンは17dB）。ずらしカノンと同じ仕上げに合わせる：平均 -17.5dB にそろえ、高い成分 -3dB（4.5kHz）、山はリミッターでおさえる
 # 12/31 持ち主「割れてるようなノイズが入ってる」→ 原因：音割れ対策で trendkit の write を小さい音量（16ビット）で書き出し、あとで15dBほど持ち上げていた。消えぎわの音が16ビットの段々に乗ってざらついた。write を通さず、小数のまま合成して最後まで運ぶ
 # 12/31 持ち主「揺れてる」→ リミッターが山のたびに全体の音量を引いて戻していた。リミッターをやめ、山が-1dBになるよう全体を一度だけそろえる（平均は小さくなる）
+# 12/31 持ち主「もうちょい鉄感だけどアタック感は減らしたい」→ 旋律を鉄の板（kalimba の iron／長い音は ironlong）に。やわらかいばち。低音は木のまま
 # 12/31 持ち主「最後は余韻があるように1玉ずつリタイアする感じで回転もゆっくりなったりしたらいい」→ 階段は7節。先頭の玉が弾き終えるころ回転とカメラがゆっくり止まり、残りの玉が1個ずつ下りきって消える
 os.environ.setdefault("SNPH", "7"); os.environ.setdefault("SNB", "4")
 import canonsteps as S
@@ -135,7 +136,7 @@ if __name__ == "__main__":
         for fi in range(int(sys.argv[2]), int(sys.argv[3])): ff.stdin.write(frame(fi).tobytes())
         ff.stdin.close(); ff.wait()
     if c == "wav":      # 音：カノン坂・ずらしカノンと同じ作り（木琴。長い音だけ余韻の長い板）＋通奏低音を小さく。12/31 持ち主「音が微妙」→ ガラス・石・カリンバをやめて、これまで通ってきた音に戻す
-        import subprocess, soundfile as sf; END = S.ENT[-1] + S.ONE; MMAT = os.environ.get("MMAT", "rosewood"); SHELF = os.environ.get("SHELF", "-3"); K = T.K; SR = T.SR; N = int(SR * (END + 4))
+        import subprocess, soundfile as sf; END = S.ENT[-1] + S.ONE; MMAT = os.environ.get("MMAT", "iron"); SHELF = os.environ.get("SHELF", "-3"); K = T.K; SR = T.SR; N = int(SR * (END + 4))
         def synth(evs):
             st = np.zeros((N, 2), np.float32)
             for n, (t_, m, vel, pan, mt) in enumerate(sorted(evs, key=lambda e: (e[0], e[1]))):
