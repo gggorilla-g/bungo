@@ -6,7 +6,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cv2
 import shadowcanon as C, trendkit as T
 # 12/31 持ち主「ライト消して行った方がいんじゃね右から」→ 物（旋律）は40拍で終わる。弾き終えた影の明かりから順に、右→真ん中→左と2小節おきに消える。声も3→2→1と減る＝カノンの終わり方
-C.NS = [n for n in C.NS if n[0] <= 40.01]
+# 12/31 持ち主「もう2小節くらい伸ばせない？」→ 旋律を40拍→48拍に（全体 50.8 秒）
+C.NS = [n for n in C.NS if n[0] <= 48.01]
 from PIL import Image, ImageDraw
 # 12/31 持ち主「手前の模型は粒がダブらないようにしたい」→ 玉の大きさ＝音の長さ（短い音ほど小さい）。となりの玉と重ならない大きさまでにする
 # 12/31 持ち主「あと五線譜つけるとどうだろう」→ 模型に針金を5本張る。明かり3つは同じ高さなので、針金の影は横にずれても重なり、部屋が何色でも黒い5本の線になる。玉の高さも五線譜の読み方（ニ長調のト音記号）に合わせる
@@ -15,7 +16,7 @@ _ST = {0: 0, 1: 0, 2: 1, 3: 1, 4: 2, 5: 3, 6: 3, 7: 4, 8: 4, 9: 5, 10: 6, 11: 6}
 _q = [(n[0] * C.V, C.YP(n[3])) for n in C.NS]; DMIN = min(math.hypot(_q[i][0] - _q[j][0], _q[i][1] - _q[j][1]) for i in range(len(_q)) for j in range(i + 1, min(i + 9, len(_q)))); RU = min(8.8, DMIN / 2 - .35); OVER = 2 * RU - DMIN; RNG = round(RU, 2); rad = lambda n: RU
 # 12/31 持ち主「コードになったとき(重なった時)アピールしたい」→ 2つ以上の影が同時に線に着いた時、その音どうしが1本の光の棒でつながる（楽譜の和音と同じ形）。3つ同時で3音とも和音の音の時だけ、玉の形に光り、和音の名前が出て、低音が鳴る
 CHN = ["D", "A", "Bm", "F#m", "G", "D", "G", "A"]; BAS = [50, 45, 47, 42, 43, 38, 43, 45]; TRI = [{2, 6, 9}, {9, 1, 4}, {11, 2, 6}, {6, 9, 1}, {7, 11, 2}, {2, 6, 9}, {7, 11, 2}, {9, 1, 4}]
-W, H, FPS = C.W, C.H, 60; Q = float(os.environ.get("SQ", ".75")); T0 = 1.1; TEND = 40; DUR = T0 + (TEND + 16) * Q + 1.7; NF = round(DUR * FPS)
+W, H, FPS = C.W, C.H, 60; Q = float(os.environ.get("SQ", ".75")); T0 = 1.1; TEND = 48; DUR = T0 + (TEND + 16) * Q + 1.7; NF = round(DUR * FPS)
 ON = [.1, T0 + 7.5 * Q, T0 + 15.5 * Q]; OFF = [T0 + (TEND + 8 * i + .55) * Q for i in range(3)]; sm = lambda x: float(np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1)))
 amp = lambda i, t: sm((t - ON[i]) / .28) * (1 - sm((t - OFF[i]) / .40))
 EV = sorted((T0 + (n[0] + 8 * i) * Q, i, n) for i in range(3) for n in C.NS)
@@ -26,17 +27,24 @@ SYW = lambda n: C.BASE - (C.M * C.YP(n[3]) - (C.M - 1) * C.LY)
 xs = (np.arange(W) + .5 - W / 2).astype(np.float32); ys = (np.arange(H) + .5).astype(np.float32); dx, dy = np.meshgrid(xs, (C.BASE - C.CAMY) - ys); dy = dy.astype(np.float32); wy = C.CAMY + dy; fl = wy < 0
 SCM = 2.0; HM = 480; SO = C.CAMZ / (C.CAMZ - C.DOBJ); SL = C.CAMZ / (C.CAMZ - C.LZ)
 def P(x, y, z): k = C.CAMZ / (C.CAMZ - z); return W / 2 + x * k, C.BASE - C.CAMY - (y - C.CAMY) * k
+AIM = (0.0, 640.0)
 def prep():
     tf = np.where(fl, C.CAMY / np.maximum(-dy, 1e-3), 1.0); px, py, pz = dx * tf, np.where(fl, 0, wy), np.where(fl, C.CAMZ * (1 - tf), 0); alb = np.where(fl[..., None], np.array([.50, .47, .44], np.float32), np.array([.86, .84, .80], np.float32)); rng = np.random.default_rng(2)
     g = cv2.resize(cv2.GaussianBlur(rng.normal(0, 1, (H // 2, W // 2)).astype(np.float32), (0, 0), 3), (W, H)) * .10 + cv2.GaussianBlur(rng.normal(0, 1, (H, W)).astype(np.float32), (0, 0), .8) * .025; alb = alb * (1 + g)[..., None]; ao = np.exp(-np.abs(np.where(fl, pz, wy)) / 40) * .35; L = []
     for i in range(3):
         ex, ey, ez = C.LX[i] - px, C.LY - py, C.LZ - pz; d = np.sqrt(ex * ex + ey * ey + ez * ez); nl = np.where(fl, ey, ez) / d; s = (C.DOBJ - pz) / np.where(np.abs(ez) < 1e-3, 1e-3, ez); hit = (s > 0) & (s < 1); I = np.maximum(nl, 0) * 1.18 * (620 / (d + 170)) ** 1.35; I = np.where(fl & (pz > C.LZ - 26), 0, I) * (1 - ao)
+        # 12/31 持ち主「左右のライトは角度つけた方がいい」→ 左右の明かりは壁のまん中（AIM）を向く。向いた方が明るい（影のずれ方は位置だけで決まるので変わらない）
+        a_ = np.array([AIM[0] - C.LX[i], AIM[1] - C.LY, -C.LZ]); a_ /= np.linalg.norm(a_); cs = (-ex * a_[0] - ey * a_[1] - ez * a_[2]) / d; I = I * (.42 + .72 * np.clip(cs, 0, 1) ** 2.6)
         mx = np.where(hit, (px + ex * s + 800) * SCM, -9).astype(np.float32); my = np.where(hit, (HM - py - ey * s) * SCM, -9).astype(np.float32); L.append(((alb * C.LC[i] * I[..., None]).astype(np.float32), mx, my))
-    vg = 1 - .35 * np.clip(np.hypot((np.arange(W)[None] - 540) / 760, (np.arange(H)[:, None] - 1000) / 1180) - .45, 0, 1); gl, bk, rim = [], np.zeros((H, W), np.float32), []
+    vg = 1 - .35 * np.clip(np.hypot((np.arange(W)[None] - 540) / 760, (np.arange(H)[:, None] - 1000) / 1180) - .45, 0, 1); gl, bk, rim, face = [], np.zeros((H, W), np.float32), [], np.zeros((H, W), np.float32)
     for i in range(3):
-        cx, cy = P(C.LX[i], C.LY, C.LZ); f = lambda a: int(round(a * 16)); g = np.zeros((H // 4, W // 4), np.float32); cv2.circle(g, (int(cx / 4), int((cy - 5 * SL) / 4)), int(20 * SL / 4), 1, -1, cv2.LINE_AA); gl.append(cv2.resize(cv2.GaussianBlur(g, (0, 0), 14), (W, H))); r = np.zeros((H, W), np.uint8); cv2.circle(r, (f(cx), f(cy - 3 * SL)), f(21 * SL), 255, -1, cv2.LINE_AA, 4); rim.append(r.astype(np.float32) / 255)
-        b = np.zeros((H, W), np.uint8); cv2.circle(b, (f(cx), f(cy)), f(20 * SL), 255, -1, cv2.LINE_AA, 4); cv2.rectangle(b, (int(cx - 5 * SL), int(cy)), (int(cx + 5 * SL), int(cy + 40 * SL)), 255, -1); cv2.rectangle(b, (int(cx - 17 * SL), int(cy + 36 * SL)), (int(cx + 17 * SL), int(cy + 41 * SL)), 255, -1); bk = np.maximum(bk, b.astype(np.float32) / 255)
-    return L, (alb * .010).astype(np.float32), vg.astype(np.float32)[..., None], gl, rim, bk
+        # 灯体：手前から見た筒。左右はまん中へ向けて回してあるので、背中がだ円になり、筒の横が見える
+        cx, cy = P(C.LX[i], C.LY, C.LZ); f = lambda a: int(round(a * 16)); yaw = math.atan2(AIM[0] - C.LX[i], C.LZ); LEN = 30 * SL; R0, R1 = 17 * SL, 21 * SL; ddx = math.sin(yaw) * LEN; bx, fx = cx - ddx * .5, cx + ddx * .5; cw = math.cos(yaw); up = 5 * SL
+        E = lambda m, x, y, r_, v: cv2.ellipse(m, (f(x), f(y)), (max(16, f(r_ * cw)), f(r_)), 0, 0, 360, v, -1, cv2.LINE_AA, 4)
+        g = np.zeros((H // 4, W // 4), np.float32); cv2.circle(g, (int((fx + ddx * .2) / 4), int((cy - up) / 4)), int(20 * SL / 4), 1, -1, cv2.LINE_AA); gl.append(cv2.resize(cv2.GaussianBlur(g, (0, 0), 14), (W, H))); rm = np.zeros((H, W), np.uint8); E(rm, fx + np.sign(ddx) * 2.0, cy - up, R1 + 1.6, 255); rim.append(rm.astype(np.float32) / 255)
+        m_ = np.zeros((H, W), np.uint8); E(m_, fx, cy - up * .6, R1, 255); cv2.fillPoly(m_, [np.array([[f(bx), f(cy - R0)], [f(fx), f(cy - up * .6 - R1)], [f(fx), f(cy - up * .6 + R1)], [f(bx), f(cy + R0)]], np.int32)], 255, cv2.LINE_AA, 4); E(m_, bx, cy, R0, 255); cv2.rectangle(m_, (int(cx - 4 * SL), int(cy)), (int(cx + 4 * SL), int(cy + 40 * SL)), 255, -1); cv2.rectangle(m_, (int(cx - 17 * SL), int(cy + 36 * SL)), (int(cx + 17 * SL), int(cy + 41 * SL)), 255, -1); bk = np.maximum(bk, m_.astype(np.float32) / 255)
+        t_ = np.zeros((H, W), np.uint8); E(t_, bx, cy, R0, 255); E(t_, bx, cy, R0 - 2.2, 0); face = np.maximum(face, t_.astype(np.float32) / 255)
+    return L, (alb * .010).astype(np.float32), vg.astype(np.float32)[..., None], gl, rim, np.stack([bk, face], -1)
 PR = None
 def mask(q):
     w, h = int(1600 * SCM), int(HM * SCM); m = np.zeros((h, w), np.uint8); f = lambda x, y: (int((x + 800) * SCM * 16), int((HM - y) * SCM * 16))
@@ -72,7 +80,7 @@ def frame(fi):
         R = rad(n) * SO; k = int(R) + 2; g = np.arange(-k, k + 1, dtype=np.float32); X0, Y0 = int(cx) - k, int(cy) - k; xx, yy = np.meshgrid(g + int(cx) + .5 - cx, g + int(cy) + .5 - cy); u, w2 = xx / R, -yy / R; rr = u * u + w2 * w2; nn = np.stack([u, w2, np.sqrt(np.clip(1 - rr, 0, 1))], -1); al = np.clip((1 - np.sqrt(rr)) * R + .5, 0, 1)[..., None]; c = lit(nn, (x, y, C.DOBJ), np.array([.80, .77, .72], np.float32), .5); s = out[Y0:Y0 + 2 * k + 1, X0:X0 + 2 * k + 1]; s[:] = s * (1 - al) + c * al
     for i in range(3):
         if A[i] > .002: out += gl[i][..., None] * C.LC[i] * (.75 * A[i]); out = out * (1 - rim[i][..., None]) + C.LC[i] * (rim[i][..., None] * 1.4 * A[i])
-    out = out * (1 - bk[..., None]) + .013 * bk[..., None]
+    out = out * (1 - bk[..., :1]) + (.011 + .045 * bk[..., 1:]) * bk[..., :1]
     # 壁の線：影の玉が通った高さが、その瞬間だけ明るくなる
     ya, yb = 430, 1290; yy = np.arange(ya, yb) + .5; fade = np.clip(np.minimum(yy - ya, yb - yy) / 70, 0, 1); base = .10 + .55 * min(1, sum(A)); gw = np.zeros(yb - ya)
     for te, i, n in EV:
@@ -90,15 +98,15 @@ def frame(fi):
             R_ = RU * C.M + 1.5
             for y in y_: Y0, X0 = int(y) - 40, W // 2 - 40; yy_, xx_ = np.mgrid[Y0:Y0 + 80, X0:X0 + 80] + .5; m_ = (np.clip(R_ - np.hypot(xx_ - W / 2, yy_ - y) + .5, 0, 1) * k)[..., None]; z = out[Y0:Y0 + 80, X0:X0 + 80]; z[:] = z * (1 - m_) + np.array([1.9, 1.7, 1.35]) * m_; cv2.circle(g3, (W // 4, int(y / 2)), int(R_ / 2), float(k), -1, cv2.LINE_AA)
     if g3.any(): out += cv2.resize(cv2.GaussianBlur(g3, (0, 0), 14), (W, H))[..., None] * np.array([1.0, .82, .52], np.float32) * .75
-    o = np.clip(1 - np.exp(-out * 1.15), 0, 1) ** (1 / 2.2) * vg; o += np.random.default_rng(fi % 7).normal(0, .005, (H // 2, W // 2, 1)).repeat(2, 0).repeat(2, 1); p = Image.fromarray((np.clip(o, 0, 1) * 255).astype(np.uint8)); d = ImageDraw.Draw(p, "RGBA")
+    o = np.clip(1 - np.exp(-out * 1.15), 0, 1) ** (1 / 2.2) * vg; o += np.random.default_rng(fi % 7).normal(0, .005, (H // 2, W // 2, 1)).repeat(2, 0).repeat(2, 1); p = Image.fromarray((np.clip(o, 0, 1) * 255).astype(np.uint8)); ov = Image.new("RGBA", p.size, (255, 243, 218, 0)); d = ImageDraw.Draw(ov)
     nx = [x for x in ON[1:] if t < x]
     if nx and t > .5: al = int(235 * min(1, (t - .5) / .3)); d.text((W / 2, 250), f"次の明かりまで あと{math.ceil(nx[0] - t)}秒", font=T.fnt(54), fill=(250, 244, 232, al), anchor="mm")
     tr = [q_ for q_ in TRP if q_[0] <= t + 1e-6]
     if tr:
-        e = t - tr[-1][0]; al = (1 if e < .5 else max(0, 1 - (e - .5) / .5)) * (.72 + .28 * math.exp(-e / .18)); d.text((W / 2, 340), CHN[tr[-1][2]], font=FCH, fill=(255, 243, 218, int(255 * al)), anchor="mm")
+        e = t - tr[-1][0]; al = (1 if e < .5 else max(0, 1 - (e - .5) / .5)) * (.72 + .28 * math.exp(-e / .18)) * min(A); d.text((W / 2, 340), CHN[tr[-1][2]], font=FCH, fill=(255, 243, 218, int(255 * al)), anchor="mm")
     n = sum(x <= t < y for x, y in zip(ON, OFF)); tx = '' if not n else f"ONE MELODY   ·   {['NO LIGHT', 'ONE LIGHT', 'TWO LIGHTS', 'THREE LIGHTS'][n]}"; f = T.fnt(25, False); wd = sum(d.textlength(c, font=f) + 5 for c in tx) - 5; x = W / 2 - wd / 2
     for c in tx: d.text((x, 1800), c, font=f, fill=(196, 190, 178, 210), anchor="lm"); x += d.textlength(c, font=f) + 5
-    return np.asarray(p)
+    return np.asarray(Image.alpha_composite(p.convert("RGBA"), ov).convert("RGB"))
 if __name__ == "__main__":
     c = sys.argv[1]
     if c == "info": print("長さ", round(DUR, 2), "コマ", NF, "音", len(EV), "明かり", [round(x, 2) for x in ON], "玉の重なり（負なら重ならない）", round(OVER, 2), "玉の半径", RNG, "3つ同時", len(TRP), "うち3音とも和音の音", sum(all(n[3] % 12 in TRI[c] for _, n in v) for _, v, c in TRP), "2つ以上", len(CHD))
