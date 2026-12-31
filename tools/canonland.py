@@ -267,6 +267,42 @@ def coaster_wav(path):
     for b in range(int(round(TOTW / QW))): put(bas, b * QW, [50, 45, 47, 42, 43, 38, 43, 45][b % 8], .7, .5, "rosewoodlong", b % 7)
     rm = lambda z: float(np.sqrt((z[np.abs(z).max(1) > 1e-4] ** 2).mean())); x = K.room(mel, .08, .8) / rm(mel) * .13 + K.room(bas, .08, .8) / rm(bas) * .06
     x = x[:int(SR * (TOTW + 1.6))]; tt = np.arange(len(x)) / SR; x *= np.minimum(1, (TOTW + 1.6 - tt) / 1.4)[:, None]; x = x * (.89 / np.abs(x).max()); sf.write(path, x, SR, subtype="PCM_24")
+# ---------- るつぼ案（止め絵） ----------
+# 12/31 持ち主「ちゃちいな。遊園地ってのはある意味比喩だからね」「ギミックのるつぼてきなニュアンス」
+#   → 観覧車や屋根のような「それっぽい形」をやめる。区画を広げて並べるのもやめ、14の仕掛けを1つのかたまりに詰める（3段・星形の順）。
+#     材料は板だけ（1枚＝1音、592枚）。仕掛けのちがいは板の並び方だけ。道は1本で、かたまりの中を何度もくぐる。まん中の軸＝低音。
+#     質感はユニバース（暗い空間に光を足す板）。まだ止め絵で、動きは無い
+def crucible(path):
+    os.environ["LAND"] = "1"; os.environ.setdefault("SNPH", "7"); os.environ["NOCAP"] = "1"
+    import canonpolesteps as M, colorsys
+    global CEN, LEV
+    cen0, lev0 = CEN, LEV
+    CEN = [((250 if k % 2 == 0 else 150) * math.cos(1.2 + k * 2 * math.pi * 5 / NA), (250 if k % 2 == 0 else 150) * math.sin(1.2 + k * 2 * math.pi * 5 / NA)) for k in range(NA)]
+    LEV = [(0, 190, 380, 95, 285)[k % 5] for k in range(NA)]
+    buf = M.BG.copy(); EL = math.radians(22); SE, CE = math.sin(EL), math.cos(EL); AZ = .55; ca, sa = math.cos(AZ), math.sin(AZ); DD = 2100.0; SCL = 1.06; CYS = 800.0
+    def V(x, y, z): xr = x * ca - y * sa; yr = x * sa + y * ca; dep = z * SE + yr * CE; sc = DD / (DD - dep) * SCL; return 960 + xr * sc, CYS - (z * CE - yr * SE) * sc, dep, sc
+    items = []
+    for p in range(NPH):
+        for kk, n in enumerate(PHR[p]):
+            b1, b2 = n[0] + .04, n[0] + n[1] - .04; q1, q2 = route(b1), route(b2); zz = .30 * (hz(n[3]) - 26); u = (n[3] - MLO) / (MHI - MLO); col = np.array(colorsys.hsv_to_rgb(.78 * (1 - u), .52, 1.0), np.float32)
+            tx, ty = q2[0] - q1[0], q2[1] - q1[1]; L = math.hypot(tx, ty) or 1; nx, ny = -ty / L * 13, tx / L * 13; z1, z2 = q1[2] * 1.25 + zz, q2[2] * 1.25 + zz
+            pts = [V(q1[0] - nx, q1[1] - ny, z1), V(q2[0] - nx, q2[1] - ny, z2), V(q2[0] + nx, q2[1] + ny, z2), V(q1[0] + nx, q1[1] + ny, z1)]; items.append((sum(q[2] for q in pts) / 4, pts, col))
+    # 道（細い線）
+    ln = [V(*(lambda q: (q[0], q[1], q[2] * 1.25))(route(b / 8))) for b in range(NPH * 8 * 8)]
+    for i in range(0, len(ln) - 1): M.stroke(buf, [ln[i][:2], ln[i + 1][:2]], (.55, .58, .75), 1, .16, False)
+    # まん中の軸＝低音（8つの輪）
+    M.stroke(buf, [V(0, 0, -60)[:2], V(0, 0, 620)[:2]], (.8, .82, 1.0), 2, .5, False)
+    for k, m in enumerate([50, 45, 47, 42, 43, 38, 43, 45]):
+        r = 34 + (50 - m) * 3.2; z = 20 + k * 74; ring = [V(r * math.cos(a), r * math.sin(a), z)[:2] for a in np.linspace(0, 2 * math.pi, 40)]; M.add(buf, ring, (.45, .55, .95), .10); M.stroke(buf, ring, (.62, .70, 1.0), 2, .65)
+    dmin = min(q[0] for q in items); dmax = max(q[0] for q in items)
+    for dep, pts, col in sorted(items, key=lambda q: q[0]):
+        f = .30 + .70 * (dep - dmin) / (dmax - dmin); top = [q[:2] for q in pts]; M.add(buf, top, col, .15 * f); M.stroke(buf, top, col * .5 + .5, 2, .55 * f)
+    for ph in (9.35, 7.35, 5.35):
+        q = route(ph * 8); n = [m for m in NS if m[0] <= ph * 8 < m[0] + m[1]]; v = V(q[0], q[1], q[2] * 1.25 + (.30 * (hz(n[0][3]) - 26) if n else 0) + 16)
+        yy, xx = np.mgrid[0:H, 0:W]; dd = np.hypot(xx - v[0], yy - v[1]); a_ = np.clip(15 * v[3] - dd + .5, 0, 1)[..., None]; buf[:] = buf * (1 - a_) + np.array([.95, .93, .90], np.float32) * a_
+    im = Image.fromarray((np.clip(buf, 0, 1) * 255).astype(np.uint8)); d = ImageDraw.Draw(im); f1 = M.S.fser(46); f2 = M.S.fser(20)
+    d.text((70, 70), "CANON LAND", font=f1, fill=(236, 234, 244)); d.text((72, 128), "ONE LINE  ·  592 PLATES  ·  14 MECHANISMS IN ONE MASS", font=f2, fill=(170, 168, 190))
+    im.save(path, quality=93); CEN, LEV = cen0, lev0
 if __name__ == "__main__":
     if sys.argv[1] == "map": draw_map(sys.argv[2]); print("ok", sum(len(p) for p in PHR), "枚")
     if sys.argv[1] == "wstill":
@@ -285,3 +321,4 @@ if __name__ == "__main__":
         pr = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPSW), "-i", "-", "-c:v", "libx264", "-crf", "18", "-preset", "veryfast", "-pix_fmt", "yuv420p", sys.argv[4]], stdin=subprocess.PIPE)
         for fi in range(a, b): pr.stdin.write(np.ascontiguousarray(coaster_frame(fi)).tobytes())
         pr.stdin.close(); pr.wait(); print("done", a, b)
+    if sys.argv[1] == "crucible": crucible(sys.argv[2]); print("ok")
