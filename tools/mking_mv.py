@@ -36,67 +36,82 @@ def ball(im, g, x, y, r):
     if not (r + 3 < x < W - r - 3 and r + 3 < y < H - r - 3): return
     MS.ball(im, g, (x, y), r)
 lit_t = lambda t, te, tau=.22: math.exp(-(t - te) / tau) if t >= te else 0
-class FA:
+def pal(m):   # 金属の板。低い音は暗い青緑、高い音は明るい銀
+    x = float(np.clip((m - 54) / 41, 0, 1)); a, b, c = np.array([38, 84, 104.]), np.array([96, 168, 176.]), np.array([240, 240, 222.]); return a + (b - a) * x * 2 if x < .5 else b + (c - b) * (x * 2 - 1)
+class FA:   # 持ち主「aは転がる感じにしたらかなり綺麗な気もする」→ 玉は面から離れない。板は面に埋めてある。玉の回転は、進んだ道のり÷半径（すべらない）
+    BR = .30
     def __init__(s):
         T = math.radians(60); R0 = 5.0; s.r = lambda n: R0 * RHO ** n; z = lambda r: -2.7 * (1 / np.maximum(r, .25) ** .8 - 1 / R0 ** .8); s.z = z; s.C = lambda P: MS.cam(P, T, 15, 1440, 1060); s.ang = lambda n: 2 * math.pi * n / 32 - math.pi / 2
-        im = MS.bg(540, 1100, 1250); th = np.linspace(0, 2 * math.pi, 241); rr = 5.25 * (.42 / 5.25) ** np.linspace(0, 1, 40); Q = []
-        for k in range(39):
+        s.eye = np.array([0, -math.cos(T), math.sin(T)]); s.up = np.array([0, math.sin(T), math.cos(T)]); s.rt = np.array([1., 0, 0])
+        im = MS.bg(540, 1100, 1250, (30, 34, 40), (7, 8, 11)); th = np.linspace(0, 2 * math.pi, 241); rr = 5.3 * (.40 / 5.3) ** np.linspace(0, 1, 60); Q = []; Lt = np.array([-.45, .35, .82]); Lt /= np.linalg.norm(Lt)
+        def nrm(r, a): d = 2.7 * .8 / r ** 1.8; n = np.array([-d * math.cos(a), -d * math.sin(a), 1.]); return n / np.linalg.norm(n)
+        s.nrm = nrm; hv = Lt + s.eye; hv /= np.linalg.norm(hv); sh = lambda r, a: (.22 + .62 * max(0, nrm(r, a) @ Lt), max(0, nrm(r, a) @ hv) ** 26)
+        for k in range(59):
             for j in range(240):
-                a, b = th[j], th[j + 1]; q = np.array([[r * math.cos(x), r * math.sin(x), z(r)] for r, x in ((rr[k], a), (rr[k], b), (rr[k + 1], b), (rr[k + 1], a))]); Q.append((-q[:, 1].mean() if False else k, q, k, (a + b) / 2))
-        for _, q, k, a in Q: p, _ = s.C(q); n = .5 + .5 * math.cos(a + math.pi / 2 - .5); MS.poly(im, p, np.array([52, 44, 41.]) * ((.32 + .68 * n * n) * (1 - .8 * k / 39) + .06))
-        c, _ = s.C(np.array([[.42 * math.cos(x), .42 * math.sin(x), z(.42)] for x in th])); MS.poly(im, c, (4, 4, 5))
-        lit = im.copy(); s.id = np.full((H, W), -1, np.int32); s.dark = im
-        dk = im.copy(); order = []
+                a, b = th[j], th[j + 1]; q = np.array([[r * math.cos(x), r * math.sin(x), z(r)] for r, x in ((rr[k], a), (rr[k], b), (rr[k + 1], b), (rr[k + 1], a))]); pt, dd = s.C(q); d_, sp = sh((rr[k] + rr[k + 1]) / 2, (a + b) / 2); dk = min(1, (rr[k] / 1.3) ** 1.2); Q.append((dd.mean(), pt, (np.array([46, 50, 56.]) * d_ + 70 * sp) * dk + 3, None, -1, dd.mean()))
         for i, (n, m) in enumerate(NOTES):
-            a = s.ang(n); order.append((s.r(n) * math.sin(a), i))
-        s.top = {}
-        for _, i in sorted(order):
-            n, m = NOTES[i]; ro, ri = s.r(n - 0) * 1.0, s.r(n + 32); w = ro - ri; ro, ri = ro - w * .08, ri + w * .08; a = s.ang(n); d = 2 * math.pi / 32 * .80; h = .04 + .30 * (m - 54) / 41 * (ro / 5) ** .7; cor = [(ro, a - d / 2), (ro, a + d / 2), (ri, a + d / 2), (ri, a - d / 2)]
-            b = np.array([[r * math.cos(x), r * math.sin(x), z(r)] for r, x in cor]); t_ = b + [0, 0, h]; c = PC(m); s.top[n] = h
-            for f in sorted([[0, 1], [1, 2], [2, 3], [3, 0]], key=lambda f: b[f][:, 1].mean())[2:]:
-                p = s.C(np.array([b[f[0]], b[f[1]], t_[f[1]], t_[f[0]]]))[0]; MS.poly(lit, p, c * .42); MS.poly(dk, p, c * .10 + 5); cv2.fillPoly(s.id, [np.round(p).astype(np.int32)], i)
-            p = s.C(t_)[0]; MS.poly(lit, p, c); MS.poly(dk, p, c * .24 + 7); cv2.fillPoly(s.id, [np.round(p).astype(np.int32)], i)
-        s.lit, s.dk = lit, dk; s.nt = np.array([float(tn(n)) for n, _ in NOTES])
-    def pos(s, t):
-        n = slot(t); 
-        if t >= TE: u = t - TE; r = s.r(NS) * max(0, 1 - (u / (END - TE)) ** 1.6) ** .8; a = s.ang(NS) + 2 * math.pi / 32 * (u / E1); r = max(r, .12); return r, a, s.z(r) - (3 * (max(0, u - (END - TE) + .12)) if 1 else 0) + .3 * r / 1.5
-        r = (s.r(n) + s.r(n + 32)) / 2; f = n % 1; hop = .30 * (r / 5) ** .8 * 4 * f * (1 - f); return r, s.ang(n), s.z(r) + s.top.get(int(n), .15) + .20 * (r / 5) ** .6 + hop + .04
+            ro, ri = s.r(n), s.r(n + 32); w = ro - ri; ro, ri = ro - w * .07, ri + w * .07; a = s.ang(n); d = 2 * math.pi / 32 * .86; A = np.linspace(a - d / 2, a + d / 2, 5); q = np.array([[ro * math.cos(x), ro * math.sin(x), z(ro)] for x in A] + [[ri * math.cos(x), ri * math.sin(x), z(ri)] for x in A[::-1]]); pt, dd = s.C(q); d_, sp = sh((ro + ri) / 2, a); c = pal(m); 
+            if nrm((ro + ri) / 2, a) @ s.eye > .03: Q.append((-1e3 - i, pt, c * (.10 + .16 * d_) + 60 * sp, c * (.45 + .75 * d_) + 150 * sp, i, dd.mean()))
+        dk, lit = im.copy(), im.copy(); s.id = np.full((H, W), -1, np.int32); s.dep = np.full((H, W), 99, np.float32)
+        for _, pt, c, cl, i, dm in sorted(Q, key=lambda e: -e[0]):
+            MS.poly(dk, pt, c); MS.poly(lit, pt, c if cl is None else cl); ip = [np.round(pt).astype(np.int32)]; cv2.fillPoly(s.id, ip, i); cv2.fillPoly(s.dep, ip, float(dm))
+        s.lit, s.dk = lit, dk; s.nt = np.array([float(tn(n)) for n, _ in NOTES]); s.track()
+    def track(s):   # 1/480秒ごとに位置と向きを先に計算。終わりは同じ速さのまま穴へ回りこんで落ちる
+        dt = 1 / 480; N = int(DUR / dt) + 2; P = np.zeros((N, 3)); R = np.zeros((N, 3, 3)); M = np.eye(3); re = s.r(NS + 16); v = re * 2 * math.pi / 32 / E1; a = s.ang(NS); r = re; vz = 0; zz = None; last = None
+        for i in range(N):
+            t = i * dt
+            if t < T0: n = 0; r_, a_ = s.r(16), s.ang(0) - .0
+            elif t < TE: n = slot(t); r_, a_ = s.r(n + 16), s.ang(n)
+            else: u = min(1, (t - TE) / (END - .35 - TE)); r = re + (.62 - re) * u ** 1.5 if u < 1 else max(.05, r - 1.2 * dt); a += v / max(r, .4) * dt; r_, a_ = r, a
+            nn = s.nrm(max(r_, .5), a_); c = np.array([r_ * math.cos(a_), r_ * math.sin(a_), s.z(r_)]) + nn * s.BR
+            if t > END - .35: vz -= 26 * dt; zz = (last[2] if zz is None else zz) + vz * dt; c = np.array([c[0], c[1], zz])
+            if last is not None:
+                d = c - last; L = np.linalg.norm(d)
+                if L > 1e-7: ax = np.cross(nn, d / L); ax /= np.linalg.norm(ax) + 1e-9; q = L / s.BR; K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]]); M = (np.eye(3) + math.sin(q) * K + (1 - math.cos(q)) * K @ K) @ M
+            P[i] = c; R[i] = M; last = c
+        s.P, s.R, s.dt = P, R, dt
     def frame(s, t):
-        e = np.zeros(len(NOTES) + 1); fl = np.zeros(len(NOTES) + 1); on = t >= s.nt; e[:-1][on] = 1; fl[:-1][on] = np.exp(-(t - s.nt[on]) / .20)
-        M = e[s.id][..., None]; F = fl[s.id][..., None].astype(np.float32); im = (s.dk * (1 - M) + s.lit * M).astype(np.float32); g = s.lit.astype(np.float32) * (F * 1.1 + M.astype(np.float32) * .07); im += s.lit * F * .8
-        P = [s.C(np.array([[r * math.cos(a), r * math.sin(a), z]]))[0][0] for r, a, z in (s.pos(max(0, t - j * .006)) for j in range(34))] if t > T0 else []
-        for j in range(len(P) - 1, 0, -1): q = (1 - j / 34) ** 2; cv2.line(im, tuple(int(v * 16) for v in P[j]), tuple(int(v * 16) for v in P[j - 1]), tuple(float(v) for v in np.array([255, 214, 150]) * q * .8 + 30), 2, cv2.LINE_AA, 4) if q > .15 else None
-        r, a, z = s.pos(max(t, T0)); p, dd = s.C(np.array([[r * math.cos(a), r * math.sin(a), z]])); 
-        if t < END: ball(im, g, p[0][0], p[0][1], 300 / dd[0] * (.62 + .38 * min(1, r / 5)))
-        return im, g
-class FC:
-    def __init__(s): s.nt = {n: m for n, m in NOTES}; s.G0 = 330.; s.VY = 52 / E0; s.gap = lambda n: s.G0 * RHO ** n; s.y = lambda n: s.VY * (float(tn(n)) - T0); s.yb = 0; s.base = np.zeros((H, W, 3), np.float32) + np.array([27, 23, 25], np.float32); s.R = 17
-    def gy(s, y): return s.G0 * max(0, 1 - y / (s.VY * E0 / (1 - RHO)))
+        e = np.zeros(len(NOTES) + 1, np.float32); fl = np.zeros(len(NOTES) + 1, np.float32); on = t >= s.nt; e[:-1][on] = 1; fl[:-1][on] = np.exp(-(t - s.nt[on]) / .24); M = e[s.id][..., None]; F = fl[s.id][..., None]
+        im = s.dk * (1 - M) + s.lit * M * .80; warm = np.array([1.15, .95, .66], np.float32); im += s.lit * warm * F * .95; g = s.lit * warm * (F * 1.0)
+        i = min(len(s.P) - 1, int(t / s.dt)); c = s.P[i]; r_ = math.hypot(c[0], c[1]); a_ = math.atan2(c[1], c[0]); (p,), (dd,) = s.C(c[None]); rad = 1440 / dd * s.BR
+        if t < END + .2 and rad + 4 < p[0] < W - rad - 4:
+            nn = s.nrm(max(r_, .5), a_); f = c - nn * s.BR; (q,), _ = s.C((f + np.array([.07, -.05, 0]))[None]); m = np.zeros((H // 2, W // 2), np.float32); cv2.ellipse(m, (int(q[0] / 2), int(q[1] / 2)), (int(rad * .56), int(rad * .42)), 0, 0, 360, 1, -1); im *= (1 - .72 * cv2.resize(cv2.GaussianBlur(m, (0, 0), 3.5), (W, H)))[..., None] if r_ > .8 else 1
+            y0, x0 = int(p[1] - rad - 2), int(p[0] - rad - 2); k = int(2 * rad + 5); yy, xx = np.mgrid[y0:y0 + k, x0:x0 + k]; u = (xx + .5 - p[0]) / rad; w = -(yy + .5 - p[1]) / rad; d = np.hypot(u, w); al = np.clip((1 - d) * rad + .5, 0, 1); nz = np.sqrt(np.clip(1 - u * u - w * w, 0, 1)); Nw = u[..., None] * s.rt + w[..., None] * s.up + nz[..., None] * s.eye
+            B = Nw @ s.R[i]; band = np.clip((.20 - np.abs(B[..., 0])) * rad / 2.2 + .5, 0, 1) + np.clip((np.abs(B[..., 0]) - .90) * rad / 2.2 + .5, 0, 1); Lt = np.array([-.45, .35, .82]); Lt = Lt / np.linalg.norm(Lt); hv = Lt + s.eye; hv /= np.linalg.norm(hv); df = np.clip(Nw @ Lt, 0, 1); sp = np.clip(Nw @ hv, 0, 1) ** 70
+            col = (np.array([238, 214, 170.]) * (1 - band[..., None]) + np.array([120, 58, 34.]) * band[..., None]) * (.20 + .95 * df[..., None]) + 255 * .8 * sp[..., None]; al = al * (s.dep[y0:y0 + k, x0:x0 + k] > dd - s.BR * 1.0) * (1 if r_ > .4 else max(0, 1 - (c[2] < -7))); al = al[..., None]; z = im[y0:y0 + k, x0:x0 + k]; z[:] = z * (1 - al) + col * al; g[y0:y0 + k, x0:x0 + k] *= 1 - al
+        return im.astype(np.float32), g.astype(np.float32)
+class FC:   # 持ち主「もう少しなんか、物理を感じるような」→ 重力 G は一定。横の速さも一定。すきまが狭いほど空中にいる時間が短いので、山が低くなる（高さ＝G×時間²÷8）
+    def __init__(s):
+        s.nt = dict((n, m) for n, m in NOTES); s.G0 = 340.; s.DY = 34.; s.VY = s.DY / E0; s.R = 24; s.G = 150 * 8 / E0 ** 2; s.gap = lambda n: s.G0 * RHO ** n; s.y = lambda n: s.VY * (float(tn(n)) - T0); s.base = np.zeros((H, W, 3), np.float32) + np.array([30, 33, 38], np.float32); s.Y = s.VY * E0 / (1 - RHO)
+        s.rot = 0
+    def at(s, t):   # 玉の中心（谷の座標）
+        if t < T0: j = 0; return 540 - s.gap(0), -.5 * s.G * (T0 - t) ** 2 * .35
+        if t < TE: n = slot(t); j = int(n); e = E0 * RHO ** j; f = (t - float(tn(j))) / e; sg = 1 if j % 2 else -1; return 540 + sg * (s.gap(j) * (1 - f) - s.gap(j + 1) * f), s.y(j) + (s.y(j + 1) - s.y(j)) * f - s.G * e * e / 2 * f * (1 - f)
+        u = t - TE; x0 = 540 + (1 if NS % 2 else -1) * s.gap(NS); y = s.y(NS)
+        for k, (a, b) in enumerate(((0, .30), (.30, 1.10), (1.10, 1.40), (1.40, 9))):
+            if a <= u < b: d = b - a; w = u - a; sg = -1 if k % 2 == 0 else 1; f = min(1, w / d); y1 = s.y(NS) + 26 * k; h = s.G * d * d / 2 * (.16 if d > .5 else .45); return (540 + sg * s.gap(NS) * (1 - 2 * f), y1 + 26 * f - h * f * (1 - f)) if k < 3 else (540 + sg * s.gap(NS) * max(0, 1 - w / .5), y1 - 260 * w + s.G * .055 * w * w)
     def frame(s, t):
-        n = slot(max(t, T0)); yb = s.VY * (max(t, T0) - T0) if t < TE else s.y(NS); cam = yb - 860; im = s.base.copy(); g = np.zeros_like(im); Y = np.arange(-20, H + 21, 20.); gp = np.array([s.gy(max(0, v + cam)) if v + cam > 0 else s.G0 * (1 - (v + cam) / (s.VY * E0 / (1 - RHO))) for v in Y]); L = np.stack([540 - gp - s.R, Y], 1); Rr = np.stack([540 + gp + s.R, Y], 1)
-        ins = np.concatenate([L, Rr[::-1]]); MS.poly(im, ins, (17, 14, 15)); yy = 860
+        yb = s.VY * (max(t, T0) - T0) if t < TE else s.y(NS); cam = yb - 960; im = s.base.copy(); g = np.zeros_like(im); Y = np.arange(-20, H + 21, 20.); gp = s.G0 * (1 - (Y + cam) / s.Y); L = np.stack([540 - gp - s.R, Y], 1); Rr = np.stack([540 + gp + s.R, Y], 1); MS.poly(im, np.concatenate([L, Rr[::-1]]), (11, 12, 15))
         for sgn, E in ((-1, L), (1, Rr)):
-            for q in range(7): cv2.polylines(im, [np.round((E + [sgn * (4 + q * 9), 0]) * 16).astype(np.int32)], False, tuple(float(v) for v in np.array([84, 64, 50]) * .60 ** q + [27, 23, 25]), 10, cv2.LINE_AA, 4)
-        k0 = max(0, int(n) - 24); k1 = min(NS, int(n) + 34)
-        for j in range(k0, k1):
+            for q in range(6): cv2.polylines(im, [np.round((E + [sgn * (3 + q * 8), 0]) * 16).astype(np.int32)], False, tuple(float(v) for v in np.array([70, 78, 86]) * .52 ** q + [30, 33, 38]), 9, cv2.LINE_AA, 4)
+        n = slot(max(t, T0)); warm = np.array([1.15, .95, .66])
+        for j in range(max(0, int(n) - 34), min(NS, int(n) + 44)):
             m = s.nt.get(j); y = s.y(j) - cam
-            if m is None or not -20 < y < H + 20: continue
-            sg = 1 if j % 2 else -1; x = 540 + sg * (s.gap(j) + s.R); ln = 24 + 150 * (m - 54) / 41 ; hh = max(9, 30 * RHO ** (j * .8)); q = np.array([[x, y - hh / 2], [x + sg * ln, y - hh / 2], [x + sg * ln, y + hh / 2], [x, y + hh / 2]]); c = PC(m); a = t - float(tn(j)); f = math.exp(-a / .18) if a >= 0 else 0; e = .30 if a < 0 else .85 + .9 * f; MS.poly(im, q, c * e)
-            if a >= 0: MS.poly(g, q, c * (.12 + 1.3 * f))
-        def pt(u): j = int(u); f = u - j; a = (1 if j % 2 else -1) * s.gap(j); b = -(1 if j % 2 else -1) * s.gap(j + 1); return 540 + a + (b - a) * f, s.y(u) - cam
-        if t >= T0:
-            un = min(n, NS); ks = [un] + [j for j in range(int(un), max(-1, int(un) - 22), -1)]
-            for a, b in zip(ks, ks[1:]):
-                p, q = pt(a), pt(b); w = max(0, 1 - (un - b) / 20) ** 1.3; cv2.line(im, tuple(int(v * 16) for v in p), tuple(int(v * 16) for v in q), tuple(float(v) for v in np.array([255, 214, 150]) * w * .85 + [17, 14, 15]), 2, cv2.LINE_AA, 4)
-                if un - b < 4: cv2.line(g, tuple(int(v) for v in p), tuple(int(v) for v in q), tuple(float(v) for v in np.array([255, 200, 130]) * w * .4), 4, cv2.LINE_AA)
-        if t < TE: x, y = pt(max(0, n))
-        else: u = t - TE; x, y0 = pt(NS); x += (540 - x) * min(1, u / .3); y = y0 + 120 * u + 900 * max(0, u - 1.4) ** 2 * 1.2
-        ball(im, g, x, y, s.R); return im, g
+            if m is None or not -30 < y < H + 30: continue
+            sg = 1 if j % 2 else -1; a = t - float(tn(j)); k = 0
+            if a >= 0: k = 17 * math.exp(-a / .11) * math.sin(min(a, 1) * 2 * math.pi * 7.5)   # 押されて戻る（ばね）
+            x = 540 + sg * (s.gap(j) + s.R - 7 + max(-6, k)); ln = 40 + 130 * (m - 54) / 41; hh = max(9, s.VY * 2 * E0 * RHO ** j * .66); q = np.array([[x, y - hh / 2], [x + sg * ln, y - hh / 2], [x + sg * ln, y + hh / 2], [x, y + hh / 2]]); c = pal(m); f = math.exp(-a / .20) if a >= 0 else 0; MS.poly(im, q + [0, 4], (8, 9, 11)); MS.poly(im, q, c * (.30 if a < 0 else .80) + c * warm * f * .9); MS.poly(im, np.array([q[0], q[1], q[1] + [0, hh * .22], q[0] + [0, hh * .22]]), c * (.42 if a < 0 else 1.05) + c * warm * f)
+            if f > .02: MS.poly(g, q, c * warm * f)
+        P = [s.at(t - .008 * k) for k in range(46)] if t > .3 else [s.at(t)]
+        for k in range(len(P) - 1, 0, -1):
+            w = (1 - k / 46) ** 1.8 * .55
+            if t - .008 * k > .1: cv2.line(im, (int(P[k][0] * 16), int((P[k][1] - cam) * 16)), (int(P[k - 1][0] * 16), int((P[k - 1][1] - cam) * 16)), tuple(float(v) for v in np.array([255, 214, 150]) * w + [11, 12, 15]), 3, cv2.LINE_AA, 4)
+        x, y = P[0]; y -= cam; ball(im, g, x, y, s.R); return im, g * .8
 def cap(im, t):
     from PIL import Image, ImageDraw
     import trendkit as TK
     nx = min(12, int(slot(max(t, T0)) // 32) + 1); bpm = 60 / (2 * E0 * RHO ** min(NS - 1, max(0, slot(max(t, T0))))); q = Image.fromarray(im.astype(np.uint8)).convert('RGBA'); o = Image.new('RGBA', q.size); d = ImageDraw.Draw(o)
-    if t < TE: d.text((W / 2, 190), f"{int(round(bpm))} BPM", font=TK.fnt(58), fill=(250, 244, 232, 240), anchor='mm'); d.text((W / 2, 246), f"Round {nx} / 12   ·   Runde {nx} / 12", font=TK.fnt(28, False), fill=(250, 244, 232, 170), anchor='mm')
+    if T0 <= t < TE: d.text((W / 2, 190), f"{int(round(bpm))} BPM", font=TK.fnt(58), fill=(250, 244, 232, 240), anchor='mm'); d.text((W / 2, 246), f"Round {nx} / 12   ·   Runde {nx} / 12", font=TK.fnt(28, False), fill=(250, 244, 232, 170), anchor='mm')
     return np.asarray(Image.alpha_composite(q, o).convert('RGB'))
 if __name__ == '__main__':
     if sys.argv[1] == 'info': print(TE, END, DUR, RHO, [round(float(tn(32 * k)), 2) for k in range(13)])
