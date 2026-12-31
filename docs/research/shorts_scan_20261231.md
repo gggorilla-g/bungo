@@ -25,3 +25,29 @@
 - 「玉N個で1曲」は古いが桁が大きい（1404万、188万）
 - 穴が増える床の型は、惑星に変えたものが4日で31万
 - 長尺（今週・再生数順、bouncing ball music simulation）は最大でも4,721回。長尺のシミュレーション詰め合わせは今週は弱い
+
+## らせん階段×玉×音楽（同じ日、持ち主「螺旋階段を探してこい」）
+
+検索2回（marble spiral staircase music simulation ／ balls play canon spiral staircase rainbow spiral marbles）の結果。再生数は表示のまま。
+
+| 動画ID | 題 | 再生数 | 公開 |
+|---|---|---|---|
+| 5TNXjyA-qDA | 8 marbles on a sunset staircase. Every step is a note（まっすぐな階段） | 4.5万 | 1日前 |
+| CnzR4SLM-Ww | 8 Marbles Play Frère Jacques on a Rainbow Spiral | 2.6万 | 1日前 |
+| O99Ukir0cec | Can 3 Balls Play Canon in D on One Spiral Staircase?（画面の字：One melody, 3 balls / Ball 2 starts one lap behind） | 2.4万 | 3週間前 |
+| Hv3KIp5WPgc | Ride the Rainbow Stairs WITH the Marble | 1万 | 1日前 |
+| VmLkSOYjKTw | Glass Marbles on a Golden Spiral Staircase  Silent Night | 2913 | 不明 |
+| WAcZ3fU4y_Y | Marbles Play Music Down a Spiral Staircase | 2246 | 2週間前 |
+| lnD8bRY1piY | Marbles hop down a rainbow staircase that never ends | 1536 | 6日前 |
+| HUEI9MJyMxM | A Ruby Marble Plays Für Elise on a Spiral Staircase | 1407 | 7日前 |
+| r6No9eqWDDM | G線上のアリア ガラス玉のらせん階段 3DCG | 1206 | 2週間前 |
+| dPzn0w96yQo | アヴェ・マリア ガラス玉のらせん階段 3DCG | 1195 | 3週間前 |
+| HziGWMhyHI0 | 3 balls play a song on a spiral staircase | 970 | 2週間前 |
+| 44c-rqSmmm0 | 6 marbles play Jingle Bells on a spiral staircase | 425 | 13日前 |
+| ti1kCTiNB1s | Swan Lake Glass Marble Spiral 3DCG | 159 | 1か月前 |
+| （長尺）| 2,200 Rainbow Balls on a Spiral Staircase（Chroma Cascade） | 501 | 3週間前 |
+
+観測：
+- らせん階段で玉が曲を弾く動画は、もう何本も出ている。カノンを「1周おくれ」で3個、という同じ考えの動画（O99Ukir0cec）もある
+- 再生数は数百〜数千が多く、上でも2〜4万。まっすぐな階段の元ネタ（1404万、4か月前）とは桁がちがう
+- 見た目は2系統。(a) 太い白い柱＋虹色のうすい踏み板＋明るいスタジオの床（Blender の3D）、(b) 細い棒＋宙に浮く踏み板＋暗い地
