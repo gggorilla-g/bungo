@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 #   階段ぜんたいが玉に合わせて回り（1周＝2小節）、画面は先頭の玉を追って下りる。玉は手前の同じ場所で縦に並んだまま、板のほうが回って上がってくる
 # 12/31 持ち主「和音が共通してるからずれても気持ちいいというのを視覚的に見せたい」→ 板の色を「音の高さ」から「その拍のコード」に変える。1周＝2小節なので、同じ向きの板は何周めでも同じコード＝同じ色の柱が縦に通る。
 #   玉どうしを結ぶ細い線も、いまのコードの色にする。拍の頭で4個が同じ色の柱の上にまっすぐ並ぶ
+# 12/31 持ち主「広いところのバウンドが高すぎるのと紐はいらない」「音色をもう少しマットにしたい」→ 跳ねの高さに上限（HMAX＝46）。玉を結ぶ線はなし。音はやわらかいばちで打つ木の板（woodsoft）にして高い成分を落とす
 # 12/31 持ち主「最後は余韻があるように1玉ずつリタイアする感じで回転もゆっくりなったりしたらいい」→ 階段は7節。先頭の玉が弾き終えるころ回転とカメラがゆっくり止まり、残りの玉が1個ずつ下りきって消える
 os.environ.setdefault("SNPH", "7"); os.environ.setdefault("SNB", "4")
 import canonsteps as S
@@ -70,7 +71,8 @@ def ball(tau):      # (x, z, 玉の底の高さ, 着地からの秒, 影の高�
     if tau < 0: x, z = at(THC[0], RM); return x, z, HK[0] + .5 * G * 4 * tau * tau, 9.0, HK[0], 1.0
     if tau >= S.ONE: e = tau - S.ONE; x, z = at(THC[-1] + .5 * e, RM + 70 * e); y = HK[-1] + .5 * G * .2 * e - .5 * G * e * e; return x, z, y, 9.0, None, max(0.0, min(1.0, 1 - e / .9))
     j = min(NK - 1, int(np.searchsorted(S.TK, tau, "right")) - 1); e = tau - S.TK[j]; D = S.DUR[j]; u = e / D; tn = THC[j + 1] if j + 1 < NK else THC[j]; hn = HK[j + 1] if j + 1 < NK else HK[j]; x, z = at(THC[j] + (tn - THC[j]) * u, RM)
-    return x, z, HK[j] + (hn - HK[j]) * u + .5 * G * e * (D - e), e, HK[j] + (hn - HK[j]) * u, 1.0
+    return x, z, HK[j] + (hn - HK[j]) * u + 4 * min(G * D * D / 8, HMAX) * u * (1 - u), e, HK[j] + (hn - HK[j]) * u, 1.0
+HMAX = float(os.environ.get('HMAX', '46'))
 SPR = T.sprite((244, 240, 232), 26); DMAX = R2 * CE + 2.2 * RISE * SE
 # 12/31 持ち主「最初は球が動くようにして一定まできたらかめらがうごくようにします」→ はじめは階段もカメラも止まっていて、玉が回りながら下りる。
 #   先頭の玉が画面の下のほう・手前に来た時（T0＝3.45周め）から、階段が回りはじめ、カメラが玉を追って下りる（切りかわりは0.8秒ほどでなめらかに）
@@ -91,7 +93,6 @@ def frame(fi):
         if tau < -.45 or tau > S.ONE + .95: continue
         x, z, y, e, gh, al = ball(tau); items.append((cam(x, y, z)[2] + 8, 1, (x, z, y, e, gh, al)))
     bp = sorted([(d[2], cam(d[0], d[2] + 23 / SC, d[1])[:2]) for dep_, kind_, d in items if kind_ == 1 and d[5] > .5], reverse=True)
-    if len(bp) > 1: stroke(buf, [q[1] for q in bp], cc, 2, .55, False)
     for dep, kind, d in sorted(items, key=lambda q: q[0]):
         f = .35 + .65 * min(1, max(0, (dep + DMAX) / (2 * DMAX)))
         if kind == 0: plate(buf, d, HK[d] - dip[d], lit[d], f * min(1.0, max(0.0, (2.3 * RISE - abs(HK[d] - CAM[0])) / (.5 * RISE))), cc, mult[d])
@@ -114,9 +115,9 @@ if __name__ == "__main__":
     if c == "wav":      # 音：カノン坂・ずらしカノンと同じ作り（木琴。長い音だけ余韻の長い板）＋通奏低音を小さく。12/31 持ち主「音が微妙」→ ガラス・石・カリンバをやめて、これまで通ってきた音に戻す
         import subprocess; END = S.ENT[-1] + S.ONE; a = T.Audio(END + LEAD + 4, mat="rosewood", max_same=8, window=.012)
         for i in range(NB):
-            for k in range(NK): a.note(LEAD + S.ENT[i] + float(S.TK[k]), int(S.MID[k]), vel=(.70 if S.DUR[k] >= S.Q * .5 else .58 if S.DUR[k] >= S.Q * .25 else .50), pan=.35 + .3 * i / max(1, NB - 1), mat=("rosewoodlong" if S.DUR[k] >= S.Q * .99 else "rosewood"))
+            for k in range(NK): a.note(LEAD + S.ENT[i] + float(S.TK[k]), int(S.MID[k]), vel=(.70 if S.DUR[k] >= S.Q * .5 else .58 if S.DUR[k] >= S.Q * .25 else .50), pan=.35 + .3 * i / max(1, NB - 1), mat=("woodsoftlong" if S.DUR[k] >= S.Q * .99 else "woodsoft"))
         a.write(sys.argv[2] + ".m.wav", room=(.07, .7), under=None, target_rms=.13)
-        b = T.Audio(END + LEAD + 4, mat="rosewoodlong", max_same=8, window=.012)
-        for n in range(int(round(END / S.Q))): b.note(LEAD + n * S.Q, [50, 45, 47, 42, 43, 38, 43, 45][n % 8], vel=.7, pan=.5, mat="rosewoodlong")
+        b = T.Audio(END + LEAD + 4, mat="woodsoftlong", max_same=8, window=.012)
+        for n in range(int(round(END / S.Q))): b.note(LEAD + n * S.Q, [50, 45, 47, 42, 43, 38, 43, 45][n % 8], vel=.7, pan=.5, mat="woodsoftlong")
         b.write(sys.argv[2] + ".b.wav", room=(.07, .7), under=None, target_rms=float(os.environ.get("BRMS", ".05")))
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", sys.argv[2] + ".m.wav", "-i", sys.argv[2] + ".b.wav", "-filter_complex", "[0:a]highshelf=f=4500:g=-3[m];[m][1:a]amix=inputs=2:normalize=0,alimiter=limit=0.89:level=0", sys.argv[2]], check=True); os.remove(sys.argv[2] + ".m.wav"); os.remove(sys.argv[2] + ".b.wav")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", sys.argv[2] + ".m.wav", "-i", sys.argv[2] + ".b.wav", "-filter_complex", "[0:a]highshelf=f=3800:g=-5[m];[m][1:a]amix=inputs=2:normalize=0,alimiter=limit=0.89:level=0", sys.argv[2]], check=True); os.remove(sys.argv[2] + ".m.wav"); os.remove(sys.argv[2] + ".b.wav")
