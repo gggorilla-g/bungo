@@ -81,13 +81,18 @@ def mask(q, b):
         if abs(st) >= 6: ly_ = 314 + GAP * (6 if st > 0 else -6); cv2.line(m, f(x - 11.5, ly_), f(x + 11.5, ly_), 240, 2, cv2.LINE_AA, 4)
     for x, y, n in q: cv2.circle(m, f(x, y), int(rad(n) * SCM * 16), 255, -1, cv2.LINE_AA, 4)
     return cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), .9 * SCM)
+# 12/31 持ち主「シャドウとして割り切ってもいいのでは」→ 明かり3つを同じ電球色にして、影は色なし。MONO=影の濃さ（1で計算どおり、0で前の3色）
+MONO = float(__import__('os').environ.get('MONO', '3.2'))
+if MONO: C.LC[:] = np.array([.66, .43, .215], np.float32)
 SEP = [float(q) for q in __import__('os').environ.get('SEP', '1.28,.90,.50,.22').split(',') if q]
 def frame(fi):
     global PR, NG
     if PR is None: PR = prep(); NG = names()
     L, amb, vg, gl, rim, bk = PR; t = fi / FPS; b = (t - T0) / Q - 8; A = [amp(i, t) for i in range(3)]; q = C.notes_at(b); mk = mask(q, b); out = amb.copy()
+    F_ = np.zeros_like(out); S_ = np.zeros_like(out)
     for i in range(3):
-        if A[i] > .002: out += L[i][0] * (A[i] * (1 - cv2.remap(mk, L[i][1], L[i][2], cv2.INTER_LINEAR, borderValue=0)))[..., None]
+        if A[i] > .002: F_ += L[i][0] * A[i]; S_ += L[i][0] * (A[i] * (1 - cv2.remap(mk, L[i][1], L[i][2], cv2.INTER_LINEAR, borderValue=0)))[..., None]
+    out += F_ * np.clip(S_ / np.maximum(F_, 1e-6), 0, 1) ** MONO if MONO > 1 else S_
     v = np.array([0, 0, 1.0])
     def lit(n, p, base, spec):
         c = np.zeros(n.shape, np.float32)
@@ -128,7 +133,7 @@ def frame(fi):
         for j, k in LIT.items(): out += NG[j][0] * (k * .85); out[NY0:NY0 + 160] = out[NY0:NY0 + 160] * (1 - NG[j][1] * min(1, k)) + np.array([1.9, 1.65, 1.15]) * NG[j][1] * min(1, k)
     # 12/31 持ち主「陰の上に丸を付け足すというより影の丸そのものが発光し繋がるイメージ」→ 線に着いた影の玉が、その影の色のまま内側から光り、流れながら消える。和音がそろった時は長く光り、光る3つの影が同じ色の移り変わりでつながる
     al_ = np.array([C.LC[i] * A[i] for i in range(3)]); GC = []
-    for i in range(3): q_ = al_.sum(0) - al_[i]; q_ = q_ if q_.max() > .15 else C.LC[i] * max(A[i], .001); q_ = q_ / q_.max(); GC.append((.90 * q_ ** 1.15 + .10) * 1.75)
+    for i in range(3): q_ = al_.sum(0) - al_[i]; q_ = q_ if q_.max() > .15 else C.LC[i] * max(A[i], .001); q_ = q_ / q_.max(); GC.append(np.array([3.1, 2.35, 1.35]) if MONO else (.90 * q_ ** 1.15 + .10) * 1.75)
     mv = lambda e: W / 2 - e / Q * C.SPAN / 8; R_ = RU * C.M + .8
     for te, v, c in TRP:
         e = t - te
@@ -145,7 +150,7 @@ def frame(fi):
         Y0, X0 = int(y) - 26, int(x) - 26; yy_, xx_ = np.mgrid[Y0:Y0 + 52, X0:X0 + 52] + .5; d_ = np.hypot(xx_ - x, yy_ - y); mm = (np.clip((R_ - d_) / 6.5 + .5, 0, 1) * k)[..., None]; hot = (.92 + .6 * np.clip(1 - d_ / R_, 0, 1))[..., None]; z = out[Y0:Y0 + 52, X0:X0 + 52]; z[:] = z * (1 - mm) + GC[i] * hot * mm; cv2.circle(g3, (int(x / 4), int(y / 4)), 4, tuple(float(q) for q in GC[i] * k * (1.0 if big else .45)), -1, cv2.LINE_AA)
     if g3.any(): out += cv2.resize(cv2.GaussianBlur(g3, (0, 0), 6), (W, H)) * .55
     # 12/31 持ち主「セピア調が綺麗」→ 壁をセピア色の紙にする（光の色はそのまま、紙の色を掛けるだけ）
-    if SEP: g_ = out @ np.array([.30, .55, .15], np.float32); out = (out * (1 - SEP[3]) + g_[..., None] * SEP[3]) * np.array(SEP[:3], np.float32)
+    if SEP and not MONO: g_ = out @ np.array([.30, .55, .15], np.float32); out = (out * (1 - SEP[3]) + g_[..., None] * SEP[3]) * np.array(SEP[:3], np.float32)
     o = np.clip(1 - np.exp(-out * 1.15), 0, 1) ** (1 / 2.2) * vg; o += np.random.default_rng(fi % 7).normal(0, .005, (H // 2, W // 2, 1)).repeat(2, 0).repeat(2, 1); p = Image.fromarray((np.clip(o, 0, 1) * 255).astype(np.uint8)); ov = Image.new("RGBA", p.size, (255, 243, 218, 0)); d = ImageDraw.Draw(ov)
     nx = [x for x in ON[1:] if t < x]
     if nx and t > .5: al = int(235 * min(1, (t - .5) / .3)); d.text((W / 2, 200), f"次の明かりまで あと{math.ceil(nx[0] - t)}秒", font=T.fnt(54), fill=(250, 244, 232, al), anchor="mm")
