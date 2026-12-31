@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 # 12/31 持ち主「広いところのバウンドが高すぎるのと紐はいらない」「音色をもう少しマットにしたい」→ 跳ねの高さに上限（HMAX＝46）。玉を結ぶ線はなし。音はやわらかいばちで打つ木の板（woodsoft）にして高い成分を落とす
 # 12/31 持ち主「音が割れてる」→ 原因：trendkit の write が山を tanh で丸める。音量をそろえる段で山が上限の1.09倍まで入り、ひずんでいた。小さい音量で書き出して丸めにかからないようにし、あとで山が-2dBになるよう全体を一度だけ持ち上げる（リミッターなし）
 # 12/31 持ち主「くぐもりすぎてる」→ 旋律の音色を木琴（rosewood）に戻す。高い成分の落としは -5dB のまま（やわらかい木 woodsoft は元の音がこもっていて、落としを変えても差が出なかった）。MMAT・SHELF で変えられる
+# 12/31 持ち主「割れてんだよな」（木琴に戻した版）→ 波そのものに切れや丸めは見つからず。違いは音量の作りで、山だけが高く平均が小さかった（山と平均の差 21.6dB。通ったずらしカノンは17dB）。ずらしカノンと同じ仕上げに合わせる：平均 -17.5dB にそろえ、高い成分 -3dB（4.5kHz）、山はリミッターでおさえる
 # 12/31 持ち主「最後は余韻があるように1玉ずつリタイアする感じで回転もゆっくりなったりしたらいい」→ 階段は7節。先頭の玉が弾き終えるころ回転とカメラがゆっくり止まり、残りの玉が1個ずつ下りきって消える
 os.environ.setdefault("SNPH", "7"); os.environ.setdefault("SNB", "4")
 import canonsteps as S
@@ -132,13 +133,14 @@ if __name__ == "__main__":
         for fi in range(int(sys.argv[2]), int(sys.argv[3])): ff.stdin.write(frame(fi).tobytes())
         ff.stdin.close(); ff.wait()
     if c == "wav":      # 音：カノン坂・ずらしカノンと同じ作り（木琴。長い音だけ余韻の長い板）＋通奏低音を小さく。12/31 持ち主「音が微妙」→ ガラス・石・カリンバをやめて、これまで通ってきた音に戻す
-        import subprocess; END = S.ENT[-1] + S.ONE; MMAT = os.environ.get("MMAT", "rosewood"); SHELF = os.environ.get("SHELF", "-5"); a = T.Audio(END + LEAD + 4, mat="rosewood", max_same=8, window=.012)
+        import subprocess; END = S.ENT[-1] + S.ONE; MMAT = os.environ.get("MMAT", "rosewood"); SHELF = os.environ.get("SHELF", "-3"); a = T.Audio(END + LEAD + 4, mat="rosewood", max_same=8, window=.012)
         for i in range(NB):
             for k in range(NK): a.note(LEAD + S.ENT[i] + float(S.TK[k]), int(S.MID[k]), vel=(.70 if S.DUR[k] >= S.Q * .5 else .58 if S.DUR[k] >= S.Q * .25 else .50), pan=.35 + .3 * i / max(1, NB - 1), mat=((MMAT + "long") if S.DUR[k] >= S.Q * .99 else MMAT))
         a.write(sys.argv[2] + ".m.wav", room=(.07, .7), under=None, target_rms=.026)
         b = T.Audio(END + LEAD + 4, mat="woodsoftlong", max_same=8, window=.012)
         for n in range(int(round(END / S.Q))): b.note(LEAD + n * S.Q, [50, 45, 47, 42, 43, 38, 43, 45][n % 8], vel=.7, pan=.5, mat="woodsoftlong")
         b.write(sys.argv[2] + ".b.wav", room=(.07, .7), under=None, target_rms=float(os.environ.get("BRMS", ".05")) / 5)
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", sys.argv[2] + ".m.wav", "-i", sys.argv[2] + ".b.wav", "-filter_complex", f"[0:a]highshelf=f=3800:g={SHELF}[m];[m][1:a]amix=inputs=2:normalize=0", "-c:a", "pcm_f32le", sys.argv[2] + ".x.wav"], check=True)
-        import soundfile as sf; x, sr = sf.read(sys.argv[2] + ".x.wav"); n_ = int(round(LOOP * sr)); tail = x[n_:n_ + n_]; x = x[:n_].copy(); x[:len(tail)] += tail; x = x * (.79 / np.abs(x).max()); sf.write(sys.argv[2], x, sr, subtype="PCM_24"); os.remove(sys.argv[2] + ".x.wav")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", sys.argv[2] + ".m.wav", "-i", sys.argv[2] + ".b.wav", "-filter_complex", f"[0:a]highshelf=f=4500:g={SHELF}[m];[m][1:a]amix=inputs=2:normalize=0", "-c:a", "pcm_f32le", sys.argv[2] + ".x.wav"], check=True)
+        import soundfile as sf; x, sr = sf.read(sys.argv[2] + ".x.wav"); n_ = int(round(LOOP * sr)); tail = x[n_:n_ + n_]; x = x[:n_].copy(); x[:len(tail)] += tail; x = x * (10 ** (-17.5 / 20) / np.sqrt((x.mean(1) ** 2).mean())); sf.write(sys.argv[2] + ".x.wav", x, sr, subtype="FLOAT")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", sys.argv[2] + ".x.wav", "-af", "alimiter=limit=0.89:level=0", "-c:a", "pcm_s24le", sys.argv[2]], check=True); os.remove(sys.argv[2] + ".x.wav")
         if not os.environ.get("KEEP"): os.remove(sys.argv[2] + ".m.wav"); os.remove(sys.argv[2] + ".b.wav")
