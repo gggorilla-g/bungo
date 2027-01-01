@@ -10,10 +10,12 @@ Q_ = (146 / 484) ** (1 / 11); R = [456 * Q_ ** k for k in range(NK + 1)]; BP = [
 T0 = .3; ST = [T0]
 for e in EK: ST.append(ST[-1] + 32 * e)
 tn = lambda k, o: ST[k] + o * EK[k]
+# 1/1 持ち主「バウンドを不規則に」→「bで」：当たる時刻は音のまま、跳ねる向きを旋律で決める。音が上がると時計回り、下がると反時計回り、音の差（半音の数）が大きいほど遠くの壁へ飛ぶ。同じ音なら真向かい
+hop = lambda q: math.radians(180 if q == 0 else math.copysign(min(172, 50 + 17 * abs(q)), q))
 HS = []; A = math.radians(62)   # HS[k] = [(時刻, 向き, 隙間, 音)]
 for k, (m, b) in enumerate(PH):
     os_ = sorted(o for o, _ in m); d = dict(m); os_ = os_[:-1]; n = len(os_); L = []; rm = R[k] * (1 - B0)
-    for i, o in enumerate(os_): L.append((tn(k, o), A, rm * (1 - i / n), b + d[o])); u = (os_[i + 1] if i + 1 < n else ZP) - o; A += 2 * math.asin(min(1, min(u, 2) * C / 2))
+    for i, o in enumerate(os_): L.append((tn(k, o), A, rm * (1 - i / n), b + d[o])); A += hop((d[os_[i + 1]] if i + 1 < n else d[max(d)]) - d[o])
     HS.append(L)
 ZT = [tn(k, ZP) for k in range(NK)]; TE = ZT[-1]; DUR = TE + 3.1 * 2 * EK[-1] * 2 + .25; NT = 36; TA = 2 * math.pi / NT; _sm = lambda u: (lambda w: w * w * (3 - 2 * w))(max(0., min(1., u)))
 # 1/1 持ち主「もう少しドーパミンだしたい」→ 輪ごとに色が進む／はまると衝撃が内から外へ伝わる／輪が互い違いに1目盛りずつカチッと回る／バスドラムで全体が脈打つ
