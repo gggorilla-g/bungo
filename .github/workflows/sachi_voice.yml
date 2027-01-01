@@ -1,0 +1,29 @@
+name: サチのリール ずんだもんの声
+on:
+  push:
+    branches: [sachi-voice]
+permissions:
+  contents: write
+concurrency: { group: sachi-voice, cancel-in-progress: true }
+jobs:
+  say:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/cache@v4
+        with: { path: vv_assets, key: vv-assets-0.16.4 }
+      - run: |
+          pip install -q numpy https://github.com/VOICEVOX/voicevox_core/releases/download/0.16.4/voicevox_core-0.16.4-cp310-abi3-manylinux_2_34_x86_64.whl
+          python src/setup_voicevox.py
+          python say.py
+      - name: 暗号化して同じ枝に置く
+        run: |
+          openssl rand -hex 32 > /tmp/k.txt; tar czf /tmp/v.tgz -C out .
+          openssl enc -aes-256-cbc -pbkdf2 -in /tmp/v.tgz -out v.enc -pass file:/tmp/k.txt
+          openssl pkeyutl -encrypt -pubin -inkey pub.pem -in /tmp/k.txt -out k.enc
+          git add v.enc k.enc
+          git -c user.name=bungo-bot -c user.email=bot@users.noreply.github.com commit -qm "voice out"
+          git push
