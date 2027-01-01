@@ -78,5 +78,9 @@ if sys.argv[1] == 'vis':   # 玉が見える割合（カメラから玉の面へ
             out.append(n / 40)
         print('SATB'[k], ENTRY['SATB'[k]], ''.join('#' if x > .6 else '+' if x > .15 else '.' for x in out))
     sys.exit()
+if sys.argv[1].endswith('.npz'):   # 動画用の下地：玉なしの塔（明るさは線形のまま）と、画素ごとの位置
+    S = {k: v for k, v in S.items() if not (k[0] == 'b' and k[1:].isdigit())}; rgb = np.array(mi.render(mi.load_dict(S)))[..., :3]
+    S['integrator'] = {'type': 'aov', 'aovs': 'pp:position'}; S['sampler'] = {'type': 'independent', 'sample_count': 1}; S['sensor']['film']['rfilter'] = {'type': 'box'}; pos = np.array(mi.render(mi.load_dict(S)))[..., -3:]
+    np.savez(sys.argv[1], rgb=rgb.astype(np.float32), pos=pos.astype(np.float32), seg=np.array([(k, *q[:3], -1 if q[3] is None else int(bool(q[3]))) for k in range(4) for q in SEG[k]]), R=R, DA=DA, A0=A0, RB=RB, WD=WD, org=org, tgt=tgt, fov=E('FOV', 17.9), col=COL); sys.exit()
 im = np.array(mi.render(mi.load_dict(S)))[..., :3]; e = 1.25 * im; im = np.clip((e * (2.51 * e + .03)) / (e * (2.43 * e + .59) + .14), 0, 1) ** (1 / 2.2)
 im = (im * 255).astype(np.uint8)[..., ::-1]; cv2.imwrite(sys.argv[1], im)
