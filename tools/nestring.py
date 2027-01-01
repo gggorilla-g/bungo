@@ -45,13 +45,14 @@ if MODE == 'free':
 #   作りごとは「当たるたびに同じ倍率で大きくなる」だけ。部屋が狭くなると次の壁が近いので、曲はひとりでに速くなる
 V0 = float(os.environ.get('V0', 2400)); GR = float(os.environ.get('GR', 6200)); E0 = .5 * V0 ** 2; PL = []; FN = []
 # 1/1 持ち主「各フレーズの最後が詰まりすぎるので最後だけ大きくなるレベルを下げる」→ 終わりの GN 回は育つ割合を GS 倍に。残ったすき間 GE は、最後の音で壁に当たった瞬間に一気にふくらんで埋める
-GE = float(os.environ.get('GE', .20)); GN = 5; GS = .7; FT = .11   # 1/1 持ち主「もう少し自然に。最後がジャンプしすぎ」→ すき間を .34 から .20 に、育ち方はなだらかに、ふくらむ時間も長めに
+GE = float(os.environ.get('GE', .20)); GN = 5; GS = .7; FT = .11; GX = float(os.environ.get('GX', .10)); ge = lambda k: GE + GX * k / (NK - 1)   # 1/1 持ち主「小さくなるにつれて詰まっていくのでそこだけ、ほんのちょっと」→ 内側の部屋ほど残すすき間を少し広く（最初の節は同じ）
+#  # 1/1 持ち主「もう少し自然に。最後がジャンプしすぎ」→ すき間を .34 から .20 に、育ち方はなだらかに、ふくらむ時間も長めに
 def phys(k, t0, dr):
-    m, b = PH[k]; d = dict(m); os_ = sorted(d); n = len(os_); wt = np.cumsum([1.] * (n - 1 - GN) + [GS] * GN); bs = B0 * ((1 - GE) / B0) ** (wt / wt[-1]); G = np.array([0, GR]); p = np.zeros(2); v = dr * V0; h = R[k] * (1 - B0); t = t0; PL.append((t0, v.copy(), h)); out = []
+    m, b = PH[k]; d = dict(m); os_ = sorted(d); n = len(os_); wt = np.cumsum([1.] * (n - 1 - GN) + [GS] * GN); bs = B0 * ((1 - ge(k)) / B0) ** (wt / wt[-1]); G = np.array([0, GR]); p = np.zeros(2); v = dr * V0; h = R[k] * (1 - B0); t = t0; PL.append((t0, v.copy(), h)); out = []
     for i in range(n):
         A2, B2 = .25 * GR ** 2, v[1] * GR   # |p+vx+Gx²/2| = h の、いちばん早い正の解
         co = [A2, B2, v.dot(v) + p[1] * GR, 2 * p.dot(v), p.dot(p) - h * h]; rt = [z.real for z in np.roots(co) if abs(z.imag) < 1e-7 and z.real > 1e-6]; x = min(rt); q = p + v * x + .5 * G * x * x; v = v + G * x; t += x; n_ = q / np.hypot(*q)
-        if i == n - 1: FN.append((n_, 1 - GE)); return out, t, v / np.hypot(*v)
+        if i == n - 1: FN.append((n_, 1 - ge(k))); return out, t, v / np.hypot(*v)
         h2 = R[k] * (1 - bs[i]); w = v - 2 * v.dot(n_) * n_; p = n_ * h2; v = w / np.hypot(*w) * math.sqrt(2 * (E0 + GR * p[1])); out.append((t, math.atan2(n_[1], n_[0]), h, b + d[os_[i]], h2, p, v.copy(), GR)); h = h2
 if MODE == 'phys':
     HS = []; KX = []; t_ = 0.; dr = np.array([math.cos(math.radians(62)), math.sin(math.radians(62))])
