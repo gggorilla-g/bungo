@@ -8,7 +8,7 @@ Each plate is one note, and the gaps are rests.
 Each time the melody ends, the ball in the center gets heavier. The cloth sinks deeper, and the green ball moves one ring inward and circles faster.
 The number in the center is the tempo of that lap. It starts at 146 BPM and reaches 484 BPM on lap 12.
 Gravity and tempo rise by the same factor: double the gravity, double the tempo. The rings sit exactly where the orbit equation makes that true.
-Every step is the same size. The very last hit brings gravity to about 5.7 times, exactly where the calculated radius of the orbit reaches zero.
+Every step is the same size. The very last hit brings gravity to about 5.7 times, and the green ball ends up circling right next to the center.
 
 Grieg's original also keeps speeding up. Here the 18 repeats of the melody are cut down to 12 with a short pause after each, and the tempo goes up one step per lap.
 
@@ -23,7 +23,7 @@ Jede Platte ist ein Ton, und die Lücken sind Pausen.
 Nach jedem Durchgang wird die Kugel in der Mitte schwerer. Das Tuch sinkt tiefer ein, und die grüne Kugel rückt einen Ring nach innen und kreist schneller.
 Die Zahl in der Mitte ist das Tempo der Runde. Es beginnt bei 146 BPM und erreicht in Runde 12 ganze 484 BPM.
 Schwerkraft und Tempo steigen um denselben Faktor: doppelte Schwerkraft, doppeltes Tempo. Die Ringe liegen genau dort, wo die Bahngleichung das ergibt.
-Jede Stufe ist gleich groß. Der allerletzte Schlag bringt die Schwerkraft auf etwa das 5,7-Fache, genau dort wird der berechnete Bahnradius null.
+Jede Stufe ist gleich groß. Der allerletzte Schlag bringt die Schwerkraft auf etwa das 5,7-Fache, und die grüne Kugel kreist dicht an der Mitte.
 
 Auch Griegs Original wird immer schneller. Hier sind die 18 Wiederholungen der Melodie auf 12 gekürzt, mit einer kurzen Pause nach jeder, und das Tempo steigt pro Runde um eine Stufe.
 
