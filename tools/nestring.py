@@ -43,14 +43,16 @@ if MODE == 'free':
     tn = lambda k, o: float(np.interp(o, *KX[k]))
 # 1/1 持ち主「なるべく物理で行きたい」「多少ずれたとしても」：重力は全編で1つ。跳ね返りは入った角度と同じ角度で、勢い（運動＋高さのエネルギー）は全編で一定。速さの付け直しも時刻の調整もしない
 #   作りごとは「当たるたびに同じ倍率で大きくなる」だけ。部屋が狭くなると次の壁が近いので、曲はひとりでに速くなる
-V0 = float(os.environ.get('V0', 2400)); GR = float(os.environ.get('GR', 6800)); E0 = .5 * V0 ** 2; PL = []
+V0 = float(os.environ.get('V0', 2400)); GR = float(os.environ.get('GR', 5822)); E0 = .5 * V0 ** 2; PL = []; FN = []
+# 1/1 持ち主「各フレーズの最後が詰まりすぎるので最後だけ大きくなるレベルを下げる」→ 終わりの GN 回は育つ割合を GS 倍に。残ったすき間 GE は、最後の音で壁に当たった瞬間に一気にふくらんで埋める
+GE = float(os.environ.get('GE', .34)); GN = 8; GS = .25
 def phys(k, t0, dr):
-    m, b = PH[k]; d = dict(m); os_ = sorted(d); n = len(os_); g_ = B0 ** (-1 / n); G = np.array([0, GR]); p = np.zeros(2); v = dr * V0; h = R[k] * (1 - B0); t = t0; PL.append((t0, v.copy(), h)); out = []
+    m, b = PH[k]; d = dict(m); os_ = sorted(d); n = len(os_); wt = np.cumsum([1.] * (n - 1 - GN) + [GS] * GN); bs = B0 * ((1 - GE) / B0) ** (wt / wt[-1]); G = np.array([0, GR]); p = np.zeros(2); v = dr * V0; h = R[k] * (1 - B0); t = t0; PL.append((t0, v.copy(), h)); out = []
     for i in range(n):
         A2, B2 = .25 * GR ** 2, v[1] * GR   # |p+vx+Gx²/2| = h の、いちばん早い正の解
         co = [A2, B2, v.dot(v) + p[1] * GR, 2 * p.dot(v), p.dot(p) - h * h]; rt = [z.real for z in np.roots(co) if abs(z.imag) < 1e-7 and z.real > 1e-6]; x = min(rt); q = p + v * x + .5 * G * x * x; v = v + G * x; t += x; n_ = q / np.hypot(*q)
-        if i == n - 1: return out, t, v / np.hypot(*v)
-        h2 = R[k] * (1 - B0 * g_ ** (i + 1)); w = v - 2 * v.dot(n_) * n_; p = n_ * h2; v = w / np.hypot(*w) * math.sqrt(2 * (E0 + GR * p[1])); out.append((t, math.atan2(n_[1], n_[0]), h, b + d[os_[i]], h2, p, v.copy(), GR)); h = h2
+        if i == n - 1: FN.append((n_, 1 - GE)); return out, t, v / np.hypot(*v)
+        h2 = R[k] * (1 - bs[i]); w = v - 2 * v.dot(n_) * n_; p = n_ * h2; v = w / np.hypot(*w) * math.sqrt(2 * (E0 + GR * p[1])); out.append((t, math.atan2(n_[1], n_[0]), h, b + d[os_[i]], h2, p, v.copy(), GR)); h = h2
 if MODE == 'phys':
     HS = []; KX = []; t_ = 0.; dr = np.array([math.cos(math.radians(62)), math.sin(math.radians(62))])
     for k in range(NK):
@@ -111,7 +113,7 @@ def ring(t):
     if i == 0: f = (t - tz) / (L[0][0] - tz); g = _sm(f / .5); return k, u_(L[0][1]) * rm * f ** 1.3, max(2., R[k] * B0 * g), 9., 1.6
     if MODE in ('free', 'phys'):
         h = L[i - 1]; a = t - h[0]; e = math.exp(-a / .045); d_ = np.array([math.cos(h[1]), math.sin(h[1])]); q = h[5] + h[6] * a + np.array([0, .5 * h[7] * a * a]) + d_ * (h[2] - h[4]) * e; rr = h[4] + (h[2] - h[4]) * e
-        if i == len(L): f = a / (ZT[k] - h[0]); q = q * (1 - f ** 2); rr *= 1 - f ** 2   # 最後の一打のあとは、中心へ寄ってはまる
+        if i == len(L) and MODE != 'phys': f = a / (ZT[k] - h[0]); q = q * (1 - f ** 2); rr *= 1 - f ** 2   # 最後の一打のあとは、中心へ寄ってはまる
         m = np.hypot(*q); return k, q * min(1, rr / max(m, 1e-6)), R[k] - rr, a, 1.6 * rr / rm
     h = L[i - 1]; t1, p1, r1 = (L[i][0], u_(L[i][1]), L[i][2]) if i < len(L) else (ZT[k], np.zeros(2), 0.); a = t - h[0]; f = a / (t1 - h[0]); g = 1 - math.exp(-a / .045); rr = h[2] + (r1 - h[2]) * g if i < len(L) else h[2] * (1 - f ** 2)
     return k, (u_(h[1]) + (p1 - u_(h[1])) * f) * rr, R[k] - rr, a, 1.6 * rr / rm
@@ -149,13 +151,15 @@ BASE = [np.array([46, 62, 62.]) * (1.18 if j % 2 else .92) for j in range(NK + 2
 def frame(t):
     bd = 1.;   # 1/1 持ち主「FOしなくていい」→ 完成した形のまま終わる
     im = np.zeros((H, W, 3), np.float32) + np.array([15, 19, 26], np.float32) * bd; g = np.zeros_like(im); k, p, b, a_, sp = ring(t); z = 1 + (.5 + .5 * min(1, k / 11)) * .014 * sum(math.exp(-(t - v) / .09) for v in KICK if 0 <= t - v < .5) * (t < TE); c0 = np.array([CX, CY]); pr = min(1, k / 11); fin = t - TE
-    cv2.circle(im, (int(CX * 16), int(CY * 16)), int(R[min(k, NK)] * z * 16), (9. * bd, 12. * bd, 16. * bd), -1, cv2.LINE_AA, 4)
+    cv2.circle(im, (int(CX * 16), int(CY * 16)), int(R[min(k, NK) - (1 if MODE == 'phys' and k and t - ZT[k - 1] < .075 else 0)] * z * 16), (9. * bd, 12. * bd, 16. * bd), -1, cv2.LINE_AA, 4)
     for j in range(0, k + 1):   # j=0 は始めからある外の輪。j≥1 は j 回目にはまった輪。次の部屋 j の壁になる
         sk = 0.
         for i, v in enumerate(ZT):   # はまった衝撃が内から外へ
             y = t - v - .034 * (i + 1 - j)
             if 0 <= y < .7 and j <= i + 1: sk += (.030 + .022 * i / 11) * ((1.2 * math.exp(-y / .13)) if j == i + 1 else math.exp(-y / .12)) * math.sin(y * 30)   # はまった輪そのものは、ひとまわり大きく弾む
-        Ri = R[j] * (z + sk); Ro = Ri / Q_; fa = rot(j, t); lit, glow, psh = np.zeros(NT), np.zeros(NT), np.zeros(NT)
+        Ri = R[j] * (z + sk); Ro = Ri / Q_; fa = rot(j, t); cj = c0; y = t - ZT[j - 1] if j else 9.
+        if MODE == 'phys' and y < .075: nn, bf = FN[j - 1]; Rw = R[j - 1] * z; u = y / .075; Ro = Rw * (bf + (1 - bf) * (1 - (1 - u) ** 2)); Ri = Ro * Q_; cj = c0 + nn * (Rw - Ro)   # 壁に当たった所から、ひと息にふくらんではまる
+        lit, glow, psh = np.zeros(NT), np.zeros(NT), np.zeros(NT)
         if Ri * .7 > 1400: continue
         if j < NK:
             for t_, a, *_ in HV[j]:
@@ -171,7 +175,7 @@ def frame(t):
         for i, v in enumerate(ZT):   # ズン：はまった輪から外へ光が広がる（衝撃と同じ速さ）
             y = t - v - .034 * (i + 1 - j) if j <= i + 1 else -1.   # 1/1 持ち主「外内じゃなくて内外ならフィット感がよりでる」
             if 0 <= y < 1.2 and j <= i + 1: glow = np.maximum(glow, (.40 + .20 * i / 11) * math.exp(-y / .15) * (1. if j > i - 5 else .5))
-        dm = 1.; tiles(im, g, c0, Ro - 1.5, Ri + 1.5, fa * TA, (BASE[j] * .55 + COL[j] * .30) * dm * (1. if j == k else .72), lit * dm * (1. if j == k else .78), glow, psh, COL[j])
+        dm = 1.; tiles(im, g, cj, Ro - 1.5, Ri + 1.5, fa * TA, (BASE[j] * .55 + COL[j] * .30) * dm * (1. if j == k else .72), lit * dm * (1. if j == k else .78), glow, psh, COL[j])
     if p is not None and b > 3:
         for j in range(7, 0, -1):   # 残像
             tt = t - j * .012
