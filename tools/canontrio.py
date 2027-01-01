@@ -13,7 +13,7 @@ cv2.setNumThreads(1)
 W, H, FPS = 1080, 1920, 60; Q, DL, ONE, NK = R.Q, R.PHR, R.ONE, R.NK; NFELT = 16; RUN = NFELT * Q; TOT = RUN + ONE; PRE, POST = .55, 1.7
 TKA = np.concatenate([np.arange(NFELT) * Q, RUN + np.asarray(R.TK)]); DURA = np.concatenate([np.full(NFELT, Q), np.asarray(R.DUR)]); MIDA = [None] * NFELT + list(R.MID); NB = NFELT + NK
 VEL, PIT, RIN, HT, RB, G, GAPK = 200., 70., 95., float(os.environ.get('HT', 64)), 17., 2400., 4.; LS = float(os.environ.get('LS', 195)); L0 = float(os.environ.get('L0', 0))   # LS＝小判形のまっすぐな所の半分の長さ。丸い坂3つでは1つが小さすぎたので、横長にして画面の幅を使う
-EL = math.radians(float(os.environ.get('EL', 50))); SE, CE = math.sin(EL), math.cos(EL); DD, FF = 2600., 2130.; KS = float(os.environ.get('KS', 1.04)); CX0 = 524.; CY0 = float(os.environ.get('CY0', 380)); PY = int(os.environ.get('PY', 500)); OFFY = [0, PY, 2 * PY]; S0 = KS * FF / DD
+EL = math.radians(float(os.environ.get('EL', 50))); SE, CE = math.sin(EL), math.cos(EL); DD, FF = 2600., 2130.; KS = float(os.environ.get('KS', .98)); CX0 = 524.; CY0 = float(os.environ.get('CY0', 388)); PY = int(os.environ.get('PY', 520)); OFFY = [0, PY, 2 * PY]; S0 = KS * FF / DD
 LT = VEL * TOT
 def _build():   # 小判形のうずまきを内から外へ。弧（半周）の間だけ半径が PIT/2 ずつ増え、まっすぐな所は平行
     P = []; th = 0.
