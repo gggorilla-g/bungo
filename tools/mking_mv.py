@@ -149,7 +149,7 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
     # 1/1 持ち主「オチはブラックホールっぽい奈落に」→ 最後の周のあと、重さが際限なく増す。底が抜けて、玉も板も落ちる。光の輪などの飾りは足さない
     def dark(s, z): return np.clip(1 + .047 * np.asarray(z, float), 0, 1)   # 深いほど暗い。始めから終わりまで同じ式
     dk2 = dark
-    def pit(s, X, Y, b): return 1 - .86 * np.exp(-((X - b[0]) ** 2 + (Y - b[1]) ** 2) / .36 ** 2)   # くぼみの中の陰。中心は進行ラインの上
+    def pit(s, X, Y, b): return 1 - .90 * np.exp(-((X - b[0]) ** 2 + (Y - b[1]) ** 2) / .32 ** 2)   # くぼみの中の陰。中心は進行ラインの上
     # 1/1 持ち主「重力的にいうと引き伸ばされるのでは」→ 布の上の点はみな中央へ吸い寄せられる：r² → r² − c。中央に近いほど大きく動くので、中央へ向かう向きに伸び、横には縮む。格子も板も同じ式
     BT = .38
     def mat2(s, k): q = RC(k) ** 2; return q + s.BT * (25 - q)   # k周目の輪の、引かれる前の位置（2乗）。その周に玉の通り道へちょうど来る
@@ -158,7 +158,7 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
         if s.wa < .004: return 0.
         R = np.hypot(X, Y); return s.wa * np.exp(-((R - 1.0 - 7.5 * s.wt) / .8) ** 2)
     # 1/1 持ち主「布を柔らかくして、回ってる方の球をのめり込ませたい」→ 膜に玉を押しこんだ形。玉の下 TH 度までは布が玉に沿い、その外は膜の釣り合いの形（高さ ∝ log 距離）
-    TH, RMB = math.radians(71), .80
+    TH, RMB = math.radians(78), .55
     def dent(s, X, Y, b):
         B = s.BR; dc = B * math.sin(s.TH); A = dc * math.tan(s.TH) * (1 + (dc / s.RMB) ** 2); d2 = (X - b[0]) ** 2 + (Y - b[1]) ** 2; d = np.sqrt(d2); out = lambda q: -.5 * A * np.log(1 + s.RMB ** 2 / q); hc = B * (1 - math.cos(s.TH)); D = -out(dc * dc) + hc
         h = np.where(d < dc, -D + B - np.sqrt(np.maximum(B * B - np.minimum(d2, dc * dc), 0)), out(np.maximum(d2, dc * dc))); w = 1 / (1 + (d / .30) ** 4); return h + w * (s.z(math.hypot(b[0], b[1])) - s.z(np.hypot(X, Y)))   # 玉の下では、中央へ向かう坂も平らにならす
@@ -179,11 +179,22 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
                 j, l = divmod(int(k), dm.shape[1]); q = np.round(P4[j, l] * 16).astype(np.int32); cv2.fillConvexPoly(h2, q, col[j, l].tolist(), cv2.LINE_8, 4); cv2.fillConvexPoly(dep if MX_ is not fx else dp2, q, float(dm[j, l]), cv2.LINE_8, 4)
         im = cv2.resize(cv2.GaussianBlur(h2, (0, 0), 2.4), (W, H), interpolation=cv2.INTER_LINEAR); m = np.zeros((H, W), np.float32)
         for x, y in s.ln:
-            x, y = s.warp(x, y); z = s.z(np.hypot(x, y)) + s.dent(x, y, b); pp, _ = s.C(np.stack([x, y, z], 1)); vis = s.norm(x, y, b) @ s.eye > .03; f = s.fade(np.hypot(x, y)) * s.dk2(z); ip = np.round(np.clip(pp, -4000, 6000) * 16).astype(np.int32)
+            x, y = s.warp(x, y); z = s.z(np.hypot(x, y)) + s.dent(x, y, b); pp, pq_ = s.C(np.stack([x, y, z], 1)); vis = (s.norm(x, y, b) @ s.eye > .03) & (pq_ < dp2[np.clip(pp[:, 1] / 2, 0, H // 2 - 1).astype(int), np.clip(pp[:, 0] / 2, 0, W // 2 - 1).astype(int)] + .30); f = s.fade(np.hypot(x, y)) * s.dk2(z); ip = np.round(np.clip(pp, -4000, 6000) * 16).astype(np.int32)
             for q in range(0, 520, 4):
                 if vis[q:q + 5].all() and f[q] > .01: cv2.polylines(m, [ip[q:q + 5]], False, float(f[q]), 1, cv2.LINE_AA, 4)
         im += m[..., None] * np.array([46, 66, 86], np.float32); g = np.zeros_like(im); warm = np.array([.80, 1.12, .90]); X, Y = s.warp(s.pq[..., 0], s.pq[..., 1]); pz, pd_ = s.C(np.stack([X, Y, s.z(np.hypot(X, Y)) + s.dent(X, Y, b)], -1)); mx, my = X.mean(1), Y.mean(1); N = s.norm(mx, my, b); vis = N @ s.eye; dk_ = s.dk2(s.z(np.hypot(mx, my))) * (.5 + .5 * s.pit(mx, my, b)); df = .40 + .85 * np.clip(N @ s.L, 0, 1); sp = np.clip(N @ s.hv, 0, 1) ** 26
+        def near(k):   # 回る玉のまわりの板は細かく分け、くぼみの曲がりと陰を面ごとに出す。手前のふちに隠れる面は描かない
+            u = np.linspace(0, 1, 9)[:, None]; gx = X[k, :21] * (1 - u) + X[k, 21:][::-1] * u; gy = Y[k, :21] * (1 - u) + Y[k, 21:][::-1] * u; q, dq_ = s.C(np.stack([gx, gy, s.z(np.hypot(gx, gy)) + s.dent(gx, gy, b)], -1)); av = lambda v: (v[:-1, :-1] + v[1:, 1:]) / 2
+            cx, cy, cd, cq = av(gx), av(gy), av(dq_), av(q); N_ = s.norm(cx, cy, b); ve = N_ @ s.eye; d_ = .40 + .85 * np.clip(N_ @ s.L, 0, 1); p_ = np.clip(N_ @ s.hv, 0, 1) ** 26; sh = s.dk2(s.z(np.hypot(cx, cy))) * (.30 + .70 * s.pit(cx, cy, b)); a = t - s.nt[k]; f = math.exp(-a / .24) if a >= 0 else 0
+            zb = dp2[np.clip(cq[..., 1] / 2, 0, H // 2 - 1).astype(int), np.clip(cq[..., 0] / 2, 0, W // 2 - 1).astype(int)]; ok = (ve > .03) & (cd < np.where(zb > 90, 99, zb) + .30)
+            for e in np.argsort(-cd, axis=None):
+                y_, x_ = divmod(int(e), cd.shape[1])
+                if not ok[y_, x_]: continue
+                c = s.pc[k] * sh[y_, x_]; v = np.round(np.array([q[y_, x_], q[y_, x_ + 1], q[y_ + 1, x_ + 1], q[y_ + 1, x_]]) * 16).astype(np.int32); w = 100 * p_[y_, x_] * sh[y_, x_]
+                col_ = c * (.16 + .20 * d_[y_, x_]) + .34 * w if a < 0 else c * d_[y_, x_] * .80 + w + c * warm * f * .95; cv2.fillConvexPoly(im, v, tuple(float(o) for o in col_), cv2.LINE_8, 4)
+                if f > .02: cv2.fillConvexPoly(g, v, tuple(float(o) for o in c * warm * f), cv2.LINE_8, 4)
         for k in np.argsort(pd_.mean(1))[::-1]:
+            if abs(mx[k] - b[0]) < 1.05 and abs(my[k] - b[1]) < 1.05: near(k); continue
             if vis[k] < .03: continue
             if s.u > 0:   # 手前のふちに隠れた板と、闇に入った板は描かない
                 q = pz[k].mean(0) / 2; 
