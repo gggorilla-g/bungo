@@ -130,7 +130,7 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
     def frame(s, t):
         n_ = slot(max(t, T0)); k_ = min(12, int(n_ // 32)); tau = t - float(tn(32 * k_)) if k_ else 9; sc = 1 - .06 * k_ / 1.2
         s.Kt = s.K0 * s.mass(t); s.MR = .62;   # 持ち主「球を大きくするとかじゃなくて」→ 大きさは同じ。重さは布の沈み方だけで見せる
-         s.wt = tau; s.wa = 0.;   # 1/1 持ち主「波動みたいな恣意的なエフェクトいらない」→ 波・揺れ・光の尾はなし。重さに応じて深く沈むだけ
+        s.wt = tau; s.wa = 0.;   # 1/1 持ち主「波動みたいな恣意的なエフェクトいらない」→ 波・揺れ・光の尾はなし。重さに応じて深く沈むだけ
         s.mc = np.array([0, 0, float(s.z(0)) + s.MR * .97]); s.X, s.Y = s.warp(s.X0, s.Y0); s.zc = s.z(np.hypot(s.X, s.Y))   # 1周ごとに、ずしんと沈む
         i = min(len(s.P) - 1, int(t / s.dt)); c0 = s.P[i]; a_ = math.atan2(c0[1], c0[0]); rr = math.hypot(c0[0], c0[1]); b = c0[:2]; Z = s.zc + s.dent(s.X, s.Y, b); pt, dq = s.C(np.stack([s.X, s.Y, Z], -1)); xm, ym = (s.X[:-1, :-1] + s.X[1:, 1:]) / 2, (s.Y[:-1, :-1] + s.Y[1:, 1:]) / 2; N = s.norm(xm, ym, b); df = .16 + .84 * np.clip(N @ s.L, 0, 1) ** 1.6; sp = np.clip(N @ s.hv, 0, 1) ** 22; Rm = np.hypot(xm, ym); fd = s.fade(Rm)[..., None]; bg_ = np.array([11, 14, 19.])
         col = (np.array([40, 52, 72.]) * df[..., None] + np.array([70, 80, 92.]) * .55 * sp[..., None]) * fd * np.minimum(1, .35 + Rm / 3)[..., None] + bg_ * (1 - fd); h2 = np.zeros((H // 2, W // 2, 3), np.float32) + bg_.astype(np.float32); dep = np.full((H // 2, W // 2), 99, np.float32); P4 = np.stack([pt[:-1, :-1], pt[:-1, 1:], pt[1:, 1:], pt[1:, :-1]], 2) / 2; dm = (dq[:-1, :-1] + dq[1:, 1:]) / 2
