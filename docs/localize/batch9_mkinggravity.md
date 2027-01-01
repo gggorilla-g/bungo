@@ -6,6 +6,7 @@ Gravity Gets Stronger Every Lap | In the Hall of the Mountain King #Shorts
 One lap of the green ball is one full pass of the melody.
 Each plate is one note, and the gaps are rests.
 Each time the melody ends, the ball in the center gets heavier. The cloth sinks deeper, and the green ball moves one ring inward and circles faster.
+The cloth and the plates are pulled inward too, and they stretch more the closer they are to the center.
 The number in the center is the tempo of that lap. It starts at 146 BPM and reaches 484 BPM on lap 12.
 Gravity and tempo rise by the same factor: double the gravity, double the tempo. The rings sit exactly where the orbit equation makes that true.
 Every step is the same size. The 12th step brings gravity to about 3.7 times, and the green ball ends up circling right next to the center.
@@ -21,6 +22,7 @@ Mit jeder Runde wird die Schwerkraft stärker | In der Halle des Bergkönigs #Sh
 Eine Runde der grünen Kugel ist genau ein Durchgang der Melodie.
 Jede Platte ist ein Ton, und die Lücken sind Pausen.
 Nach jedem Durchgang wird die Kugel in der Mitte schwerer. Das Tuch sinkt tiefer ein, und die grüne Kugel rückt einen Ring nach innen und kreist schneller.
+Auch das Tuch und die Platten werden nach innen gezogen und dehnen sich umso mehr, je näher sie der Mitte sind.
 Die Zahl in der Mitte ist das Tempo der Runde. Es beginnt bei 146 BPM und erreicht in Runde 12 ganze 484 BPM.
 Schwerkraft und Tempo steigen um denselben Faktor: doppelte Schwerkraft, doppeltes Tempo. Die Ringe liegen genau dort, wo die Bahngleichung das ergibt.
 Jede Stufe ist gleich groß. Die zwölfte Stufe bringt die Schwerkraft auf etwa das 3,7-Fache, und die grüne Kugel kreist dicht an der Mitte.

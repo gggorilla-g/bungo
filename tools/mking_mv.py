@@ -144,14 +144,16 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
         def C(P): P = np.asarray(P, float); z = 15.5 - P[..., 1] * cT - P[..., 2] * sT; return np.stack([W / 2 + 1400 * P[..., 0] / z, 980 + 1400 * (P[..., 1] * sT - P[..., 2] * cT) / z], -1), z
         s.C = C; s.eye = np.array([0, cT, sT]); s.up = np.array([0, -sT, cT]); g = s.gx = np.arange(-11.2, 11.21, .25); gy = np.arange(-11.2, 11.21, .25); X, Y = np.meshgrid(g, gy); s.X0, s.Y0 = X, Y; s.X, s.Y = X, Y; s.a1 = math.sqrt(s.a2); s.Kt = s.K0; s.z = lambda r: -s.Kt * (1 / np.sqrt(np.asarray(r, float) ** 2 + s.a2) - 1 / math.sqrt(125 + s.a2)); s.L = np.array([-.45, -.35, .82]); s.L /= np.linalg.norm(s.L); s.hv = s.L + s.eye; s.hv /= np.linalg.norm(s.hv)
         u = np.linspace(-11.2, 11.2, 521); s.ln = [(np.full(521, v), u) for v in np.arange(-11.2, 11.21, .4)] + [(u, np.full(521, v)) for v in np.arange(-11.2, 11.21, .4)]; Q = []
-        for n, m in NOTES: k_ = n // LP; w = RC(k_) - RC(k_ + 1); ro, ri = RC(k_) + w * .43, RC(k_) - w * .43; a = s.ang(n); d = 2 * math.pi / LP * .87; A = np.linspace(a - d / 2, a + d / 2, 21); Q.append(np.concatenate([np.stack([ro * np.cos(A), ro * np.sin(A)], 1), np.stack([ri * np.cos(A[::-1]), ri * np.sin(A[::-1])], 1)]))
+        for n, m in NOTES: k_ = n // LP; q_ = s.mat2(k_); w = q_ - s.mat2(k_ + 1); ro, ri = math.sqrt(q_ + w * .44), math.sqrt(q_ - w * .44); a = s.ang(n); d = 2 * math.pi / LP * .87; A = np.linspace(a - d / 2, a + d / 2, 21); Q.append(np.concatenate([np.stack([ro * np.cos(A), ro * np.sin(A)], 1), np.stack([ri * np.cos(A[::-1]), ri * np.sin(A[::-1])], 1)]))
         s.pq = np.array(Q); s.pc = np.array([silv(m) for _, m in NOTES]); s.wt = 9.; s.wa = 0.; s.fade = lambda R: np.clip(1 - (R / 11.4) ** 2, 0, 1) ** 1.4
     # 1/1 持ち主「オチはブラックホールっぽい奈落に」→ 最後の周のあと、重さが際限なく増す。底が抜けて、玉も板も落ちる。光の輪などの飾りは足さない
     def dark(s, z): return np.clip(1 + .047 * np.asarray(z, float), 0, 1)   # 深いほど暗い。始めから終わりまで同じ式
     dk2 = dark
     def pit(s, X, Y, b): return 1 - .86 * np.exp(-((X - b[0]) ** 2 + (Y - b[1]) ** 2) / .36 ** 2)   # くぼみの中の陰。中心は進行ラインの上
-    def warp(s, X, Y):   # 重くなるほど、格子の線が中央へ寄る
-        R = np.hypot(X, Y) + 1e-6; f = (.20 + 1.75 * (s.Kw / s.K0 - 1) / 6.4) * R / (R + 1.2) * np.clip(1 - R / 11.5, 0, 1); return X * (1 - f / R), Y * (1 - f / R)
+    # 1/1 持ち主「重力的にいうと引き伸ばされるのでは」→ 布の上の点はみな中央へ吸い寄せられる：r² → r² − c。中央に近いほど大きく動くので、中央へ向かう向きに伸び、横には縮む。格子も板も同じ式
+    BT = .38
+    def mat2(s, k): q = RC(k) ** 2; return q + s.BT * (25 - q)   # k周目の輪の、引かれる前の位置（2乗）。その周に玉の通り道へちょうど来る
+    def warp(s, X, Y): R2 = X * X + Y * Y; f = np.sqrt(np.maximum(R2 - s.cw, .0025) / np.maximum(R2, .0025)); return X * f, Y * f
     def wave(s, X, Y):   # 重くなった瞬間に、布を伝わって外へ広がる波
         if s.wa < .004: return 0.
         R = np.hypot(X, Y); return s.wa * np.exp(-((R - 1.0 - 7.5 * s.wt) / .8) ** 2)
@@ -164,11 +166,11 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
         h = .02; f = lambda x, y: s.z(np.hypot(x, y)) + s.dent(x, y, b); dx = (f(X + h, Y) - f(X - h, Y)) / 2 / h; dy = (f(X, Y + h) - f(X, Y - h)) / 2 / h; n = np.stack([-dx, -dy, np.ones_like(dx)], -1); return n / np.linalg.norm(n, axis=-1, keepdims=True)
     def frame(s, t):
         n_ = slot(max(t, T0)); k_ = min(12, int(n_ // 32)); tau = 9; sc = 1 - .06 * k_ / 1.2
-        m_ = s.mass(t); s.Kt = s.K0 * m_;   # へこみは重さより急に深くして、増していく感じを強める（1/1 持ち主「中心が重力がました感」「球の重力はもっと局所的」）
+        m_ = s.mass(t); s.cw = s.BT * (25 - RM(m_) ** 2); s.Kt = s.K0 * m_;   # へこみは重さより急に深くして、増していく感じを強める（1/1 持ち主「中心が重力がました感」「球の重力はもっと局所的」）
         s.u = max(0., min(1., math.log(m_ / M12) / math.log(MX / M12))); s.u2 = min(1., s.u / .25); s.Kw = s.K0 * min(m_, M12) ** 1.5
         s.a2 = A2; s.MR = .88;   # 持ち主「球を大きくするとかじゃなくて」→ 大きさは同じ。重さは布の沈み方だけで見せる
         s.wt = tau; s.wa = 0.;   # 1/1 持ち主「波動みたいな恣意的なエフェクトいらない」→ 波・揺れ・光の尾はなし。重さに応じて深く沈むだけ
-        s.mc = np.array([0, 0, float(s.z(0)) + s.MR * .97]); s.X, s.Y = s.warp(s.X0, s.Y0); s.zc = s.z(np.hypot(s.X, s.Y))   # 1周ごとに、ずしんと沈む
+        s.mc = np.array([0, 0, float(s.z(0)) + s.MR * .97]); s.X, s.Y = s.X0, s.Y0; s.zc = s.z(np.hypot(s.X, s.Y))   # 1周ごとに、ずしんと沈む
         i = min(len(s.P) - 1, int(t / s.dt)); c0 = s.P[i]; a_ = math.atan2(c0[1], c0[0]); rr = math.hypot(c0[0], c0[1]); b = c0[:2]; bg_ = np.array([11, 14, 19.]); h2 = np.zeros((H // 2, W // 2, 3), np.float32) + bg_.astype(np.float32); dep = np.full((H // 2, W // 2), 99, np.float32); v_ = np.linspace(-.9, .9, 61); dp2 = np.full((H // 2, W // 2), 99, np.float32); fx, fy = np.meshgrid(b[0] + v_, b[1] + v_)
         for MX_, MY in ((s.X, s.Y), (fx, fy)):   # 布ぜんたい → 回る玉のまわりだけ細かい目で描き直す
             pt, dq = s.C(np.stack([MX_, MY, s.z(np.hypot(MX_, MY)) + s.dent(MX_, MY, b)], -1)); xm, ym = (MX_[:-1, :-1] + MX_[1:, 1:]) / 2, (MY[:-1, :-1] + MY[1:, 1:]) / 2; N = s.norm(xm, ym, b); df = .16 + .84 * np.clip(N @ s.L, 0, 1) ** 1.6; sp = np.clip(N @ s.hv, 0, 1) ** 22; Rm = np.hypot(xm, ym); fd = s.fade(Rm)[..., None]
@@ -180,7 +182,7 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
             x, y = s.warp(x, y); z = s.z(np.hypot(x, y)) + s.dent(x, y, b); pp, _ = s.C(np.stack([x, y, z], 1)); vis = s.norm(x, y, b) @ s.eye > .03; f = s.fade(np.hypot(x, y)) * s.dk2(z); ip = np.round(np.clip(pp, -4000, 6000) * 16).astype(np.int32)
             for q in range(0, 520, 4):
                 if vis[q:q + 5].all() and f[q] > .01: cv2.polylines(m, [ip[q:q + 5]], False, float(f[q]), 1, cv2.LINE_AA, 4)
-        im += m[..., None] * np.array([46, 66, 86], np.float32); g = np.zeros_like(im); warm = np.array([.80, 1.12, .90]); X, Y = s.pq[..., 0], s.pq[..., 1]; pz, pd_ = s.C(np.stack([X, Y, s.z(np.hypot(X, Y)) + s.dent(X, Y, b)], -1)); mx, my = X.mean(1), Y.mean(1); N = s.norm(mx, my, b); vis = N @ s.eye; dk_ = s.dk2(s.z(np.hypot(mx, my))) * (.5 + .5 * s.pit(mx, my, b)); df = .40 + .85 * np.clip(N @ s.L, 0, 1); sp = np.clip(N @ s.hv, 0, 1) ** 26
+        im += m[..., None] * np.array([46, 66, 86], np.float32); g = np.zeros_like(im); warm = np.array([.80, 1.12, .90]); X, Y = s.warp(s.pq[..., 0], s.pq[..., 1]); pz, pd_ = s.C(np.stack([X, Y, s.z(np.hypot(X, Y)) + s.dent(X, Y, b)], -1)); mx, my = X.mean(1), Y.mean(1); N = s.norm(mx, my, b); vis = N @ s.eye; dk_ = s.dk2(s.z(np.hypot(mx, my))) * (.5 + .5 * s.pit(mx, my, b)); df = .40 + .85 * np.clip(N @ s.L, 0, 1); sp = np.clip(N @ s.hv, 0, 1) ** 26
         for k in np.argsort(pd_.mean(1))[::-1]:
             if vis[k] < .03: continue
             if s.u > 0:   # 手前のふちに隠れた板と、闇に入った板は描かない
