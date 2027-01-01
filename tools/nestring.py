@@ -61,16 +61,32 @@ def ring(t):
     if i == 0: f = (t - tz) / (L[0][0] - tz); g = _sm(f / .5); return k, u_(L[0][1]) * rm * f ** 1.3, max(2., R[k] * B0 * g), 9., 1.6
     h = L[i - 1]; t1, p1, r1 = (L[i][0], u_(L[i][1]), L[i][2]) if i < len(L) else (ZT[k], np.zeros(2), 0.); a = t - h[0]; f = a / (t1 - h[0]); g = 1 - math.exp(-a / .045); rr = h[2] + (r1 - h[2]) * g if i < len(L) else h[2] * (1 - f ** 2)
     return k, (u_(h[1]) + (p1 - u_(h[1])) * f) * rr, R[k] - rr, a, 1.6 * rr / rm
+# 1/1 持ち主「はまる方の円をもうちょっとだけボヨンとさせたい」→ 当たった向きにつぶれ、伸び、揺れて戻る。壁より外へは出ず、壁に押しつけられた所は平たくなる
+WA = .17; WW = 2 * math.pi * 6.5; WT = .15
+def wob(t, k):   # ゆがみ（向き2倍角の成分）と、壁へ押しこむずれ（外の半径に対する割合）
+    dx = dy = 0.; of = np.zeros(2)
+    for h in HS[k]:
+        a = t - h[0]
+        if 0 <= a < .9:
+            A_ = WA * (.45 + .55 * h[2] / (R[k] * (1 - B0))); v = A_ * math.sin(WW * a) * math.exp(-a / WT); dx += v * math.cos(2 * h[1]); dy += v * math.sin(2 * h[1])
+            if a < math.pi / WW: of += v * np.array([math.cos(h[1]), math.sin(h[1])])
+    m = math.hypot(dx, dy); q = min(1., .24 / m) if m else 1.; return dx * q, dy * q, of
+def soft(t, k, p, b, z):   # 半径 r・角度 q の点を、やわらかい輪の上の点に移す
+    dx, dy, of = wob(t, k); lim = R[k] * z
+    def f(r, q, o=0.):
+        e = np.stack([np.cos(q), np.sin(q)], 1) * ((r + o) * (1 - dx * np.cos(2 * q) - dy * np.sin(2 * q)))[:, None] + (p + of * b) * z; n = np.hypot(e[:, 0], e[:, 1]); return e * np.minimum(1, (lim - (b * z - r)) / np.maximum(n, 1e-6))[:, None]
+    return f
 def zoom(t):   # 部屋が狭くなる分の半分弱だけ、ズンのたびに寄る
     z = 0.
     for v in ZT[:-1]: z += _sm((t - v) / .45)
     return 1.   # 1/1 持ち主「全体がズームされると何が起こってるのかわかりにくい」→ カメラは固定
+QA = np.linspace(0, 2 * np.pi, 97)[:-1]
 yg, xg = np.mgrid[0:H, 0:W].astype(np.float32); hv = np.array([-.55, -.83]); EDGE = np.linspace(-.47, .47, 5) * TA; G_TOP = np.clip((np.arange(H) - 250) / 210, 0, 1)[:, None, None].astype(np.float32) * 0 + 1
-def tiles(im, g, c0, Ro, Ri, sp, base, lit, glow, psh, hc):
+def tiles(im, g, c0, Ro, Ri, sp, base, lit, glow, psh, hc, wf=None):
     """板に分かれた輪。外側ほど明るいふち"""
     bw = max(2., (Ro - Ri) * .10)
     for k in range(NT):
-        th = k * TA + sp; q = th + EDGE; o = psh[k]; cs, sn = np.cos(q), np.sin(q); f = glow[k]; l = lit[k]; arc = lambda r: np.stack([cs * (r + o), sn * (r + o)], 1) + c0
+        th = k * TA + sp; q = th + EDGE; o = psh[k]; cs, sn = np.cos(q), np.sin(q); f = glow[k]; l = lit[k]; arc = (lambda r: np.stack([cs * (r + o), sn * (r + o)], 1) + c0) if wf is None else (lambda r: wf(r, q) + c0)
         sh = .62 + .40 * max(0, -(math.cos(th) * hv[0] + math.sin(th) * hv[1])); c = base * sh * (1 - .6 * l) + hc * .62 * l * sh; hi = hc * 1.08 * min(1, f * 1.6) + np.array([120, 112, 104.]) * max(0, f - .42) * 1.7; P = np.concatenate([arc(Ro), arc(Ri)[::-1]])
         if P[:, 1].min() > H + 5 or P[:, 1].max() < -5 or P[:, 0].min() > W + 5 or P[:, 0].max() < -5: continue
         MS.poly(im, P, c * (1 - .6 * f) + hi); MS.poly(im, np.concatenate([arc(Ri + bw), arc(Ri)[::-1]]), c * 1.55 * (1 - .5 * f) + hi * 1.1); MS.poly(im, np.concatenate([arc(Ro), arc(Ro - bw)[::-1]]), c * .62 * (1 - .5 * f) + hi * .8)
@@ -84,7 +100,7 @@ def frame(t):
         sk = 0.
         for i, v in enumerate(ZT):   # はまった衝撃が内から外へ
             y = t - v - .034 * (i + 1 - j)
-            if 0 <= y < .7 and j <= i + 1: sk += (.030 + .022 * i / 11) * math.exp(-y / .12) * math.sin(y * 30)
+            if 0 <= y < .7 and j <= i + 1: sk += (.030 + .022 * i / 11) * ((1.5 * math.exp(-y / .17)) if j == i + 1 else math.exp(-y / .12)) * math.sin(y * 30)   # はまった輪そのものは、ひとまわり大きく弾む
         Ri = R[j] * (z + sk); Ro = Ri / Q_; fa = rot(j, t); lit, glow, psh = np.zeros(NT), np.zeros(NT), np.zeros(NT)
         if Ri * .7 > 1400: continue
         if j < NK:
@@ -105,8 +121,8 @@ def frame(t):
     if p is not None and b > 3:
         for j in range(7, 0, -1):   # 残像
             tt = t - j * .012
-            if tt > (ZT[k - 1] if k else 0) + .02: k2, p2, b2, _, _ = ring(tt); x, y = c0 + p2 * z; cv2.circle(im, (int(x * 16), int(y * 16)), int(b2 * z * 16), tuple(float(v) for v in COL[k + 1] * .55 * (1 - j / 8) + [9, 12, 16]), 2, cv2.LINE_AA, 4)
-        gl = np.full(NT, .42 * math.exp(-a_ / .10) if a_ < 1 else 0.); tiles(im, g, c0 + p * z, b * z - 1.5, b * Q_ * z + 1.5, sp, COL[k + 1] * .72 + 34, ZR, gl, ZR, COL[k + 1])
+            if tt > (ZT[k - 1] if k else 0) + .02: k2, p2, b2, _, _ = ring(tt); cv2.polylines(im, [((soft(tt, k, p2, b2, z)(b2 * z, QA) + c0) * 16).astype(np.int32)], True, tuple(float(v) for v in COL[k + 1] * .55 * (1 - j / 8) + [9, 12, 16]), 2, cv2.LINE_AA, 4)
+        gl = np.full(NT, .42 * math.exp(-a_ / .10) if a_ < 1 else 0.); tiles(im, g, c0, b * z - 1.5, b * Q_ * z + 1.5, sp, COL[k + 1] * .72 + 34, ZR, gl, ZR, COL[k + 1], soft(t, k, p, b, z))
     im = M.finish(im * G_TOP, g * G_TOP * .8); Q = Image.fromarray(im.astype(np.uint8)).convert('RGBA'); O = Image.new('RGBA', Q.size); dr = ImageDraw.Draw(O); fo = 1; w = lambda v: (250, 244, 232, int(v * fo)); bp = BP[min(k, NK - 1)]
     for y_, tx, sz, b_, v in ((142, "In the Hall of the Mountain King", 36, 1, 225), (188, "山の魔王の宮殿にて", 32, 1, 215), (228, "Edvard Grieg   ·   In der Halle des Bergkönigs", 23, 0, 165), (300, f"{bp:.0f} BPM", 56, 1, 240)): dr.text((W / 2, y_), tx, font=TK.fnt(sz) if b_ else TK.fnt(sz, False), fill=w(v), anchor='mm')
     for j in range(NK): px = W / 2 + (j - 5.5) * 26; dr.ellipse((px - 6, 347, px + 6, 359), outline=tuple(int(min(255, v * 1.05 + 40)) for v in COL[j + 1]) + (int(240 * fo),) if j < k else (250, 244, 232, int(90 * fo)), width=3 if j < k else 2)
