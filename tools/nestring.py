@@ -6,12 +6,12 @@ import sys, math, os; sys.path.insert(0, '/home/claude/bungo/tools'); _a = sys.a
 import numpy as np, cv2, subprocess, mking_mv as M, trendkit as TK; sys.argv = _a
 from PIL import Image, ImageDraw
 MS = M.MS; W, H = 1080, 1920; MB, MF = M.MB, M.MF; PH = M.PH; NK = 12; ZP = 28;   # 1/1 持ち主「ちゃらららら(ブンウン)〜」→ 旋律の最後の音と同時に、輪がはまって低音が響く
-Q_ = (146 / 484) ** (1 / 11); R = [456 * Q_ ** k for k in range(NK + 1)]; BP = [146 / Q_ ** k for k in range(NK)]; EK = [30 / b for b in BP]; CX, CY = 540., 985.; C = .92; B0 = .17
+Q_ = (146 / 484) ** (1 / 11); R = [456 * Q_ ** k for k in range(NK + 1)]; BP = [146 / Q_ ** k for k in range(NK)]; EK = [30 / b for b in BP]; CX, CY = 540., 985.; C = .92; B0 = .17 if os.environ.get('MODE', 'phys') != 'phys' else .085
 T0 = .3; ST = [T0]
 for e in EK: ST.append(ST[-1] + 32 * e)
 tn = lambda k, o: ST[k] + o * EK[k]
 # 1/1 持ち主「バウンドを不規則に」→「bで」：当たる時刻は音のまま、跳ねる向きを旋律で決める。音が上がると時計回り、下がると反時計回り、音の差（半音の数）が大きいほど遠くの壁へ飛ぶ。同じ音なら真向かい
-MODE = os.environ.get('MODE', 'free')   # reg＝一定の角度／mel＝旋律の上がり下がり／free＝音と関係なく重力で跳ねる
+MODE = os.environ.get('MODE', 'phys')   # reg＝一定の角度／mel＝旋律の上がり下がり／free＝音と関係なく重力で跳ねる
 hop = lambda q: math.radians(180 if q == 0 else math.copysign(min(172, 50 + 17 * abs(q)), q))
 HS = []; A = math.radians(62)   # HS[k] = [(時刻, 向き, 隙間, 音)]
 for k, (m, b) in enumerate(PH):
@@ -41,14 +41,39 @@ if MODE == 'free':
     for k in range(NK):
         L, z_ = free(k, ST[k], a_); HS.append(L); ST.append(z_ + (32 - ZP) * EK[k]); KX.append((sorted(dict(PH[k][0]))[:-1] + [ZP, 32], [h[0] for h in L] + [z_, ST[-1]])); a_ = L[-1][1] + math.radians(137.5)
     tn = lambda k, o: float(np.interp(o, *KX[k]))
-ZT = [tn(k, ZP) for k in range(NK)]; TE = ZT[-1]; DUR = TE + 3.1 * 2 * EK[-1] * 2 + .25; NT = 36; TA = 2 * math.pi / NT; _sm = lambda u: (lambda w: w * w * (3 - 2 * w))(max(0., min(1., u)))
+# 1/1 持ち主「なるべく物理で行きたい」「多少ずれたとしても」：重力は全編で1つ。跳ね返りは入った角度と同じ角度で、勢い（運動＋高さのエネルギー）は全編で一定。速さの付け直しも時刻の調整もしない
+#   作りごとは「当たるたびに同じ倍率で大きくなる」だけ。部屋が狭くなると次の壁が近いので、曲はひとりでに速くなる
+V0 = float(os.environ.get('V0', 2400)); GR = float(os.environ.get('GR', 6800)); E0 = .5 * V0 ** 2; PL = []
+def phys(k, t0, dr):
+    m, b = PH[k]; d = dict(m); os_ = sorted(d); n = len(os_); g_ = B0 ** (-1 / n); G = np.array([0, GR]); p = np.zeros(2); v = dr * V0; h = R[k] * (1 - B0); t = t0; PL.append((t0, v.copy(), h)); out = []
+    for i in range(n):
+        A2, B2 = .25 * GR ** 2, v[1] * GR   # |p+vx+Gx²/2| = h の、いちばん早い正の解
+        co = [A2, B2, v.dot(v) + p[1] * GR, 2 * p.dot(v), p.dot(p) - h * h]; rt = [z.real for z in np.roots(co) if abs(z.imag) < 1e-7 and z.real > 1e-6]; x = min(rt); q = p + v * x + .5 * G * x * x; v = v + G * x; t += x; n_ = q / np.hypot(*q)
+        if i == n - 1: return out, t, v / np.hypot(*v)
+        h2 = R[k] * (1 - B0 * g_ ** (i + 1)); w = v - 2 * v.dot(n_) * n_; p = n_ * h2; v = w / np.hypot(*w) * math.sqrt(2 * (E0 + GR * p[1])); out.append((t, math.atan2(n_[1], n_[0]), h, b + d[os_[i]], h2, p, v.copy(), GR)); h = h2
+if MODE == 'phys':
+    HS = []; KX = []; t_ = 0.; dr = np.array([math.cos(math.radians(62)), math.sin(math.radians(62))])
+    for k in range(NK):
+        L, z_, dr = phys(k, t_, dr); HS.append(L); KX.append((sorted(dict(PH[k][0]))[:-1] + [ZP], [h[0] for h in L] + [z_])); t_ = z_
+    T0 = HS[0][0][0]; ST = [L[0][0] for L in HS] + [t_ + .1]; tn = lambda k, o: float(np.interp(o, *KX[k])); HV = HS
+ZT = [tn(k, ZP) for k in range(NK)]; BD = BP if MODE != 'phys' else [14 * 60 / (ZT[k] - ST[k]) for k in range(NK)]   # phys の BPM は、その節に実際にかかった時間から出した平均
+TE = ZT[-1]; DUR = TE + 3.1 * 2 * EK[-1] * 2 + .25; NT = 36; TA = 2 * math.pi / NT; _sm = lambda u: (lambda w: w * w * (3 - 2 * w))(max(0., min(1., u)))
 HV = HS
 # 1/1 持ち主「もう少しドーパミンだしたい」→ 輪ごとに色が進む／はまると衝撃が内から外へ伝わる／輪が互い違いに1目盛りずつカチッと回る／バスドラムで全体が脈打つ
 COL = [np.array(c, float) for c in ((14, 150, 92), (8, 150, 128), (14, 138, 176), (34, 108, 214), (78, 86, 232), (132, 74, 228), (190, 62, 196), (224, 58, 138), (236, 74, 84), (238, 118, 44), (236, 164, 34), (196, 190, 52), (60, 190, 110))]
-KICK = [tn(k, 2 * q) for k in range(3, NK) for q in range(14) if q % (1 if BP[k] < 180 else 2 if BP[k] < 360 else 4) == 0]
+def kt(k):   # バスドラムの時刻と強さ。phys では当たり4回に1回（近すぎるものは打たない）
+    if MODE != 'phys': P_ = 1 if BP[k] < 180 else 2 if BP[k] < 360 else 4; return [(tn(k, 2 * q), 1. if q % P_ == 0 else .42) for q in range(14) if q % P_ == 0 or (k >= 8 and q % P_ == P_ // 2)]
+    o = []
+    for i, h in enumerate(HS[k]):
+        if i % 4 == 0 and ZT[k] - h[0] > .13 and (not o or h[0] - o[-1][0] > .16): o.append((h[0], 1.))
+    return o
+KICK = [t for k in range(3, NK) for t, v in kt(k) if v == 1]
 # 1/1 持ち主「円を時計回りとか反時計に回そうか」→ 1枚ごとに逆向きへ回り続ける。2拍で1目盛り（曲が速くなると回りも速くなる）＋はまるたびに1目盛りカチッと進む
 LQ = 1.55; TL = 2 * LQ * 4 * EK[-1]   # 1/1 持ち主「余韻無くして」→ DUR は止まってから .25 秒
-def beat(t):   # 曲の位置（八分音符の数）。最後にはまったあとは、だんだん止まる
+def beat(t):
+    if MODE == 'phys' and t < TE: return float(np.interp(t, [T0] + ZT, [0] + [32 * i + ZP for i in range(NK)])) if t >= T0 else 0.
+    return beat_(t)
+def beat_(t):   # 曲の位置（八分音符の数）。最後にはまったあとは、だんだん止まる
     if t < T0: return (t - T0) / EK[0]
     if t >= TE:   # 1/1 持ち主「ほい」（案1）：回りが落ちていき、最後の1目盛りでカチッと止まる。全部の輪の継ぎ目が中心から外まで一直線にそろう
         y = min(t - TE, TL); x = LQ * (2 * y / TL - (y / TL) ** 2); y = t - TE - TL
@@ -74,10 +99,7 @@ def wav(out):
     for k in range(NK):
         a = int(ZT[k] * SR); st[a:a + len(kk)] += (kk * (.16 + .16 * k / 11) * pk)[:, None]
         if k >= 3:
-            P_ = 1 if BP[k] < 180 else 2 if BP[k] < 360 else 4
-            for q in range(14):
-                v = 1. if q % P_ == 0 else .42 if k >= 8 and q % P_ == P_ // 2 else 0
-                if v: a = int(tn(k, 2 * q) * SR); st[a:a + len(kk)] += (kk * v * (.09 + .19 * (k - 2) / 9) * pk)[:, None]
+            for t_, v in kt(k): a = int(t_ * SR); st[a:a + len(kk)] += (kk * v * (.09 + .19 * (k - 2) / 9) * pk)[:, None]
     x = K.room(st, .10, 1.0)[:int(SR * DUR)]; tt = np.arange(len(x)) / SR; x *= np.minimum(1, (DUR - tt) / .12)[:, None]; sf.write(out, x * (.89 / np.abs(x).max()), SR, subtype='PCM_24')
 def ring(t):
     """いま弾んでいる輪：部屋の番号 k、中心、外の半径、当たってからの秒、回り"""
@@ -85,8 +107,9 @@ def ring(t):
     if k >= NK: return k, None, 0, 0, 0
     L = HV[k]; i = int(np.searchsorted([h[0] for h in L], t, 'right')); rm = R[k] * (1 - B0); tz = ZT[k - 1] if k else 0.
     u_ = lambda a: np.array([math.cos(a), math.sin(a)])
+    if MODE == 'phys' and i == 0: a = t - PL[k][0]; return k, PL[k][1] * a + np.array([0, .5 * GR * a * a]), max(2., R[k] * B0 * _sm(a / .10 + .25)), 9., 1.6
     if i == 0: f = (t - tz) / (L[0][0] - tz); g = _sm(f / .5); return k, u_(L[0][1]) * rm * f ** 1.3, max(2., R[k] * B0 * g), 9., 1.6
-    if MODE == 'free':
+    if MODE in ('free', 'phys'):
         h = L[i - 1]; a = t - h[0]; e = math.exp(-a / .045); d_ = np.array([math.cos(h[1]), math.sin(h[1])]); q = h[5] + h[6] * a + np.array([0, .5 * h[7] * a * a]) + d_ * (h[2] - h[4]) * e; rr = h[4] + (h[2] - h[4]) * e
         if i == len(L): f = a / (ZT[k] - h[0]); q = q * (1 - f ** 2); rr *= 1 - f ** 2   # 最後の一打のあとは、中心へ寄ってはまる
         m = np.hypot(*q); return k, q * min(1, rr / max(m, 1e-6)), R[k] - rr, a, 1.6 * rr / rm
@@ -154,13 +177,13 @@ def frame(t):
             tt = t - j * .012
             if tt > (ZT[k - 1] if k else 0) + .02: k2, p2, b2, _, _ = ring(tt); cv2.polylines(im, [((soft(tt, k, p2, b2, z)(b2 * z, QA) + c0) * 16).astype(np.int32)], True, tuple(float(v) for v in COL[k + 1] * .55 * (1 - j / 8) + [9, 12, 16]), 2, cv2.LINE_AA, 4)
         gl = np.full(NT, .42 * math.exp(-a_ / .10) if a_ < 1 else 0.); tiles(im, g, c0, b * z - 1.5, b * Q_ * z + 1.5, sp, COL[k + 1] * .72 + 34, ZR, gl, ZR, COL[k + 1], soft(t, k, p, b, z))
-    im = M.finish(im * G_TOP, g * G_TOP * .8); Q = Image.fromarray(im.astype(np.uint8)).convert('RGBA'); O = Image.new('RGBA', Q.size); dr = ImageDraw.Draw(O); fo = 1; w = lambda v: (250, 244, 232, int(v * fo)); bp = BP[min(k, NK - 1)]
+    im = M.finish(im * G_TOP, g * G_TOP * .8); Q = Image.fromarray(im.astype(np.uint8)).convert('RGBA'); O = Image.new('RGBA', Q.size); dr = ImageDraw.Draw(O); fo = 1; w = lambda v: (250, 244, 232, int(v * fo)); bp = BD[min(k, NK - 1)]
     for y_, tx, sz, b_, v in ((142, "In the Hall of the Mountain King", 36, 1, 225), (188, "山の魔王の宮殿にて", 32, 1, 215), (228, "Edvard Grieg   ·   In der Halle des Bergkönigs", 23, 0, 165), (300, f"{bp:.0f} BPM", 56, 1, 240)): dr.text((W / 2, y_), tx, font=TK.fnt(sz) if b_ else TK.fnt(sz, False), fill=w(v), anchor='mm')
     for j in range(NK): px = W / 2 + (j - 5.5) * 26; dr.ellipse((px - 6, 347, px + 6, 359), outline=tuple(int(min(255, v * 1.05 + 40)) for v in COL[j + 1]) + (int(240 * fo),) if j < k else (250, 244, 232, int(90 * fo)), width=3 if j < k else 2)
     return np.asarray(Image.alpha_composite(Q, O).convert('RGB'))
 if __name__ == '__main__':
     OS, CRF = ('1080x1920', '16') if os.environ.get('FULL') else ('720x1280', '20'); c = sys.argv[1]
-    if c == 'info': print('TE', round(TE, 2), 'DUR', round(DUR, 2), 'frames', int(DUR * 60), [round(v) for v in BP]); print('R', [round(v) for v in R]); print('ZT', [round(v, 2) for v in ZT])
+    if c == 'info': print('TE', round(TE, 2), 'DUR', round(DUR, 2), 'frames', int(DUR * 60), [round(v) for v in BD]); print('R', [round(v) for v in R]); print('ZT', [round(v, 2) for v in ZT])
     elif c == 'wav': wav(sys.argv[2])
     elif c == 'still': cv2.imwrite(sys.argv[2], np.concatenate([cv2.resize(frame(float(v)), (432, 768), interpolation=cv2.INTER_AREA) for v in sys.argv[3].split(',')], 1)[..., ::-1], [1, 92])
     else:
