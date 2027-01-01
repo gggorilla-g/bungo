@@ -15,12 +15,12 @@ for k, (m, b) in enumerate(PH):
     os_ = sorted(o for o, _ in m); d = dict(m); os_ = os_[:-1]; n = len(os_); L = []; rm = R[k] * (1 - B0)
     for i, o in enumerate(os_): L.append((tn(k, o), A, rm * (1 - i / n), b + d[o])); u = (os_[i + 1] if i + 1 < n else ZP) - o; A += 2 * math.asin(min(1, min(u, 2) * C / 2))
     HS.append(L)
-ZT = [tn(k, ZP) for k in range(NK)]; TE = ZT[-1]; DUR = TE + 2.0; NT = 36; TA = 2 * math.pi / NT; _sm = lambda u: (lambda w: w * w * (3 - 2 * w))(max(0., min(1., u)))
+ZT = [tn(k, ZP) for k in range(NK)]; TE = ZT[-1]; DUR = TE + 3.1 * 2 * EK[-1] * 2 + .25; NT = 36; TA = 2 * math.pi / NT; _sm = lambda u: (lambda w: w * w * (3 - 2 * w))(max(0., min(1., u)))
 # 1/1 持ち主「もう少しドーパミンだしたい」→ 輪ごとに色が進む／はまると衝撃が内から外へ伝わる／輪が互い違いに1目盛りずつカチッと回る／バスドラムで全体が脈打つ
 COL = [np.array(c, float) for c in ((14, 150, 92), (8, 150, 128), (14, 138, 176), (34, 108, 214), (78, 86, 232), (132, 74, 228), (190, 62, 196), (224, 58, 138), (236, 74, 84), (238, 118, 44), (236, 164, 34), (196, 190, 52), (60, 190, 110))]
 KICK = [tn(k, 2 * q) for k in range(3, NK) for q in range(14) if q % (1 if BP[k] < 180 else 2 if BP[k] < 360 else 4) == 0]
 # 1/1 持ち主「円を時計回りとか反時計に回そうか」→ 1枚ごとに逆向きへ回り続ける。2拍で1目盛り（曲が速くなると回りも速くなる）＋はまるたびに1目盛りカチッと進む
-LQ = 1.55; TL = 2 * LQ * 4 * EK[-1]
+LQ = 1.55; TL = 2 * LQ * 4 * EK[-1]   # 1/1 持ち主「余韻無くして」→ DUR は止まってから .25 秒
 def beat(t):   # 曲の位置（八分音符の数）。最後にはまったあとは、だんだん止まる
     if t < T0: return (t - T0) / EK[0]
     if t >= TE:   # 1/1 持ち主「ほい」（案1）：回りが落ちていき、最後の1目盛りでカチッと止まる。全部の輪の継ぎ目が中心から外まで一直線にそろう
