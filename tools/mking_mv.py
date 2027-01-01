@@ -28,7 +28,7 @@ if STEP:   # 1/1 持ち主「段階的に重くしたい。一周ごとに」「
     # 1/1 持ち主「ちゃらららら〜(ズン)　　ちゃららら くらいのタイミング」→ 最後の音（28）の次の拍（ZP=30）で沈む。1拍あけて次の旋律。1周は LP=32
     LP, ZP = 32, 30; NS = 11 * LP + ZP; NOTES = [(k * LP + o, b + p_) for k, (m, b) in enumerate(PH) for o, p_ in m]
     BPMS = [int(round(146 * (484 / 146) ** (k / 11))) for k in range(12)]; EK = [30 / b for b in BPMS]; QS = (484 / 146) ** (1 / 11); MX = 484 / 146 * QS;   # 1/1 持ち主「最後の和音がチープすぎるから無しで」→ 12回目の旋律のあとも、ほかの周と同じズンが1回だけ
-    RT = 1.42; A2 = (25 * MX ** (-2 / 3) - RT ** 2) / (1 - MX ** (-2 / 3))   # RT＝緑の玉が中央の玉に隠れずに見える、いちばん近い半径。 布の広さ A2 は、同じ大きさの段を積んだ最後（12回のズン）でちょうど RT になる値。最後だけの特別な動きはない
+    A2 = 1.2 ** 2   # 1/1 持ち主「布が引っ張られてる感じでなく重力の感じに」→ 広いお椀をやめ、遠くは平らで中央だけ急に落ちる井戸に。半径は同じ法則から決まる # RT＝緑の玉が中央の玉に隠れずに見える、いちばん近い半径。 布の広さ A2 は、同じ大きさの段を積んだ最後（12回のズン）でちょうど RT になる値。最後だけの特別な動きはない
     _sm = lambda u: (lambda w: w * w * (3 - 2 * w))(max(0., min(1., u)))
     # 1/1 持ち主「段階的に凹んでる感。ズンって感じ」→ 周の終わりの FL 秒で加速しながら沈み、次の周の1音目でぴたっと止まる。波や跳ね返りは足さない
     FL = .14; B13 = BPMS + [484 * (484 / 146) ** (1 / 11)]; fall = lambda u: max(0., min(1., u)) ** 2
@@ -136,7 +136,7 @@ def silv(m):   # 1/1 持ち主「球の雰囲気を（深い緑と銀の）感�
 class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い玉だけでなく、回る玉も布をへこませる。布・格子・板を毎コマ、2つのへこみを足した形で描く
     # 1/1 持ち主「中央が重くなる→へこむ→引きこまれる→速くなる」「輪の数は減らさない（未来への未知の期待）」「もっと凹まないと。回る方の球もそれなりに凹んでる必要」
     #   内側へ寄る量を決めて、今のテンポになるために必要な中央の重さを「1周の時間² ∝ (r²+a²)^1.5 ÷ 重さ」から逆算する → 約3.8倍
-    REND = .12; RP = 2.3; BR = .21; DD, DB = .40, .29; RO, K0 = 5.0, 23.; MASS = 1.
+    REND = .12; RP = 2.3; BR = .21; DD, DB = .40, .29; RO, K0 = 5.0, 5.6; MASS = 1.
     def rad(s, n): return RM(MN(n - 16))
     def mass(s, t): return MT(t)
     def __init__(s):
@@ -151,7 +151,7 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
     dk2 = dark
     def pit(s, X, Y, b): return 1 - .90 * np.exp(-((X - b[0]) ** 2 + (Y - b[1]) ** 2) / .32 ** 2)   # くぼみの中の陰。中心は進行ラインの上
     # 1/1 持ち主「重力的にいうと引き伸ばされるのでは」→ 布の上の点はみな中央へ吸い寄せられる：r² → r² − c。中央に近いほど大きく動くので、中央へ向かう向きに伸び、横には縮む。格子も板も同じ式
-    BT = .38
+    BT = .22
     # 1/1 持ち主「EDM的な光の演出。ロイコクロリディウム的な光のウェーブを徐々に。緑系のグラデーションで」→ 帯が布の上を外から中央へ流れる。1小節に1本（曲と一緒に速くなる）、明るさは重力と一緒に1段ずつ増える
     WL = 1.9
     def wv(s, rm):   # rm＝引かれる前の半径（布に描かれた位置）。前のふちが明るく、うしろへ向かって深い緑に沈む
@@ -171,12 +171,16 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
         h = .02; f = lambda x, y: s.z(np.hypot(x, y)) + s.dent(x, y, b); dx = (f(X + h, Y) - f(X - h, Y)) / 2 / h; dy = (f(X, Y + h) - f(X, Y - h)) / 2 / h; n = np.stack([-dx, -dy, np.ones_like(dx)], -1); return n / np.linalg.norm(n, axis=-1, keepdims=True)
     def frame(s, t):
         n_ = slot(max(t, T0)); k_ = min(12, int(n_ // 32)); tau = 9; sc = 1 - .06 * k_ / 1.2
-        m_ = s.mass(t); s.cw = s.BT * (25 - RM(m_) ** 2); s.wn = slot(t) / 8; s.am = .06 + .94 * min(1., (m_ - 1) / (M12 * QS - 1)) ** .85; s.Kt = s.K0 * m_;   # へこみは重さより急に深くして、増していく感じを強める（1/1 持ち主「中心が重力がました感」「球の重力はもっと局所的」）
+        m_ = s.mass(t); s.cw = s.BT * (25 - RM(m_) ** 2); q_ = max(0., slot(t)) / 2; f_ = q_ % 1; s.wn = (math.floor(q_) + 1 - (1 - f_) ** 3.2) / 4   # バスドラム：拍ごとに帯がドンと押し出され、次の拍まで止まりかける
+        bp = 146 * m_; P_ = 1 if bp < 180 else 2 if bp < 360 else 4; kick = math.exp(-(q_ % P_) * 60 / bp / .15)   # 強く光る拍は1秒に3回まで（光過敏への配慮）
+        x_ = min([t - v for v in ZT if t >= v] or [9.]); y_ = (q_ % P_) * 60 / bp; gr = min(1., (m_ - 1) / (M12 * QS - 1))
+        el = .15 * math.exp(-x_ / .17) * math.sin(2 * math.pi * x_ / .36) + .075 * gr * math.exp(-y_ / .11) * math.sin(2 * math.pi * y_ / .26)   # 1/1 持ち主「もっと伸縮性がある感じ」→ 布はゴム。沈みすぎて弾んで戻る。ズンにも拍にも同じばね
+        s.Kt *= 1 + el; s.dc = 5.5 * el * (.4 + .6 * gr); s.cw += s.dc; s.am = (.72 + .50 * kick) * (.10 + .90 * min(1., (m_ - 1) / (M12 * QS - 1)) ** .85); s.Kt = s.K0 * m_;   # へこみは重さより急に深くして、増していく感じを強める（1/1 持ち主「中心が重力がました感」「球の重力はもっと局所的」）
         s.u = max(0., min(1., math.log(m_ / M12) / math.log(MX / M12))); s.u2 = min(1., s.u / .25); s.Kw = s.K0 * min(m_, M12) ** 1.5
         s.a2 = A2; s.MR = .88;   # 持ち主「球を大きくするとかじゃなくて」→ 大きさは同じ。重さは布の沈み方だけで見せる
         s.wt = tau; s.wa = 0.;   # 1/1 持ち主「波動みたいな恣意的なエフェクトいらない」→ 波・揺れ・光の尾はなし。重さに応じて深く沈むだけ
-        s.mc = np.array([0, 0, float(s.z(0)) + s.MR * .97]); s.X, s.Y = s.X0, s.Y0; s.zc = s.z(np.hypot(s.X, s.Y))   # 1周ごとに、ずしんと沈む
-        i = min(len(s.P) - 1, int(t / s.dt)); c0 = s.P[i]; a_ = math.atan2(c0[1], c0[0]); rr = math.hypot(c0[0], c0[1]); b = c0[:2]; bg_ = np.array([11, 14, 19.]); h2 = np.zeros((H // 2, W // 2, 3), np.float32) + bg_.astype(np.float32); dep = np.full((H // 2, W // 2), 99, np.float32); v_ = np.linspace(-.9, .9, 61); dp2 = np.full((H // 2, W // 2), 99, np.float32); h3 = np.zeros((H // 2, W // 2, 3), np.float32); fx, fy = np.meshgrid(b[0] + v_, b[1] + v_)
+        d_ = np.linspace(0, s.MR, 40); s.mc = np.array([0, 0, float((s.z(d_) + np.sqrt(np.maximum(0, s.MR ** 2 - d_ ** 2))).max())]); s.X, s.Y = s.X0, s.Y0; s.zc = s.z(np.hypot(s.X, s.Y))   # 1周ごとに、ずしんと沈む
+        i = min(len(s.P) - 1, int(t / s.dt)); c0 = s.P[i]; a_ = math.atan2(c0[1], c0[0]); rr = math.hypot(c0[0], c0[1]); b = c0[:2] * math.sqrt(max(.2, 1 - s.dc / rr ** 2)); bg_ = np.array([11, 14, 19.]); h2 = np.zeros((H // 2, W // 2, 3), np.float32) + bg_.astype(np.float32); dep = np.full((H // 2, W // 2), 99, np.float32); v_ = np.linspace(-.9, .9, 61); dp2 = np.full((H // 2, W // 2), 99, np.float32); h3 = np.zeros((H // 2, W // 2, 3), np.float32); fx, fy = np.meshgrid(b[0] + v_, b[1] + v_)
         for MX_, MY in ((s.X, s.Y), (fx, fy)):   # 布ぜんたい → 回る玉のまわりだけ細かい目で描き直す
             pt, dq = s.C(np.stack([MX_, MY, s.z(np.hypot(MX_, MY)) + s.dent(MX_, MY, b)], -1)); xm, ym = (MX_[:-1, :-1] + MX_[1:, 1:]) / 2, (MY[:-1, :-1] + MY[1:, 1:]) / 2; N = s.norm(xm, ym, b); df = .16 + .84 * np.clip(N @ s.L, 0, 1) ** 1.6; sp = np.clip(N @ s.hv, 0, 1) ** 22; Rm = np.hypot(xm, ym); fd = s.fade(Rm)[..., None]
             col = (np.array([40, 52, 72.]) * df[..., None] + np.array([70, 80, 92.]) * .55 * sp[..., None]) * fd * np.minimum(1, .35 + Rm / 3)[..., None] + bg_ * (1 - fd); zm = s.z(Rm); col = col * (s.dark(zm) * s.pit(xm, ym, b))[..., None]; wc = s.wv(np.sqrt(Rm ** 2 + s.cw)) * (fd * s.am * (s.dark(zm) * (.35 + .65 * s.pit(xm, ym, b)))[..., None]); P4 = np.stack([pt[:-1, :-1], pt[:-1, 1:], pt[1:, 1:], pt[1:, :-1]], 2) / 2; dm = (dq[:-1, :-1] + dq[1:, 1:]) / 2
