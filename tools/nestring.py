@@ -19,11 +19,16 @@ ZT = [tn(k, ZP) for k in range(NK)]; TE = ZT[-1]; DUR = TE + 2.6; NT = 36; TA = 
 # 1/1 持ち主「もう少しドーパミンだしたい」→ 輪ごとに色が進む／はまると衝撃が内から外へ伝わる／輪が互い違いに1目盛りずつカチッと回る／バスドラムで全体が脈打つ
 COL = [np.array(c, float) for c in ((14, 150, 92), (8, 150, 128), (14, 138, 176), (34, 108, 214), (78, 86, 232), (132, 74, 228), (190, 62, 196), (224, 58, 138), (236, 74, 84), (238, 118, 44), (236, 164, 34), (196, 190, 52), (60, 190, 110))]
 KICK = [tn(k, 2 * q) for k in range(3, NK) for q in range(14) if q % (1 if BP[k] < 180 else 2 if BP[k] < 360 else 4) == 0]
-def rot(j, t):   # j 枚目の輪の回り（目盛りの数）。はまるたびに 2 目盛り、互い違い
-    n = f = 0
+# 1/1 持ち主「円を時計回りとか反時計に回そうか」→ 1枚ごとに逆向きへ回り続ける。2拍で1目盛り（曲が速くなると回りも速くなる）＋はまるたびに1目盛りカチッと進む
+def beat(t):   # 曲の位置（八分音符の数）。最後にはまったあとは、だんだん止まる
+    if t < T0: return (t - T0) / EK[0]
+    if t >= TE: return 32 * (NK - 1) + ZP + .7 / EK[-1] * (1 - math.exp(-(t - TE) / .7))
+    k = min(NK - 1, int(np.searchsorted(ST, t, 'right')) - 1); return 32 * k + (t - ST[k]) / EK[k]
+def rot(j, t):
+    f = 0.
     for i, v in enumerate(ZT):
-        if i + 1 >= j and t >= v and i >= max(0, j - 1): y = t - v; n += 1; f += 1 - math.exp(-y / .055) * math.cos(y * 34)
-    return (1 if j % 2 else -1) * 2 * f, (1 if j % 2 else -1) * 2 * n
+        if i >= max(0, j - 1) and t >= v: y = t - v; f += 1 - math.exp(-y / .055) * math.cos(y * 34)
+    return (1 if j % 2 else -1) * (f + (beat(t) - (beat(ZT[j - 1]) if j else 0)) / 4)
 def wav(out):
     import kalimba as K, soundfile as sf; SR = K.SR; st = np.zeros((int(SR * (DUR + 1)), 2), np.float32)
     def put(t, m, v, g, mat, pan, i): x = K.knock(m, v, mat, i % 7); a = int(t * SR); k = min(len(x), len(st) - a); st[a:a + k] += x[:k, None] * g * np.array([1 - pan, pan]) * 1.4
@@ -75,12 +80,12 @@ def frame(t):
         for i, v in enumerate(ZT):   # はまった衝撃が内から外へ
             y = t - v - .034 * (i + 1 - j)
             if 0 <= y < .7 and j <= i + 1: sk += (.030 + .022 * i / 11) * math.exp(-y / .12) * math.sin(y * 30)
-        Ri = R[j] * (z + sk); Ro = Ri / Q_; fa, na = rot(j, t); lit, glow, psh = np.zeros(NT), np.zeros(NT), np.zeros(NT)
+        Ri = R[j] * (z + sk); Ro = Ri / Q_; fa = rot(j, t); lit, glow, psh = np.zeros(NT), np.zeros(NT), np.zeros(NT)
         if Ri * .7 > 1400: continue
         if j < NK:
             for t_, a, r_, n in HS[j]:
                 if t_ > t: break
-                e = t - t_; i0 = (int(round(a / TA)) - (rot(j, t_)[1])) % NT; lit[i0] = min(1, lit[i0] * .9 + .55)
+                e = t - t_; i0 = int(round(a / TA - rot(j, t_))) % NT; lit[i0] = min(1, lit[i0] * .9 + .55)
                 if e < .9:
                     for d in range(0, 4 + int(3 * pr)):
                         y = e - .03 * d
