@@ -10,7 +10,7 @@ The cloth and the plates are pulled inward too, and they stretch more the closer
 The number in the center is the tempo of that lap. It starts at 146 BPM and reaches 484 BPM on lap 12.
 Gravity and tempo rise by the same factor: double the gravity, double the tempo. The rings sit exactly where the orbit equation makes that true.
 Every step is the same size. The 12th step brings gravity to about 3.7 times.
-One band of green light flows toward the center per bar.
+The plates light up green in the order they are played. As gravity grows, the plates from earlier laps in the same spot light up with them.
 
 Grieg's original also keeps speeding up. Here the 18 repeats of the melody are cut down to 12 with a short pause after each, and the tempo goes up one step per lap.
 
@@ -27,7 +27,7 @@ Auch das Tuch und die Platten werden nach innen gezogen und dehnen sich umso meh
 Die Zahl in der Mitte ist das Tempo der Runde. Es beginnt bei 146 BPM und erreicht in Runde 12 ganze 484 BPM.
 Schwerkraft und Tempo steigen um denselben Faktor: doppelte Schwerkraft, doppeltes Tempo. Die Ringe liegen genau dort, wo die Bahngleichung das ergibt.
 Jede Stufe ist gleich groß. Die zwölfte Stufe bringt die Schwerkraft auf etwa das 3,7-Fache.
-Pro Takt fließt ein grünes Lichtband zur Mitte.
+Die Platten leuchten grün in der Reihenfolge, in der sie erklingen. Mit wachsender Schwerkraft leuchten auch die Platten früherer Runden an derselben Stelle mit.
 
 Auch Griegs Original wird immer schneller. Hier sind die 18 Wiederholungen der Melodie auf 12 gekürzt, mit einer kurzen Pause nach jeder, und das Tempo steigt pro Runde um eine Stufe.
 
