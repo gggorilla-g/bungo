@@ -135,7 +135,7 @@ def silv(m):   # 1/1 持ち主「球の雰囲気を（深い緑と銀の）感�
 class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い玉だけでなく、回る玉も布をへこませる。布・格子・板を毎コマ、2つのへこみを足した形で描く
     # 1/1 持ち主「中央が重くなる→へこむ→引きこまれる→速くなる」「輪の数は減らさない（未来への未知の期待）」「もっと凹まないと。回る方の球もそれなりに凹んでる必要」
     #   内側へ寄る量を決めて、今のテンポになるために必要な中央の重さを「1周の時間² ∝ (r²+a²)^1.5 ÷ 重さ」から逆算する → 約3.8倍
-    REND = .12; RP = 2.3; BR = .21; DD, DB = 1.15, .29; RO, K0 = 5.0, 17.; MASS = 1.
+    REND = .12; RP = 2.3; BR = .21; DD, DB = .40, .29; RO, K0 = 5.0, 17.; MASS = 1.
     def rad(s, n): return RM(MN(n - 16))
     def mass(s, t): return MT(t)
     def __init__(s):
@@ -148,6 +148,7 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
     # 1/1 持ち主「オチはブラックホールっぽい奈落に」→ 最後の周のあと、重さが際限なく増す。底が抜けて、玉も板も落ちる。光の輪などの飾りは足さない
     def dark(s, z): return np.clip(1 + .047 * np.asarray(z, float), 0, 1)   # 深いほど暗い。始めから終わりまで同じ式
     dk2 = dark
+    def pit(s, X, Y, b): return 1 - .80 * np.exp(-((X - b[0]) ** 2 + (Y - b[1]) ** 2) / .40 ** 2)   # くぼみの中の陰。中心は進行ラインの上
     def warp(s, X, Y):   # 重くなるほど、格子の線が中央へ寄る
         R = np.hypot(X, Y) + 1e-6; f = (.20 + 1.75 * (s.Kw / s.K0 - 1) / 6.4) * R / (R + 1.2) * np.clip(1 - R / 11.5, 0, 1); return X * (1 - f / R), Y * (1 - f / R)
     def wave(s, X, Y):   # 重くなった瞬間に、布を伝わって外へ広がる波
@@ -166,7 +167,7 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
         i = min(len(s.P) - 1, int(t / s.dt)); c0 = s.P[i]; a_ = math.atan2(c0[1], c0[0]); rr = math.hypot(c0[0], c0[1]); b = c0[:2]; bg_ = np.array([11, 14, 19.]); h2 = np.zeros((H // 2, W // 2, 3), np.float32) + bg_.astype(np.float32); dep = np.full((H // 2, W // 2), 99, np.float32); v_ = np.linspace(-1.15, 1.15, 47); fx, fy = np.meshgrid(b[0] + v_, b[1] + v_)
         for MX_, MY in ((s.X, s.Y), (fx, fy)):   # 布ぜんたい → 回る玉のまわりだけ細かい目で描き直す
             pt, dq = s.C(np.stack([MX_, MY, s.z(np.hypot(MX_, MY)) + s.dent(MX_, MY, b)], -1)); xm, ym = (MX_[:-1, :-1] + MX_[1:, 1:]) / 2, (MY[:-1, :-1] + MY[1:, 1:]) / 2; N = s.norm(xm, ym, b); df = .16 + .84 * np.clip(N @ s.L, 0, 1) ** 1.6; sp = np.clip(N @ s.hv, 0, 1) ** 22; Rm = np.hypot(xm, ym); fd = s.fade(Rm)[..., None]
-            col = (np.array([40, 52, 72.]) * df[..., None] + np.array([70, 80, 92.]) * .55 * sp[..., None]) * fd * np.minimum(1, .35 + Rm / 3)[..., None] + bg_ * (1 - fd); zm = s.z(Rm); col = col * s.dark(zm)[..., None]; P4 = np.stack([pt[:-1, :-1], pt[:-1, 1:], pt[1:, 1:], pt[1:, :-1]], 2) / 2; dm = (dq[:-1, :-1] + dq[1:, 1:]) / 2
+            col = (np.array([40, 52, 72.]) * df[..., None] + np.array([70, 80, 92.]) * .55 * sp[..., None]) * fd * np.minimum(1, .35 + Rm / 3)[..., None] + bg_ * (1 - fd); zm = s.z(Rm); col = col * (s.dark(zm) * s.pit(xm, ym, b))[..., None]; P4 = np.stack([pt[:-1, :-1], pt[:-1, 1:], pt[1:, 1:], pt[1:, :-1]], 2) / 2; dm = (dq[:-1, :-1] + dq[1:, 1:]) / 2
             for k in np.argsort(-dm, axis=None):
                 j, l = divmod(int(k), dm.shape[1]); q = np.round(P4[j, l] * 16).astype(np.int32); cv2.fillConvexPoly(h2, q, col[j, l].tolist(), cv2.LINE_8, 4); cv2.fillConvexPoly(dep, q, float(dm[j, l]), cv2.LINE_8, 4)
         im = cv2.resize(cv2.GaussianBlur(h2, (0, 0), 2.4), (W, H), interpolation=cv2.INTER_LINEAR); m = np.zeros((H, W), np.float32)
@@ -174,7 +175,7 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
             x, y = s.warp(x, y); z = s.z(np.hypot(x, y)) + s.dent(x, y, b); pp, _ = s.C(np.stack([x, y, z], 1)); vis = s.norm(x, y, b) @ s.eye > .03; f = s.fade(np.hypot(x, y)) * s.dk2(z); ip = np.round(np.clip(pp, -4000, 6000) * 16).astype(np.int32)
             for q in range(0, 520, 4):
                 if vis[q:q + 5].all() and f[q] > .01: cv2.polylines(m, [ip[q:q + 5]], False, float(f[q]), 1, cv2.LINE_AA, 4)
-        im += m[..., None] * np.array([66, 92, 118], np.float32); g = np.zeros_like(im); warm = np.array([.80, 1.12, .90]); X, Y = s.pq[..., 0], s.pq[..., 1]; pz, pd_ = s.C(np.stack([X, Y, s.z(np.hypot(X, Y)) + s.dent(X, Y, b)], -1)); mx, my = X.mean(1), Y.mean(1); N = s.norm(mx, my, b); vis = N @ s.eye; dk_ = s.dk2(s.z(np.hypot(mx, my))); df = .40 + .85 * np.clip(N @ s.L, 0, 1); sp = np.clip(N @ s.hv, 0, 1) ** 26
+        im += m[..., None] * np.array([66, 92, 118], np.float32); g = np.zeros_like(im); warm = np.array([.80, 1.12, .90]); X, Y = s.pq[..., 0], s.pq[..., 1]; pz, pd_ = s.C(np.stack([X, Y, s.z(np.hypot(X, Y)) + s.dent(X, Y, b)], -1)); mx, my = X.mean(1), Y.mean(1); N = s.norm(mx, my, b); vis = N @ s.eye; dk_ = s.dk2(s.z(np.hypot(mx, my))) * (.5 + .5 * s.pit(mx, my, b)); df = .40 + .85 * np.clip(N @ s.L, 0, 1); sp = np.clip(N @ s.hv, 0, 1) ** 26
         for k in np.argsort(pd_.mean(1))[::-1]:
             if vis[k] < .03: continue
             if s.u > 0:   # 手前のふちに隠れた板と、闇に入った板は描かない
@@ -187,7 +188,7 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
             for q in range(33):
                 if vv[q]: cv2.line(tr_, tuple(int(v * 16) for v in pp[q]), tuple(int(v * 16) for v in pp[q + 1]), float((q / 33) ** 1.6), max(2, int(4 + 18 * q / 33)), cv2.LINE_AA, 4)
             tr_ = cv2.GaussianBlur(tr_, (0, 0), 4)[..., None]; im += tr_ * np.array([60, 190, 120], np.float32) * .75; g += tr_ * np.array([50, 170, 105], np.float32) * .5
-        n0 = s.norm(np.array(b[0]), np.array(b[1]), b); surf = np.array([b[0], b[1], float(s.z(rr) + s.dent(b[0], b[1], b))]); fade_ = 1; c = surf + n0 * s.BR * .96; O = [(s.mc, s.MR, None), (c, s.BR, s.R[i])]; O.sort(key=lambda o: -float(s.C(o[0][None])[1][0]))
+        nz_ = float(s.norm(np.array(b[0]), np.array(b[1]), np.array([99., 99.]))[2]); n0 = np.array([0, 0, 1.25 / max(nz_, .6)]); surf = np.array([b[0], b[1], float(s.z(rr) + s.dent(b[0], b[1], b))]); fade_ = 1; c = surf + n0 * s.BR * .96; O = [(s.mc, s.MR, None), (c, s.BR, s.R[i])]; O.sort(key=lambda o: -float(s.C(o[0][None])[1][0]))
         for (cc, BR, Rt) in O:
             dm_ = float(np.clip(1 + .022 * cc[2], 0, 1)); (p,), (dd,) = s.C(cc[None]); rad = 1440 / dd * BR
             if s.u > 0 and (dm_ < .01 or rad < 3): continue
@@ -197,7 +198,7 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
             else:   # 1/1 持ち主「回る方の球は緑のグラデーションマーブルっぽく」
                 B = Nw @ Rt; x_, y_, z_ = B[..., 0], B[..., 1], B[..., 2]; v = np.sin(2.6 * x_ + 1.9 * np.sin(2.1 * y_ + .6) + 1.5 * np.sin(2.7 * z_ + 1.7)); v2 = np.sin(5.2 * y_ + 2.4 * np.sin(2.3 * x_ + 2.) + 1.8 * np.sin(3.1 * z_)); q = np.clip(.5 + .5 * v, 0, 1)[..., None]; vein = np.exp(-(v2 / .17) ** 2)[..., None] * (.35 + .65 * q)
                 col = np.where(q < .55, np.array([3, 40, 26.]) + (np.array([14, 128, 72.]) - np.array([3, 40, 26.])) * q / .55, np.array([14, 128, 72.]) + (np.array([140, 222, 168.]) - np.array([14, 128, 72.])) * (q - .55) / .45); col = col + (np.array([222, 240, 228.]) - col) * vein * .75; col = col * (.24 + 1.0 * df) + 235 * sp ** 60 + np.array([20, 80, 50.]) * (1 - nz[..., None]) ** 2 * .8; f = 0
-            col = col * dm_; al = (al * (dep[np.clip(yy // 2, 0, H // 2 - 1), np.clip(xx // 2, 0, W // 2 - 1)] > dd - (2.4 if Rt is None else 1.2)))[..., None]; z = im[y0:y0 + k, x0:x0 + k]; z[:] = z * (1 - al) + col * al; g[y0:y0 + k, x0:x0 + k] = g[y0:y0 + k, x0:x0 + k] * (1 - al) + np.array([255, 200, 130.]) * f * .8 * al
+            col = col * dm_; al = (al * (dep[np.clip(yy // 2, 0, H // 2 - 1), np.clip(xx // 2, 0, W // 2 - 1)] > dd - 2.4))[..., None]; z = im[y0:y0 + k, x0:x0 + k]; z[:] = z * (1 - al) + col * al; g[y0:y0 + k, x0:x0 + k] = g[y0:y0 + k, x0:x0 + k] * (1 - al) + np.array([255, 200, 130.]) * f * .8 * al
         (p,), (dd,) = s.C(s.mc[None]); s.lab = (p[0], p[1], 1400 / dd * s.MR, float(np.clip(1 + .022 * s.mc[2], 0, 1)))
         return im, g
 class FC:   # 持ち主「もう少しなんか、物理を感じるような」→ 重力 G は一定。横の速さも一定。すきまが狭いほど空中にいる時間が短いので、山が低くなる（高さ＝G×時間²÷8）
