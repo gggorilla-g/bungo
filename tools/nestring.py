@@ -5,7 +5,7 @@
 import sys, math, os; sys.path.insert(0, '/home/claude/bungo/tools'); _a = sys.argv; sys.argv = ['x', 'B']
 import numpy as np, cv2, subprocess, mking_mv as M, trendkit as TK; sys.argv = _a
 from PIL import Image, ImageDraw
-MS = M.MS; W, H = 1080, 1920; MB, MF = M.MB, M.MF; PH = M.PH; NK = 12; ZP = 30; Q_ = (146 / 484) ** (1 / 11); R = [430 * Q_ ** k for k in range(NK + 1)]; BP = [146 / Q_ ** k for k in range(NK)]; EK = [30 / b for b in BP]; CX, CY = 540., 985.; C = .92; B0 = .17
+MS = M.MS; W, H = 1080, 1920; MB, MF = M.MB, M.MF; PH = M.PH; NK = 12; ZP = 30; Q_ = (146 / 484) ** (1 / 11); R = [456 * Q_ ** k for k in range(NK + 1)]; BP = [146 / Q_ ** k for k in range(NK)]; EK = [30 / b for b in BP]; CX, CY = 540., 985.; C = .92; B0 = .17
 T0 = 1.0; ST = [T0]
 for e in EK: ST.append(ST[-1] + 32 * e)
 tn = lambda k, o: ST[k] + o * EK[k]
@@ -45,8 +45,8 @@ def ring(t):
 def zoom(t):   # 部屋が狭くなる分の半分弱だけ、ズンのたびに寄る
     z = 0.
     for v in ZT[:-1]: z += _sm((t - v) / .45)
-    return Q_ ** (-.50 * z)
-yg, xg = np.mgrid[0:H, 0:W].astype(np.float32); hv = np.array([-.55, -.83]); EDGE = np.linspace(-.47, .47, 5) * TA; G_TOP = np.clip((np.arange(H) - 250) / 210, 0, 1)[:, None, None].astype(np.float32) * .80 + .20
+    return 1.   # 1/1 持ち主「全体がズームされると何が起こってるのかわかりにくい」→ カメラは固定
+yg, xg = np.mgrid[0:H, 0:W].astype(np.float32); hv = np.array([-.55, -.83]); EDGE = np.linspace(-.47, .47, 5) * TA; G_TOP = np.clip((np.arange(H) - 250) / 210, 0, 1)[:, None, None].astype(np.float32) * 0 + 1
 def tiles(im, g, c0, Ro, Ri, sp, base, lit, glow, psh):
     """板に分かれた輪。外側ほど明るいふち"""
     bw = max(2., (Ro - Ri) * .10)
@@ -58,8 +58,8 @@ def tiles(im, g, c0, Ro, Ri, sp, base, lit, glow, psh):
         if f > .03: MS.poly(g, P, hi * .75)
 BASE = [np.array([46, 62, 62.]) * (1.18 if j % 2 else .92) for j in range(NK + 2)]; ZR = np.zeros(NT)
 def frame(t):
-    im = np.zeros((H, W, 3), np.float32) + np.array([15, 19, 26], np.float32); g = np.zeros_like(im); k, p, b, a_, sp = ring(t); z = zoom(t); c0 = np.array([CX, CY]); pr = min(1, k / 11); fin = t - TE
-    cv2.circle(im, (int(CX * 16), int(CY * 16)), int(R[min(k, NK)] * z * 16), (9., 12., 16.), -1, cv2.LINE_AA, 4)
+    bd = max(0., min(1., 1 - (t - TE - .9) / 1.2)); im = np.zeros((H, W, 3), np.float32) + np.array([15, 19, 26], np.float32) * bd; g = np.zeros_like(im); k, p, b, a_, sp = ring(t); z = zoom(t); c0 = np.array([CX, CY]); pr = min(1, k / 11); fin = t - TE
+    cv2.circle(im, (int(CX * 16), int(CY * 16)), int(R[min(k, NK)] * z * 16), (9. * bd, 12. * bd, 16. * bd), -1, cv2.LINE_AA, 4)
     for j in range(0, k + 1):   # j=0 は始めからある外の輪。j≥1 は j 回目にはまった輪。次の部屋 j の壁になる
         Ri = R[j] * z; Ro = Ri / Q_; lit, glow, psh = np.zeros(NT), np.zeros(NT), np.zeros(NT)
         if Ri * .7 > 1400: continue
@@ -77,7 +77,7 @@ def frame(t):
         for i, v in enumerate(ZT):   # ズン：光が外の輪から内へ順に流れる
             y = t - v - .042 * max(0, j - max(0, i - 5))
             if 0 <= y < 1.2 and j <= i + 1: glow = np.maximum(glow, (.40 + .20 * i / 11) * math.exp(-y / .15) * (1. if j > i - 5 else .5))
-        dm = 1. if fin < .5 else max(0., 1 - max(0, fin - .5 - .09 * j) / .5); tiles(im, g, c0, Ro - 1.5, Ri + 1.5, 0., BASE[j] * dm, lit * dm, glow, psh)
+        dm = 1. if fin < .5 else max(0., 1 - max(0, fin - .5 - .09 * j) / .5); tiles(im, g, c0, Ro - 1.5, Ri + 1.5, 0., BASE[j] * dm * (1. if j == k else .72), lit * dm * (1. if j == k else .78), glow, psh)
     if p is not None and b > 3:
         for j in range(7, 0, -1):   # 残像
             tt = t - j * .012
