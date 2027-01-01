@@ -1,5 +1,5 @@
 # fuguekeys.py — 小フーガ ト短調：鍵盤の並びの球から波紋が出る面（1/2 持ち主「音楽的ルールがもう少しわかると気持ちいい」）
-#   きまり：横＝音の高さ（半音1つ＝球1列、左が低い）。手前に鍵盤の並びの球（白鍵＝白、黒鍵＝黒）。弾いた鍵が沈み、真うしろから波紋が出る。1オクターブ上がると波の長さが半分。長い波ほど速い（速さは波長の平方根に比例）。重なりは足し算
+#   きまり：横＝音の高さ（半音1つ＝球1列、左が低い）。手前に鍵盤の並びの球（白鍵＝白、黒鍵＝黒）。弾いた鍵が沈み、真うしろから波紋が出る。1オクターブ上がると波の長さが半分。長い波ほど速い（速さは波長の平方根に比例）。重なりは足し算。大きい波は主題だけ（1/2 持ち主「いいよ」：ほかの旋律は波を3割ほどに低くする）
 #   使い方：fuguekeys.py o.mp4 音.wav [fps] / fuguekeys.py o.png 秒
 import sys, os, math, subprocess, numpy as np, cv2
 os.environ.update(HU='1', B0='-8', SP='60'); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -20,7 +20,7 @@ for k, v in enumerate('SATB'):
     for t, d, m in NOTES[v]:
         sub = ENTRY[v] <= t < ENTRY[v] + 76; n_ = int(d * 2) if d > 16 else 1   # 長い音（楽譜はトリル）は、音と同じ 32分音符ごとの連打
         for i in range(n_):
-            q = m + i % 2; w = W0 * 2 ** ((67 - q) / 12); a = E('AMP', 1.45) * (w / W0) ** .5 * (.65 + .35 * min(1, d / 4)) * (1 if i == 0 or n_ == 1 else .42); EV.append((PRE + (t + i / 2) * U, KEYX(q), YF, w, a, q, d * U if n_ == 1 else .5 * U, 1. if sub else .0))
+            q = m + i % 2; w = W0 * 2 ** ((67 - q) / 12); a = (E('AMP', 1.65) if sub else E('AMP2', .48)) * (w / W0) ** .5 * (.65 + .35 * min(1, d / 4)) * (1 if i == 0 or n_ == 1 else .42); EV.append((PRE + (t + i / 2) * U, KEYX(q), YF, w, a, q, d * U if n_ == 1 else .5 * U, 1. if sub else .0))
 EV.sort(); BLK = np.array([(M0 + c) % 12 in (1, 3, 6, 8, 10) for c in range(NC)]); KX = np.array([KEYX(M0 + c) for c in range(NC)]); KY = np.where(BLK, YF - 2.2, YF - 3.5); KZ = np.where(BLK, .75, 0.); KR = np.where(BLK, .42, .56); KC = np.where(BLK[:, None], np.array([.05, .05, .055]), np.array([.93, .91, .88]))
 def field(t):
     z = np.zeros(len(gx), np.float32); gl = np.zeros(len(gx), np.float32); key = np.zeros(NC); lit = np.zeros(NC)
