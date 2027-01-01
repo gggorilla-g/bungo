@@ -35,7 +35,7 @@ if STEP:   # 1/1 持ち主「段階的に重くしたい。一周ごとに」「
     def MN(n): n = max(0., min(NS - 1e-9, n)); k = int(n // LP); d = FL / EK[k]; z = ZP; return (B13[k] + (B13[k + 1] - B13[k]) * fall((n - LP * k - z + d) / d)) / BPMS[0]
     RM = lambda m: math.sqrt(max(0., (25 + A2) * m ** (-2 / 3) - A2))
     _gn = np.linspace(0, NS, NS * 50 + 1); _ge = np.array([EK[0] / MN(min(NS - 1e-6, v + .01)) for v in _gn[:-1]]) * .02; _gt = T0 + np.concatenate([[0], np.cumsum(_ge)])
-    tn = np.vectorize(lambda n: float(np.interp(n, _gn, _gt))); ST = [float(tn(min(NS, LP * k))) for k in range(13)]; ZT = [float(tn(LP * k + ZP)) for k in range(12)]; E1 = EK[-1]; TE = ST[-1]; CO = []; END = TE; SW = 3.9; MZ = (26.44 / 1.44) ** 1.5; DUR = TE + SW + .7   # 1/1 持ち主「最後は何も言われずに、回りながら真ん中の球と共に奈落に吸い込まれて」→ 重力が増え続け、同じ式で半径が0になるまで寄る
+    tn = np.vectorize(lambda n: float(np.interp(n, _gn, _gt))); ST = [float(tn(min(NS, LP * k))) for k in range(13)]; ZT = [float(tn(LP * k + ZP)) for k in range(12)]; E1 = EK[-1]; TE = ST[-1]; CO = []; END = TE; SW = 3.3; MZ = (26.44 / 1.44) ** 1.5; DUR = TE + SW + .7   # 1/1 持ち主「最後は何も言われずに、回りながら真ん中の球と共に奈落に吸い込まれて」→ 重力が増え続け、同じ式で半径が0になるまで寄る
     def slot(t): return NS + (t - TE) / E1 if t >= TE else (t - T0) / EK[0] if t < T0 else float(np.interp(t, _gt, _gn))
     M12 = BPMS[-1] / BPMS[0]
     def MT(t):   # その時刻の重力の倍率（＝テンポの倍率）
@@ -166,12 +166,11 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
     BT = .22
     # 1/1 持ち主「EDM的な光の演出。ロイコクロリディウム的な光のウェーブを徐々に。緑系のグラデーションで」→ 帯が布の上を外から中央へ流れる。1小節に1本（曲と一緒に速くなる）、明るさは重力と一緒に1段ずつ増える
     # → 持ち主「光が広範囲すぎて視線が散らばる。音がなるマットを順に発光させて」→ 布は光らせない。踏んだ板だけが順に光り、縞（1小節に1本）が玉を追って流れる。前の周の同じ場所の板（dk周前）も一緒に響く。尾の長さと響く枚数は重力と一緒に増える
-    # 持ち主「最後にろいこ光を音マット上で、外から内側（穴側）にグオングオンって感じで」→ 最後のズンのあと、板だけを帯が外の輪から穴へ流れる。落ちるほど強く、少しずつ速く（1秒に3回まで）
-    def suck(s, n, t):
-        u = t - TE
-        if u <= 0: return 0.
-        p = 1.5 * u + .17 * u * u; p = math.floor(p) + (p % 1) ** 1.5; f = np.mod(p - np.floor(n / LP) / 12 * .95, 1.); v = np.clip(np.clip(f / .07, 0, 1) * (1 - f) ** 1.5 * (p - np.floor(n / LP) / 12 * .95 >= 0) * (.75 + .25 * min(1, u / 1.5)), 0, 1)[..., None]
-        return np.where(v < .5, np.array([10, 150, 88.]) * v * 2, np.array([10, 150, 88.]) + (np.array([134, 248, 176.]) - np.array([10, 150, 88.])) * (v * 2 - 1)) * 1.15
+    # 持ち主「ろいこ光を音マット上で、外から内側（穴側）にグオングオン」「エスカレーションしていくときに」→ 6周目から。バスドラムの強い拍ごとに、踏み終えた板の上を帯が外の輪から穴へ流れる。重力と一緒に強くなる。最後の奈落では光らせない
+    def suck(s, n):
+        if s.ka <= 0: return 0.
+        x = np.floor(n / LP) / 12 * .95; f = np.mod(s.kp - x, 1.); v = np.clip(np.clip(f / .07, 0, 1) * (1 - f) ** 1.5, 0, 1)[..., None]
+        return np.where(v < .5, np.array([10, 150, 88.]) * v * 2, np.array([10, 150, 88.]) + (np.array([134, 248, 176.]) - np.array([10, 150, 88.])) * (v * 2 - 1)) * s.ka
     def wv(s, n):   # n＝板の順番（8分音符いくつめか）
         a0 = s.sl - n; ag = np.mod(a0, LP); dk = np.floor(a0 / LP); f = np.mod(s.wn - n / 8, 1.); v = np.clip(1 - ag / s.tl, 0, 1) ** .8 * (a0 >= 0) * np.exp(-dk / (.02 + 6.5 * s.gr ** 1.4)) * np.clip(f / .10, .35, 1) * (1 - f) ** 1.1; v = np.clip(v, 0, 1)[..., None]; a, b_, c = np.array([0, 0, 0.]), np.array([10, 150, 88.]), np.array([134, 248, 176.])
         return np.where(v < .5, a + (b_ - a) * v * 2, b_ + (c - b_) * (v * 2 - 1))
@@ -193,7 +192,7 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
         bp = 146 * m_; P_ = 1 if bp < 180 else 2 if bp < 360 else 4; kick = math.exp(-(q_ % P_) * 60 / bp / .15)   # 強く光る拍は1秒に3回まで（光過敏への配慮）
         x_ = min([t - v for v in ZT if t >= v] or [9.]); y_ = (q_ % P_) * 60 / bp; gr = min(1., (m_ - 1) / (M12 * QS - 1))
         el = .15 * math.exp(-x_ / .17) * math.sin(2 * math.pi * x_ / .36) + .075 * gr * math.exp(-y_ / .11) * math.sin(2 * math.pi * y_ / .26) * (t < TE)   # 1/1 持ち主「もっと伸縮性がある感じ」→ 布はゴム。沈みすぎて弾んで戻る。ズンにも拍にも同じばね
-        s.Kt *= 1 + el; s.dc = 5.5 * el * (.4 + .6 * gr); s.cw += s.dc; s.sl = slot(t); s.gr = gr; s.tl = 5 + 15 * gr; s.am = (.80 + .35 * kick * (t < TE)) * (.70 + .40 * gr) * max(0., 1 - max(0., t - TE) / .45); s.Kt = s.K0 * m_;   # へこみは重さより急に深くして、増していく感じを強める（1/1 持ち主「中心が重力がました感」「球の重力はもっと局所的」）
+        s.Kt *= 1 + el; s.dc = 5.5 * el * (.4 + .6 * gr); s.cw += s.dc; s.sl = slot(t); s.gr = gr; s.tl = 5 + 15 * gr; s.am = (.80 + .35 * kick * (t < TE)) * (.70 + .40 * gr) * max(0., 1 - max(0., t - TE) / 1.3); s.kp = q_ / P_; s.ka = .85 * max(0., (gr - .22) / .78) ** .9 * (1 if t < TE else max(0., 1 - (t - TE) / .6)); s.Kt = s.K0 * m_;   # へこみは重さより急に深くして、増していく感じを強める（1/1 持ち主「中心が重力がました感」「球の重力はもっと局所的」）
         s.u = max(0., min(1., math.log(m_ / M12) / math.log(MX / M12))); s.u2 = min(1., s.u / .25); s.Kw = s.K0 * min(m_, M12) ** 1.5
         s.a2 = A2; s.MR = .88;   # 持ち主「球を大きくするとかじゃなくて」→ 大きさは同じ。重さは布の沈み方だけで見せる
         s.wt = tau; s.wa = 0.;   # 1/1 持ち主「波動みたいな恣意的なエフェクトいらない」→ 波・揺れ・光の尾はなし。重さに応じて深く沈むだけ
@@ -211,7 +210,7 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
             x, y = s.warp(x, y); z = s.z(np.hypot(x, y)) + s.dent(x, y, b); pp, pq_ = s.C(np.stack([x, y, z], 1)); vis = (s.norm(x, y, b) @ s.eye > .03) & (pq_ < dp2[np.clip(pp[:, 1] / 2, 0, H // 2 - 1).astype(int), np.clip(pp[:, 0] / 2, 0, W // 2 - 1).astype(int)] + .30); f = s.fade(np.hypot(x, y)) * s.dk2(z); ip = np.round(np.clip(pp, -4000, 6000) * 16).astype(np.int32)
             for q in range(0, 520, 4):
                 if vis[q:q + 5].all() and f[q] > .01: cv2.polylines(m, [ip[q:q + 5]], False, float(f[q]), 1, cv2.LINE_AA, 4)
-        im += m[..., None] * np.array([46, 66, 86], np.float32); g = np.zeros_like(im); warm = np.array([.80, 1.12, .90]); X, Y = s.warp(s.pq[..., 0], s.pq[..., 1]); pz, pd_ = s.C(np.stack([X, Y, s.z(np.hypot(X, Y)) + s.dent(X, Y, b)], -1)); mx, my = X.mean(1), Y.mean(1); N = s.norm(mx, my, b); vis = N @ s.eye; wp = s.wv(np.array([n for n, _ in NOTES], float)) * s.am; dk_ = s.dk2(s.z(np.hypot(mx, my))) * (.5 + .5 * s.pit(mx, my, b)); wp = wp + s.suck(np.array([n for n, _ in NOTES], float), t) * (1 / np.maximum(dk_, .02) ** .55)[:, None]; df = .40 + .85 * np.clip(N @ s.L, 0, 1); sp = np.clip(N @ s.hv, 0, 1) ** 26
+        im += m[..., None] * np.array([46, 66, 86], np.float32); g = np.zeros_like(im); warm = np.array([.80, 1.12, .90]); X, Y = s.warp(s.pq[..., 0], s.pq[..., 1]); pz, pd_ = s.C(np.stack([X, Y, s.z(np.hypot(X, Y)) + s.dent(X, Y, b)], -1)); mx, my = X.mean(1), Y.mean(1); N = s.norm(mx, my, b); vis = N @ s.eye; wp = s.wv(np.array([n for n, _ in NOTES], float)) * s.am; dk_ = s.dk2(s.z(np.hypot(mx, my))) * (.5 + .5 * s.pit(mx, my, b)); wp = np.maximum(wp, s.suck(np.array([n for n, _ in NOTES], float)) * (1 / np.maximum(dk_, .1) ** .4)[:, None]); df = .40 + .85 * np.clip(N @ s.L, 0, 1); sp = np.clip(N @ s.hv, 0, 1) ** 26
         def near(k):   # 回る玉のまわりの板は細かく分け、くぼみの曲がりと陰を面ごとに出す。手前のふちに隠れる面は描かない
             u = np.linspace(0, 1, 9)[:, None]; gx = X[k, :21] * (1 - u) + X[k, 21:][::-1] * u; gy = Y[k, :21] * (1 - u) + Y[k, 21:][::-1] * u; q, dq_ = s.C(np.stack([gx, gy, s.z(np.hypot(gx, gy)) + s.dent(gx, gy, b)], -1)); av = lambda v: (v[:-1, :-1] + v[1:, 1:]) / 2
             cx, cy, cd, cq = av(gx), av(gy), av(dq_), av(q); N_ = s.norm(cx, cy, b); ve = N_ @ s.eye; d_ = .40 + .85 * np.clip(N_ @ s.L, 0, 1); p_ = np.clip(N_ @ s.hv, 0, 1) ** 26; sh = s.dk2(s.z(np.hypot(cx, cy))) * (.30 + .70 * s.pit(cx, cy, b)); a = t - s.nt[k]; f = math.exp(-a / .24) if a >= 0 else 0
@@ -227,7 +226,7 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
             if vis[k] < .03: continue
             if s.u > 0:   # 手前のふちに隠れた板と、闇に入った板は描かない
                 q = pz[k].mean(0) / 2; 
-                if dk_[k] < (.012 if t > TE else .05) or dep[int(np.clip(q[1], 0, H // 2 - 1)), int(np.clip(q[0], 0, W // 2 - 1))] < pd_[k].mean() - .7: continue
+                if dk_[k] < .05 or dep[int(np.clip(q[1], 0, H // 2 - 1)), int(np.clip(q[0], 0, W // 2 - 1))] < pd_[k].mean() - .7: continue
             a = t - s.nt[k]; c = s.pc[k] * dk_[k]; f = math.exp(-a / .24) if a >= 0 else 0; wl = wp[k] * dk_[k]; MS.poly(im, pz[k], c * (.16 + .20 * df[k]) + 34 * sp[k] if a < 0 else c * df[k] * (.62 - .26 * s.gr) + 100 * sp[k] * dk_[k] + wl * .80 + c * warm * f * .95)
             if a >= 0 and wl.max() > 4: MS.poly(g, pz[k], wl * .40)
             if f > .02: MS.poly(g, pz[k], c * warm * f)
