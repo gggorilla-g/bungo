@@ -130,15 +130,15 @@ def silv(m):   # 1/1 持ち主「球の雰囲気を（深い緑と銀の）感�
 class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い玉だけでなく、回る玉も布をへこませる。布・格子・板を毎コマ、2つのへこみを足した形で描く
     # 1/1 持ち主「中央が重くなる→へこむ→引きこまれる→速くなる」「輪の数は減らさない（未来への未知の期待）」「もっと凹まないと。回る方の球もそれなりに凹んでる必要」
     #   内側へ寄る量を決めて、今のテンポになるために必要な中央の重さを「1周の時間² ∝ (r²+a²)^1.5 ÷ 重さ」から逆算する → 約3.8倍
-    REND = .12; RP = 2.3; BR = .30; DD, DB = 1.05, .40; RO, K0 = 5.0, 2.7; MASS = 1.
+    REND = .12; RP = 2.3; BR = .21; DD, DB = .78, .26; RO, K0 = 5.0, 2.7; MASS = 1.
     def rad(s, n): return lapv(n - 16, RC)
     def mass(s, t): return lapv(slot(t), MK)
     def __init__(s):
         super().__init__(); T = math.radians(63); cT, sT = math.cos(T), math.sin(T)
         def C(P): P = np.asarray(P, float); z = 15.5 - P[..., 1] * cT - P[..., 2] * sT; return np.stack([W / 2 + 1400 * P[..., 0] / z, 980 + 1400 * (P[..., 1] * sT - P[..., 2] * cT) / z], -1), z
         s.C = C; s.eye = np.array([0, cT, sT]); s.up = np.array([0, -sT, cT]); g = s.gx = np.arange(-11.2, 11.21, .25); gy = np.arange(-11.2, 11.21, .25); X, Y = np.meshgrid(g, gy); s.X0, s.Y0 = X, Y; s.X, s.Y = X, Y; s.a1 = math.sqrt(s.a2); s.Kt = s.K0; s.z = lambda r: -s.Kt * (1 / np.sqrt(np.asarray(r, float) ** 2 + s.a2) - 1 / math.sqrt(125 + s.a2)); s.L = np.array([-.45, -.35, .82]); s.L /= np.linalg.norm(s.L); s.hv = s.L + s.eye; s.hv /= np.linalg.norm(s.hv)
-        u = np.linspace(-11.2, 11.2, 260); s.ln = [(np.full(260, v), u) for v in np.arange(-11.2, 11.21, .8)] + [(u, np.full(260, v)) for v in np.arange(-11.2, 11.21, .8)]; Q = []
-        for n, m in NOTES: k_ = n // 32; w = RC(k_) * (1 - .9615); ro, ri = RC(k_) + w * .43, RC(k_) - w * .43; a = s.ang(n); d = 2 * math.pi / 32 * .87; A = np.linspace(a - d / 2, a + d / 2, 7); Q.append(np.concatenate([np.stack([ro * np.cos(A), ro * np.sin(A)], 1), np.stack([ri * np.cos(A[::-1]), ri * np.sin(A[::-1])], 1)]))
+        u = np.linspace(-11.2, 11.2, 521); s.ln = [(np.full(521, v), u) for v in np.arange(-11.2, 11.21, .8)] + [(u, np.full(521, v)) for v in np.arange(-11.2, 11.21, .8)]; Q = []
+        for n, m in NOTES: k_ = n // 32; w = RC(k_) * (1 - .9615); ro, ri = RC(k_) + w * .43, RC(k_) - w * .43; a = s.ang(n); d = 2 * math.pi / 32 * .87; A = np.linspace(a - d / 2, a + d / 2, 21); Q.append(np.concatenate([np.stack([ro * np.cos(A), ro * np.sin(A)], 1), np.stack([ri * np.cos(A[::-1]), ri * np.sin(A[::-1])], 1)]))
         s.pq = np.array(Q); s.pc = np.array([silv(m) for _, m in NOTES]); s.wt = 9.; s.wa = 0.; s.fade = lambda R: np.clip(1 - (R / 11.4) ** 2, 0, 1) ** 1.4
     # 1/1 持ち主「オチはブラックホールっぽい奈落に」→ 最後の周のあと、重さが際限なく増す。底が抜けて、玉も板も落ちる。光の輪などの飾りは足さない
     def dark(s, z): return np.clip(1 + .085 * np.asarray(z, float), .16 * (1 - s.u), 1)
@@ -157,18 +157,21 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
     def frame(s, t):
         n_ = slot(max(t, T0)); k_ = min(12, int(n_ // 32)); tau = t - float(tn(32 * k_)) if k_ else 9; sc = 1 - .06 * k_ / 1.2
         s.Kt = s.K0 * s.mass(t) ** 1.5;   # へこみは重さより急に深くして、増していく感じを強める（1/1 持ち主「中心が重力がました感」「球の重力はもっと局所的」）
-        s.u = sucked(t); x_ = t - TE - S1; s.u2 = min(1., s.u / .25); s.Kw = s.Kt; s.Kt *= (1 + .9 * s.u ** 1.6) * (1 - .42 * math.exp(-x_ / .13) * math.sin(2 * math.pi * x_ / .30) if x_ > 0 else 1); s.a2 = 1.7 ** 2 * (1 - s.u ** 1.3) + .22 * s.u ** 1.3; s.DD = 1.05 * (1 - s.u)
+        s.u = sucked(t); x_ = t - TE - S1; s.u2 = min(1., s.u / .25); s.Kw = s.Kt; s.Kt *= (1 + .9 * s.u ** 1.6) * (1 - .42 * math.exp(-x_ / .13) * math.sin(2 * math.pi * x_ / .30) if x_ > 0 else 1); s.a2 = 1.7 ** 2 * (1 - s.u ** 1.3) + .22 * s.u ** 1.3; s.DD = .78 * (1 - s.u)
         s.MR = .88;   # 持ち主「球を大きくするとかじゃなくて」→ 大きさは同じ。重さは布の沈み方だけで見せる
         s.wt = tau; s.wa = 0.;   # 1/1 持ち主「波動みたいな恣意的なエフェクトいらない」→ 波・揺れ・光の尾はなし。重さに応じて深く沈むだけ
         s.mc = np.array([0, 0, float(s.z(0)) + s.MR * .97]); s.X, s.Y = s.warp(s.X0, s.Y0); s.zc = s.z(np.hypot(s.X, s.Y))   # 1周ごとに、ずしんと沈む
-        i = min(len(s.P) - 1, int(t / s.dt)); c0 = s.P[i]; a_ = math.atan2(c0[1], c0[0]); rr = math.hypot(c0[0], c0[1]); b = c0[:2]; Z = s.zc + s.dent(s.X, s.Y, b); pt, dq = s.C(np.stack([s.X, s.Y, Z], -1)); xm, ym = (s.X[:-1, :-1] + s.X[1:, 1:]) / 2, (s.Y[:-1, :-1] + s.Y[1:, 1:]) / 2; N = s.norm(xm, ym, b); df = .16 + .84 * np.clip(N @ s.L, 0, 1) ** 1.6; sp = np.clip(N @ s.hv, 0, 1) ** 22; Rm = np.hypot(xm, ym); fd = s.fade(Rm)[..., None]; bg_ = np.array([11, 14, 19.])
-        col = (np.array([40, 52, 72.]) * df[..., None] + np.array([70, 80, 92.]) * .55 * sp[..., None]) * fd * np.minimum(1, .35 + Rm / 3)[..., None] + bg_ * (1 - fd); zm = s.z(Rm); col = col * s.dark(zm)[..., None]; h2 = np.zeros((H // 2, W // 2, 3), np.float32) + bg_.astype(np.float32); dep = np.full((H // 2, W // 2), 99, np.float32); P4 = np.stack([pt[:-1, :-1], pt[:-1, 1:], pt[1:, 1:], pt[1:, :-1]], 2) / 2; dm = (dq[:-1, :-1] + dq[1:, 1:]) / 2
-        for k in np.argsort(-dm, axis=None):
-            j, l = divmod(int(k), dm.shape[1]); q = np.round(P4[j, l] * 16).astype(np.int32); cv2.fillConvexPoly(h2, q, col[j, l].tolist(), cv2.LINE_8, 4); cv2.fillConvexPoly(dep, q, float(dm[j, l]), cv2.LINE_8, 4)
-        im = cv2.resize(cv2.GaussianBlur(h2, (0, 0), 3.2), (W, H), interpolation=cv2.INTER_LINEAR); m = np.zeros((H, W), np.float32)
+        i = min(len(s.P) - 1, int(t / s.dt)); c0 = s.P[i]; a_ = math.atan2(c0[1], c0[0]); rr = math.hypot(c0[0], c0[1]); b = c0[:2]; bg_ = np.array([11, 14, 19.]); h2 = np.zeros((H // 2, W // 2, 3), np.float32) + bg_.astype(np.float32); dep = np.full((H // 2, W // 2), 99, np.float32); v_ = np.linspace(-1.15, 1.15, 47); fx, fy = np.meshgrid(b[0] + v_, b[1] + v_)
+        for MX, MY in ((s.X, s.Y), (fx, fy)):   # 布ぜんたい → 回る玉のまわりだけ細かい目で描き直す
+            if MX is fx and s.u > .3: continue
+            pt, dq = s.C(np.stack([MX, MY, s.z(np.hypot(MX, MY)) + s.dent(MX, MY, b)], -1)); xm, ym = (MX[:-1, :-1] + MX[1:, 1:]) / 2, (MY[:-1, :-1] + MY[1:, 1:]) / 2; N = s.norm(xm, ym, b); df = .16 + .84 * np.clip(N @ s.L, 0, 1) ** 1.6; sp = np.clip(N @ s.hv, 0, 1) ** 22; Rm = np.hypot(xm, ym); fd = s.fade(Rm)[..., None]
+            col = (np.array([40, 52, 72.]) * df[..., None] + np.array([70, 80, 92.]) * .55 * sp[..., None]) * fd * np.minimum(1, .35 + Rm / 3)[..., None] + bg_ * (1 - fd); zm = s.z(Rm); col = col * s.dark(zm)[..., None]; P4 = np.stack([pt[:-1, :-1], pt[:-1, 1:], pt[1:, 1:], pt[1:, :-1]], 2) / 2; dm = (dq[:-1, :-1] + dq[1:, 1:]) / 2
+            for k in np.argsort(-dm, axis=None):
+                j, l = divmod(int(k), dm.shape[1]); q = np.round(P4[j, l] * 16).astype(np.int32); cv2.fillConvexPoly(h2, q, col[j, l].tolist(), cv2.LINE_8, 4); cv2.fillConvexPoly(dep, q, float(dm[j, l]), cv2.LINE_8, 4)
+        im = cv2.resize(cv2.GaussianBlur(h2, (0, 0), 2.4), (W, H), interpolation=cv2.INTER_LINEAR); m = np.zeros((H, W), np.float32)
         for x, y in s.ln:
             x, y = s.warp(x, y); z = s.z(np.hypot(x, y)) + s.dent(x, y, b); pp, _ = s.C(np.stack([x, y, z], 1)); vis = s.norm(x, y, b) @ s.eye > .03; f = s.fade(np.hypot(x, y)) * s.dk2(z); ip = np.round(np.clip(pp, -4000, 6000) * 16).astype(np.int32)
-            for q in range(0, 256, 4):
+            for q in range(0, 520, 4):
                 if vis[q:q + 5].all() and f[q] > .01: cv2.polylines(m, [ip[q:q + 5]], False, float(f[q]), 1, cv2.LINE_AA, 4)
         im += m[..., None] * np.array([66, 92, 118], np.float32); g = np.zeros_like(im); warm = np.array([.80, 1.12, .90]); X, Y, ok_ = s.sink(s.pq[..., 0], s.pq[..., 1]); pz, pd_ = s.C(np.stack([X, Y, s.z(np.hypot(X, Y)) + s.dent(X, Y, b)], -1)); mx, my = X.mean(1), Y.mean(1); N = s.norm(mx, my, b); vis = np.where(ok_, N @ s.eye, -1); dk_ = s.dk2(s.z(np.hypot(mx, my))); df = .40 + .85 * np.clip(N @ s.L, 0, 1); sp = np.clip(N @ s.hv, 0, 1) ** 26
         for k in np.argsort(pd_.mean(1))[::-1]:
