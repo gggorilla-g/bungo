@@ -11,13 +11,34 @@ T0 = .3; ST = [T0]
 for e in EK: ST.append(ST[-1] + 32 * e)
 tn = lambda k, o: ST[k] + o * EK[k]
 # 1/1 持ち主「バウンドを不規則に」→「bで」：当たる時刻は音のまま、跳ねる向きを旋律で決める。音が上がると時計回り、下がると反時計回り、音の差（半音の数）が大きいほど遠くの壁へ飛ぶ。同じ音なら真向かい
+MODE = os.environ.get('MODE', 'free')   # reg＝一定の角度／mel＝旋律の上がり下がり／free＝音と関係なく重力で跳ねる
 hop = lambda q: math.radians(180 if q == 0 else math.copysign(min(172, 50 + 17 * abs(q)), q))
 HS = []; A = math.radians(62)   # HS[k] = [(時刻, 向き, 隙間, 音)]
 for k, (m, b) in enumerate(PH):
     os_ = sorted(o for o, _ in m); d = dict(m); os_ = os_[:-1]; n = len(os_); L = []; rm = R[k] * (1 - B0)
-    for i, o in enumerate(os_): L.append((tn(k, o), A, rm * (1 - i / n), b + d[o])); A += hop((d[os_[i + 1]] if i + 1 < n else d[max(d)]) - d[o])
+    for i, o in enumerate(os_): L.append((tn(k, o), A, rm * (1 - i / n), b + d[o])); u = (os_[i + 1] if i + 1 < n else ZP) - o; A += hop((d[os_[i + 1]] if i + 1 < n else d[max(d)]) - d[o]) if MODE == 'mel' else 2 * math.asin(min(1, min(u, 2) * C / 2))
     HS.append(L)
 ZT = [tn(k, ZP) for k in range(NK)]; TE = ZT[-1]; DUR = TE + 3.1 * 2 * EK[-1] * 2 + .25; NT = 36; TA = 2 * math.pi / NT; _sm = lambda u: (lambda w: w * w * (3 - 2 * w))(max(0., min(1., u)))
+# 1/1 持ち主「音楽にがちっと合わせないようにすると？」→「aにして」：当たる時刻も向きも音と関係なく、重力で跳ねる。
+#   当たるたびに、その時刻ぶんまで大きくなる（すき間は時間に比例して減り、節の最後の音でちょうど 0）。跳ね返りの速さは √すき間 に比例＝どの大きさでも同じ形で弾む
+def free(k, a0):
+    G = .11 * R[k] / EK[k] ** 2; V = .78 * math.sqrt(R[k]) / EK[k]; rm = R[k] * (1 - B0); ta = ST[k]; gap = lambda t: rm * (1 - (t - ta) / (ZT[k] - ta))
+    t = ta; n_ = np.array([math.cos(a0), math.sin(a0)]); v = n_ * 1.; out = []; h = rm
+    while True:
+        w = v - 2 * v.dot(n_) * n_; w = w / np.hypot(*w); tg = np.array([-n_[1], n_[0]]); c_ = -w.dot(n_)
+        if c_ < .5: w = -n_ * .5 + tg * math.copysign(math.sqrt(.75), w.dot(tg))   # 壁をこするだけの当たり方は避ける
+        h2 = gap(t) if out else rm; v = w * V * math.sqrt(h2); p = n_ * h2; out.append((t, math.atan2(n_[1], n_[0]), h, h2, p, v.copy(), G))
+        if h2 < rm * .06: return out
+        u = 1e-4; dt = EK[k] / 400
+        while True:
+            u += dt; q = p + v * u + np.array([0, .5 * G * u * u])
+            if u > dt * 8 and np.hypot(*q) >= h2: break
+            if t + u >= ZT[k]: return out
+        t += u; v = v + np.array([0, G * u]); n_ = q / np.hypot(*q); h = h2
+HV = []; _a = math.radians(62)
+if MODE == 'free':
+    for k in range(NK): HV.append(free(k, _a)); _a = HV[-1][-1][1]
+else: HV = HS
 # 1/1 持ち主「もう少しドーパミンだしたい」→ 輪ごとに色が進む／はまると衝撃が内から外へ伝わる／輪が互い違いに1目盛りずつカチッと回る／バスドラムで全体が脈打つ
 COL = [np.array(c, float) for c in ((14, 150, 92), (8, 150, 128), (14, 138, 176), (34, 108, 214), (78, 86, 232), (132, 74, 228), (190, 62, 196), (224, 58, 138), (236, 74, 84), (238, 118, 44), (236, 164, 34), (196, 190, 52), (60, 190, 110))]
 KICK = [tn(k, 2 * q) for k in range(3, NK) for q in range(14) if q % (1 if BP[k] < 180 else 2 if BP[k] < 360 else 4) == 0]
@@ -58,16 +79,20 @@ def ring(t):
     """いま弾んでいる輪：部屋の番号 k、中心、外の半径、当たってからの秒、回り"""
     k = int(np.searchsorted(ZT, t, 'right'))   # はまった輪の数＝いまの部屋
     if k >= NK: return k, None, 0, 0, 0
-    L = HS[k]; i = int(np.searchsorted([h[0] for h in L], t, 'right')); rm = R[k] * (1 - B0); tz = ZT[k - 1] if k else 0.
+    L = HV[k]; i = int(np.searchsorted([h[0] for h in L], t, 'right')); rm = R[k] * (1 - B0); tz = ZT[k - 1] if k else 0.
     u_ = lambda a: np.array([math.cos(a), math.sin(a)])
     if i == 0: f = (t - tz) / (L[0][0] - tz); g = _sm(f / .5); return k, u_(L[0][1]) * rm * f ** 1.3, max(2., R[k] * B0 * g), 9., 1.6
+    if MODE == 'free':
+        h = L[i - 1]; a = t - h[0]; e = math.exp(-a / .045); d_ = np.array([math.cos(h[1]), math.sin(h[1])]); q = h[4] + h[5] * a + np.array([0, .5 * h[6] * a * a]) + d_ * (h[2] - h[3]) * e; rr = h[3] + (h[2] - h[3]) * e
+        if i == len(L): f = a / (ZT[k] - h[0]); q = q * (1 - f ** 2); rr *= 1 - f ** 2   # 最後の一打のあとは、中心へ寄ってはまる
+        m = np.hypot(*q); return k, q * min(1, rr / max(m, 1e-6)), R[k] - rr, a, 1.6 * rr / rm
     h = L[i - 1]; t1, p1, r1 = (L[i][0], u_(L[i][1]), L[i][2]) if i < len(L) else (ZT[k], np.zeros(2), 0.); a = t - h[0]; f = a / (t1 - h[0]); g = 1 - math.exp(-a / .045); rr = h[2] + (r1 - h[2]) * g if i < len(L) else h[2] * (1 - f ** 2)
     return k, (u_(h[1]) + (p1 - u_(h[1])) * f) * rr, R[k] - rr, a, 1.6 * rr / rm
 # 1/1 持ち主「はまる方の円をもうちょっとだけボヨンとさせたい」→ 当たった向きにつぶれ、伸び、揺れて戻る。壁より外へは出ず、壁に押しつけられた所は平たくなる
 WA = .075; WW = 2 * math.pi * 6.5; WT = .11   # 1/1 持ち主「やりすぎたかも」→ .17/.15 から下げた
 def wob(t, k):   # ゆがみ（向き2倍角の成分）と、壁へ押しこむずれ（外の半径に対する割合）
     dx = dy = 0.; of = np.zeros(2)
-    for h in HS[k]:
+    for h in HV[k]:
         a = t - h[0]
         if 0 <= a < .9:
             A_ = WA * (.45 + .55 * h[2] / (R[k] * (1 - B0))); v = A_ * math.sin(WW * a) * math.exp(-a / WT); dx += v * math.cos(2 * h[1]); dy += v * math.sin(2 * h[1])
@@ -106,7 +131,7 @@ def frame(t):
         Ri = R[j] * (z + sk); Ro = Ri / Q_; fa = rot(j, t); lit, glow, psh = np.zeros(NT), np.zeros(NT), np.zeros(NT)
         if Ri * .7 > 1400: continue
         if j < NK:
-            for t_, a, r_, n in HS[j]:
+            for t_, a, *_ in HV[j]:
                 if t_ > t: break
                 e = t - t_; i0 = int(round(a / TA - rot(j, t_))) % NT; lit[i0] = min(1, lit[i0] * .9 + .55)
                 if e < .9:
