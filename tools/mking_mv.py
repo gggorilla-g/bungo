@@ -22,6 +22,8 @@ if ROCK:   # 三角→四角→…→14角形。同じ大きさの円に入る�
 def _slotA(t): return math.log(max(1e-9, 1 - (t - T0) * (1 - RHO) / E0)) / math.log(RHO) if t < TE else NS + (t - TE) / E1
 if not ROCK: slot = _slotA
 STEP = len(sys.argv) > 1 and sys.argv[1] in ('G', 'wavG', 'infoG')
+S0, S1 = 1.95, 2.37   # 1/1 持ち主「キュポンって感じで落ちたい」→ TE から S0 までは粘り、S0〜S1 で一気に抜ける。最後の和音は底に着いた音
+def sucked(t): v = t - TE; return 0. if v <= 0 else .30 * (v / S0) ** 1.4 if v < S0 else min(1., .30 + .70 * ((v - S0) / (S1 - S0)) ** 2)
 if STEP:   # 1/1 持ち主「段階的に重くしたい。一周ごとに」→ 1周の間は同じ重さ・同じテンポ。次の周に入る時に1段重くなる
     BPMS = [int(round(146 * (484 / 146) ** (k / 11))) for k in range(12)]; EK = [30 / b for b in BPMS]; ST = [T0]
     for v in EK: ST.append(ST[-1] + 32 * v)
@@ -52,6 +54,9 @@ def wav(out):
     for j, t in enumerate(CO):   # 終わりの和音2回（低音 → 和音）
         for m in ([35, 47] if j % 2 == 0 else [62, 65, 68, 71, 83]): put(t, m, .95, .62 if j % 2 == 0 else .34, "ironlong", .5, j)
     for m in (35, 47, 59, 62, 66, 71, 83): put(END, m, 1, .42, "ironlong", .5, m)
+    if STEP:   # キュ（音程が上がる）→ ポン（短く下がる丸い音）
+        n = int((S1 - S0) * SR); w = np.arange(n) / n; f = 240 * (1150 / 240) ** (w ** 1.3); ph = 2 * np.pi * np.cumsum(f) / SR; q = (np.sin(ph) + .30 * np.sin(2 * ph) + .12 * np.sin(3 * ph)) * w ** 1.6 * np.minimum(1, (1 - w) / .03) * .22; a = int((TE + S0) * SR); st[a:a + n] += q[:, None]
+        k = int(.30 * SR); u = np.arange(k) / SR; f = 210 + 620 * np.exp(-u / .022); ph = 2 * np.pi * np.cumsum(f) / SR; q = np.sin(ph) * np.exp(-u / .055) * np.minimum(1, u / .0015) * 1.3; a = int((TE + S1) * SR); st[a:a + k] += q[:, None]
     x = K.room(st, .10, 1.0)[:int(SR * DUR)]; tt = np.arange(len(x)) / SR; x *= np.minimum(1, (DUR - tt) / .5)[:, None]; sf.write(out, x * (.89 / np.abs(x).max()), SR, subtype="PCM_24")
 W, H = 1080, 1920; MS.S = 1; MS.W, MS.H = W, H
 PC = lambda m: MS.col(float(np.clip((m - 54) / 41 * 19, 0, 19)))
@@ -101,7 +106,7 @@ class FA:
             t = i * dt
             if t < T0: n = (t - T0) / E0; r_, a_ = s.r(n + 16), s.ang(n)
             elif t < TE: n = slot(t); r_, a_ = s.r(n + 16), s.ang(n)
-            else: u = min(1, (t - TE) / (END - .35 - TE)); u = min(1, (t - TE) / (END - TE)); r = re + (s.REND - re) * u ** s.RP; a += (2 * math.pi / 32 / E1 * ((re * re + s.a2) / (r * r + s.a2)) ** .75 * dt if u < 1 else 0); r_, a_ = r, a
+            else: u = min(1, (t - TE) / (END - .35 - TE)); u = min(1, (t - TE) / (END - TE)); r = re + (s.REND - re) * (sucked(t) if s.RP > 2 else u ** s.RP); a += (2 * math.pi / 32 / E1 * ((re * re + s.a2) / (r * r + s.a2)) ** .75 * dt if u < 1 else 0); r_, a_ = r, a
             nn = s.nrm(max(r_, .5), a_); c = np.array([r_ * math.cos(a_), r_ * math.sin(a_), s.z(r_)]) + nn * s.BR
             if last is not None:
                 d = c - last; L = np.linalg.norm(d)
@@ -152,7 +157,7 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
     def frame(s, t):
         n_ = slot(max(t, T0)); k_ = min(12, int(n_ // 32)); tau = t - float(tn(32 * k_)) if k_ else 9; sc = 1 - .06 * k_ / 1.2
         s.Kt = s.K0 * s.mass(t) ** 1.5;   # へこみは重さより急に深くして、増していく感じを強める（1/1 持ち主「中心が重力がました感」「球の重力はもっと局所的」）
-        s.u = max(0., min(1., (t - TE) / (END - TE))); s.u2 = min(1., s.u / .25); s.Kw = s.Kt; s.Kt *= 1 + .9 * s.u ** 1.6; s.a2 = 1.7 ** 2 * (1 - s.u ** 1.3) + .22 * s.u ** 1.3; s.DD = 1.35 * (1 - s.u)
+        s.u = sucked(t); x_ = t - TE - S1; s.u2 = min(1., s.u / .25); s.Kw = s.Kt; s.Kt *= (1 + .9 * s.u ** 1.6) * (1 - .42 * math.exp(-x_ / .13) * math.sin(2 * math.pi * x_ / .30) if x_ > 0 else 1); s.a2 = 1.7 ** 2 * (1 - s.u ** 1.3) + .22 * s.u ** 1.3; s.DD = 1.35 * (1 - s.u)
         s.MR = .88;   # 持ち主「球を大きくするとかじゃなくて」→ 大きさは同じ。重さは布の沈み方だけで見せる
         s.wt = tau; s.wa = 0.;   # 1/1 持ち主「波動みたいな恣意的なエフェクトいらない」→ 波・揺れ・光の尾はなし。重さに応じて深く沈むだけ
         s.mc = np.array([0, 0, float(s.z(0)) + s.MR * .97]); s.X, s.Y = s.warp(s.X0, s.Y0); s.zc = s.z(np.hypot(s.X, s.Y))   # 1周ごとに、ずしんと沈む
