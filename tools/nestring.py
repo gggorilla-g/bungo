@@ -5,14 +5,15 @@
 import sys, math, os; sys.path.insert(0, '/home/claude/bungo/tools'); _a = sys.argv; sys.argv = ['x', 'B']
 import numpy as np, cv2, subprocess, mking_mv as M, trendkit as TK; sys.argv = _a
 from PIL import Image, ImageDraw
-MS = M.MS; W, H = 1080, 1920; MB, MF = M.MB, M.MF; PH = M.PH; NK = 12; ZP = 30; Q_ = (146 / 484) ** (1 / 11); R = [456 * Q_ ** k for k in range(NK + 1)]; BP = [146 / Q_ ** k for k in range(NK)]; EK = [30 / b for b in BP]; CX, CY = 540., 985.; C = .92; B0 = .17
+MS = M.MS; W, H = 1080, 1920; MB, MF = M.MB, M.MF; PH = M.PH; NK = 12; ZP = 28;   # 1/1 持ち主「ちゃらららら(ブンウン)〜」→ 旋律の最後の音と同時に、輪がはまって低音が響く
+Q_ = (146 / 484) ** (1 / 11); R = [456 * Q_ ** k for k in range(NK + 1)]; BP = [146 / Q_ ** k for k in range(NK)]; EK = [30 / b for b in BP]; CX, CY = 540., 985.; C = .92; B0 = .17
 T0 = 1.0; ST = [T0]
 for e in EK: ST.append(ST[-1] + 32 * e)
 tn = lambda k, o: ST[k] + o * EK[k]
 HS = []; A = math.radians(62)   # HS[k] = [(時刻, 向き, 隙間, 音)]
 for k, (m, b) in enumerate(PH):
-    os_ = sorted(o for o, _ in m); d = dict(m); n = len(os_); L = []; rm = R[k] * (1 - B0)
-    for i, o in enumerate(os_): L.append((tn(k, o), A, rm * (1 - i / n), b + d[o])); u = (os_[i + 1] if i + 1 < n else 32) - o; A += 2 * math.asin(min(1, min(u, 2) * C / 2))
+    os_ = sorted(o for o, _ in m); d = dict(m); os_ = os_[:-1]; n = len(os_); L = []; rm = R[k] * (1 - B0)
+    for i, o in enumerate(os_): L.append((tn(k, o), A, rm * (1 - i / n), b + d[o])); u = (os_[i + 1] if i + 1 < n else ZP) - o; A += 2 * math.asin(min(1, min(u, 2) * C / 2))
     HS.append(L)
 ZT = [tn(k, ZP) for k in range(NK)]; TE = ZT[-1]; DUR = TE + 2.6; NT = 36; TA = 2 * math.pi / NT; _sm = lambda u: (lambda w: w * w * (3 - 2 * w))(max(0., min(1., u)))
 def wav(out):
@@ -21,9 +22,10 @@ def wav(out):
     for k, (m, b) in enumerate(PH):
         c = k / 11
         for i, (t, a, r_, n) in enumerate(HS[k]): put(t, n, .5 + .4 * c, (.42 + .32 * c) * (1.15 if i % 4 == 0 else 1), 'iron', .5 + .2 * math.cos(a), i)
-        for o in range(0, 30, 2):
+        for o in range(0, 28, 2):
             br, q = o // 8, o % 8; L = ([35, 42, 35, 42] if br < 3 else [38, 45, 38, 45]) if m is MB else ([42, 49, 42, 49] if br % 2 == 0 else [38, 46, 42, 49]); put(tn(k, o), L[q // 2] + 12, .6, .30 + .015 * k, 'ironlong', .5, o)
-        b_ = 0 if PH[min(11, k + 1)][0] is MB else 7; put(ZT[k], 23 + b_, 1, .72 + .03 * k, 'ironlong', .5, k); put(ZT[k], 35 + b_, .9, .42 + .02 * k, 'ironlong', .5, k); put(ZT[k], 47 + b_, .9, .20, 'iron', .5, k)
+        lm = b + m[-1][1]; put(ZT[k], lm, .9, .46 + .20 * c, 'ironlong', .5, k); put(ZT[k], lm, .8, .30 + .2 * c, 'iron', .5, k)   # 最後の音は長く伸ばす
+        b_ = 0 if m is MB else 7; put(ZT[k], 23 + b_, 1, .72 + .03 * k, 'ironlong', .5, k); put(ZT[k], 35 + b_, .9, .42 + .02 * k, 'ironlong', .5, k); put(ZT[k], 47 + b_, .9, .20, 'iron', .5, k)
     pk = np.abs(st).max(); tk = np.arange(int(.42 * SR)) / SR; kk = np.sin(2 * np.pi * (46 * tk + 105 * .032 * (1 - np.exp(-tk / .032)))) * np.exp(-tk / .13) * np.minimum(1, tk / .002) * np.minimum(1, (.42 - tk) / .05); kk = np.tanh(1.6 * kk) / np.tanh(1.6)
     for k in range(NK):
         a = int(ZT[k] * SR); st[a:a + len(kk)] += (kk * (.16 + .16 * k / 11) * pk)[:, None]
