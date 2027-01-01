@@ -106,7 +106,7 @@ class FA:
 def silv(m):   # 1/1 持ち主「球の雰囲気を（深い緑と銀の）感じにしたい。色」→ 玉は深い緑に銀の帯、板は暗い緑から銀へ
     x = float(np.clip((m - 54) / 41, 0, 1)); a, b, c = np.array([44, 74, 66.]), np.array([124, 146, 142.]), np.array([232, 238, 236.]); return a + (b - a) * x * 2 if x < .5 else b + (c - b) * (x * 2 - 1)
 class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い玉だけでなく、回る玉も布をへこませる。布・格子・板を毎コマ、2つのへこみを足した形で描く
-    BR = .40; DD, DB = 1.35, 1.05; MASS, K0 = 3.5, 2.9   # 1/1 持ち主「bpm が変わるたびに重力が重くなるイメージ」→ 中央の玉の重さが 1 → 2.2 倍。1周の時間 ∝ (r²+a²)^(3/4) ÷ √重さ
+    BR = .40; DD, DB = 1.35, 1.05; MASS, K0 = 3.5, 3.15   # 1/1 持ち主「bpm が変わるたびに重力が重くなるイメージ」→ 中央の玉の重さが 1 → 2.2 倍。1周の時間 ∝ (r²+a²)^(3/4) ÷ √重さ
     def __init__(s):
         super().__init__(); T = math.radians(57); cT, sT = math.cos(T), math.sin(T)
         def C(P): P = np.asarray(P, float); z = 15.5 - P[..., 1] * cT - P[..., 2] * sT; return np.stack([W / 2 + 1400 * P[..., 0] / z, 980 + 1400 * (P[..., 1] * sT - P[..., 2] * cT) / z], -1), z
@@ -125,7 +125,8 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
     def mass(s, t): n = max(0, min(NS, slot(max(t, T0)))); return s.MASS ** (n / NS)
     def frame(s, t):
         n_ = slot(max(t, T0)); k_ = min(12, int(n_ // 32)); tau = t - float(tn(32 * k_)) if k_ else 9; sc = 1 - .06 * k_ / 1.2
-        s.Kt = s.K0 * s.mass(t) * (1 + .13 * math.exp(-tau / (.20 * max(.35, sc))) * math.sin(min(tau, 3) * 2 * math.pi * 4.2 / max(.5, sc))); s.MR = .50 * s.mass(t) ** .58; s.wt = tau; s.wa = .50 * math.exp(-tau / .5) if 0 < k_ < 12 else 0.; s.mc = np.array([0, 0, float(s.z(0)) + s.MR * .97]); s.X, s.Y = s.warp(s.X0, s.Y0); s.zc = s.z(np.hypot(s.X, s.Y))   # 1周ごとに、ずしんと沈む
+        s.Kt = s.K0 * s.mass(t); s.MR = .50 * s.mass(t) ** .58; s.wt = tau; s.wa = 0.;   # 1/1 持ち主「波動みたいな恣意的なエフェクトいらない」→ 波・揺れ・光の尾はなし。重さに応じて深く沈むだけ
+        s.mc = np.array([0, 0, float(s.z(0)) + s.MR * .97]); s.X, s.Y = s.warp(s.X0, s.Y0); s.zc = s.z(np.hypot(s.X, s.Y))   # 1周ごとに、ずしんと沈む
         i = min(len(s.P) - 1, int(t / s.dt)); c0 = s.P[i]; a_ = math.atan2(c0[1], c0[0]); rr = math.hypot(c0[0], c0[1]); b = c0[:2]; Z = s.zc + s.dent(s.X, s.Y, b); pt, dq = s.C(np.stack([s.X, s.Y, Z], -1)); xm, ym = (s.X[:-1, :-1] + s.X[1:, 1:]) / 2, (s.Y[:-1, :-1] + s.Y[1:, 1:]) / 2; N = s.norm(xm, ym, b); df = .16 + .84 * np.clip(N @ s.L, 0, 1) ** 1.6; sp = np.clip(N @ s.hv, 0, 1) ** 22; Rm = np.hypot(xm, ym); fd = s.fade(Rm)[..., None]; bg_ = np.array([11, 14, 19.])
         col = (np.array([40, 52, 72.]) * df[..., None] + np.array([70, 80, 92.]) * .55 * sp[..., None]) * fd * np.minimum(1, .35 + Rm / 3)[..., None] + bg_ * (1 - fd); h2 = np.zeros((H // 2, W // 2, 3), np.float32) + bg_.astype(np.float32); dep = np.full((H // 2, W // 2), 99, np.float32); P4 = np.stack([pt[:-1, :-1], pt[:-1, 1:], pt[1:, 1:], pt[1:, :-1]], 2) / 2; dm = (dq[:-1, :-1] + dq[1:, 1:]) / 2
         for k in np.argsort(-dm, axis=None):
@@ -140,7 +141,7 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
             if vis[k] < .03: continue
             a = t - s.nt[k]; c = s.pc[k]; f = math.exp(-a / .24) if a >= 0 else 0; MS.poly(im, pz[k], c * (.13 + .12 * df[k]) + 40 * sp[k] if a < 0 else c * df[k] * .80 + 110 * sp[k] + c * warm * f * .95)
             if f > .02: MS.poly(g, pz[k], c * warm * f)
-        if t > .3 and t < END:   # 玉のあとの光。0.32秒ぶんの道のりなので、速いほど長い
+        if False:   # 玉のあとの光。0.32秒ぶんの道のりなので、速いほど長い
             tq = np.linspace(max(0, t - .32), t, 34); L_ = np.array([s.P[int(q / s.dt)][:2] for q in tq]); zq = s.z(np.hypot(L_[:, 0], L_[:, 1])) + s.dent(L_[:, 0], L_[:, 1], b); pp, _ = s.C(np.stack([L_[:, 0], L_[:, 1], zq + .12], 1)); vv = s.norm(L_[:, 0], L_[:, 1], b) @ s.eye > .03; tr_ = np.zeros((H, W), np.float32)
             for q in range(33):
                 if vv[q]: cv2.line(tr_, tuple(int(v * 16) for v in pp[q]), tuple(int(v * 16) for v in pp[q + 1]), float((q / 33) ** 1.6), max(2, int(4 + 18 * q / 33)), cv2.LINE_AA, 4)
