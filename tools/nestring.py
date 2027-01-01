@@ -1,0 +1,98 @@
+# 空洞の輪が一節ごとに内側ぴったりまで大きくなる ×「山の魔王の宮殿にて」（1/1 持ち主「空洞の円で、一節ごとに内側ピッタリまで大きくなる」）
+#   旋律の音が鳴るたびに輪が壁に当たり、同じ量だけ大きくなる。節の終わりの低い一打（ズン）で、いまの部屋にぴったりはまる。はまった輪の内側が次の部屋
+#   輪の厚みは半径に比例。部屋は毎回 Q 倍に狭くなり、曲はその逆数だけ速くなる（146→484）
+#   使い方（output/nestring で）：info / wav a.wav / still o.jpg t,t / part a b o.mp4（FULL=1 で 1080x1920）
+import sys, math, os; sys.path.insert(0, '/home/claude/bungo/tools'); _a = sys.argv; sys.argv = ['x', 'B']
+import numpy as np, cv2, subprocess, mking_mv as M, trendkit as TK; sys.argv = _a
+from PIL import Image, ImageDraw
+MS = M.MS; W, H = 1080, 1920; MB, MF = M.MB, M.MF; PH = M.PH; NK = 12; ZP = 30; Q_ = (146 / 484) ** (1 / 11); R = [430 * Q_ ** k for k in range(NK + 1)]; BP = [146 / Q_ ** k for k in range(NK)]; EK = [30 / b for b in BP]; CX, CY = 540., 985.; C = .92; B0 = .17
+T0 = 1.0; ST = [T0]
+for e in EK: ST.append(ST[-1] + 32 * e)
+tn = lambda k, o: ST[k] + o * EK[k]
+HS = []; A = math.radians(62)   # HS[k] = [(時刻, 向き, 隙間, 音)]
+for k, (m, b) in enumerate(PH):
+    os_ = sorted(o for o, _ in m); d = dict(m); n = len(os_); L = []; rm = R[k] * (1 - B0)
+    for i, o in enumerate(os_): L.append((tn(k, o), A, rm * (1 - i / n), b + d[o])); u = (os_[i + 1] if i + 1 < n else 32) - o; A += 2 * math.asin(min(1, min(u, 2) * C / 2))
+    HS.append(L)
+ZT = [tn(k, ZP) for k in range(NK)]; TE = ZT[-1]; DUR = TE + 2.6; NT = 36; TA = 2 * math.pi / NT; _sm = lambda u: (lambda w: w * w * (3 - 2 * w))(max(0., min(1., u)))
+def wav(out):
+    import kalimba as K, soundfile as sf; SR = K.SR; st = np.zeros((int(SR * (DUR + 1)), 2), np.float32)
+    def put(t, m, v, g, mat, pan, i): x = K.knock(m, v, mat, i % 7); a = int(t * SR); k = min(len(x), len(st) - a); st[a:a + k] += x[:k, None] * g * np.array([1 - pan, pan]) * 1.4
+    for k, (m, b) in enumerate(PH):
+        c = k / 11
+        for i, (t, a, r_, n) in enumerate(HS[k]): put(t, n, .5 + .4 * c, (.42 + .32 * c) * (1.15 if i % 4 == 0 else 1), 'iron', .5 + .2 * math.cos(a), i)
+        for o in range(0, 30, 2):
+            br, q = o // 8, o % 8; L = ([35, 42, 35, 42] if br < 3 else [38, 45, 38, 45]) if m is MB else ([42, 49, 42, 49] if br % 2 == 0 else [38, 46, 42, 49]); put(tn(k, o), L[q // 2] + 12, .6, .30 + .015 * k, 'ironlong', .5, o)
+        b_ = 0 if PH[min(11, k + 1)][0] is MB else 7; put(ZT[k], 23 + b_, 1, .72 + .03 * k, 'ironlong', .5, k); put(ZT[k], 35 + b_, .9, .42 + .02 * k, 'ironlong', .5, k); put(ZT[k], 47 + b_, .9, .20, 'iron', .5, k)
+    pk = np.abs(st).max(); tk = np.arange(int(.42 * SR)) / SR; kk = np.sin(2 * np.pi * (46 * tk + 105 * .032 * (1 - np.exp(-tk / .032)))) * np.exp(-tk / .13) * np.minimum(1, tk / .002) * np.minimum(1, (.42 - tk) / .05); kk = np.tanh(1.6 * kk) / np.tanh(1.6)
+    for k in range(NK):
+        a = int(ZT[k] * SR); st[a:a + len(kk)] += (kk * (.16 + .16 * k / 11) * pk)[:, None]
+        if k >= 5:
+            P_ = 2 if BP[k] < 360 else 4
+            for q in range(14):
+                v = 1. if q % P_ == 0 else .42 if k >= 8 and q % P_ == P_ // 2 else 0
+                if v: a = int(tn(k, 2 * q) * SR); st[a:a + len(kk)] += (kk * v * (.10 + .17 * (k - 4) / 7) * pk)[:, None]
+    x = K.room(st, .10, 1.0)[:int(SR * DUR)]; tt = np.arange(len(x)) / SR; x *= np.minimum(1, (DUR - tt) / .5)[:, None]; sf.write(out, x * (.89 / np.abs(x).max()), SR, subtype='PCM_24')
+def ring(t):
+    """いま弾んでいる輪：部屋の番号 k、中心、外の半径、当たってからの秒、回り"""
+    k = int(np.searchsorted(ZT, t, 'right'))   # はまった輪の数＝いまの部屋
+    if k >= NK: return k, None, 0, 0, 0
+    L = HS[k]; i = int(np.searchsorted([h[0] for h in L], t, 'right')); rm = R[k] * (1 - B0); tz = ZT[k - 1] if k else 0.
+    u_ = lambda a: np.array([math.cos(a), math.sin(a)])
+    if i == 0: f = (t - tz) / (L[0][0] - tz); g = _sm(f / .5); return k, u_(L[0][1]) * rm * f ** 1.3, max(2., R[k] * B0 * g), 9., 1.6
+    h = L[i - 1]; t1, p1, r1 = (L[i][0], u_(L[i][1]), L[i][2]) if i < len(L) else (ZT[k], np.zeros(2), 0.); a = t - h[0]; f = a / (t1 - h[0]); g = 1 - math.exp(-a / .045); rr = h[2] + (r1 - h[2]) * g if i < len(L) else h[2] * (1 - f ** 2)
+    return k, (u_(h[1]) + (p1 - u_(h[1])) * f) * rr, R[k] - rr, a, 1.6 * rr / rm
+def zoom(t):   # 部屋が狭くなる分の半分弱だけ、ズンのたびに寄る
+    z = 0.
+    for v in ZT[:-1]: z += _sm((t - v) / .45)
+    return Q_ ** (-.50 * z)
+yg, xg = np.mgrid[0:H, 0:W].astype(np.float32); hv = np.array([-.55, -.83]); EDGE = np.linspace(-.47, .47, 5) * TA; G_TOP = np.clip((np.arange(H) - 250) / 210, 0, 1)[:, None, None].astype(np.float32) * .80 + .20
+def tiles(im, g, c0, Ro, Ri, sp, base, lit, glow, psh):
+    """板に分かれた輪。外側ほど明るいふち"""
+    bw = max(2., (Ro - Ri) * .10)
+    for k in range(NT):
+        th = k * TA + sp; q = th + EDGE; o = psh[k]; cs, sn = np.cos(q), np.sin(q); f = glow[k]; l = lit[k]; arc = lambda r: np.stack([cs * (r + o), sn * (r + o)], 1) + c0
+        sh = .62 + .40 * max(0, -(math.cos(th) * hv[0] + math.sin(th) * hv[1])); c = base * sh * (1 - .6 * l) + np.array([18, 92, 62.]) * l * sh; hi = np.array([14, 156, 94.]) * min(1, f * 1.6) + np.array([130, 100, 88.]) * max(0, f - .42) * 1.7; P = np.concatenate([arc(Ro), arc(Ri)[::-1]])
+        if P[:, 1].min() > H + 5 or P[:, 1].max() < -5 or P[:, 0].min() > W + 5 or P[:, 0].max() < -5: continue
+        MS.poly(im, P, c * (1 - .6 * f) + hi); MS.poly(im, np.concatenate([arc(Ri + bw), arc(Ri)[::-1]]), c * 1.55 * (1 - .5 * f) + hi * 1.1); MS.poly(im, np.concatenate([arc(Ro), arc(Ro - bw)[::-1]]), c * .62 * (1 - .5 * f) + hi * .8)
+        if f > .03: MS.poly(g, P, hi * .75)
+BASE = [np.array([46, 62, 62.]) * (1.18 if j % 2 else .92) for j in range(NK + 2)]; ZR = np.zeros(NT)
+def frame(t):
+    im = np.zeros((H, W, 3), np.float32) + np.array([15, 19, 26], np.float32); g = np.zeros_like(im); k, p, b, a_, sp = ring(t); z = zoom(t); c0 = np.array([CX, CY]); pr = min(1, k / 11); fin = t - TE
+    cv2.circle(im, (int(CX * 16), int(CY * 16)), int(R[min(k, NK)] * z * 16), (9., 12., 16.), -1, cv2.LINE_AA, 4)
+    for j in range(0, k + 1):   # j=0 は始めからある外の輪。j≥1 は j 回目にはまった輪。次の部屋 j の壁になる
+        Ri = R[j] * z; Ro = Ri / Q_; lit, glow, psh = np.zeros(NT), np.zeros(NT), np.zeros(NT)
+        if Ri * .7 > 1400: continue
+        if j < NK:
+            for t_, a, r_, n in HS[j]:
+                if t_ > t: break
+                e = t - t_; i0 = int(round(a / TA)) % NT; lit[i0] = min(1, lit[i0] * .9 + .55)
+                if e < .9:
+                    for d in range(0, 4 + int(3 * pr)):
+                        y = e - .03 * d
+                        if y < 0: break
+                        v = .9 * .66 ** d * math.exp(-y / (.20 if d == 0 else .10))
+                        for s in ((1, -1) if d else (1,)): q = (i0 + s * d) % NT; glow[q] = max(glow[q], v)
+                    psh[i0] += 11 * math.exp(-e / .09) * math.sin(e * 46)
+        for i, v in enumerate(ZT):   # ズン：光が外の輪から内へ順に流れる
+            y = t - v - .042 * max(0, j - max(0, i - 5))
+            if 0 <= y < 1.2 and j <= i + 1: glow = np.maximum(glow, (.40 + .20 * i / 11) * math.exp(-y / .15) * (1. if j > i - 5 else .5))
+        dm = 1. if fin < .5 else max(0., 1 - max(0, fin - .5 - .09 * j) / .5); tiles(im, g, c0, Ro - 1.5, Ri + 1.5, 0., BASE[j] * dm, lit * dm, glow, psh)
+    if p is not None and b > 3:
+        for j in range(7, 0, -1):   # 残像
+            tt = t - j * .012
+            if tt > (ZT[k - 1] if k else 0) + .02: k2, p2, b2, _, _ = ring(tt); x, y = c0 + p2 * z; cv2.circle(im, (int(x * 16), int(y * 16)), int(b2 * z * 16), tuple(float(v) for v in np.array([14, 84, 56.]) * (1 - j / 8) + [9, 12, 16]), 2, cv2.LINE_AA, 4)
+        gl = np.full(NT, .42 * math.exp(-a_ / .10) if a_ < 1 else 0.); tiles(im, g, c0 + p * z, b * z - 1.5, b * Q_ * z + 1.5, sp, np.array([64, 128, 100.]), ZR, gl, ZR)
+    im = M.finish(im * G_TOP, g * G_TOP * .8); Q = Image.fromarray(im.astype(np.uint8)).convert('RGBA'); O = Image.new('RGBA', Q.size); dr = ImageDraw.Draw(O); fo = 1 if fin < .5 else max(0, 1 - (fin - .5) / .5); w = lambda v: (250, 244, 232, int(v * fo)); bp = BP[min(k, NK - 1)]
+    for y_, tx, sz, b_, v in ((142, "In the Hall of the Mountain King", 36, 1, 225), (188, "山の魔王の宮殿にて", 32, 1, 215), (228, "Edvard Grieg   ·   In der Halle des Bergkönigs", 23, 0, 165), (300, f"{bp:.0f} BPM", 56, 1, 240)): dr.text((W / 2, y_), tx, font=TK.fnt(sz) if b_ else TK.fnt(sz, False), fill=w(v), anchor='mm')
+    for j in range(NK): px = W / 2 + (j - 5.5) * 26; dr.ellipse((px - 6, 347, px + 6, 359), outline=(120, 232, 168, int(235 * fo)) if j < k else (250, 244, 232, int(90 * fo)), width=3 if j < k else 2)
+    return np.asarray(Image.alpha_composite(Q, O).convert('RGB'))
+if __name__ == '__main__':
+    OS, CRF = ('1080x1920', '16') if os.environ.get('FULL') else ('720x1280', '20'); c = sys.argv[1]
+    if c == 'info': print('TE', round(TE, 2), 'DUR', round(DUR, 2), 'frames', int(DUR * 60), [round(v) for v in BP]); print('R', [round(v) for v in R]); print('ZT', [round(v, 2) for v in ZT])
+    elif c == 'wav': wav(sys.argv[2])
+    elif c == 'still': cv2.imwrite(sys.argv[2], np.concatenate([cv2.resize(frame(float(v)), (432, 768), interpolation=cv2.INTER_AREA) for v in sys.argv[3].split(',')], 1)[..., ::-1], [1, 92])
+    else:
+        q = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', OS, '-r', '60', '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', CRF, '-pix_fmt', 'yuv420p', sys.argv[4]], stdin=subprocess.PIPE)
+        for i in range(int(sys.argv[2]), min(int(DUR * 60), int(sys.argv[3]))): q.stdin.write(cv2.resize(frame(i / 60), tuple(map(int, OS.split('x'))), interpolation=cv2.INTER_AREA).tobytes())
+        q.stdin.close(); q.wait(); print('done')
