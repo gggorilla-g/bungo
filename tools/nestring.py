@@ -5,7 +5,8 @@
 import sys, math, os; sys.path.insert(0, '/home/claude/bungo/tools'); _a = sys.argv; sys.argv = ['x', 'B']
 import numpy as np, cv2, subprocess, mking_mv as M, trendkit as TK; sys.argv = _a
 from PIL import Image, ImageDraw
-MS = M.MS; W, H = 1080, 1920; MB, MF = M.MB, M.MF; PH = M.PH; NK = 12; ZP = 28;   # 1/1 持ち主「ちゃらららら(ブンウン)〜」→ 旋律の最後の音と同時に、輪がはまって低音が響く
+MS = M.MS; W, H = 1080, 1920; MB, MF = M.MB, M.MF; PH = list(M.PH) + [(M.MB, 83), (M.MB, 83)]; NK = 14;   # 1/1 持ち主「あと2つ増やそう」→ 最後に、もう1オクターブ上の主旋律を2回
+ZP = 28;   # 1/1 持ち主「ちゃらららら(ブンウン)〜」→ 旋律の最後の音と同時に、輪がはまって低音が響く
 Q_ = (146 / 484) ** (1 / 11); R = [456 * Q_ ** k for k in range(NK + 1)]; BP = [146 / Q_ ** k for k in range(NK)]; EK = [30 / b for b in BP]; CX, CY = 540., 985.; C = .92; B0 = .17 if os.environ.get('MODE', 'phys') != 'phys' else .085
 T0 = .3; ST = [T0]
 for e in EK: ST.append(ST[-1] + 32 * e)
@@ -45,7 +46,7 @@ if MODE == 'free':
 #   作りごとは「当たるたびに同じ倍率で大きくなる」だけ。部屋が狭くなると次の壁が近いので、曲はひとりでに速くなる
 V0 = float(os.environ.get('V0', 2400)); GR = float(os.environ.get('GR', 6200)); E0 = .5 * V0 ** 2; PL = []; FN = []
 # 1/1 持ち主「各フレーズの最後が詰まりすぎるので最後だけ大きくなるレベルを下げる」→ 終わりの GN 回は育つ割合を GS 倍に。残ったすき間 GE は、最後の音で壁に当たった瞬間に一気にふくらんで埋める
-GE = float(os.environ.get('GE', .20)); GN = 5; GS = .7; FT = .11; GX = float(os.environ.get('GX', .10)); ge = lambda k: GE + GX * k / (NK - 1)   # 1/1 持ち主「小さくなるにつれて詰まっていくのでそこだけ、ほんのちょっと」→ 内側の部屋ほど残すすき間を少し広く（最初の節は同じ）
+GE = float(os.environ.get('GE', .20)); GN = 5; GS = .7; FT = .11; GX = float(os.environ.get('GX', .10)); ge = lambda k: GE + GX * k / 11   # 1/1 持ち主「小さくなるにつれて詰まっていくのでそこだけ、ほんのちょっと」→ 内側の部屋ほど残すすき間を少し広く（最初の節は同じ）
 #  # 1/1 持ち主「もう少し自然に。最後がジャンプしすぎ」→ すき間を .34 から .20 に、育ち方はなだらかに、ふくらむ時間も長めに
 def phys(k, t0, dr):
     m, b = PH[k]; d = dict(m); os_ = sorted(d); n = len(os_); wt = np.cumsum([1.] * (n - 1 - GN) + [GS] * GN); bs = B0 * ((1 - ge(k)) / B0) ** (wt / wt[-1]); G = np.array([0, GR]); p = np.zeros(2); v = dr * V0; h = R[k] * (1 - B0); t = t0; PL.append((t0, v.copy(), h)); out = []
@@ -63,7 +64,7 @@ ZT = [tn(k, ZP) for k in range(NK)]; BD = BP if MODE != 'phys' else [14 * 60 / (
 TE = ZT[-1]; DUR = TE + 3.1 * 2 * EK[-1] * 2 + .25; NT = 36; TA = 2 * math.pi / NT; _sm = lambda u: (lambda w: w * w * (3 - 2 * w))(max(0., min(1., u)))
 HV = HS
 # 1/1 持ち主「もう少しドーパミンだしたい」→ 輪ごとに色が進む／はまると衝撃が内から外へ伝わる／輪が互い違いに1目盛りずつカチッと回る／バスドラムで全体が脈打つ
-COL = [np.array(c, float) for c in ((14, 150, 92), (8, 150, 128), (14, 138, 176), (34, 108, 214), (78, 86, 232), (132, 74, 228), (190, 62, 196), (224, 58, 138), (236, 74, 84), (238, 118, 44), (236, 164, 34), (196, 190, 52), (60, 190, 110))]
+COL = [np.array(c, float) for c in ((14, 150, 92), (8, 150, 128), (14, 138, 176), (34, 108, 214), (78, 86, 232), (132, 74, 228), (190, 62, 196), (224, 58, 138), (236, 74, 84), (238, 118, 44), (236, 164, 34), (196, 190, 52), (60, 190, 110), (20, 176, 190), (62, 124, 236))]
 def kt(k):   # バスドラムの時刻と強さ。phys では当たり4回に1回（近すぎるものは打たない）
     if MODE != 'phys': P_ = 1 if BP[k] < 180 else 2 if BP[k] < 360 else 4; return [(tn(k, 2 * q), 1. if q % P_ == 0 else .42) for q in range(14) if q % P_ == 0 or (k >= 8 and q % P_ == P_ // 2)]
     o = []
@@ -91,8 +92,8 @@ def wav(out):
     import kalimba as K, soundfile as sf; SR = K.SR; st = np.zeros((int(SR * (DUR + 1)), 2), np.float32)
     def put(t, m, v, g, mat, pan, i): x = K.knock(m, v, mat, i % 7); a = int(t * SR); k = min(len(x), len(st) - a); st[a:a + k] += x[:k, None] * g * np.array([1 - pan, pan]) * 1.4
     for k, (m, b) in enumerate(PH):
-        c = k / 11
-        for i, (t, a, r_, n, *_) in enumerate(HS[k]): put(t, n, .5 + .4 * c, (.42 + .32 * c) * (1.15 if i % 4 == 0 else 1), 'iron', .5 + .2 * math.cos(a), i); (put(t, n + 12, .7, .05 + .05 * (k - 7), 'iron', .5 - .3 * math.cos(a), i + 3) if k >= 8 else None)
+        c = min(1., k / 11)
+        for i, (t, a, r_, n, *_) in enumerate(HS[k]): put(t, n, .5 + .4 * c, (.42 + .32 * c) * (1.15 if i % 4 == 0 else 1), 'iron', .5 + .2 * math.cos(a), i); (put(t, n + (12 if n < 84 and PH[k][1] < 83 else -12), .7, .05 + .05 * (k - 7), 'iron', .5 - .3 * math.cos(a), i + 3) if k >= 8 else None)
         for o in range(0, 28, 2):
             br, q = o // 8, o % 8; L = ([35, 42, 35, 42] if br < 3 else [38, 45, 38, 45]) if m is MB else ([42, 49, 42, 49] if br % 2 == 0 else [38, 46, 42, 49]); put(tn(k, o), L[q // 2] + 12, .6, .30 + .015 * k, 'ironlong', .5, o)
         lm = b + m[-1][1]; put(ZT[k], lm, .9, .46 + .20 * c, 'ironlong', .5, k); put(ZT[k], lm, .8, .30 + .2 * c, 'iron', .5, k)   # 最後の音は長く伸ばす
@@ -184,7 +185,7 @@ def frame(t):
         gl = np.full(NT, .42 * math.exp(-a_ / .10) if a_ < 1 else 0.); tiles(im, g, c0, b * z - 1.5, b * Q_ * z + 1.5, sp, COL[k + 1] * .72 + 34, ZR, gl, ZR, COL[k + 1], soft(t, k, p, b, z))
     im = M.finish(im * G_TOP, g * G_TOP * .8); Q = Image.fromarray(im.astype(np.uint8)).convert('RGBA'); O = Image.new('RGBA', Q.size); dr = ImageDraw.Draw(O); fo = 1; w = lambda v: (250, 244, 232, int(v * fo)); bp = BD[min(k, NK - 1)]
     for y_, tx, sz, b_, v in ((142, "In the Hall of the Mountain King", 36, 1, 225), (188, "山の魔王の宮殿にて", 32, 1, 215), (228, "Edvard Grieg   ·   In der Halle des Bergkönigs", 23, 0, 165), (300, f"{bp:.0f} BPM", 56, 1, 240)): dr.text((W / 2, y_), tx, font=TK.fnt(sz) if b_ else TK.fnt(sz, False), fill=w(v), anchor='mm')
-    for j in range(NK): px = W / 2 + (j - 5.5) * 26; dr.ellipse((px - 6, 347, px + 6, 359), outline=tuple(int(min(255, v * 1.05 + 40)) for v in COL[j + 1]) + (int(240 * fo),) if j < k else (250, 244, 232, int(90 * fo)), width=3 if j < k else 2)
+    for j in range(NK): px = W / 2 + (j - (NK - 1) / 2) * 26; dr.ellipse((px - 6, 347, px + 6, 359), outline=tuple(int(min(255, v * 1.05 + 40)) for v in COL[j + 1]) + (int(240 * fo),) if j < k else (250, 244, 232, int(90 * fo)), width=3 if j < k else 2)
     return np.asarray(Image.alpha_composite(Q, O).convert('RGB'))
 if __name__ == '__main__':
     OS, CRF = ('1080x1920', '16') if os.environ.get('FULL') else ('720x1280', '20'); c = sys.argv[1]
