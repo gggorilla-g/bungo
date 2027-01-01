@@ -7,7 +7,7 @@ import numpy as np, cv2, subprocess, mking_mv as M, trendkit as TK; sys.argv = _
 from PIL import Image, ImageDraw
 MS = M.MS; W, H = 1080, 1920; MB, MF = M.MB, M.MF; PH = M.PH; NK = 12; ZP = 28;   # 1/1 持ち主「ちゃらららら(ブンウン)〜」→ 旋律の最後の音と同時に、輪がはまって低音が響く
 Q_ = (146 / 484) ** (1 / 11); R = [456 * Q_ ** k for k in range(NK + 1)]; BP = [146 / Q_ ** k for k in range(NK)]; EK = [30 / b for b in BP]; CX, CY = 540., 985.; C = .92; B0 = .17
-T0 = 1.0; ST = [T0]
+T0 = .3; ST = [T0]
 for e in EK: ST.append(ST[-1] + 32 * e)
 tn = lambda k, o: ST[k] + o * EK[k]
 HS = []; A = math.radians(62)   # HS[k] = [(時刻, 向き, 隙間, 音)]
@@ -20,9 +20,12 @@ ZT = [tn(k, ZP) for k in range(NK)]; TE = ZT[-1]; DUR = TE + 2.0; NT = 36; TA = 
 COL = [np.array(c, float) for c in ((14, 150, 92), (8, 150, 128), (14, 138, 176), (34, 108, 214), (78, 86, 232), (132, 74, 228), (190, 62, 196), (224, 58, 138), (236, 74, 84), (238, 118, 44), (236, 164, 34), (196, 190, 52), (60, 190, 110))]
 KICK = [tn(k, 2 * q) for k in range(3, NK) for q in range(14) if q % (1 if BP[k] < 180 else 2 if BP[k] < 360 else 4) == 0]
 # 1/1 持ち主「円を時計回りとか反時計に回そうか」→ 1枚ごとに逆向きへ回り続ける。2拍で1目盛り（曲が速くなると回りも速くなる）＋はまるたびに1目盛りカチッと進む
+LQ = 1.55; TL = 2 * LQ * 4 * EK[-1]
 def beat(t):   # 曲の位置（八分音符の数）。最後にはまったあとは、だんだん止まる
     if t < T0: return (t - T0) / EK[0]
-    if t >= TE: return 32 * (NK - 1) + ZP + .7 / EK[-1] * (1 - math.exp(-(t - TE) / .7))
+    if t >= TE:   # 1/1 持ち主「ほい」（案1）：回りが落ちていき、最後の1目盛りでカチッと止まる。全部の輪の継ぎ目が中心から外まで一直線にそろう
+        y = min(t - TE, TL); x = LQ * (2 * y / TL - (y / TL) ** 2); y = t - TE - TL
+        return 32 * (NK - 1) + ZP + 4 * (x + ((2 - LQ) * (1 - math.exp(-y / .05) * math.cos(y * 38)) if y > 0 else 0))
     k = min(NK - 1, int(np.searchsorted(ST, t, 'right')) - 1); return 32 * k + (t - ST[k]) / EK[k]
 def rot(j, t):
     f = 0.
@@ -39,6 +42,7 @@ def wav(out):
             br, q = o // 8, o % 8; L = ([35, 42, 35, 42] if br < 3 else [38, 45, 38, 45]) if m is MB else ([42, 49, 42, 49] if br % 2 == 0 else [38, 46, 42, 49]); put(tn(k, o), L[q // 2] + 12, .6, .30 + .015 * k, 'ironlong', .5, o)
         lm = b + m[-1][1]; put(ZT[k], lm, .9, .46 + .20 * c, 'ironlong', .5, k); put(ZT[k], lm, .8, .30 + .2 * c, 'iron', .5, k)   # 最後の音は長く伸ばす
         b_ = 0 if m is MB else 7; put(ZT[k], 23 + b_, 1, .72 + .03 * k, 'ironlong', .5, k); put(ZT[k], 35 + b_, .9, .42 + .02 * k, 'ironlong', .5, k); put(ZT[k], 47 + b_, .9, .20, 'iron', .5, k)
+    b_ = 0 if PH[-1][0] is MB else 7; put(TE + TL, 47 + b_, .9, .50, 'wood', .5, 1); put(TE + TL, 59 + b_, .9, .28, 'wood', .5, 2)   # 継ぎ目がそろうカチッ
     pk = np.abs(st).max(); tk = np.arange(int(.42 * SR)) / SR; kk = np.sin(2 * np.pi * (46 * tk + 105 * .032 * (1 - np.exp(-tk / .032)))) * np.exp(-tk / .13) * np.minimum(1, tk / .002) * np.minimum(1, (.42 - tk) / .05); kk = np.tanh(1.6 * kk) / np.tanh(1.6)
     for k in range(NK):
         a = int(ZT[k] * SR); st[a:a + len(kk)] += (kk * (.16 + .16 * k / 11) * pk)[:, None]
