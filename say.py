@@ -7,8 +7,8 @@ s = Synthesizer(ort, OpenJtalk(f"{A}/open_jtalk_dic_utf_8-1.11"))
 with VoiceModelFile.open(f"{A}/0.vvm") as m: s.load_voice_model(m)
 os.makedirs("out", exist_ok=True); kana = {}
 for k, v in json.load(open("lines.json", encoding="utf-8")).items():
-    ST = v['s']; q = s.create_audio_query(v['y'], style_id=ST)
-    q.speed_scale, q.pitch_scale, q.intonation_scale = (1.05, -0.02, 1.1) if ST == 3 else (0.95, -0.03, 1.0)
+    ST = 7; q = s.create_audio_query_from_kana(v['k'], style_id=ST) if v.get('k') else s.create_audio_query(v['y'], style_id=ST)
+    q.speed_scale, q.pitch_scale, q.intonation_scale = 1.03, -0.02, 1.05
     q.pre_phoneme_length = q.post_phoneme_length = 0.05
     kana[k] = q.kana
     open(f"out/{k}.wav", "wb").write(s.synthesis(q, style_id=ST))
