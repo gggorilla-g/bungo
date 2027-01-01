@@ -44,9 +44,9 @@ for k in range(4):
     a = A0
     for i, (m, d) in enumerate(SUBJ): plate(SM, R[k], a + GAP / R[k] / 2, a + d * DA - GAP / R[k] / 2, ZB[k] - .05, top(k, m)); cen[k, i] = (a + d * DA / 2, top(k, m)); a += d * DA
     for i, (m, d) in enumerate(free): plate(FM, R[k], a + GAP / R[k] / 2, a + d * DA - GAP / R[k] / 2, ZB[k] - .05, top(k, m)); cen[k, 100 + i] = (a + d * DA / 2, top(k, m)); a += d * DA
-BAL = [(0, 100 + len(free) * 45 // 100, .0), (1, 102, .0), (2, 24, .0), (3, 1, .0)]; COL = [(.80, .22, .30), (.90, .42, .12), (.86, .66, .16), (.10, .34, .36)]; RB = .25
+BAL = [(0, 100 + len(free) * 45 // 100, .0), (1, 102, .0), (2, 26, .03), (3, 1, .0)]; COL = [(.80, .22, .30), (.90, .42, .12), (.86, .66, .16), (.10, .34, .36)]; RB = .25
 fw, fh, spp = int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]); tgt = [0, 0, 3.0]; el = math.radians(31); D = 34.; org = [0, -D * math.cos(el), 3.0 + D * math.sin(el)]
-S = {'type': 'scene', 'integrator': {'type': 'path', 'max_depth': 7}, 'sensor': {'type': 'perspective', 'fov': 17.6, 'fov_axis': 'x', 'to_world': X().look_at(origin=org, target=tgt, up=[0, 0, 1]), 'film': {'type': 'hdrfilm', 'width': fw, 'height': fh, 'rfilter': {'type': 'gaussian'}}, 'sampler': {'type': 'independent', 'sample_count': spp}},
+S = {'type': 'scene', 'integrator': {'type': 'path', 'max_depth': 7}, 'sensor': {'type': 'perspective', 'fov': 17.6, 'fov_axis': 'x', 'to_world': X().look_at(origin=org, target=tgt, up=[0, 0, 1]), 'film': {'type': 'hdrfilm', 'width': fw, 'height': fh, **(dict(zip(('crop_offset_x', 'crop_offset_y', 'crop_width', 'crop_height'), map(int, sys.argv[5].split(',')))) if len(sys.argv) > 5 else {}), 'rfilter': {'type': 'gaussian'}}, 'sampler': {'type': 'independent', 'sample_count': spp}},
   'env': {'type': 'constant', 'radiance': {'type': 'rgb', 'value': [.034, .028, .025]}},
   'key': {'type': 'rectangle', 'to_world': X().look_at(origin=[-9, -9, 17], target=[0, 0, 3], up=[0, 0, 1]) @ X().scale([3.2, 3.2, 1]), 'em': {'type': 'area', 'radiance': {'type': 'rgb', 'value': [17.5, 15.0, 12.0]}}},
   'rim': {'type': 'rectangle', 'to_world': X().look_at(origin=[11, 9, 9], target=[0, 0, 4], up=[0, 0, 1]) @ X().scale([2.2, 4, 1]), 'em': {'type': 'area', 'radiance': {'type': 'rgb', 'value': [5.0, 4.6, 4.4]}}},
