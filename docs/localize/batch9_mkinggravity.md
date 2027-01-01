@@ -12,7 +12,7 @@ Gravity and tempo rise by the same factor: double the gravity, double the tempo.
 Every step is the same size. The 12th step brings gravity to about 3.7 times.
 The plates light up green in the order they are played. As gravity grows, the plates from earlier laps in the same spot light up with them.
 
-Grieg's original also keeps speeding up. Here the 18 repeats of the melody are cut down to 12 with a short pause after each, and the tempo goes up one step per lap.
+Grieg's original also keeps speeding up. Here the 18 repeats of the melody are cut down to 12 with a short pause after each, and the tempo goes up one step per lap. The drums and bass in the second half are my own addition.
 
 Every note is synthesized by my own program from the score. No AI music generator was used.
 Score data: Mutopia Project, In the Hall of the Mountain King (Edvard Grieg, piano arrangement by the composer, typeset by Coyau, CC0)
@@ -29,7 +29,7 @@ Schwerkraft und Tempo steigen um denselben Faktor: doppelte Schwerkraft, doppelt
 Jede Stufe ist gleich groß. Die zwölfte Stufe bringt die Schwerkraft auf etwa das 3,7-Fache.
 Die Platten leuchten grün in der Reihenfolge, in der sie erklingen. Mit wachsender Schwerkraft leuchten auch die Platten früherer Runden an derselben Stelle mit.
 
-Auch Griegs Original wird immer schneller. Hier sind die 18 Wiederholungen der Melodie auf 12 gekürzt, mit einer kurzen Pause nach jeder, und das Tempo steigt pro Runde um eine Stufe.
+Auch Griegs Original wird immer schneller. Hier sind die 18 Wiederholungen der Melodie auf 12 gekürzt, mit einer kurzen Pause nach jeder, und das Tempo steigt pro Runde um eine Stufe. Schlagzeug und Bass in der zweiten Hälfte habe ich selbst ergänzt.
 
 Jeder Ton wurde mit meinem eigenen Programm nach den Noten erzeugt. Es wurde kein KI-Musikgenerator verwendet.
 Notendaten: Mutopia Project, In the Hall of the Mountain King (Edvard Grieg, Klavierfassung des Komponisten, Notensatz von Coyau, CC0)

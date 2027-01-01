@@ -35,12 +35,12 @@ if STEP:   # 1/1 持ち主「段階的に重くしたい。一周ごとに」「
     def MN(n): n = max(0., min(NS - 1e-9, n)); k = int(n // LP); d = FL / EK[k]; z = ZP; return (B13[k] + (B13[k + 1] - B13[k]) * fall((n - LP * k - z + d) / d)) / BPMS[0]
     RM = lambda m: math.sqrt(max(0., (25 + A2) * m ** (-2 / 3) - A2))
     _gn = np.linspace(0, NS, NS * 50 + 1); _ge = np.array([EK[0] / MN(min(NS - 1e-6, v + .01)) for v in _gn[:-1]]) * .02; _gt = T0 + np.concatenate([[0], np.cumsum(_ge)])
-    tn = np.vectorize(lambda n: float(np.interp(n, _gn, _gt))); ST = [float(tn(min(NS, LP * k))) for k in range(13)]; ZT = [float(tn(LP * k + ZP)) for k in range(12)]; E1 = EK[-1]; TE = ST[-1]; CO = []; END = TE; DUR = TE + 2.6
+    tn = np.vectorize(lambda n: float(np.interp(n, _gn, _gt))); ST = [float(tn(min(NS, LP * k))) for k in range(13)]; ZT = [float(tn(LP * k + ZP)) for k in range(12)]; E1 = EK[-1]; TE = ST[-1]; CO = []; END = TE; SW = 3.3; MZ = (26.44 / 1.44) ** 1.5; DUR = TE + SW + .7   # 1/1 持ち主「最後は何も言われずに、回りながら真ん中の球と共に奈落に吸い込まれて」→ 重力が増え続け、同じ式で半径が0になるまで寄る
     def slot(t): return NS + (t - TE) / E1 if t >= TE else (t - T0) / EK[0] if t < T0 else float(np.interp(t, _gt, _gn))
     M12 = BPMS[-1] / BPMS[0]
     def MT(t):   # その時刻の重力の倍率（＝テンポの倍率）
         if t < TE: return MN(slot(t))
-        return M12 * QS
+        return M12 * QS * (MZ / (M12 * QS)) ** (max(0., min(1., (t - TE) / SW)) ** 1.7)
     RC = lambda k: RM(146 * (484 / 146) ** (k / 11) / 146)
 HEAVY = False
 def wav(out):
@@ -62,6 +62,18 @@ def wav(out):
     for j, t in enumerate(CO):   # 終わりの和音2回（低音 → 和音）
         for m in ([35, 47] if j % 2 == 0 else [62, 65, 68, 71, 83]): put(t, m, .95, .62 if j % 2 == 0 else .34, "ironlong", .5, j)
     for m in (() if STEP else (35, 47, 59, 62, 66, 71, 83)): put(END, m, 1, .42, "ironlong", .5, m)
+    if STEP:   # 1/1 持ち主「後半の盛り上がりように裏でドラムとか低音」→ 6周目から。バスドラムは光の強い拍と同じ。ベースは楽譜の左手の根音
+        pk = np.abs(st).max(); dr = np.zeros(len(st), np.float32); duck = np.ones(len(st), np.float32); sb = np.zeros(len(st), np.float32); tk = np.arange(int(.42 * SR)) / SR
+        kk = np.sin(2 * np.pi * (46 * tk + 105 * .032 * (1 - np.exp(-tk / .032)))) * np.exp(-tk / .13) * np.minimum(1, tk / .002) * np.minimum(1, (.42 - tk) / .05); kk = np.tanh(1.6 * kk) / np.tanh(1.6)
+        for k in range(5, 12):
+            lv = (k - 4) / 7; P_ = 2 if BPMS[k] < 360 else 4
+            for q in range(0, 14):
+                v = 1. if q % P_ == 0 else .42 if k >= 8 and q % P_ == P_ // 2 else 0
+                if v: a = int(float(tn(LP * k + 2 * q)) * SR); dr[a:a + len(kk)] += kk * v * (.11 + .17 * lv) * pk; c_ = np.arange(int(.16 * SR)) / SR / .16; duck[a:a + len(c_)] = np.minimum(duck[a:a + len(c_)], 1 - .75 * v * (1 - c_))
+            if k >= 6:
+                for bar in range(4):
+                    m = (35 if bar < 3 else 38) if PH[k][0] is MB else (30 if bar % 2 == 0 else 38); a, e = int(float(tn(LP * k + 8 * bar)) * SR), int(float(tn(LP * k + min(28, 8 * bar + 8))) * SR); u = np.arange(e - a) / SR; f = 440 * 2 ** ((m - 69) / 12); w = np.sin(2 * np.pi * f * u) + .28 * np.sin(4 * np.pi * f * u) + .10 * np.sin(6 * np.pi * f * u); sb[a:e] += w * np.minimum(1, u / .015) * np.minimum(1, (u[-1] - u) / .03) * (.022 + .038 * (k - 5) / 6) * pk
+        st += (dr + sb * duck)[:, None]
     x = K.room(st, .10, 1.0)[:int(SR * DUR)]; tt = np.arange(len(x)) / SR; x *= np.minimum(1, (DUR - tt) / .5)[:, None]; sf.write(out, x * (.89 / np.abs(x).max()), SR, subtype="PCM_24")
 W, H = 1080, 1920; MS.S = 1; MS.W, MS.H = W, H
 PC = lambda m: MS.col(float(np.clip((m - 54) / 41 * 19, 0, 19)))
@@ -174,8 +186,8 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
         m_ = s.mass(t); s.cw = s.BT * (25 - RM(m_) ** 2); q_ = max(0., slot(t)) / 2; f_ = q_ % 1; s.wn = (math.floor(q_) + 1 - (1 - f_) ** 3.2) / 4   # バスドラム：拍ごとに帯がドンと押し出され、次の拍まで止まりかける
         bp = 146 * m_; P_ = 1 if bp < 180 else 2 if bp < 360 else 4; kick = math.exp(-(q_ % P_) * 60 / bp / .15)   # 強く光る拍は1秒に3回まで（光過敏への配慮）
         x_ = min([t - v for v in ZT if t >= v] or [9.]); y_ = (q_ % P_) * 60 / bp; gr = min(1., (m_ - 1) / (M12 * QS - 1))
-        el = .15 * math.exp(-x_ / .17) * math.sin(2 * math.pi * x_ / .36) + .075 * gr * math.exp(-y_ / .11) * math.sin(2 * math.pi * y_ / .26)   # 1/1 持ち主「もっと伸縮性がある感じ」→ 布はゴム。沈みすぎて弾んで戻る。ズンにも拍にも同じばね
-        s.Kt *= 1 + el; s.dc = 5.5 * el * (.4 + .6 * gr); s.cw += s.dc; s.sl = slot(t); s.gr = gr; s.tl = 5 + 15 * gr; s.am = (.80 + .35 * kick) * (.70 + .40 * gr); s.Kt = s.K0 * m_;   # へこみは重さより急に深くして、増していく感じを強める（1/1 持ち主「中心が重力がました感」「球の重力はもっと局所的」）
+        el = .15 * math.exp(-x_ / .17) * math.sin(2 * math.pi * x_ / .36) + .075 * gr * math.exp(-y_ / .11) * math.sin(2 * math.pi * y_ / .26) * (t < TE)   # 1/1 持ち主「もっと伸縮性がある感じ」→ 布はゴム。沈みすぎて弾んで戻る。ズンにも拍にも同じばね
+        s.Kt *= 1 + el; s.dc = 5.5 * el * (.4 + .6 * gr); s.cw += s.dc; s.sl = slot(t); s.gr = gr; s.tl = 5 + 15 * gr; s.am = (.80 + .35 * kick * (t < TE)) * (.70 + .40 * gr) * max(0., 1 - max(0., t - TE) / 1.3); s.Kt = s.K0 * m_;   # へこみは重さより急に深くして、増していく感じを強める（1/1 持ち主「中心が重力がました感」「球の重力はもっと局所的」）
         s.u = max(0., min(1., math.log(m_ / M12) / math.log(MX / M12))); s.u2 = min(1., s.u / .25); s.Kw = s.K0 * min(m_, M12) ** 1.5
         s.a2 = A2; s.MR = .88;   # 持ち主「球を大きくするとかじゃなくて」→ 大きさは同じ。重さは布の沈み方だけで見せる
         s.wt = tau; s.wa = 0.;   # 1/1 持ち主「波動みたいな恣意的なエフェクトいらない」→ 波・揺れ・光の尾はなし。重さに応じて深く沈むだけ
@@ -185,7 +197,9 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
             pt, dq = s.C(np.stack([MX_, MY, s.z(np.hypot(MX_, MY)) + s.dent(MX_, MY, b)], -1)); xm, ym = (MX_[:-1, :-1] + MX_[1:, 1:]) / 2, (MY[:-1, :-1] + MY[1:, 1:]) / 2; N = s.norm(xm, ym, b); df = .16 + .84 * np.clip(N @ s.L, 0, 1) ** 1.6; sp = np.clip(N @ s.hv, 0, 1) ** 22; Rm = np.hypot(xm, ym); fd = s.fade(Rm)[..., None]
             col = (np.array([40, 52, 72.]) * df[..., None] + np.array([70, 80, 92.]) * .55 * sp[..., None]) * fd * np.minimum(1, .35 + Rm / 3)[..., None] + bg_ * (1 - fd); zm = s.z(Rm); col = col * (s.dark(zm) * s.pit(xm, ym, b))[..., None]; P4 = np.stack([pt[:-1, :-1], pt[:-1, 1:], pt[1:, 1:], pt[1:, :-1]], 2) / 2; dm = (dq[:-1, :-1] + dq[1:, 1:]) / 2
             for k in np.argsort(-dm, axis=None):
-                j, l = divmod(int(k), dm.shape[1]); q = np.round(P4[j, l] * 16).astype(np.int32); cv2.fillConvexPoly(h2, q, col[j, l].tolist(), cv2.LINE_8, 4); cv2.fillConvexPoly(dep if MX_ is not fx else dp2, q, float(dm[j, l]), cv2.LINE_8, 4)
+                j, l = divmod(int(k), dm.shape[1]); q = np.round(P4[j, l] * 16).astype(np.int32)
+                if MX_ is fx and t > TE and dep[int(np.clip(P4[j, l, 0, 1], 0, H // 2 - 1)), int(np.clip(P4[j, l, 0, 0], 0, W // 2 - 1))] < dm[j, l] - 2.: continue   # 手前のふちに隠れたくぼみは描かない
+                cv2.fillConvexPoly(h2, q, col[j, l].tolist(), cv2.LINE_8, 4); cv2.fillConvexPoly(dep if MX_ is not fx else dp2, q, float(dm[j, l]), cv2.LINE_8, 4)
         im = cv2.resize(cv2.GaussianBlur(h2, (0, 0), 2.4), (W, H), interpolation=cv2.INTER_LINEAR); m = np.zeros((H, W), np.float32)
         for x, y in s.ln:
             x, y = s.warp(x, y); z = s.z(np.hypot(x, y)) + s.dent(x, y, b); pp, pq_ = s.C(np.stack([x, y, z], 1)); vis = (s.norm(x, y, b) @ s.eye > .03) & (pq_ < dp2[np.clip(pp[:, 1] / 2, 0, H // 2 - 1).astype(int), np.clip(pp[:, 0] / 2, 0, W // 2 - 1).astype(int)] + .30); f = s.fade(np.hypot(x, y)) * s.dk2(z); ip = np.round(np.clip(pp, -4000, 6000) * 16).astype(np.int32)
@@ -218,9 +232,9 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
             tr_ = cv2.GaussianBlur(tr_, (0, 0), 4)[..., None]; im += tr_ * np.array([60, 190, 120], np.float32) * .75; g += tr_ * np.array([50, 170, 105], np.float32) * .5
         n0 = np.array([0, 0, 1.]); surf = np.array([b[0], b[1], float(s.z(rr) + s.dent(b[0], b[1], b))]); fade_ = 1; c = surf + n0 * s.BR; O = [(s.mc, s.MR, None), (c, s.BR, s.R[i])]; O.sort(key=lambda o: -float(s.C(o[0][None])[1][0]))
         for (cc, BR, Rt) in O:
-            dm_ = float(np.clip(1 + .022 * cc[2], 0, 1)); (p,), (dd,) = s.C(cc[None]); rad = 1440 / dd * BR
+            dm_ = math.exp(.026 * float(cc[2])); (p,), (dd,) = s.C(cc[None]); rad = 1440 / dd * BR
             if s.u > 0 and (dm_ < .01 or rad < 3): continue
-            m2 = np.zeros((H // 2, W // 2), np.float32); (q,), _ = s.C((cc - np.array([0, 0, BR]) + [.10, -.06, 0])[None]); cv2.ellipse(m2, (int(q[0] / 2), int(q[1] / 2)), (int(rad * .62), int(rad * .50)), 0, 0, 360, 1, -1); im *= (1 - .62 * dm_ * cv2.resize(cv2.GaussianBlur(m2, (0, 0), 7), (W, H)))[..., None]
+            m2 = np.zeros((H // 2, W // 2), np.float32); (q,), _ = s.C((cc - np.array([0, 0, BR]) + [.10, -.06, 0])[None]); cv2.ellipse(m2, (int(q[0] / 2), int(q[1] / 2)), (int(rad * .62), int(rad * .50)), 0, 0, 360, 1, -1); vs_ = t <= TE or dep[int(np.clip(p[1] / 2, 0, H // 2 - 1)), int(np.clip(p[0] / 2, 0, W // 2 - 1))] > dd - 2.4; im *= (1 - .62 * dm_ * vs_ * cv2.resize(cv2.GaussianBlur(m2, (0, 0), 7), (W, H)))[..., None]
             y0, x0 = int(p[1] - rad - 2), int(p[0] - rad - 2); k = int(2 * rad + 5); yy, xx = np.mgrid[y0:y0 + k, x0:x0 + k]; u = (xx + .5 - p[0]) / rad; w = -(yy + .5 - p[1]) / rad; d = np.hypot(u, w); al = np.clip((1 - d) * rad + .5, 0, 1); nz = np.sqrt(np.clip(1 - u * u - w * w, 0, 1)); Nw = u[..., None] * s.rt + w[..., None] * s.up + nz[..., None] * s.eye; df = np.clip(Nw @ s.L, 0, 1)[..., None]; sp = np.clip(Nw @ s.hv, 0, 1)[..., None]
             if Rt is None: f = 0; col = np.array([92, 100, 112.]) * (.10 + .80 * df) + 190 * sp ** 40 + np.array([255, 214, 150]) * f * .6
             else:   # 1/1 持ち主「回る方の球は緑のグラデーションマーブルっぽく」
@@ -229,7 +243,7 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
             col = col * dm_; al = (al * (dep[np.clip(yy // 2, 0, H // 2 - 1), np.clip(xx // 2, 0, W // 2 - 1)] > dd - 2.4))
             if Rt is not None: ds_ = cv2.remap(dp2, ((xx + .5) / 2 - .5).astype(np.float32), ((yy + .5) / 2 - .5).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); al = al * np.clip((ds_ - (dd - nz * BR)) / .05 + 1., 0, 1)   # 手前の布に隠れる部分
             al = al[..., None]; z = im[y0:y0 + k, x0:x0 + k]; z[:] = z * (1 - al) + col * al; g[y0:y0 + k, x0:x0 + k] = g[y0:y0 + k, x0:x0 + k] * (1 - al) + np.array([255, 200, 130.]) * f * .8 * al
-        (p,), (dd,) = s.C(s.mc[None]); s.lab = (p[0], p[1], 1400 / dd * s.MR, float(np.clip(1 + .022 * s.mc[2], 0, 1)))
+        (p,), (dd,) = s.C(s.mc[None]); s.lab = (p[0], p[1], 1400 / dd * s.MR, math.exp(.026 * float(s.mc[2])))
         return im, g
 class FC:   # 持ち主「もう少しなんか、物理を感じるような」→ 重力 G は一定。横の速さも一定。すきまが狭いほど空中にいる時間が短いので、山が低くなる（高さ＝G×時間²÷8）
     def __init__(s):
@@ -450,8 +464,8 @@ def cap(im, t):
         if T0 <= t < TE: d.text((W / 2, 150), f"{int(round(bpm))} BPM", font=TK.fnt(58), fill=(250, 244, 232, 240), anchor='mm'); d.text((W / 2, 206), f"Round {nx} / 12   ·   Runde {nx} / 12", font=TK.fnt(28, False), fill=(250, 244, 232, 170), anchor='mm')
     elif sys.argv[1] in 'VB' and T0 <= t < TE: d.text((W / 2, 150), f"{nx + 2} sides", font=TK.fnt(58), fill=(250, 244, 232, 240), anchor='mm'); d.text((W / 2, 206), f"{nx + 2} Seiten", font=TK.fnt(28, False), fill=(250, 244, 232, 170), anchor='mm')
     elif STEP:
-        g_ = MT(t); v = f"× {g_:.1f}" if g_ < 9.95 else f"× {g_:.0f}"; d.text((W / 2, 190), f"Gravity {v}", font=TK.fnt(56), fill=(250, 244, 232, 240), anchor='mm'); d.text((W / 2, 246), f"Schwerkraft {v}", font=TK.fnt(28, False), fill=(250, 244, 232, 170), anchor='mm')
-        x, y, rd, al = F.lab; bp_ = int(round(146 * g_))
+        g_ = MT(min(t, TE)); fo = max(0., 1 - max(0., t - TE - .5) / .5); v = f"× {g_:.1f}" if g_ < 9.95 else f"× {g_:.0f}"; d.text((W / 2, 190), f"Gravity {v}", font=TK.fnt(56), fill=(250, 244, 232, int(240 * fo)), anchor='mm'); d.text((W / 2, 246), f"Schwerkraft {v}", font=TK.fnt(28, False), fill=(250, 244, 232, int(170 * fo)), anchor='mm')
+        x, y, rd, al = F.lab; al *= fo; bp_ = int(round(146 * g_))
         if al > .05 and rd > 8: d.text((x, y - rd * .12), str(bp_), font=TK.fnt(max(6, int(rd * (.86 if bp_ < 1000 else .66)))), fill=(252, 248, 238, int(250 * al)), anchor='mm'); d.text((x, y + rd * .54), "BPM", font=TK.fnt(max(4, int(rd * .28))), fill=(252, 248, 238, int(200 * al)), anchor='mm')
     elif T0 <= t < TE: d.text((W / 2, 190), f"{int(round(bpm))} BPM", font=TK.fnt(58), fill=(250, 244, 232, 240), anchor='mm'); d.text((W / 2, 246), f"Round {nx} / 12   ·   Runde {nx} / 12", font=TK.fnt(28, False), fill=(250, 244, 232, 170), anchor='mm')
     return np.asarray(Image.alpha_composite(q, o).convert('RGB'))
