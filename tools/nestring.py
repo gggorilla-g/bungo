@@ -43,9 +43,9 @@ if MODE == 'free':
     tn = lambda k, o: float(np.interp(o, *KX[k]))
 # 1/1 持ち主「なるべく物理で行きたい」「多少ずれたとしても」：重力は全編で1つ。跳ね返りは入った角度と同じ角度で、勢い（運動＋高さのエネルギー）は全編で一定。速さの付け直しも時刻の調整もしない
 #   作りごとは「当たるたびに同じ倍率で大きくなる」だけ。部屋が狭くなると次の壁が近いので、曲はひとりでに速くなる
-V0 = float(os.environ.get('V0', 2400)); GR = float(os.environ.get('GR', 5822)); E0 = .5 * V0 ** 2; PL = []; FN = []
+V0 = float(os.environ.get('V0', 2400)); GR = float(os.environ.get('GR', 6200)); E0 = .5 * V0 ** 2; PL = []; FN = []
 # 1/1 持ち主「各フレーズの最後が詰まりすぎるので最後だけ大きくなるレベルを下げる」→ 終わりの GN 回は育つ割合を GS 倍に。残ったすき間 GE は、最後の音で壁に当たった瞬間に一気にふくらんで埋める
-GE = float(os.environ.get('GE', .34)); GN = 8; GS = .25
+GE = float(os.environ.get('GE', .20)); GN = 5; GS = .7; FT = .11   # 1/1 持ち主「もう少し自然に。最後がジャンプしすぎ」→ すき間を .34 から .20 に、育ち方はなだらかに、ふくらむ時間も長めに
 def phys(k, t0, dr):
     m, b = PH[k]; d = dict(m); os_ = sorted(d); n = len(os_); wt = np.cumsum([1.] * (n - 1 - GN) + [GS] * GN); bs = B0 * ((1 - GE) / B0) ** (wt / wt[-1]); G = np.array([0, GR]); p = np.zeros(2); v = dr * V0; h = R[k] * (1 - B0); t = t0; PL.append((t0, v.copy(), h)); out = []
     for i in range(n):
@@ -151,14 +151,14 @@ BASE = [np.array([46, 62, 62.]) * (1.18 if j % 2 else .92) for j in range(NK + 2
 def frame(t):
     bd = 1.;   # 1/1 持ち主「FOしなくていい」→ 完成した形のまま終わる
     im = np.zeros((H, W, 3), np.float32) + np.array([15, 19, 26], np.float32) * bd; g = np.zeros_like(im); k, p, b, a_, sp = ring(t); z = 1 + (.5 + .5 * min(1, k / 11)) * .014 * sum(math.exp(-(t - v) / .09) for v in KICK if 0 <= t - v < .5) * (t < TE); c0 = np.array([CX, CY]); pr = min(1, k / 11); fin = t - TE
-    cv2.circle(im, (int(CX * 16), int(CY * 16)), int(R[min(k, NK) - (1 if MODE == 'phys' and k and t - ZT[k - 1] < .075 else 0)] * z * 16), (9. * bd, 12. * bd, 16. * bd), -1, cv2.LINE_AA, 4)
+    cv2.circle(im, (int(CX * 16), int(CY * 16)), int(R[min(k, NK) - (1 if MODE == 'phys' and k and t - ZT[k - 1] < FT else 0)] * z * 16), (9. * bd, 12. * bd, 16. * bd), -1, cv2.LINE_AA, 4)
     for j in range(0, k + 1):   # j=0 は始めからある外の輪。j≥1 は j 回目にはまった輪。次の部屋 j の壁になる
         sk = 0.
         for i, v in enumerate(ZT):   # はまった衝撃が内から外へ
             y = t - v - .034 * (i + 1 - j)
             if 0 <= y < .7 and j <= i + 1: sk += (.030 + .022 * i / 11) * ((1.2 * math.exp(-y / .13)) if j == i + 1 else math.exp(-y / .12)) * math.sin(y * 30)   # はまった輪そのものは、ひとまわり大きく弾む
         Ri = R[j] * (z + sk); Ro = Ri / Q_; fa = rot(j, t); cj = c0; y = t - ZT[j - 1] if j else 9.
-        if MODE == 'phys' and y < .075: nn, bf = FN[j - 1]; Rw = R[j - 1] * z; u = y / .075; Ro = Rw * (bf + (1 - bf) * (1 - (1 - u) ** 2)); Ri = Ro * Q_; cj = c0 + nn * (Rw - Ro)   # 壁に当たった所から、ひと息にふくらんではまる
+        if MODE == 'phys' and y < FT: nn, bf = FN[j - 1]; Rw = R[j - 1] * z; u = y / FT; Ro = Rw * (bf + (1 - bf) * (1 - (1 - u) ** 2)); Ri = Ro * Q_; cj = c0 + nn * (Rw - Ro)   # 壁に当たった所から、ひと息にふくらんではまる
         lit, glow, psh = np.zeros(NT), np.zeros(NT), np.zeros(NT)
         if Ri * .7 > 1400: continue
         if j < NK:
