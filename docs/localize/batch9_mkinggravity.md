@@ -7,7 +7,8 @@ One lap of the green ball is one full pass of the melody.
 Each plate is one note, and the gaps are rests.
 With every new lap, the ball in the center gets heavier. The cloth sinks deeper, and the green ball moves one ring inward and circles faster.
 The number in the center is the tempo of that lap. It starts at 146 BPM and reaches 484 BPM on lap 12.
-The gravity value is calculated: it is how heavy the center has to be for the ball to orbit at that tempo. The ∞ at the end is just for fun.
+Gravity and tempo rise by the same factor: double the gravity, double the tempo. The rings sit exactly where the orbit equation makes that true.
+At the end, each chord adds one more step of gravity. At about 30 times, the radius of the orbit reaches zero and the ball falls in.
 
 Grieg's original also keeps speeding up. Here the 18 repeats of the melody are cut down to 12, and the tempo goes up one step per lap.
 
@@ -21,7 +22,8 @@ Eine Runde der grünen Kugel ist genau ein Durchgang der Melodie.
 Jede Platte ist ein Ton, und die Lücken sind Pausen.
 Mit jeder neuen Runde wird die Kugel in der Mitte schwerer. Das Tuch sinkt tiefer ein, und die grüne Kugel rückt einen Ring nach innen und kreist schneller.
 Die Zahl in der Mitte ist das Tempo der Runde. Es beginnt bei 146 BPM und erreicht in Runde 12 ganze 484 BPM.
-Der Wert der Schwerkraft ist berechnet: So schwer muss die Mitte sein, damit die Kugel in diesem Tempo kreist. Das ∞ am Ende ist nur ein Spaß.
+Schwerkraft und Tempo steigen um denselben Faktor: doppelte Schwerkraft, doppeltes Tempo. Die Ringe liegen genau dort, wo die Bahngleichung das ergibt.
+Am Ende erhöht jeder Akkord die Schwerkraft um eine weitere Stufe. Bei etwa dem 30-Fachen wird der Bahnradius null, und die Kugel fällt hinein.
 
 Auch Griegs Original wird immer schneller. Hier sind die 18 Wiederholungen der Melodie auf 12 gekürzt, und das Tempo steigt pro Runde um eine Stufe.
 
