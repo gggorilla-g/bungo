@@ -62,7 +62,7 @@ def ring(t):
     h = L[i - 1]; t1, p1, r1 = (L[i][0], u_(L[i][1]), L[i][2]) if i < len(L) else (ZT[k], np.zeros(2), 0.); a = t - h[0]; f = a / (t1 - h[0]); g = 1 - math.exp(-a / .045); rr = h[2] + (r1 - h[2]) * g if i < len(L) else h[2] * (1 - f ** 2)
     return k, (u_(h[1]) + (p1 - u_(h[1])) * f) * rr, R[k] - rr, a, 1.6 * rr / rm
 # 1/1 持ち主「はまる方の円をもうちょっとだけボヨンとさせたい」→ 当たった向きにつぶれ、伸び、揺れて戻る。壁より外へは出ず、壁に押しつけられた所は平たくなる
-WA = .17; WW = 2 * math.pi * 6.5; WT = .15
+WA = .075; WW = 2 * math.pi * 6.5; WT = .11   # 1/1 持ち主「やりすぎたかも」→ .17/.15 から下げた
 def wob(t, k):   # ゆがみ（向き2倍角の成分）と、壁へ押しこむずれ（外の半径に対する割合）
     dx = dy = 0.; of = np.zeros(2)
     for h in HS[k]:
@@ -100,7 +100,7 @@ def frame(t):
         sk = 0.
         for i, v in enumerate(ZT):   # はまった衝撃が内から外へ
             y = t - v - .034 * (i + 1 - j)
-            if 0 <= y < .7 and j <= i + 1: sk += (.030 + .022 * i / 11) * ((1.5 * math.exp(-y / .17)) if j == i + 1 else math.exp(-y / .12)) * math.sin(y * 30)   # はまった輪そのものは、ひとまわり大きく弾む
+            if 0 <= y < .7 and j <= i + 1: sk += (.030 + .022 * i / 11) * ((1.2 * math.exp(-y / .13)) if j == i + 1 else math.exp(-y / .12)) * math.sin(y * 30)   # はまった輪そのものは、ひとまわり大きく弾む
         Ri = R[j] * (z + sk); Ro = Ri / Q_; fa = rot(j, t); lit, glow, psh = np.zeros(NT), np.zeros(NT), np.zeros(NT)
         if Ri * .7 > 1400: continue
         if j < NK:
