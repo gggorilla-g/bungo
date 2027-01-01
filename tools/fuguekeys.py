@@ -18,25 +18,33 @@ NOISE = np.random.default_rng(0).random((H, W, 1)).astype(np.float32)
 from fugue578 import NOTES, ENTRY, END; PRE = .4; DEC = E('DEC', 2.2); EV = []; WN = [0, .5, 1, 1.5, 2, 3, 3.5, 4, 4.5, 5, 5.5, 6]; KEYX = lambda m: ((m // 12 - 3) * 7 + WN[m % 12] - 14) * (2 * hx / 28); gx, gy = gx.astype(np.float32), gy.astype(np.float32); W0 = 2.1
 for k, v in enumerate('SATB'):
     for t, d, m in NOTES[v]:
-        w = W0 * 2 ** ((67 - m) / 12); a = E('AMP', 1.25) * (w / W0) ** .5 * (.65 + .35 * min(1, d / 4)); EV.append((PRE + t * U, KEYX(m), YF, w, a, m, d * U))
-        if d > 16: EV += [(PRE + (t + j) * U, KEYX(m), YF, w, .6 * a, m, 4 * U) for j in range(4, int(d), 4)]   # 長い音は1拍ごとに小さく波を足す
+        sub = ENTRY[v] <= t < ENTRY[v] + 76; n_ = int(d * 2) if d > 16 else 1   # 長い音（楽譜はトリル）は、音と同じ 32分音符ごとの連打
+        for i in range(n_):
+            q = m + i % 2; w = W0 * 2 ** ((67 - q) / 12); a = E('AMP', 1.45) * (w / W0) ** .5 * (.65 + .35 * min(1, d / 4)) * (1 if i == 0 or n_ == 1 else .42); EV.append((PRE + (t + i / 2) * U, KEYX(q), YF, w, a, q, d * U if n_ == 1 else .5 * U, 1. if sub else .0))
 EV.sort(); BLK = np.array([(M0 + c) % 12 in (1, 3, 6, 8, 10) for c in range(NC)]); KX = np.array([KEYX(M0 + c) for c in range(NC)]); KY = np.where(BLK, YF - 2.2, YF - 3.5); KZ = np.where(BLK, .75, 0.); KR = np.where(BLK, .42, .56); KC = np.where(BLK[:, None], np.array([.05, .05, .055]), np.array([.93, .91, .88]))
 def field(t):
-    z = np.zeros(len(gx), np.float32); gl = np.zeros(len(gx), np.float32); key = np.zeros(NC)
-    for t0, x, y, w, a, m, d in EV:
+    z = np.zeros(len(gx), np.float32); gl = np.zeros(len(gx), np.float32); key = np.zeros(NC); lit = np.zeros(NC)
+    for t0, x, y, w, a, m, d, sub in EV:
         q = t - t0
         if q < 0: break
         if q > 6.5: continue
         r = np.sqrt((gx - x) ** 2 + (gy - y) ** 2); s_ = (r - 8.2 * (w / W0) ** .5 * q) / w; e = np.exp(-.5 * s_ * s_); en = (1 - math.exp(-(q / .035) ** 2)) * math.exp(-q / DEC); z += (a * 1.9 * en) * (1 - .8 * s_ * s_) * e / np.sqrt(1 + r / 6)
-        key[m - M0] = max(key[m - M0], (1 - math.exp(-(q / .02) ** 2)) * (1 if q < d - .05 else math.exp(-(q - d + .05) / .07)))
-        if q < .6: gl += np.exp(-(r / (.45 * w + .3)) ** 2) * (1 - math.exp(-(q / .015) ** 2)) * math.exp(-q / .13)
-    return z.astype(float), gl.astype(float), key
+        kv = (1 - math.exp(-(q / .02) ** 2)) * (1 if q < d - .05 else math.exp(-(q - d + .05) / .07)); key[m - M0] = max(key[m - M0], kv); lit[m - M0] = max(lit[m - M0], kv * (.28 + .72 * sub))
+        if q < .6: gl += (.45 + .55 * sub) * np.exp(-(r / (.45 * w + .3)) ** 2) * (1 - math.exp(-(q / .015) ** 2)) * math.exp(-q / .13)
+    return z.astype(float), gl.astype(float), key, lit
+from PIL import Image, ImageDraw; import trendkit as TK
+def _txt(c):
+    im = Image.new('L', (W, H), 0); dr = ImageDraw.Draw(im)
+    for y, tx, sz, b, v in ((142, 'Fugue in G minor, BWV 578', 36, 1, 225), (188, '小フーガ ト短調', 32, 1, 215), (228, 'J. S. Bach   ·   Kleine Fuge g-Moll', 23, 0, 165), (300, ('1st', '2nd', '3rd', '4th')[c - 1] + ' voice', 40, 1, 225)): dr.text((W / 2, y), tx, font=TK.fnt(sz) if b else TK.fnt(sz, False), fill=v, anchor='mm')
+    return np.array(im, np.float32)[..., None] / 255
+TXT = [_txt(c) for c in (1, 2, 3, 4)]; ENT = sorted(PRE + x * U for x in ENTRY.values())
 def frame(t):
-    z, gl, key = field(t); g = z.reshape(NR, NC); dy, dx = np.gradient(g, SPX); L = np.clip((.50 + .17 * np.clip(z, -3, 5) - .15 * dx.ravel() - .10 * dy.ravel()) * (1 + .7 * np.clip(gl, 0, 1.3)), .12, 2.1)
-    P3 = np.concatenate([np.stack([gx, gy, z], 1), np.stack([KX, KY, KZ - .9 * key], 1)]).astype(float); RR = np.concatenate([np.full(len(gx), RB), KR]); C = np.ascontiguousarray(np.concatenate([np.tile([.84, .82, .79], (len(gx), 1)), KC])); L = np.concatenate([L, (.66 + .9 * key) * np.where(BLK, 1.5, 1)])
+    z, gl, key, lit = field(t); g = z.reshape(NR, NC); dy, dx = np.gradient(g, SPX); L = np.clip((.50 + .17 * np.clip(z, -3, 5) - .15 * dx.ravel() - .10 * dy.ravel()) * (1 + .7 * np.clip(gl, 0, 1.3)), .12, 2.1)
+    P3 = np.concatenate([np.stack([gx, gy, z], 1), np.stack([KX, KY, KZ - .9 * key], 1)]).astype(float); RR = np.concatenate([np.full(len(gx), RB), KR]); C = np.ascontiguousarray(np.concatenate([np.tile([.84, .82, .79], (len(gx), 1)), KC])); L = np.concatenate([L, (.56 + 1.5 * lit) * np.where(BLK, 1.5, 1)])
     X, Y, zc = proj(P3); R = RR * F / zc; o = np.argsort(-zc).astype(np.int64); n0 = np.zeros(len(P3)); im = BG.copy(); Q = P3.copy(); Q[:, 2] = 2 * ZF - Q[:, 2]; X3, Y3, z3 = proj(Q); rf = np.zeros_like(im)
     LIB.metal(P_(rf), H, W, P_(X3), P_(Y3), P_(ra := RR * F / z3), P_(C), P_(L), P_(n0), P_(o), len(o)); im += .11 * cv2.GaussianBlur(rf, (0, 0), 3.2) * MASKF; LIB.metal(P_(im), H, W, P_(X), P_(Y), P_(R), P_(C), P_(L), P_(n0), P_(o), len(o))
     e = 1.35 * im; im = np.clip((e * (2.51 * e + .03)) / (e * (2.43 * e + .59) + .14), 0, 1) ** (1 / 2.2)
+    im = im + (np.array([.96, .945, .92]) - im) * TXT[max(0, sum(t >= x for x in ENT) - 1)]
     return (im[..., ::-1] * 255 + NOISE).clip(0, 255).astype(np.uint8)
 def _f(t): return frame(t).tobytes()
 if __name__ == '__main__':
