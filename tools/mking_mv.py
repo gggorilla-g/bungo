@@ -130,7 +130,7 @@ def silv(m):   # 1/1 持ち主「球の雰囲気を（深い緑と銀の）感�
 class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い玉だけでなく、回る玉も布をへこませる。布・格子・板を毎コマ、2つのへこみを足した形で描く
     # 1/1 持ち主「中央が重くなる→へこむ→引きこまれる→速くなる」「輪の数は減らさない（未来への未知の期待）」「もっと凹まないと。回る方の球もそれなりに凹んでる必要」
     #   内側へ寄る量を決めて、今のテンポになるために必要な中央の重さを「1周の時間² ∝ (r²+a²)^1.5 ÷ 重さ」から逆算する → 約3.8倍
-    REND = .12; RP = 2.3; BR = .40; DD, DB = 1.35, .60; RO, K0 = 5.0, 2.7; MASS = 1.
+    REND = .12; RP = 2.3; BR = .30; DD, DB = 1.05, .40; RO, K0 = 5.0, 2.7; MASS = 1.
     def rad(s, n): return lapv(n - 16, RC)
     def mass(s, t): return lapv(slot(t), MK)
     def __init__(s):
@@ -157,7 +157,7 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
     def frame(s, t):
         n_ = slot(max(t, T0)); k_ = min(12, int(n_ // 32)); tau = t - float(tn(32 * k_)) if k_ else 9; sc = 1 - .06 * k_ / 1.2
         s.Kt = s.K0 * s.mass(t) ** 1.5;   # へこみは重さより急に深くして、増していく感じを強める（1/1 持ち主「中心が重力がました感」「球の重力はもっと局所的」）
-        s.u = sucked(t); x_ = t - TE - S1; s.u2 = min(1., s.u / .25); s.Kw = s.Kt; s.Kt *= (1 + .9 * s.u ** 1.6) * (1 - .42 * math.exp(-x_ / .13) * math.sin(2 * math.pi * x_ / .30) if x_ > 0 else 1); s.a2 = 1.7 ** 2 * (1 - s.u ** 1.3) + .22 * s.u ** 1.3; s.DD = 1.35 * (1 - s.u)
+        s.u = sucked(t); x_ = t - TE - S1; s.u2 = min(1., s.u / .25); s.Kw = s.Kt; s.Kt *= (1 + .9 * s.u ** 1.6) * (1 - .42 * math.exp(-x_ / .13) * math.sin(2 * math.pi * x_ / .30) if x_ > 0 else 1); s.a2 = 1.7 ** 2 * (1 - s.u ** 1.3) + .22 * s.u ** 1.3; s.DD = 1.05 * (1 - s.u)
         s.MR = .88;   # 持ち主「球を大きくするとかじゃなくて」→ 大きさは同じ。重さは布の沈み方だけで見せる
         s.wt = tau; s.wa = 0.;   # 1/1 持ち主「波動みたいな恣意的なエフェクトいらない」→ 波・揺れ・光の尾はなし。重さに応じて深く沈むだけ
         s.mc = np.array([0, 0, float(s.z(0)) + s.MR * .97]); s.X, s.Y = s.warp(s.X0, s.Y0); s.zc = s.z(np.hypot(s.X, s.Y))   # 1周ごとに、ずしんと沈む
@@ -193,7 +193,7 @@ class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い�
             else:   # 1/1 持ち主「回る方の球は緑のグラデーションマーブルっぽく」
                 B = Nw @ Rt; x_, y_, z_ = B[..., 0], B[..., 1], B[..., 2]; v = np.sin(2.6 * x_ + 1.9 * np.sin(2.1 * y_ + .6) + 1.5 * np.sin(2.7 * z_ + 1.7)); v2 = np.sin(5.2 * y_ + 2.4 * np.sin(2.3 * x_ + 2.) + 1.8 * np.sin(3.1 * z_)); q = np.clip(.5 + .5 * v, 0, 1)[..., None]; vein = np.exp(-(v2 / .17) ** 2)[..., None] * (.35 + .65 * q)
                 col = np.where(q < .55, np.array([3, 40, 26.]) + (np.array([14, 128, 72.]) - np.array([3, 40, 26.])) * q / .55, np.array([14, 128, 72.]) + (np.array([140, 222, 168.]) - np.array([14, 128, 72.])) * (q - .55) / .45); col = col + (np.array([222, 240, 228.]) - col) * vein * .75; col = col * (.24 + 1.0 * df) + 235 * sp ** 60 + np.array([20, 80, 50.]) * (1 - nz[..., None]) ** 2 * .8; f = 0
-            col = col * dm_; al = (al * (dep[np.clip(yy // 2, 0, H // 2 - 1), np.clip(xx // 2, 0, W // 2 - 1)] > dd - BR * (1.05 if Rt is None else 3.)))[..., None]; z = im[y0:y0 + k, x0:x0 + k]; z[:] = z * (1 - al) + col * al; g[y0:y0 + k, x0:x0 + k] = g[y0:y0 + k, x0:x0 + k] * (1 - al) + np.array([255, 200, 130.]) * f * .8 * al
+            col = col * dm_; al = (al * (dep[np.clip(yy // 2, 0, H // 2 - 1), np.clip(xx // 2, 0, W // 2 - 1)] > dd - (BR * 1.05 if Rt is None else 1.2)))[..., None]; z = im[y0:y0 + k, x0:x0 + k]; z[:] = z * (1 - al) + col * al; g[y0:y0 + k, x0:x0 + k] = g[y0:y0 + k, x0:x0 + k] * (1 - al) + np.array([255, 200, 130.]) * f * .8 * al
         (p,), (dd,) = s.C(s.mc[None]); s.lab = (p[0], p[1], 1400 / dd * s.MR, float(np.clip(1 + (s.mc[2] + 9) / 15, 0, 1)) if s.u > 0 else 1.)
         return im, g
 class FC:   # 持ち主「もう少しなんか、物理を感じるような」→ 重力 G は一定。横の速さも一定。すきまが狭いほど空中にいる時間が短いので、山が低くなる（高さ＝G×時間²÷8）
