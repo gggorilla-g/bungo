@@ -34,7 +34,13 @@ def sim(**kw):
         hit.clear(); s.step(dt); t += dt; n += 1
         for k, (v, c, nn) in hit.items():
             if t - last[k] < .012: continue
-            last[k] = t; a = b.angle; R = np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]]); d = R.T @ (-nn); h0 = (V @ d).max(); sz = math.sqrt(area(V) / math.pi); dep = min(.30 * sz, p['kmin'] + p['k'] * v * (sz / 150) ** .5); V2, cut = clip(V, d, h0 - dep)
+            last[k] = t; a = b.angle; R = np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]]); d = R.T @ (-nn); h0 = (V @ d).max(); sz = math.sqrt(area(V) / math.pi); dep = min(.30 * sz, p['kmin'] + p['k'] * v * (sz / 150) ** .5)
+            if p.get('ka'):   # 欠ける面積＝ぶつかった勢いに比例（とがった角は深く、丸い所は浅く欠ける）
+                want = p['ka'] * max(0., v - p.get('v0', 0.)) ** 1.5; lo, hi = 0., .5 * sz
+                for _ in range(22):
+                    md = (lo + hi) / 2; c_ = clip(V, d, h0 - md)[1]; lo, hi = (md, hi) if (len(c_) > 2 and abs(area(c_)) < want) or len(c_) <= 2 else (lo, md)
+                dep = lo
+            V2, cut = clip(V, d, h0 - dep)
             if len(V2) > 2 and area(V2) > .5 * area(V):
                 c2 = cen(V2); wv = b.angular_velocity; off = R @ c2; nv = np.array(b.velocity) + wv * np.array([-off[1], off[0]]); pos = np.array(b.position); b.position = tuple(pos + off); V = V2 - c2; m = area(V) * p['dens'] * 1e-3; s.remove(sh); b.mass = m; b.moment = pm.moment_for_poly(m, V.tolist()); b.velocity = tuple(nv); sh = mk(V); s.add(sh); shp.append((t, V.copy(), c2)); ev.append(dict(t=t, v=v, c=c, n=nn, k=k, size=sz, cut=(R @ cut.T).T + pos if len(cut) > 2 else None, dep=dep))
             else: ev.append(dict(t=t, v=v, c=c, n=nn, k=k, size=sz, cut=None, dep=0))
