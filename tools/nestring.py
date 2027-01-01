@@ -73,7 +73,7 @@ def frame(t):
     for j in range(0, k + 1):   # j=0 は始めからある外の輪。j≥1 は j 回目にはまった輪。次の部屋 j の壁になる
         sk = 0.
         for i, v in enumerate(ZT):   # はまった衝撃が内から外へ
-            y = t - v - .018 * (i + 1 - j)
+            y = t - v - .034 * (i + 1 - j)
             if 0 <= y < .7 and j <= i + 1: sk += (.030 + .022 * i / 11) * math.exp(-y / .12) * math.sin(y * 30)
         Ri = R[j] * (z + sk); Ro = Ri / Q_; fa, na = rot(j, t); lit, glow, psh = np.zeros(NT), np.zeros(NT), np.zeros(NT)
         if Ri * .7 > 1400: continue
@@ -88,8 +88,8 @@ def frame(t):
                         v = .9 * .66 ** d * math.exp(-y / (.20 if d == 0 else .10))
                         for s in ((1, -1) if d else (1,)): q = (i0 + s * d) % NT; glow[q] = max(glow[q], v)
                     psh[i0] += 11 * math.exp(-e / .09) * math.sin(e * 46)
-        for i, v in enumerate(ZT):   # ズン：光が外の輪から内へ順に流れる
-            y = t - v - .042 * max(0, j - max(0, i - 5))
+        for i, v in enumerate(ZT):   # ズン：はまった輪から外へ光が広がる（衝撃と同じ速さ）
+            y = t - v - .034 * (i + 1 - j) if j <= i + 1 else -1.   # 1/1 持ち主「外内じゃなくて内外ならフィット感がよりでる」
             if 0 <= y < 1.2 and j <= i + 1: glow = np.maximum(glow, (.40 + .20 * i / 11) * math.exp(-y / .15) * (1. if j > i - 5 else .5))
         dm = 1. if fin < .5 else max(0., 1 - max(0, fin - .5 - .09 * j) / .5); tiles(im, g, c0, Ro - 1.5, Ri + 1.5, fa * TA, (BASE[j] * .55 + COL[j] * .30) * dm * (1. if j == k else .72), lit * dm * (1. if j == k else .78), glow, psh, COL[j])
     if p is not None and b > 3:
