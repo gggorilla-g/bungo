@@ -26,20 +26,21 @@ if STEP:   # 1/1 持ち主「段階的に重くしたい。一周ごとに」「
     # 法則は1つだけ：布の形 z=-K/√(r²+a²) の上を回る玉の速さ ω² = K/(r²+a²)^1.5。K（重力）を m 倍にしてテンポ ω も m 倍になる半径は (r²+a²)^1.5 ∝ 1/m
     # 重力は周ごとに1段、曲の最後は和音ごとに1段あがる。m が30倍をこえると式の上で半径が0になり、玉は中央へ落ちる
     # 1/1 持ち主「ちゃらららら〜(ズン)　　ちゃららら くらいのタイミング」→ 最後の音（28）の次の拍（ZP=30）で沈む。2拍あけて次の旋律。1周は LP=34
-    LP, ZP = 34, 30; NS = 11 * LP + 32; NOTES = [(k * LP + o, b + p_) for k, (m, b) in enumerate(PH) for o, p_ in m]
-    BPMS = [int(round(146 * (484 / 146) ** (k / 11))) for k in range(12)]; EK = [30 / b for b in BPMS]; QS = (484 / 146) ** (1 / 11); MX = 484 / 146 * QS ** 5; RT = 1.42; A2 = (25 * MX ** (-2 / 3) - RT ** 2) / (1 - MX ** (-2 / 3))   # RT＝緑の玉が中央の玉に隠れずに見える、いちばん近い半径。 布の広さ A2 は、同じ大きさの段を積んだ最後（12周＋和音5打）でちょうど RT になる値。最後だけの特別な動きはない
+    LP, ZP = 34, 30; NS = 11 * LP + ZP; NOTES = [(k * LP + o, b + p_) for k, (m, b) in enumerate(PH) for o, p_ in m]
+    BPMS = [int(round(146 * (484 / 146) ** (k / 11))) for k in range(12)]; EK = [30 / b for b in BPMS]; QS = (484 / 146) ** (1 / 11); MX = 484 / 146 * QS;   # 1/1 持ち主「最後の和音がチープすぎるから無しで」→ 12回目の旋律のあとも、ほかの周と同じズンが1回だけ
+    RT = 1.42; A2 = (25 * MX ** (-2 / 3) - RT ** 2) / (1 - MX ** (-2 / 3))   # RT＝緑の玉が中央の玉に隠れずに見える、いちばん近い半径。 布の広さ A2 は、同じ大きさの段を積んだ最後（12回のズン）でちょうど RT になる値。最後だけの特別な動きはない
     _sm = lambda u: (lambda w: w * w * (3 - 2 * w))(max(0., min(1., u)))
     # 1/1 持ち主「段階的に凹んでる感。ズンって感じ」→ 周の終わりの FL 秒で加速しながら沈み、次の周の1音目でぴたっと止まる。波や跳ね返りは足さない
     FL = .14; B13 = BPMS + [484 * (484 / 146) ** (1 / 11)]; fall = lambda u: max(0., min(1., u)) ** 2
-    def MN(n): n = max(0., min(NS - 1e-9, n)); k = int(n // LP); d = FL / EK[k]; z = ZP if k < 11 else 32; return (B13[k] + (B13[k + 1] - B13[k]) * fall((n - LP * k - z + d) / d)) / BPMS[0]
+    def MN(n): n = max(0., min(NS - 1e-9, n)); k = int(n // LP); d = FL / EK[k]; z = ZP; return (B13[k] + (B13[k + 1] - B13[k]) * fall((n - LP * k - z + d) / d)) / BPMS[0]
     RM = lambda m: math.sqrt(max(0., (25 + A2) * m ** (-2 / 3) - A2))
     _gn = np.linspace(0, NS, NS * 50 + 1); _ge = np.array([EK[0] / MN(min(NS - 1e-6, v + .01)) for v in _gn[:-1]]) * .02; _gt = T0 + np.concatenate([[0], np.cumsum(_ge)])
-    tn = np.vectorize(lambda n: float(np.interp(n, _gn, _gt))); ST = [float(tn(min(NS, LP * k))) for k in range(13)]; ZT = [float(tn(LP * k + ZP)) for k in range(11)]; E1 = EK[-1]; TE = ST[-1]; CO = [TE, TE + .30, TE + 1.10, TE + 1.40]; END = TE + 2.9; DUR = END + 2.2
+    tn = np.vectorize(lambda n: float(np.interp(n, _gn, _gt))); ST = [float(tn(min(NS, LP * k))) for k in range(13)]; ZT = [float(tn(LP * k + ZP)) for k in range(12)]; E1 = EK[-1]; TE = ST[-1]; CO = []; END = TE; DUR = TE + 2.6
     def slot(t): return NS + (t - TE) / E1 if t >= TE else (t - T0) / EK[0] if t < T0 else float(np.interp(t, _gt, _gn))
     M12 = BPMS[-1] / BPMS[0]
     def MT(t):   # その時刻の重力の倍率（＝テンポの倍率）
         if t < TE: return MN(slot(t))
-        return M12 * QS ** (1 + sum(fall((t - c + FL) / FL) for c in CO[1:] + [END]))
+        return M12 * QS
     RC = lambda k: RM(146 * (484 / 146) ** (k / 11) / 146)
 HEAVY = False
 def wav(out):
@@ -51,16 +52,16 @@ def wav(out):
             bar = o // 8; q = o % 8
             if m is MB: L = [35, 42, 35, 42] if bar < 3 else [38, 45, 38, 45]; D = [47, 45, 43, 42] if bar < 3 else [50, 49, 47, 45]
             else: L = [42, 49, 42, 49] if bar % 2 == 0 else [38, 46, 42, 49]; D = [42, 52, 50, 49] if bar % 2 == 0 or q > 3 else [38, 49, 50, 52]
-            if STEP and o >= ZP and k < 11: continue
+            if STEP and o >= ZP: continue
             n = k * LP + o; t = float(tn(n))
             if HEAVY and o % 2 == 0: put(t, (L[q // 2] if k < 6 else D[q % 4]) + (0 if k < 6 else -12 if D[q % 4] > 46 else 0), .8, .06 + .42 * (n / NS) ** 1.3, 'ironlong', .5, o)
             if k < 6: put(t, L[q // 2] + 12, .6, .34 + .02 * k, "ironlong", .5, o)
             else: put(t, D[q % 4] + (0 if q % 4 else 0), .7, .46 if q % 4 == 0 else .22, "ironlong" if q % 4 == 0 else "iron", .5, o)
     if STEP:
-        for k in range(11): b_ = 0 if PH[k + 1][0] is MB else 7; put(ZT[k], 23 + b_, 1, .72 + .03 * k, 'ironlong', .5, k); put(ZT[k], 35 + b_, .9, .40 + .02 * k, 'ironlong', .5, k)   # 沈みきった瞬間の低音（次の旋律の根音とその1オクターブ下）
+        for k in range(12): b_ = 0 if PH[min(11, k + 1)][0] is MB else 7; put(ZT[k], 23 + b_, 1, .72 + .03 * k, 'ironlong', .5, k); put(ZT[k], 35 + b_, .9, .40 + .02 * k, 'ironlong', .5, k)   # 沈みきった瞬間の低音（次の旋律の根音とその1オクターブ下）
     for j, t in enumerate(CO):   # 終わりの和音2回（低音 → 和音）
         for m in ([35, 47] if j % 2 == 0 else [62, 65, 68, 71, 83]): put(t, m, .95, .62 if j % 2 == 0 else .34, "ironlong", .5, j)
-    for m in ((23, 35, 35, 47, 59, 62, 66, 71, 83) if STEP else (35, 47, 59, 62, 66, 71, 83)): put(END, m, 1, .80 if STEP else .42, "ironlong", .5, m)
+    for m in (() if STEP else (35, 47, 59, 62, 66, 71, 83)): put(END, m, 1, .42, "ironlong", .5, m)
     x = K.room(st, .10, 1.0)[:int(SR * DUR)]; tt = np.arange(len(x)) / SR; x *= np.minimum(1, (DUR - tt) / .5)[:, None]; sf.write(out, x * (.89 / np.abs(x).max()), SR, subtype="PCM_24")
 W, H = 1080, 1920; MS.S = 1; MS.W, MS.H = W, H
 PC = lambda m: MS.col(float(np.clip((m - 54) / 41 * 19, 0, 19)))
@@ -135,7 +136,7 @@ def silv(m):   # 1/1 持ち主「球の雰囲気を（深い緑と銀の）感�
 class FG(FA):   # 持ち主「地球側も凹んでるイメージ」→ 重い玉だけでなく、回る玉も布をへこませる。布・格子・板を毎コマ、2つのへこみを足した形で描く
     # 1/1 持ち主「中央が重くなる→へこむ→引きこまれる→速くなる」「輪の数は減らさない（未来への未知の期待）」「もっと凹まないと。回る方の球もそれなりに凹んでる必要」
     #   内側へ寄る量を決めて、今のテンポになるために必要な中央の重さを「1周の時間² ∝ (r²+a²)^1.5 ÷ 重さ」から逆算する → 約3.8倍
-    REND = .12; RP = 2.3; BR = .21; DD, DB = .40, .29; RO, K0 = 5.0, 17.; MASS = 1.
+    REND = .12; RP = 2.3; BR = .21; DD, DB = .40, .29; RO, K0 = 5.0, 23.; MASS = 1.
     def rad(s, n): return RM(MN(n - 16))
     def mass(s, t): return MT(t)
     def __init__(s):
