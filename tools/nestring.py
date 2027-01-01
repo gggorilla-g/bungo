@@ -18,27 +18,31 @@ for k, (m, b) in enumerate(PH):
     os_ = sorted(o for o, _ in m); d = dict(m); os_ = os_[:-1]; n = len(os_); L = []; rm = R[k] * (1 - B0)
     for i, o in enumerate(os_): L.append((tn(k, o), A, rm * (1 - i / n), b + d[o])); u = (os_[i + 1] if i + 1 < n else ZP) - o; A += hop((d[os_[i + 1]] if i + 1 < n else d[max(d)]) - d[o]) if MODE == 'mel' else 2 * math.asin(min(1, min(u, 2) * C / 2))
     HS.append(L)
-ZT = [tn(k, ZP) for k in range(NK)]; TE = ZT[-1]; DUR = TE + 3.1 * 2 * EK[-1] * 2 + .25; NT = 36; TA = 2 * math.pi / NT; _sm = lambda u: (lambda w: w * w * (3 - 2 * w))(max(0., min(1., u)))
-# 1/1 持ち主「音楽にがちっと合わせないようにすると？」→「aにして」：当たる時刻も向きも音と関係なく、重力で跳ねる。
-#   当たるたびに、その時刻ぶんまで大きくなる（すき間は時間に比例して減り、節の最後の音でちょうど 0）。跳ね返りの速さは √すき間 に比例＝どの大きさでも同じ形で弾む
-def free(k, a0):
-    G = .11 * R[k] / EK[k] ** 2; V = .78 * math.sqrt(R[k]) / EK[k]; rm = R[k] * (1 - B0); ta = ST[k]; gap = lambda t: rm * (1 - (t - ta) / (ZT[k] - ta))
-    t = ta; n_ = np.array([math.cos(a0), math.sin(a0)]); v = n_ * 1.; out = []; h = rm
-    while True:
+# 1/1 持ち主「音楽にがちっと合わせないようにすると？」→「aにして」→「当たったら一音よ」：輪は不規則に跳ね、当たった瞬間に旋律の次の1音が鳴る。リズムのほうが輪の動きでゆれる
+#   飛ぶ速さは、次の音までの長さ（楽譜）と節の速さで決まる。実際に着く時刻は飛ぶ距離しだい＝遠ければ遅れ、近ければ早まる。ドラムと回転も同じゆれに乗る（tn を実際の時刻に置きかえる）
+def free(k, ta, a0):
+    m, b = PH[k]; d = dict(m); os_ = sorted(d)[:-1]; n = len(os_); rm = R[k] * (1 - B0); t = ta; n_ = np.array([math.cos(a0), math.sin(a0)]); v = n_ * 1.; out = []
+    for i, o in enumerate(os_):
+        u_ = (os_[i + 1] if i + 1 < n else ZP) - o; h = rm * (1 - i / n); h2 = rm * (1 - (i + 1) / n) if i + 1 < n else h
         w = v - 2 * v.dot(n_) * n_; w = w / np.hypot(*w); tg = np.array([-n_[1], n_[0]]); c_ = -w.dot(n_)
-        if c_ < .5: w = -n_ * .5 + tg * math.copysign(math.sqrt(.75), w.dot(tg))   # 壁をこするだけの当たり方は避ける
-        h2 = gap(t) if out else rm; v = w * V * math.sqrt(h2); p = n_ * h2; out.append((t, math.atan2(n_[1], n_[0]), h, h2, p, v.copy(), G))
-        if h2 < rm * .06: return out
-        u = 1e-4; dt = EK[k] / 400
+        if c_ < .42: w = -n_ * .42 + tg * math.copysign(math.sqrt(1 - .42 ** 2), w.dot(tg))   # 壁をこするだけの当たり方は避ける
+        V = 1.62 * h2 / (u_ * EK[k]); G = .30 * V * V / h2; v = w * V; p = n_ * h2; rec = lambda: out.append((t, math.atan2(n_[1], n_[0]), h, b + d[o], h2, p, v.copy(), G))
+        if i + 1 == n:
+            rec(); f = ((t + u_ * EK[k]) - ta) / (ZP * EK[k])   # 節の長さは楽譜どおりにそろえる（道すじは同じまま、全体を同じ割合で早める・遅らせる）
+            return [(ta + (q[0] - ta) / f, *q[1:6], q[6] * f, q[7] * f * f) for q in out], ta + ZP * EK[k]
+        x = 0.; dt = EK[k] / 2000
         while True:
-            u += dt; q = p + v * u + np.array([0, .5 * G * u * u])
-            if u > dt * 8 and np.hypot(*q) >= h2: break
-            if t + u >= ZT[k]: return out
-        t += u; v = v + np.array([0, G * u]); n_ = q / np.hypot(*q); h = h2
-HV = []; _a = math.radians(62)
+            x += dt; q = p + v * x + np.array([0, .5 * G * x * x])
+            if x > dt * 60 and np.hypot(*q) >= h2: break
+        q_ = x / (u_ * EK[k]); f = q_ / math.exp(.28 * math.tanh(math.log(q_) / .28)); v = v * f; G *= f * f; x /= f; rec()   # ゆれは楽譜の長さの 0.76〜1.32 倍まで（道すじは同じまま速さだけ変える）
+        t += x; v = v + np.array([0, G * x]); n_ = q / np.hypot(*q)
 if MODE == 'free':
-    for k in range(NK): HV.append(free(k, _a)); _a = HV[-1][-1][1]
-else: HV = HS
+    HS = []; ST = [T0]; KX = []; a_ = math.radians(62)
+    for k in range(NK):
+        L, z_ = free(k, ST[k], a_); HS.append(L); ST.append(z_ + (32 - ZP) * EK[k]); KX.append((sorted(dict(PH[k][0]))[:-1] + [ZP, 32], [h[0] for h in L] + [z_, ST[-1]])); a_ = L[-1][1] + math.radians(137.5)
+    tn = lambda k, o: float(np.interp(o, *KX[k]))
+ZT = [tn(k, ZP) for k in range(NK)]; TE = ZT[-1]; DUR = TE + 3.1 * 2 * EK[-1] * 2 + .25; NT = 36; TA = 2 * math.pi / NT; _sm = lambda u: (lambda w: w * w * (3 - 2 * w))(max(0., min(1., u)))
+HV = HS
 # 1/1 持ち主「もう少しドーパミンだしたい」→ 輪ごとに色が進む／はまると衝撃が内から外へ伝わる／輪が互い違いに1目盛りずつカチッと回る／バスドラムで全体が脈打つ
 COL = [np.array(c, float) for c in ((14, 150, 92), (8, 150, 128), (14, 138, 176), (34, 108, 214), (78, 86, 232), (132, 74, 228), (190, 62, 196), (224, 58, 138), (236, 74, 84), (238, 118, 44), (236, 164, 34), (196, 190, 52), (60, 190, 110))]
 KICK = [tn(k, 2 * q) for k in range(3, NK) for q in range(14) if q % (1 if BP[k] < 180 else 2 if BP[k] < 360 else 4) == 0]
@@ -49,7 +53,7 @@ def beat(t):   # 曲の位置（八分音符の数）。最後にはまったあ
     if t >= TE:   # 1/1 持ち主「ほい」（案1）：回りが落ちていき、最後の1目盛りでカチッと止まる。全部の輪の継ぎ目が中心から外まで一直線にそろう
         y = min(t - TE, TL); x = LQ * (2 * y / TL - (y / TL) ** 2); y = t - TE - TL
         return 32 * (NK - 1) + ZP + 4 * (x + ((2 - LQ) * (1 - math.exp(-y / .05) * math.cos(y * 38)) if y > 0 else 0))
-    k = min(NK - 1, int(np.searchsorted(ST, t, 'right')) - 1); return 32 * k + (t - ST[k]) / EK[k]
+    k = min(NK - 1, int(np.searchsorted(ST, t, 'right')) - 1); return 32 * k + (float(np.interp(t, KX[k][1], KX[k][0])) if MODE == 'free' else (t - ST[k]) / EK[k])
 def rot(j, t):
     f = 0.
     for i, v in enumerate(ZT):
@@ -60,7 +64,7 @@ def wav(out):
     def put(t, m, v, g, mat, pan, i): x = K.knock(m, v, mat, i % 7); a = int(t * SR); k = min(len(x), len(st) - a); st[a:a + k] += x[:k, None] * g * np.array([1 - pan, pan]) * 1.4
     for k, (m, b) in enumerate(PH):
         c = k / 11
-        for i, (t, a, r_, n) in enumerate(HS[k]): put(t, n, .5 + .4 * c, (.42 + .32 * c) * (1.15 if i % 4 == 0 else 1), 'iron', .5 + .2 * math.cos(a), i); (put(t, n + 12, .7, .05 + .05 * (k - 7), 'iron', .5 - .3 * math.cos(a), i + 3) if k >= 8 else None)
+        for i, (t, a, r_, n, *_) in enumerate(HS[k]): put(t, n, .5 + .4 * c, (.42 + .32 * c) * (1.15 if i % 4 == 0 else 1), 'iron', .5 + .2 * math.cos(a), i); (put(t, n + 12, .7, .05 + .05 * (k - 7), 'iron', .5 - .3 * math.cos(a), i + 3) if k >= 8 else None)
         for o in range(0, 28, 2):
             br, q = o // 8, o % 8; L = ([35, 42, 35, 42] if br < 3 else [38, 45, 38, 45]) if m is MB else ([42, 49, 42, 49] if br % 2 == 0 else [38, 46, 42, 49]); put(tn(k, o), L[q // 2] + 12, .6, .30 + .015 * k, 'ironlong', .5, o)
         lm = b + m[-1][1]; put(ZT[k], lm, .9, .46 + .20 * c, 'ironlong', .5, k); put(ZT[k], lm, .8, .30 + .2 * c, 'iron', .5, k)   # 最後の音は長く伸ばす
@@ -83,7 +87,7 @@ def ring(t):
     u_ = lambda a: np.array([math.cos(a), math.sin(a)])
     if i == 0: f = (t - tz) / (L[0][0] - tz); g = _sm(f / .5); return k, u_(L[0][1]) * rm * f ** 1.3, max(2., R[k] * B0 * g), 9., 1.6
     if MODE == 'free':
-        h = L[i - 1]; a = t - h[0]; e = math.exp(-a / .045); d_ = np.array([math.cos(h[1]), math.sin(h[1])]); q = h[4] + h[5] * a + np.array([0, .5 * h[6] * a * a]) + d_ * (h[2] - h[3]) * e; rr = h[3] + (h[2] - h[3]) * e
+        h = L[i - 1]; a = t - h[0]; e = math.exp(-a / .045); d_ = np.array([math.cos(h[1]), math.sin(h[1])]); q = h[5] + h[6] * a + np.array([0, .5 * h[7] * a * a]) + d_ * (h[2] - h[4]) * e; rr = h[4] + (h[2] - h[4]) * e
         if i == len(L): f = a / (ZT[k] - h[0]); q = q * (1 - f ** 2); rr *= 1 - f ** 2   # 最後の一打のあとは、中心へ寄ってはまる
         m = np.hypot(*q); return k, q * min(1, rr / max(m, 1e-6)), R[k] - rr, a, 1.6 * rr / rm
     h = L[i - 1]; t1, p1, r1 = (L[i][0], u_(L[i][1]), L[i][2]) if i < len(L) else (ZT[k], np.zeros(2), 0.); a = t - h[0]; f = a / (t1 - h[0]); g = 1 - math.exp(-a / .045); rr = h[2] + (r1 - h[2]) * g if i < len(L) else h[2] * (1 - f ** 2)
