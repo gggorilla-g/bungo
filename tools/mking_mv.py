@@ -34,10 +34,10 @@ if STEP:   # 1/1 持ち主「段階的に重くしたい。一周ごとに」「
     _gn = np.arange(0, NS + .01, .05); _ge = np.array([EK[0] / MN(min(NS - 1e-6, v + .025)) for v in _gn[:-1]]) * .05; _gt = T0 + np.concatenate([[0], np.cumsum(_ge)])
     tn = np.vectorize(lambda n: float(np.interp(n, _gn, _gt))); ST = [float(tn(32 * k)) for k in range(13)]; E1 = EK[-1]; TE = ST[-1]; CO = [TE, TE + .30, TE + 1.10, TE + 1.40]; END = TE + 2.9; DUR = END + 2.2
     def slot(t): return NS + (t - TE) / E1 if t >= TE else (t - T0) / EK[0] if t < T0 else float(np.interp(t, _gt, _gn))
-    M12 = BPMS[-1] / BPMS[0]; QS = (MX / M12) ** .2
+    M12 = BPMS[-1] / BPMS[0]; QS = (484 / 146) ** (1 / 11); ML = M12 * QS ** 4   # 和音4打は周と同じ大きさの段。最後の一打で限界（半径0）をこえる
     def MT(t):   # その時刻の重力の倍率（＝テンポの倍率）
         if t < TE: return MN(slot(t))
-        return M12 * QS ** sum(_sm((t - c) / .22) for c in CO + [END])
+        return M12 * QS ** sum(_sm((t - c) / .22) for c in CO) * (MX / ML) ** _sm((t - END) / .20)
     RC = lambda k: RM(146 * (484 / 146) ** (k / 11) / 146)
 HEAVY = False
 def wav(out):
@@ -55,7 +55,7 @@ def wav(out):
             else: put(t, D[q % 4] + (0 if q % 4 else 0), .7, .46 if q % 4 == 0 else .22, "ironlong" if q % 4 == 0 else "iron", .5, o)
     for j, t in enumerate(CO):   # 終わりの和音2回（低音 → 和音）
         for m in ([35, 47] if j % 2 == 0 else [62, 65, 68, 71, 83]): put(t, m, .95, .62 if j % 2 == 0 else .34, "ironlong", .5, j)
-    for m in (35, 47, 59, 62, 66, 71, 83): put(END, m, 1, .42, "ironlong", .5, m)
+    for m in ((23, 35, 35, 47, 59, 62, 66, 71, 83) if STEP else (35, 47, 59, 62, 66, 71, 83)): put(END, m, 1, .80 if STEP else .42, "ironlong", .5, m)
     x = K.room(st, .10, 1.0)[:int(SR * DUR)]; tt = np.arange(len(x)) / SR; x *= np.minimum(1, (DUR - tt) / .5)[:, None]; sf.write(out, x * (.89 / np.abs(x).max()), SR, subtype="PCM_24")
 W, H = 1080, 1920; MS.S = 1; MS.W, MS.H = W, H
 PC = lambda m: MS.col(float(np.clip((m - 54) / 41 * 19, 0, 19)))
