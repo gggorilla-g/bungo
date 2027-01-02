@@ -6,19 +6,19 @@ import sys, os, math, subprocess, ctypes, time, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); E = lambda k, d: float(os.environ.get(k, d))
 import canonfull as F, canonsound as CS
 Q, P = 1.0, 8.0; VZ, VY = 2.25, 1.125; HWI, RB, BK, PH, MREF, TH = 8.9, .66, .74, .11, 71, 11.; T0 = 1.1; END = 48.; DUR = T0 + END + .5
-# 列：(場面＝2小節の番号, 始まる拍, 終わる拍)。サビの列だけは 9→10→11→12 と楽譜の続きを弾く
+# 1/2 持ち主「最初は全部並んでた方がいい」→「a」：6列とも同じ縁から始まる坂。玉は空いている隣の列に1個ずつ落ちてきて加わる。列の終わりは左から順のまま
+# 列：(場面＝2小節の番号, 玉が入る拍, 列が終わる拍)。サビの列だけは 9→10→11→12 と楽譜の続きを弾く
 LANES = [(1, 0, 24), (3, 0, 28), (5, 4, 32), (7, 8, 36), (27, 12, 40), (9, 16, 48)]; NL = len(LANES); SABI = NL - 1; LW = 2 * HWI / NL; XC = [-HWI + LW * (a + .5) for a in range(NL)]
 ALL = F.notes(1.0); LN = []
 for a, (ph, s, e) in enumerate(LANES):
     N = []
-    for c in range(int(s // 8), 6):
+    for c in range(6):
         b0 = 8. * (ph - 1 + (c - 2 if a == SABI else 0))
-        if a == SABI and c < 2: continue
         for t, d, _, m in ALL:
             if b0 - 1e-6 <= t < b0 + 8 - 1e-6:
                 t_ = t - b0 + 8 * c; d_ = min(d, b0 + 8 - t)
-                if s - 1e-6 <= t_ < e - 1e-6: N.append((t_, min(d_, e - t_), m))
-    assert abs(N[0][0] - s) < 1e-6, (a, N[0]); LN.append(tuple(np.array(v) for v in zip(*N)))
+                if t_ < e - 1e-6: N.append((t_, min(d_, e - t_), m))
+    assert any(abs(n[0] - s) < 1e-6 for n in N), a; N = [(n[0], (N[i + 1][0] if i < len(N) - 1 else e) - n[0], n[2]) for i, n in enumerate(N)]; LN.append(tuple(np.array(v) for v in zip(*N)))   # 板は次の音までつなげる（小節をまたぐ音・休みですき間をあけない）
 py = lambda t: -t * VY; pz = lambda t: t * VZ; yof = lambda m: (m - MREF) * PH; lin = lambda c: np.where(np.asarray(c, float) <= .04045, np.asarray(c, float) / 12.92, ((np.asarray(c, float) + .055) / 1.055) ** 2.4)
 BX, LS = [], [0]
 for a in range(NL):
@@ -32,6 +32,7 @@ def events():
     for a in range(NL):
         TT, DU, MI = LN[a]; s = LANES[a][1]; lo, hi = MI.min(), MI.max()
         for t, d, m in zip(TT, DU, MI):
+            if t < s - 1e-6: continue   # 玉が入る前の段は鳴らない
             new = math.exp(-max(0, t - s - 5) / 3.); v = .38 + .36 * min(1, new); tone = .42
             if a == SABI: g = min(1, max(0, (t - 31.9) / .2)); v = .80 - .14 * g - .10 * min(1, max(0, (t - 38) / 3)); tone = .62 - .30 * g
             bt = t % 8; v *= 1.07 if abs(bt) < .01 or abs(bt - 4) < .01 else 1. if abs(bt - round(bt)) < .01 else .90
@@ -50,6 +51,7 @@ RT_ = 240; PATH = []
 for a in range(NL):
     TT, DU, MI = LN[a]; s, e = LANES[a][1:]; n = len(TT); Nn = int((e - s) * RT_); tt = s + np.arange(Nn) / RT_; yb = np.zeros(Nn); Y = [py(t) + yof(m) + RB for t, m in zip(TT, MI)]; fl = np.array([_floor(a, pz(t)) for t in tt])
     for k in range(n):
+        if TT[k] < s - 1e-6: continue
         t1 = TT[k + 1] if k < n - 1 else e; i = np.nonzero((tt >= TT[k] - 1e-9) & (tt < t1 - 1e-9))[0]; d = t1 - TT[k]; u = (tt[i] - TT[k]) / d; y0 = Y[k]; y1 = Y[k + 1] if k < n - 1 else y0; ue = max(0., 1 - BK / (VZ * d)); hq = .34 * min(1.1, d) ** 1.5
         if y1 < y0 and ue > .2: w = np.maximum(0, (u - ue) / (1 - ue)); g = np.minimum(1, u / ue); yb[i] = y0 + 2.4 * hq * g * (1 - g) + (y1 - y0) * w ** 3 + .48 * w * (1 - w)   # 板の上を進み、縁を越えてポトンと落ちる
         else:
@@ -61,7 +63,7 @@ for a in range(NL):
 def dent(tau):
     D = np.zeros(NB, np.float32)
     for a in range(NL):
-        TT, DU, MI = LN[a]; e = tau - TT; on = (e > 0) & (e < 1.6); x = np.clip(e / .09, 0, 1); g = np.maximum(e - .09, 0) / .17; D[LS[a]:LS[a + 1]] = -np.where(on, x * x * (3 - 2 * x) * (1 + g) * np.exp(-g), 0) * np.sqrt(np.minimum(1, DU)) * .24
+        TT, DU, MI = LN[a]; e = tau - TT; on = (e > 0) & (e < 1.6) & (TT >= LANES[a][1] - 1e-6); x = np.clip(e / .09, 0, 1); g = np.maximum(e - .09, 0) / .17; D[LS[a]:LS[a + 1]] = -np.where(on, x * x * (3 - 2 * x) * (1 + g) * np.exp(-g), 0) * np.sqrt(np.minimum(1, DU)) * .24
     return D
 def ball(a, tau, dy):
     s, e = LANES[a][1:]; TT = LN[a][0]; n = len(TT); o = LS[a]
@@ -87,8 +89,8 @@ import trendkit as TK
 FT = [TK.fnt(int(s * S)) for s in (26, 21, 15)]; _i = Image.new('L', (W, H), 0); _d = ImageDraw.Draw(_i)
 for s, yv, f, v in (('Canon in D', 76, FT[0], 235), ('パッヘルベルのカノン', 106, FT[1], 215), ('J. Pachelbel  ·  Kanon in D-Dur', 130, FT[2], 130)): _d.text((W / 2, yv * S), s, font=f, fill=v, anchor='mm')
 TXT = np.asarray(_i, np.float32)[..., None] / 255; DITH = (np.random.default_rng(1).random((H, W, 1)).astype(np.float32) - .5) / 255; WARM = np.array([.42, .36, .29]); _w = None
-# カメラの横の位置：いま坂にいる玉の真ん中へ、ゆっくり寄る（向きは変えない）
-_ct = np.arange(-4, END + 4, .05); _m = np.array([np.mean([XC[a] for a in range(NL) if LANES[a][1] <= min(max(t, 0), END - .1) < LANES[a][2]]) for t in _ct]); _k = np.exp(-.5 * (np.arange(-240, 241) * .05 / 3.6) ** 2); _m = np.convolve(np.pad(_m, 240, mode='edge'), _k / _k.sum(), 'valid') * E('PAN', .62)
+# カメラの横の位置：まだ終わっていない列の真ん中へ、ゆっくり寄る（向きは変えない）
+_ct = np.arange(-4, END + 4, .05); _m = np.array([np.mean([XC[a] for a in range(NL) if min(max(t, 0), END - .1) < LANES[a][2]]) for t in _ct]); _k = np.exp(-.5 * (np.arange(-240, 241) * .05 / 3.6) ** 2); _m = np.convolve(np.pad(_m, 240, mode='edge'), _k / _k.sum(), 'valid') * E('PAN', .80)
 def frame(t):
     global _w
     if _w is None: _w = [np.zeros((H, W, 3), np.float32) for _ in range(4)] + [np.zeros((H, W), np.int32), np.zeros((H, W, 3), np.float32)]
@@ -98,7 +100,7 @@ def frame(t):
     for a in range(NL):
         s, e = LANES[a][1:]
         if tau < s - .95 or tau > e + .9: continue
-        y, z, al = ball(a, tau, dy); bl.append([XC[a], y, z, RB, *WARM, al]); g = tau - LN[a][0]; lit[LS[a]:LS[a + 1]] = np.where((g >= 0) & (g < 1.4), np.exp(-np.maximum(g, 0) / .22), 0)[:, None] * WARM * .6
+        y, z, al = ball(a, tau, dy); bl.append([XC[a], y, z, RB, *WARM, al]); g = tau - LN[a][0]; lit[LS[a]:LS[a + 1]] = np.where((g >= 0) & (g < 1.4) & (LN[a][0] >= s - 1e-6), np.exp(-np.maximum(g, 0) / .22), 0)[:, None] * WARM * .6
     bl.sort(key=lambda b: b[2]); A = np.array(bl or [[0] * 8], np.float32); SG = np.zeros((1, 2), np.int32); out = np.zeros((H, W, 3), np.float32)
     LIB.frame(*[ptr(a) for a in _w], ptr(bg), len(bl), ptr(A), 0, ptr(SG), ptr(lit), ctypes.c_float(.05), ptr(out))
     x = out * POOL * E('EXP', .60) + HAZE; x = x * (1 + x / 5.0) / (1 + x * .62) * 1.05; x = np.clip(x, 0, 1); x = np.where(x < .0031308, x * 12.92, 1.055 * x ** (1 / 2.4) - .055); x = x * (1 - TXT) + TXT * np.array([.95, .90, .80], np.float32)
