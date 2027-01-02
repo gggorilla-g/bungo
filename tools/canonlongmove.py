@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); E =
 import canonfull as F, canonsound as CS
 from PIL import Image
 Q = E('Q', 1.5); STR = 2.; VZ, VY = 2.25 * STR, 1.125 * STR; PH = .033; LW, RB = 2.97, .57; G = E('G', 18); C27 = 27; TH = 7.   # VZ・VY＝1拍で進む・下がる量
-FROM, SEC = E('FROM', 9.55), E('SEC', 15); B0 = FROM * 8; NOW = lambda t: (B0 + t / Q) / 8   # いまの周（1周＝2小節＝8拍）
+FROM, SEC = E('FROM', 9.55), E('SEC', 15); T0 = E('T0', 0); B0 = FROM * 8; NOW = lambda t: (B0 + t / Q) / 8   # いまの周（1周＝2小節＝8拍）
 ALL = F.notes(1.0); lin = lambda c: np.where(np.asarray(c, float) <= .04045, np.asarray(c, float) / 12.92, ((np.asarray(c, float) + .055) / 1.055) ** 2.4)
 def cut(q): b = 8. * q; return [(n[0] - b, min(n[1], b + 8 - n[0]), n[3]) for n in ALL if b - 1e-6 <= n[0] < b + 8 - 1e-6]
 # ---- カメラ ----
@@ -21,7 +21,7 @@ def mid(n): return 0. if n <= .5 else (n - .5) ** 2 / 4 if n < 2.5 else n - 1.5 
 def focus(t): n = NOW(t); b = stop(n * 8); return np.array([xl(mid(n) + .5), yb_(b) + .5, zb(b)])
 def camera(t): return focus(t) + back * D
 # ---- 板 ----
-n0, n1 = math.floor(NOW(0)), NOW(SEC); LA = list(range(max(0, int(n0) - 6), min(C27, int(n1) + int(E('AHEAD', 9))))); NL = len(LA); BX, LS, LN, BKS = [], [0], [], []
+n0, n1 = math.floor(NOW(T0)), NOW(T0 + SEC); LA = list(range(max(0, int(n0) - 6), min(C27, int(n1) + int(E('AHEAD', 9))))); NL = len(LA); BX, LS, LN, BKS, IDS = [], [0], [], [], []
 for a in LA:
     N = [(8. * c + t, d, m) for c in range(int(n0) - 3, min(a + 3, int(n1) + 4)) for t, d, m in cut(a)]
     N = [(t, (N[i + 1][0] if i < len(N) - 1 else min(a + 3, int(n1) + 4) * 8.) - t, m) for i, (t, d, m) in enumerate(N)]   # 板は次の音までつなげる（小節をまたぐ音・休みで穴をあけない）
@@ -29,7 +29,7 @@ for a in LA:
     LN.append(tuple(np.array(v) for v in zip(*N)) if N else (np.zeros(0),) * 3)
     # 1/2 持ち主「ちょっと重力強すぎるかな」→ 落ちる・段を下りる・消える、を全部同じ重力 G にそろえる（前は 42、段は決まった0.2秒で落としていたので深い段ほど急だった）。段の深さから落ちる秒数を出し、そのぶん手前で前の板を終わらせる
     Yp = [yb_(t) + (m - 71) * PH for t, d, m in N]; bk = [.6 if i == 0 else max(.28, min(.5 * VZ * N[i][1], math.sqrt(2 * max(.05, Yp[i - 1] - Yp[i]) / G) * VZ / Q)) for i in range(len(N))] + [0.]; BKS.append(bk)
-    for i_, (t, d, m) in enumerate(N): u = min(1, max(0, (m - 59) / 24)); BX.append([xl(a) + .035, xl(a + 1) - .035, yb_(t) + (m - 71) * PH, zb(t) - bk[i_], zb(t + d) - bk[i_ + 1] - .025, *lin(np.array([.66, .43, .26]) * (1 - u) + np.array([.95, .80, .56]) * u)])
+    for i_, (t, d, m) in enumerate(N): u = min(1, max(0, (m - 59) / 24)); BX.append([xl(a) + .035, xl(a + 1) - .035, yb_(t) + (m - 71) * PH, zb(t) - bk[i_], zb(t + d) - bk[i_ + 1] - .025, *lin(np.array([.66, .43, .26]) * (1 - u) + np.array([.95, .80, .56]) * u)]); IDS.append(int(round(t * 8) * 7 + a * 131) % 601)
     LS.append(len(BX))
 keepl = [i for i in range(NL) if LS[i + 1] > LS[i]]; LA = [LA[i] for i in keepl]; LN = [LN[i] for i in keepl]; BKS = [BKS[i] for i in keepl]; LS = [0] + [LS[i + 1] for i in keepl]; NL = len(LA)
 BX = np.array(BX, np.float32); LS = np.array(LS, np.int32); NB = len(BX); SABI = {8, 9}
@@ -84,9 +84,9 @@ def ball(i, b, dy):
 # ---- 光を焼きつける（見える板だけ、近さに合わせた細かさで） ----
 OFF = 3.64; assert float((BX[:, 2] + SLP * BX[:, 4]).max()) < OFF   # 全曲で同じ値にする（区切って書き出しても、木の暗さが変わらないように）
 if 1: pass; so = f'/tmp/canonlm{os.getpid()}.so'; subprocess.check_call(['gcc', '-O3', '-march=native', '-ffast-math', '-fopenmp', '-shared', '-fPIC', '-w', os.path.join(HERE, 'canonreal.c'), '-o', so, '-lm']); LIB = ctypes.CDLL(so); os.remove(so); ptr = lambda a: a.ctypes.data_as(ctypes.c_void_p)
-C0 = camera(0); PR = np.array([SLP, OFF, FL, CX, CY, *C0, *fw, *rt, *up, W, H, -.52, .80, .36, .17], np.float32); LIB.silver(1); LIB.brel(1); LIB.setup(NL, ptr(LS), ptr(BX), ptr(PR)); BX0 = BX.copy()
+C0 = camera(T0); PR = np.array([SLP, OFF, FL, CX, CY, *C0, *fw, *rt, *up, W, H, -.52, .80, .36, .17], np.float32); LIB.silver(1); LIB.brel(1); IDS = np.array(IDS, np.int32); LIB.idm(ptr(IDS)); LIB.setup(NL, ptr(LS), ptr(BX), ptr(PR)); BX0 = BX.copy()
 near = np.full(NB, 1e9); cn = np.stack([np.stack([BX[:, x], BX[:, 2] - h, BX[:, z]], 1) for x in (0, 1) for z in (3, 4) for h in (0, 4)], 1)
-for t in np.linspace(0, SEC, 31 if SEC > 1 else 2):
+for t in np.linspace(T0, T0 + SEC, 31 if SEC > 1 else 2):
     v = cn - camera(t); w = np.maximum(v @ fw, .5); px, py = CX + FL * (v @ rt) / w, CY - FL * (v @ up) / w; m = 60 * S; vis = (px.max(1) > -m) & (px.min(1) < W + m) & (py.max(1) > -m) & (py.min(1) < H + m); near = np.where(vis, np.minimum(near, w.min(1)), near)
 FI, FH, off = np.zeros((NB, 4, 3), np.int32), np.zeros((NB, 4), np.float32), 0
 for i in range(NL):
@@ -100,6 +100,9 @@ import trendkit as TK
 from PIL import ImageDraw
 _i = Image.new('L', (W, H), 0); _d = ImageDraw.Draw(_i)
 for s_, yv, sz, v in (('Canon in D', 578, 36, 240), ('パッヘルベルのカノン', 615, 18, 205), ('Kanon in D-Dur', 643, 18, 165), ('J. Pachelbel', 669, 18, 165)): _d.text((44 * S, yv * S), s_, font=TK.fnt(int(sz * S)), fill=v, anchor='lm')
+TP = os.path.join(HERE, f'../assets/canonlong_txt_{W}.png')   # 手分けの機械には日本語の書体がないので、字はここで描いた絵を使う
+if E('PART', 0): _i = Image.open(TP); assert _i.size == (W, H)
+elif os.environ.get('SAVETXT'): _i.save(TP)
 TXT = np.asarray(_i, np.float32)[..., None] / 255; sm = lambda x: min(1, max(0, x)) ** 2 * (3 - 2 * min(1, max(0, x)))
 def frame(t):
     global _w
@@ -120,10 +123,11 @@ def frame(t):
 if __name__ == '__main__':
     o = sys.argv[1]
     if o.endswith('.png'): _t = time.time(); im = [frame(float(s)) for s in sys.argv[2].split(',')]; print('1コマ', round((time.time() - _t) / len(im), 2), '秒'); Image.fromarray(np.vstack([np.hstack(im[i:i + 2]) for i in range(0, len(im), 2)])).save(o); sys.exit()
-    wv = f'/tmp/canonlm{os.getpid()}.wav'; print(wav(wv)); n = int(SEC * FPS); from multiprocessing import Pool
-    ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-i', wv, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '256k', '-t', str(SEC), '-af', f'afade=t=in:d=0.3,afade=t=out:st={SEC-.8}:d=0.8', o], stdin=subprocess.PIPE)
-    def job(i): return frame(i / FPS).tobytes()
+    PT = E('PART', 0); wv = f'/tmp/canonlm{os.getpid()}.wav'; PT or print(wav(wv)); n = round(SEC * FPS); from multiprocessing import Pool   # PART=1：音なしの1区間（T0 秒から SEC 秒）
+    if PT: ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '15', '-pix_fmt', 'yuv420p', o], stdin=subprocess.PIPE)
+    else: ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-i', wv, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '256k', '-t', str(SEC), '-af', f'afade=t=in:d=0.3,afade=t=out:st={SEC-.8}:d=0.8', o], stdin=subprocess.PIPE)
+    def job(i): return frame(T0 + i / FPS).tobytes()
     _t = time.time()
-    with Pool(2) as p:
+    with Pool(int(E('J', 2))) as p:
         for k in p.imap(job, range(n), chunksize=4): ff.stdin.write(k)
-    ff.stdin.close(); print('ffmpeg', ff.wait(), n, round(time.time() - _t), '秒'); os.remove(wv)
+    ff.stdin.close(); print('ffmpeg', ff.wait(), n, round(time.time() - _t), '秒'); PT or os.remove(wv)

@@ -31,6 +31,7 @@ static float ns(float x,float y,float z){int i=floorf(x),j=floorf(y),k=floorf(z)
 #define L(a,b,t) ((a)+((b)-(a))*(t))
  return L(L(L(h3(i,j,k),h3(i+1,j,k),x),L(h3(i,j+1,k),h3(i+1,j+1,k),x),y),L(L(h3(i,j,k+1),h3(i+1,j,k+1),x),L(h3(i,j+1,k+1),h3(i+1,j+1,k+1),x),y),z);}
 // 木目：中を通る年輪（立体）なので、上の面・手前の面・横の面で模様がつながる
+static const int*IDM=0;void idm(const int*p){IDM=p;} // 板の通し番号のかわりに使う番号（区切って書き出しても木目が変わらないように）
 static V wood(const float*q,int id,V p,float*gl){ float s=id*7.31f,ly=p.y-q[2]; V c=v3(q[5]*.92f,q[6]*.84f,q[7]*.80f); float sx=p.x+s*3;
   float cy=ly+2.2f+1.6f*h3(id,1,1),cz=p.z-q[3]-1.2f*h3(id,2,2)+.25f*ns(sx*.35f,s,2); float w=.35f*ns(sx*.5f,ly*1.5f,p.z*1.5f+s); float r=sqrtf(cy*cy+cz*cz)*5.2f+w*3.f; float fr=r-floorf(r); float ring=powf(fr,2.2f)*(1-cl((fr-.93f)/.07f,0,1));
   float fib=ns(sx*1.3f,ly*55,p.z*55)-.5f, fib2=ns(sx*4.f,ly*120,p.z*120)-.5f, big=ns(sx*.8f,ly*2,p.z*2+s)-.5f; float pore=ns(sx*2.6f,ly*90+9,p.z*90); pore=cl((pore-.80f)*7,0,1);
@@ -47,7 +48,7 @@ static V keyd(unsigned*s){V sx=nrm(crs(KL,v3(0,1,0))),sy=crs(sx,KL);return nrm(a
 static void shade(int b,int f,V P,V d,unsigned*s,V*K,V*A,V*AL,V*mo){const float*q=B+8*b;V n=f==0?v3(d.x>0?-1:1,0,0):f==1?v3(0,1,0):v3(0,0,d.z>0?-1:1);
    float bv=fminf(.055f,(q[4]-q[3])*.16f); V m=n; float ex=P.x<(q[0]+q[1])/2?q[0]-P.x+bv:P.x-q[1]+bv; float ez=P.z<(q[3]+q[4])/2?q[3]-P.z+bv:P.z-q[4]+bv; float ey=P.y-q[2]+bv; // 面取り
    if(f!=0&&ex>0)m.x+=(P.x<(q[0]+q[1])/2?-1:1)*ex/bv*.9f; if(f!=2&&ez>0)m.z+=(P.z<(q[3]+q[4])/2?-1:1)*ez/bv*.9f; if(f!=1&&ey>0)m.y+=ey/bv*.9f; m=nrm(m); *mo=m; if(!K)return;
-   float g;V a=wood(q,b,P,&g); float fo; {float fz=P.y+SLP*P.z; fo=cl(1+(fz-OFF+3.2f)*.16f,0.f,1);} V O=add(P,mul(n,2e-3f));
+   float g;V a=wood(q,IDM?IDM[b]:b,P,&g); float fo; {float fz=P.y+SLP*P.z; fo=cl(1+(fz-OFF+3.2f)*.16f,0.f,1);} V O=add(P,mul(n,2e-3f));
    V l=keyd(s);float c=dot(m,l);float tt;int ff;float vis=c>0&&dot(n,l)>-.2f&&hit(O,l,0,60,&tt,&ff)<0?1:0; V kc=v3(1.f,.90f,.76f); V dif=mul(v3(a.x*kc.x,a.y*kc.y,a.z*kc.z),2.05f*fmaxf(c,0)*vis);
    V h=nrm(sub(l,d));float sp=powf(fmaxf(dot(m,h),0),46)*.16f*g*vis*(c>0); dif=add(dif,mul(kc,sp)); // うすいニス
    V r=sub(d,mul(m,2*dot(d,m))); float F=.035f+.5f*powf(1-fmaxf(-dot(d,m),0),5);
