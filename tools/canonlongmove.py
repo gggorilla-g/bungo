@@ -103,7 +103,7 @@ for s_, yv, sz, v in (('Canon in D', 578, 36, 240), ('パッヘルベルのカ�
 TP = os.path.join(HERE, f'../assets/canonlong_txt_{W}.png')   # 手分けの機械には日本語の書体がないので、字はここで描いた絵を使う
 if E('PART', 0): _i = Image.open(TP); assert _i.size == (W, H)
 elif os.environ.get('SAVETXT'): _i.save(TP)
-TXT = np.asarray(_i, np.float32)[..., None] / 255; sm = lambda x: min(1, max(0, x)) ** 2 * (3 - 2 * min(1, max(0, x)))
+TXT = np.asarray(_i, np.float32)[..., None] / 255 * (1 - E('NOTXT', 0)); sm = lambda x: min(1, max(0, x)) ** 2 * (3 - 2 * min(1, max(0, x)))
 def frame(t):
     global _w
     if _w is None: _w = [np.zeros((H, W, 3), np.float32) for _ in range(4)] + [np.zeros((H, W), np.int32), np.zeros((H, W, 3), np.float32)]; cv2.setNumThreads(1)
