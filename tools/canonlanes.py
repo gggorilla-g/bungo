@@ -46,21 +46,32 @@ def frame(t):
         for r in range(a_, NR):   # a_ 番目の列は a_ 周めから玉が入る
             tau = t - T0 - r * P
             if tau < -.75 or tau > NP * P + .8: continue
-            e = tau - TT; on = (e >= 0) & (e < 1.6); lit = np.maximum(lit, np.where(on, np.exp(-np.maximum(e, 0) / .24), 0)); dip = np.maximum(dip, np.where(on, np.exp(-np.maximum(e, 0) / .12) * np.sin(np.clip(e / .05, 0, 1) * np.pi / 2), 0)); balls.append((tau, a_))
+            e = tau - TT; on = (e >= 0) & (e < 1.6); lit = np.maximum(lit, np.where(on, np.exp(-np.maximum(e, 0) / .24), 0)); dip = np.maximum(dip, np.where(on, np.exp(-np.maximum(e, 0) / .12) * np.sin(np.clip(e / .05, 0, 1) * np.pi / 2), 0)); balls.append((tau, a_, r))
         LITP.append(lit); DIPP.append(dip)
     for zo, a_, k in ORD:
         o, cx, cy, _, c = PL[a_][k]; l_ = LITP[a_][k]
         if l_ > .01: o = o.copy(); o[..., :3] = o[..., :3] * (1 + .6 * l_) + (lin(PAL[a_]) * .18 * l_).astype(np.float32)
         TK.blit(im, o, cx, cy + DIPP[a_][k] * .22 * FL / c[2], 1.)
-    for tau, a_ in sorted(balls):
+    DR = []; PT = {}
+    for tau, a_, r_ in sorted(balls):
         TT, DU, MI = LN[a_]; NK = len(TT); k = int(np.searchsorted(TT, tau + 1e-9, 'right')) - 1; x = XC[a_]; e = 9; sq = 0; gy = None
-        if k < 0: q = TT[0] - tau; y = py(TT[0]) + 26 * q * q if tau < 0 or TT[0] > 1e-6 else py(0); z = pz(max(tau, 0)); gy = py(TT[0])
+        if k < 0: q = (TT[0] - tau) / (TT[0] + .75); y = py(TT[0]) + 14.6 * q * q; z = pz(max(tau, 0)); gy = py(TT[0])   # 頭が休みの列も、全員同じ高さから落ち始める
         elif tau >= NP * P: e = tau - NP * P; y = py(NP * P) - 14 * e - 30 * e * e; z = pz(NP * P) + VZ * e
         else:
             e = tau - TT[k]; t1 = TT[k + 1] if k < NK - 1 else NP * P; d = t1 - TT[k]; u = e / d; y = py(TT[k]) * (1 - u) + py(t1) * u + .5 * G * min(1., (Q / d) ** 1.0 if d > Q else 1.) * e * (d - e); z = pz(tau); k2 = k if u < .5 or k == NK - 1 else k + 1; gy, sq = py(TT[k2]), .16 * math.exp(-e / .045) * min(1, d / Q + .3)
         if gy is not None:
             X, Y, w = pr(x, gy + .02, z); h = max(0, y - gy); s = FL / w * RB * (2.5 + .5 * h); TK.blit(im, SC(SH, s * 1.25, s * .62), float(X), float(Y), .62 / (1 + .55 * h))
-        X, Y, w = pr(x, y + RB, z); s = FL / w * RB * SPR[0].shape[0] / 30; al = 1. if tau < NP * P else max(0, 1 - e / .7); TK.blit(im, SC(SPR[a_], s * (1 + sq * .5), s * (1 - sq)), float(X), float(Y + s * sq * .3), al)
+        X, Y, w = pr(x, y + RB, z); s = FL / w * RB * SPR[0].shape[0] / 30; al = 1. if tau < NP * P else max(0, 1 - e / .7); DR.append((SC(SPR[a_], s * (1 + sq * .5), s * (1 - sq)), float(X), float(Y + s * sq * .3), al)); PT.setdefault(r_, {})[a_] = (float(X), float(Y), al * min(1, max(0, (tau + .75) / .2)), FL / w)
+    for g in PT.values():   # 同じ列の玉を、となりどうし線で結ぶ（1/2 持ち主「球同士を線で繋ぐか お得意の」）
+        k_ = sorted(g)
+        for p_, q_ in zip(k_, k_[1:]):
+            (x0, y0, a0, s0), (x1, y1, a1, s1) = g[p_], g[q_]; al = min(a0, a1) * .82
+            if al < .01: continue
+            X0, X1, Y0, Y1 = int(min(x0, x1)) - 5, int(max(x0, x1)) + 6, int(min(y0, y1)) - 5, int(max(y0, y1)) + 6; X0, Y0, X1, Y1 = max(0, X0), max(0, Y0), min(W, X1), min(H, Y1)
+            if X1 <= X0 or Y1 <= Y0: continue
+            m_ = np.zeros(((Y1 - Y0) * 4, (X1 - X0) * 4), np.uint8); cv2.line(m_, (int((x0 - X0) * 64), int((y0 - Y0) * 64)), (int((x1 - X0) * 64), int((y1 - Y0) * 64)), 255, max(5, int(round(.085 * 4 * (s0 + s1) / 2))), cv2.LINE_AA, 4); m_ = (cv2.resize(m_, (X1 - X0, Y1 - Y0), interpolation=cv2.INTER_AREA).astype(np.float32) / 255 * al)[..., None]
+            im[Y0:Y1, X0:X1] = im[Y0:Y1, X0:X1] * (1 - m_) + m_ * np.array([.96, .90, .78], np.float32)
+    for d_ in DR: TK.blit(im, *d_)
     return im, 0
 ORD = sorted((LN[a_][0][k], a_, k) for a_ in range(NL) for k in range(len(LN[a_][0])))
 def out8(im): im = im * (1 - TXT) + TXT * np.array([.95, .90, .80], np.float32); return (np.clip(im, 0, 1) ** (1 / 1.0) * 255 + .5).astype(np.uint8)
