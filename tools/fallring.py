@@ -1,5 +1,5 @@
 # fallring.py — 落ちるカノンの作り直し：12個の球が輪になってはね、最後に全部そろう（1/2 持ち主「落ちるカノンをブラッシュアップ」「揃う気持ちよさ 楽曲は任せる 落ちるとか回るとかがやっぱり強い」）
-#   きまり：T 秒のあいだに、球は 12, 13, … 23 回はねる（遅い球から左右に分かれて速くなる順に輪に並べる）。円盤は揃った瞬間から回り、次に揃うまでにちょうど1回転。はねる高さは周期の2乗に比例（同じ重力）。音は着地の瞬間だけ、高さは今のカノン進行の和音の音。球をつなぐ輪は、そろうと完全な円に戻る
+#   きまり：T 秒のあいだに、球は 12, 13, … 23 回はねる（遅い球から左右に分かれて速くなる順に輪に並べる）。円盤は揃った瞬間から回り、次に揃うまでにちょうど1回転。揃ったあとも止まらず、はねて回り続ける（持ち主「最後ビタってつかないで」）。1回転＝カノン進行の8つの和音なので、盤に和音の名前を彫り、手前に来た和音がいま鳴っている和音（持ち主「コードがわかるように」）。はねる高さは周期の2乗に比例（同じ重力）。音は着地の瞬間だけ、高さは今のカノン進行の和音の音。球をつなぐ輪は、そろうと完全な円に戻る
 #   使い方：fallring.py o.mp4 [fps] / fallring.py o.png 秒
 import sys, os, math, subprocess, numpy as np, cv2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -8,16 +8,15 @@ from fuguefloat import LIB, P_, W, H, E
 from PIL import Image, ImageDraw
 NB, CYC, INTRO, OUTRO = 12, E('CYC', 20), 1.1, 3.2; DUR = INTRO + CYC + OUTRO; CNT = np.array([12, 14, 16, 18, 20, 22, 23, 21, 19, 17, 15, 13]); PER = CYC / CNT; HM = E('HM', 15.); G = 8 * HM / PER.max() ** 2; RR, RB = 10., .62
 AN = np.pi * (.5 - 2 * np.arange(NB) / NB) + np.pi; BX, BY = RR * np.cos(AN), RR * np.sin(AN); CHL = CYC / 8
-EV = sorted([(INTRO + n * PER[i], i) for i in range(NB) for n in range(CNT[i] + 1)])
+EV = sorted([(INTRO + n * PER[i], i) for i in range(NB) for n in range(CNT[i] + 9) if n * PER[i] < CYC + OUTRO - .05])
 def hgt(t):
     q = t - INTRO
-    if q >= CYC - 1e-6: return np.zeros(NB)
     if q < 0: return np.full(NB, .5 * G * q * q)   # 最初は同じ高さから一緒に落ちる
     f = q % PER; return .5 * G * f * (PER - f)
 def wav(p):
     a = TK.Audio(DUR, mat='wood', max_same=12, window=.012)
     for t, i in EV:
-        ci = int((t - INTRO + 1e-6) // CHL) % 8; m = K.canon_tones(ci, 50, 112)[:NB][CNT[i] - 12]; al = t < INTRO + .01 or t > INTRO + CYC - .01; a.note(t, m, vel=(.62 + .25 * (1 - (CNT[i] - 12) / NB)) * (1.05 if al else .9), pan=.5 + .35 * BX[i] / RR, mat=('wood', 'bamboo', 'hollow')[i % 3])
+        ci = int((t - INTRO + 1e-6) // CHL) % 8; m = K.canon_tones(ci, 50, 112)[:NB][CNT[i] - 12]; al = t < INTRO + .01 or abs(t - INTRO - CYC) < .01; a.note(t, m, vel=(.62 + .25 * (1 - (CNT[i] - 12) / NB)) * (1.05 if al else .9), pan=.5 + .35 * BX[i] / RR, mat=('wood', 'bamboo', 'hollow')[i % 3])
     u = K.pad([(r, r + 12, f + 12) for r, _, f in K.CANON], CHL, DUR + .5, .035); return a.write(p, room=(.14, 1.1), under=np.concatenate([np.zeros(int(TK.SR * INTRO), np.float32), u])[:int(TK.SR * DUR)])
 el, D, F = np.radians(E('EL', 31)), 140., E('FOC', 5.25) * W; tgt = np.array([0, 0, E('TZ', 3.2)]); org = tgt + D * np.array([0, -np.cos(el), np.sin(el)]); fw = (tgt - org) / D; rt = np.array([1., 0, 0]); up = np.cross(rt, fw)
 def proj(p): d = p - org; z = d @ fw; return W / 2 + F * (d @ rt) / z, H / 2 - F * (d @ up) / z, z
@@ -26,10 +25,18 @@ def plane(z): h = org + ray * ((z - org[2]) / ray[..., 2])[..., None]; return h[
 PX, PY = plane(0.); rad = np.hypot(PX, PY); DR, TH = 12.1, 1.15; rg = np.random.default_rng(5); nz = lambda sx, sy, s: cv2.GaussianBlur(rg.normal(size=(600, 600)).astype(np.float32), (0, 0), sigmaX=sx, sigmaY=sy) * s
 TX = nz(26, 1.1, 2.6) + nz(60, 3, 4.5) + nz(8, .7, .7); ins = np.nonzero(rad < DR + .1); IPX, IPY, IR = PX[ins].astype(np.float32), PY[ins].astype(np.float32), rad[ins].astype(np.float32)
 LITE = ((1.12 - .25 * (IR / DR) ** 2 + .16 * np.clip(IPY / DR, -1, 1)) * (1 - .20 * np.clip(1.5 - abs(IR - RR) / .95 * 1.5, 0, 1)) * (1 - .4 * np.clip(1.5 - abs(IR - DR + .45) / .05 * 1.5, 0, 1)))[:, None]
-def top(ph):
+CHN = ['D', 'A', 'Bm', 'F#m', 'G', 'D', 'G', 'A']; TS = 1400; PXU = TS / (2 * DR); CL = []   # 盤に彫る和音の名前（手前に来たとき正面から読める向き）
+for k_, c_ in enumerate(CHN):
+    a_ = -np.pi / 2 - 2 * np.pi * (k_ + .5) / 8; im_ = Image.new('L', (TS, TS), 0); ImageDraw.Draw(im_).text((TS / 2, TS / 2 + E('LR', 6.35) * PXU), c_, font=TK.fnt(int(E('LS', 2.5) * PXU)), fill=255, anchor='mm'); CL.append(np.array(im_.rotate(np.degrees(a_ + np.pi / 2), resample=Image.BICUBIC), np.float32) / 255)
+LBL = np.zeros((TS, TS), np.float32); LID = np.zeros((TS, TS), np.int8)
+for k_, c_ in enumerate(CL): LID[c_ > LBL] = k_; LBL = np.maximum(LBL, c_)
+def top(ph, q_):
     c, s_ = math.cos(ph), math.sin(ph); u, v = (c * IPX + s_ * IPY), (-s_ * IPX + c * IPY); g = cv2.remap(TX, ((u / DR * .5 + .5) * 599).clip(0, 599)[None].astype(np.float32).reshape(-1, 1), ((v / DR * .5 + .5) * 599).clip(0, 599).astype(np.float32).reshape(-1, 1), cv2.INTER_LINEAR)[:, 0] if len(u) < 32000 else np.concatenate([cv2.remap(TX, ((u[k:k + 30000] / DR * .5 + .5) * 599).clip(0, 599).reshape(-1, 1), ((v[k:k + 30000] / DR * .5 + .5) * 599).clip(0, 599).reshape(-1, 1), cv2.INTER_LINEAR)[:, 0] for k in range(0, len(u), 30000)])
     col = np.array([.120, .052, .022]) * (1 + .42 * np.clip(g, -1.6, 1.6))[:, None] * LITE; aa = (np.arctan2(v, u) - AN[0]) / (2 * np.pi / NB); d = np.hypot((aa - np.round(aa)) * 2 * np.pi / NB * RR, np.hypot(u, v) - RR); k = np.clip((.34 - d) * 22 + .5, 0, 1)[:, None] * .85   # 球の落ちる所の小さな真ちゅうの鋲
-    return col * (1 - k) + k * np.array([.34, .19, .06])
+    col = col * (1 - k) + k * np.array([.34, .19, .06]); iu, iv = ((u / DR * .5 + .5) * (TS - 1)), ((.5 - v / DR * .5) * (TS - 1)); i0, j0 = iu.clip(0, TS - 2).astype(int), iv.clip(0, TS - 2).astype(int); fu, fv = iu - i0, iv - j0
+    lb = (LBL[j0, i0] * (1 - fu) * (1 - fv) + LBL[j0, i0 + 1] * fu * (1 - fv) + LBL[j0 + 1, i0] * (1 - fu) * fv + LBL[j0 + 1, i0 + 1] * fu * fv)[:, None]; on = np.zeros(8)
+    if q_ >= 0: c0 = int((q_ + 1e-6) // CHL); f = min(1, (q_ - c0 * CHL) / .12); on[c0 % 8] = f; on[(c0 - 1) % 8] = max(on[(c0 - 1) % 8], (1 - f) if c0 else 0)
+    g_ = on[LID[j0, i0]][:, None]; return col * (1 - lb) + lb * (np.array([.040, .017, .007]) * (1 - g_) + np.array([.95, .62, .24]) * g_)
 BG = np.array([.006, .005, .0045]) + np.exp(-(((xx - W / 2) / 620) ** 2 + ((yy - 980) / 820) ** 2))[..., None] * np.array([.016, .011, .008]); m = np.clip((DR - rad) * 24 + .5, 0, 1)
 for s in range(48, 0, -1):   # 円盤の厚み
     qx, qy = plane(-TH * s / 48); mm = np.clip((DR - np.hypot(qx, qy)) * 24 + .5, 0, 1)[..., None]; BG = BG * (1 - mm) + mm * np.array([.060, .025, .011]) * (.45 + .55 * (1 - s / 48)) * (.75 + .35 * np.clip(-qx / DR, -1, 1))[..., None]
@@ -42,7 +49,7 @@ def txt(lines):
     return np.array(im, np.float32)[..., None] / 255
 TT = txt([(142, 'Canon in D', 38, 1, 225), (190, 'カノン進行', 32, 1, 215), (230, 'J. Pachelbel   ·   Kanon in D-Dur', 23, 0, 165)]); CT = {}
 def frame(t):
-    h = hgt(t); q = t - INTRO; ph = 2 * np.pi * min(1, max(0, q / CYC)); an = AN + ph; bx, by = RR * np.cos(an), RR * np.sin(an); im = BG.copy(); im[ins] = (BGI * (1 - MI) + top(ph) * MI).astype(np.float32); gx_, gy_, gz_ = proj(np.stack([bx, by, np.zeros(NB)], 1))
+    h = hgt(t); q = t - INTRO; ph = 2 * np.pi * max(0, q / CYC); an = AN + ph; bx, by = RR * np.cos(an), RR * np.sin(an); im = BG.copy(); im[ins] = (BGI * (1 - MI) + top(ph, q) * MI).astype(np.float32); gx_, gy_, gz_ = proj(np.stack([bx, by, np.zeros(NB)], 1))
     for i in range(NB):
         x0, y0 = int(gx_[i]), int(gy_[i]); b = (slice(max(0, y0 - 110), y0 + 110), slice(max(0, x0 - 175), min(W, x0 + 175))); d = np.hypot(PX[b] - bx[i], PY[b] - by[i]).astype(np.float32); s = .30 + .10 * h[i]; k = .72 / (1 + .22 * h[i]); im[b] *= (1 - k * np.exp(-(d / (RB + s)) ** 2 * 1.3) * MASK[b])[..., None]; l = LAST[i][LAST[i] <= t + 1e-9]
         if len(l): a = math.exp(-(t - l[-1]) / .16); w_ = .9 + 2.0 * min(1, t - l[-1]); im[b] += (a * .17 * np.exp(-(d / w_) ** 2) * MASK[b])[..., None] * np.array([1., .58, .22], np.float32)
@@ -60,7 +67,7 @@ def _f(t): return frame(t).tobytes()
 if __name__ == '__main__':
     if sys.argv[1].endswith('.png'): cv2.imwrite(sys.argv[1], frame(float(sys.argv[2]))); sys.exit()
     fps = int(sys.argv[2]) if len(sys.argv) > 2 else 60; N = int(DUR * fps); w_ = sys.argv[1] + '.wav'; wav(w_); from multiprocessing import Pool
-    ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}', '-r', str(fps), '-i', '-', '-i', w_, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-t', f'{N / fps:.3f}', '-movflags', '+faststart', sys.argv[1]], stdin=subprocess.PIPE)
+    ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}', '-r', str(fps), '-i', '-', '-i', w_, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-af', f'afade=t=out:st={DUR - .9:.2f}:d=.9', '-c:a', 'aac', '-b:a', '192k', '-t', f'{N / fps:.3f}', '-movflags', '+faststart', sys.argv[1]], stdin=subprocess.PIPE)
     with Pool(2) as po:
         for im in po.imap(_f, (i / fps for i in range(N)), chunksize=8): ff.stdin.write(im)
     ff.stdin.close(); ff.wait(); os.remove(w_); print('ok', N, '着地', len(EV))
