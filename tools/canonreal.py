@@ -39,6 +39,22 @@ def ride(a_, tau, dy):   # 玉は、乗っている板・次に乗る板の上�
     if tau >= NP * P: return 0.
     if k == n - 1: return float(dy[o + k]) * (1 - (tau - TT[k]) / (NP * P - TT[k]))
     u = (tau - TT[k]) / (TT[k + 1] - TT[k]); return float(dy[o + k]) * (1 - u) + float(dy[o + k + 1]) * u
+# 玉の道すじ（板が止まっているとき）を 240 分の1秒ごとの表にしておく：次の板が高いときは、越えられる高さまで大きく跳ぶ。細かい板では、上がる手前からなめらかに持ち上げる
+def _floor(a_, z): i, j = LS[a_], LS[a_ + 1]; B_ = BX[i:j]; d = np.maximum(0, np.maximum(B_[:, 3] - z, z - B_[:, 4])); m = d < RB; return float((B_[m, 2] + np.sqrt(RB ** 2 - d[m] ** 2)).max()) if m.any() else -1e9
+RT_ = 240; PATH = []
+for a_ in range(NL):
+    TT, DU, MI = LN[a_]; n = len(TT); N_ = int(NP * P * RT_) + 1; yb = np.array([ball(a_, i / RT_)[1] for i in range(N_)]); fl = np.array([_floor(a_, float(pz(i / RT_))) for i in range(N_)])
+    for k in range(n):
+        t1 = TT[k + 1] if k < n - 1 else NP * P; i = np.arange(int(np.ceil(TT[k] * RT_)), min(N_, int(np.ceil(t1 * RT_)))); u = (i / RT_ - TT[k]) / (t1 - TT[k]); w = 4 * u * (1 - u); ok = (u > .08) & (u < .97)
+        if ok.any(): yb[i] += min(2.2 * min(1., (t1 - TT[k]) / (Q * .5)) ** 1.6, max(0., float(((fl[i] - yb[i]) / np.maximum(w, .05))[ok].max()))) * w
+    L_ = np.maximum(0, fl - yb); K_ = 20; best = L_.copy()
+    for dl in range(-K_, K_ + 1): best = np.maximum(best, np.roll(L_, dl) * math.cos(dl / (K_ + 1) * math.pi / 2) ** 2)
+    PATH.append(yb + best)
+def path(a_, tau, y): return float(np.interp(tau * RT_, np.arange(len(PATH[a_])), PATH[a_])) if 0 <= tau < NP * P - 1 / RT_ else y
+def onto(a_, tau, y, z, dy):   # 玉の丸みが触れる板（前後の板も）より下へは行かない＝板に埋まらない
+    if tau >= NP * P - .02: return y
+    i, j = LS[a_], LS[a_ + 1]; B_ = BX[i:j]; d = np.maximum(0, np.maximum(B_[:, 3] - z, z - B_[:, 4])); m = d < RB
+    return max(y, float((B_[m, 2] + dy[i:j][m] + np.sqrt(RB ** 2 - d[m] ** 2)).max())) if m.any() else y
 # 板の沈みと盛り上がり（1/2 持ち主「ちょっと凹んだりもりあがったりしたい」）：玉が当たると板が沈み、ゆれが輪になって広がって、まわりの板を持ち上げる。深さは音の長さで決まる（長い音ほど深い）
 CXZ = np.stack([(BX[:, 0] + BX[:, 1]) / 2, (BX[:, 3] + BX[:, 4]) / 2], 1); HITS = []
 for a_ in range(NL):
@@ -64,7 +80,7 @@ def frame(t):
         tau = t - T0 - r * P
         if tau < -.75 or tau > NP * P + .55: continue
         for a_ in range(min(r + 1, NL)):
-            x, y, z, al = ball(a_, tau); y += ride(a_, tau, dy); bl.append([x, y, z, RB, *PAL[a_], al, r, a_]); e = tau - LN[a_][0]; on = (e >= 0) & (e < 1.4); lit[LS[a_]:LS[a_ + 1]] += (np.where(on, np.exp(-np.maximum(e, 0) / .22), 0)[:, None] * PAL[a_] * E('LIT', .55)).astype(np.float32)
+            x, y, z, al = ball(a_, tau); y = onto(a_, tau, path(a_, tau, y) + ride(a_, tau, dy), z, dy); bl.append([x, y, z, RB, *PAL[a_], al, r, a_]); e = tau - LN[a_][0]; on = (e >= 0) & (e < 1.4); lit[LS[a_]:LS[a_ + 1]] += (np.where(on, np.exp(-np.maximum(e, 0) / .22), 0)[:, None] * PAL[a_] * E('LIT', .55)).astype(np.float32)
     bl.sort(key=lambda b: b[2]); ix = {(b[8], b[9]): i for i, b in enumerate(bl)}; seg = [(i, ix[(r, a + 1)]) for (r, a), i in ix.items() if (r, a + 1) in ix]
     A = np.array([b[:8] for b in bl] or [[0, 0, 0, 0, 0, 0, 0, 0]], np.float32); SG = np.array(seg or [[0, 0]], np.int32); out = np.zeros((H, W, 3), np.float32)
     LIB.frame(*[ptr(a) for a in _w[:6]], ptr(bg), len(bl), ptr(A), len(seg), ptr(SG), ptr(lit), ctypes.c_float(.05), ptr(out))
