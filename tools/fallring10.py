@@ -82,15 +82,15 @@ def frame(t):
     for i in range(NB):
         x0, y0 = int(gx_[i]), int(gy_[i]); b = (slice(max(0, y0 - 190), y0 + 190), slice(max(0, x0 - 330), min(W, x0 + 330))); d = np.hypot(PX[b] - bx[i], PY[b] - by[i]).astype(np.float32); s = .30 + .10 * h[i]; k = .72 / (1 + .22 * h[i]); im[b] *= (1 - k * np.exp(-(d / (RB + s)) ** 2 * 1.3) * MASK[b])[..., None]; l = LAST[i][LAST[i] <= t + 1e-9]
         if len(l):
-            tl = t - l[-1]; a = math.exp(-tl / .22); w_ = 1.0 + 1.6 * min(1, tl); c_ = (CB[i] * .9 + .1).astype(np.float32); im[b] += ((a * .40 * np.exp(-(d / w_) ** 2) + math.exp(-tl / .20) * min(1, tl / .03) * .26 * np.exp(-((d - .7 - 9. * tl) / (.16 + .5 * tl)) ** 2)) * MASK[b])[..., None] * c_   # 落ちた所の光と、広がる細い輪
+            tl = t - l[-1]; a = math.exp(-tl / .22); w_ = 1.0 + 1.6 * min(1, tl); c_ = (CB[i] * .9 + .1).astype(np.float32); im[b] += ((a * .30 * np.exp(-(d / w_) ** 2)) * MASK[b])[..., None] * c_   # 落ちた所の光（波紋はなし。1/2 持ち主「波紋をなくして繋がる線だけにして もう少し細く 撤退も早く」）
     for gi in range(np.searchsorted(GT, t - 1.8), np.searchsorted(GT, t + 1e-6, 'right')):   # 同着の球を結ぶ光の線（台と一緒に回る）
-        tg, ids = GRP[gi]; tl = t - tg; n_ = len(ids); life = .30 if n_ == 2 else .62; a = min(1, tl / .04 + .25) * math.exp(-tl / life) * (.55 if n_ == 2 else 1.)
+        tg, ids = GRP[gi]; tl = t - tg; n_ = len(ids); life = .15 if n_ == 2 else .30; a = min(1, tl / .04 + .25) * math.exp(-tl / life) * (.55 if n_ == 2 else 1.)
         if a < .01: continue
         vx, vy, _v = proj(np.c_[bx[ids], by[ids], np.full(n_, .03)]); y0, y1 = int(vy.min()) - 50, int(vy.max()) + 50; M1 = np.zeros((y1 - y0, W), np.uint8); CL_ = np.zeros((y1 - y0, W, 3), np.float32); pq = [(vx[k], vy[k] - y0) for k in range(n_)]
         for k in range(n_ if n_ > 2 else 1):
-            p0, p1 = np.array(pq[k]), np.array(pq[(k + 1) % n_]); c0_, c1_ = CB[ids[k]], CB[ids[(k + 1) % n_]]; cv2.line(M1, tuple((p0 * 16).astype(int).tolist()), tuple((p1 * 16).astype(int).tolist()), 255, 5, cv2.LINE_AA, 4)
+            p0, p1 = np.array(pq[k]), np.array(pq[(k + 1) % n_]); c0_, c1_ = CB[ids[k]], CB[ids[(k + 1) % n_]]; cv2.line(M1, tuple((p0 * 16).astype(int).tolist()), tuple((p1 * 16).astype(int).tolist()), 255, 3, cv2.LINE_AA, 4)
             for s_ in range(8): cv2.line(CL_, tuple((p0 + (p1 - p0) * s_ / 8).astype(int).tolist()), tuple((p0 + (p1 - p0) * (s_ + 1) / 8).astype(int).tolist()), (c0_ + (c1_ - c0_) * (s_ + .5) / 8).tolist(), 60)
-        m1 = M1.astype(np.float32) / 255; gl = cv2.GaussianBlur(m1, (0, 0), 11); im[y0:y1] += a * (m1[..., None] * (.50 * CL_ + .34) + 1.7 * gl[..., None] * CL_)
+        m1 = M1.astype(np.float32) / 255; gl = cv2.GaussianBlur(m1, (0, 0), 7); im[y0:y1] += a * (m1[..., None] * (.50 * CL_ + .34) + 1.5 * gl[..., None] * CL_)
         if n_ > 2: F1 = np.zeros((y1 - y0, W), np.uint8); cv2.fillPoly(F1, [(np.array(pq) * 16).astype(np.int32)], 255, cv2.LINE_AA, 4); im[y0:y1] += (a * .045 * F1.astype(np.float32) / 255)[..., None] * CB[ids].mean(0).astype(np.float32)
     Z = RB + h; u_ = (Z / ZT)[:, None]; B0, B1 = np.stack([bx, by], 1), RR * np.stack([np.cos(an + TW), np.sin(an + TW)], 1); pb = np.c_[B0 * (1 - u_) + B1 * u_, Z]; X, Y, zc = proj(pb); R = RB * F / zc; gx0, gy0, gz0 = proj(np.c_[B0, np.zeros(NB)]); gx1, gy1, gz1 = proj(np.c_[B1, np.full(NB, ZT)])
     e = 1.35 * im; im = np.clip((e * (2.51 * e + .03)) / (e * (2.43 * e + .59) + .14), 0, 1) ** (1 / 2.2); im = np.ascontiguousarray((im * 255).astype(np.uint8)); S_ = lambda a, b: (int(a * 16), int(b * 16)); near = lambda z: np.clip((D + RR - z) / (2 * RR), 0, 1)
