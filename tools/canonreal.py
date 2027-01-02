@@ -68,7 +68,7 @@ def dent(t):
     for a_ in range(NL):
         TT, DU, MI = LN[a_]; A_ = np.sqrt(np.minimum(1, DU / Q)); v = np.zeros(len(TT))
         for r in rows(a_):
-            e = t - T0 - r * P - TT; on = (e > 0) & (e < 1.6); x = np.clip(e / .09, 0, 1); v = np.maximum(v, np.where(on, x * x * (3 - 2 * x) * (1 + np.maximum(e - .09, 0) / .17) * np.exp(-np.maximum(e - .09, 0) / .17), 0))
+            e = t - T0 - r * P - TT; on = (e > 0) & (e < 1.6) & ((r >= 0) | (TT >= P - 1e-6)); x = np.clip(e / .09, 0, 1); v = np.maximum(v, np.where(on, x * x * (3 - 2 * x) * (1 + np.maximum(e - .09, 0) / .17) * np.exp(-np.maximum(e - .09, 0) / .17), 0))
         D[LS[a_]:LS[a_ + 1]] = -v * A_ * DEP
     return D
 _w = None
@@ -78,11 +78,14 @@ def frame(t):
     for a, b in zip(_w, (key, amb, pos, nor, ids, alb)): np.copyto(a, b)
     dy = dent(t); dy[abs(dy) < .002] = 0; B1 = BX.copy(); B1[:, 2] += dy; LIB.move(ptr(B1), ptr(dy), ptr(key), ptr(amb), ptr(alb), ptr(ids), *[ptr(a) for a in _w])
     bl, seg, lit = [], [], np.zeros((len(BX), 3), np.float32)
-    for r in range(NR):
+    for r in range(-1, NR):
         tau = t - T0 - r * P
-        if tau < -.75 or tau > NP * P + .55: continue
+        if tau < -.75 or tau > NP * P + .55 or (r < 0 and tau < P - .75): continue
         for a_ in [v for v in range(NL) if r in rows(v)]:
-            x, y, z, al = ball(a_, tau); y = onto(a_, tau, path(a_, tau, y) + ride(a_, tau, dy), z, dy); bl.append([x, y, z, RB, *PAL[a_], al, r, a_]); e = tau - LN[a_][0]; on = (e >= 0) & (e < 1.4); lit[LS[a_]:LS[a_ + 1]] += (np.where(on, np.exp(-np.maximum(e, 0) / .22), 0)[:, None] * PAL[a_] * E('LIT', .55)).astype(np.float32)
+            x, y, z, al = ball(a_, tau)
+            if r < 0 and tau < P: k0 = int(np.searchsorted(LN[a_][0], P - 1e-6)); y = py(LN[a_][0][k0]) + yof(LN[a_][2][k0]) + RB + 14.6 * ((P - tau) / .75) ** 2; z = pz(P)   # はじめの1個は、坂の真ん中へ落ちてくる
+            else: y = onto(a_, tau, path(a_, tau, y) + ride(a_, tau, dy), z, dy)
+            bl.append([x, y, z, RB, *PAL[a_], al, r, a_]); e = tau - LN[a_][0]; on = (e >= 0) & (e < 1.4) & ((r >= 0) | (LN[a_][0] >= P - 1e-6)); lit[LS[a_]:LS[a_ + 1]] += (np.where(on, np.exp(-np.maximum(e, 0) / .22), 0)[:, None] * PAL[a_] * E('LIT', .55)).astype(np.float32)
     bl.sort(key=lambda b: b[2]); ix = {(b[8], b[9]): i for i, b in enumerate(bl)}; seg = [(i, ix[(r, a + 1)]) for (r, a), i in ix.items() if STRG and (r, a + 1) in ix]
     A = np.array([b[:8] for b in bl] or [[0, 0, 0, 0, 0, 0, 0, 0]], np.float32); SG = np.array(seg or [[0, 0]], np.int32); out = np.zeros((H, W, 3), np.float32)
     LIB.frame(*[ptr(a) for a in _w[:6]], ptr(bg), len(bl), ptr(A), len(seg), ptr(SG), ptr(lit), ctypes.c_float(.05), ptr(out))

@@ -6,14 +6,14 @@ import sys, os, math, subprocess, numpy as np, cv2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import canonfull as F
 import trendkit as TK, kalimba as K
-W, H, FPS = 720, 1280, 30; E = lambda k, d: float(os.environ.get(k, d)); Q = E('Q', 1.0); P = 8 * Q; NP = 2; SEL = [int(v) for v in os.environ.get('SEL', '1,3,5,7,9,11').split(',')]; SABI, OCHI = 4, 5; ENT, LAST = [0, 0, 1, 2, 3, 5], [3, 3, 3, 3, 3, 5]; rows = lambda a: range(ENT[a], LAST[a] + 1); NL = len(SEL)
+W, H, FPS = 720, 1280, 30; E = lambda k, d: float(os.environ.get(k, d)); Q = E('Q', 1.0); P = 8 * Q; NP = 2; SEL = [int(v) for v in os.environ.get('SEL', '1,3,5,7,9,11,27').split(',')]; SABI, OCHI = 4, 5; ROWS = [[-1, 1, 3], [0, 2], [1], [1], [2], [4], [2]]; ENT = [0, 0, 1, 1, 2, 4, 2]; rows = lambda a: ROWS[a]; NL = len(SEL)
 ALL = F.notes(1.0); LN = []
 for p_ in SEL:   # 2小節の旋律（拍で）。坂は2小節×NP なので、同じ旋律が NP 回ならぶ
     # 最後の列はサビ（1/2 持ち主「最後の一段はサビ持ってこようか」）：坂の前半に17〜18小節、後半に19〜20小節。ほかの列は同じ2小節のくり返し
     def cut(q_): b0 = 8. * (q_ - 1); return [(n[0] - b0, min(n[1], b0 + 8 - n[0]), n[3]) for n in ALL if b0 - 1e-6 <= n[0] < b0 + 8 - 1e-6]
-    seq = [cut(p_ + (c if len(LN) in (SABI, OCHI) else 0)) for c in range(NP)]
+    seq = [cut(p_ + (c if len(LN) in (2, SABI, OCHI) else 0)) for c in range(NP)]
     LN.append((np.array([(t + 8 * c) * Q for c in range(NP) for t, _, _ in seq[c]]), np.array([d * Q for c in range(NP) for _, d, _ in seq[c]]), np.array([m for c in range(NP) for _, _, m in seq[c]])))
-NR = 7; T0 = .7; DUR = T0 + P * NR + .2
+NR = 6; T0 = .7; DUR = T0 + P * NR + .2
 SP, DRP, GAP = E('SP', 2.25), E('DRP', 1.125), 1.0; HWI = 8.9; LW = 2 * HWI / NL; RB = .44; VZ, VY = SP / Q, DRP / Q   # 1秒あたり進む距離・下がる高さ
 G = 8 * E('HOP', 2.4) / Q ** 2; L = NP * P * VZ
 pz = lambda t: t * VZ; py = lambda t: -t * VY
@@ -84,6 +84,7 @@ ORD = sorted(((LN[a_][0][k], a_, k) for a_ in range(NL) for k in range(len(LN[a_
 def out8(im): im = im * (1 - TXT) + TXT * np.array([.95, .90, .80], np.float32); return (np.clip(im, 0, 1) ** (1 / 1.0) * 255 + .5).astype(np.uint8)
 # 画面の値はそのまま（sRGB の値で描いている）
 # 1/2 持ち主「カノンのいいところだけダイジェストみたいなラインナップにするか」→ 列は曲の名場面：1小節の主題、5小節の歌う8分、9小節の16分、13小節の跳躍、43小節の弾むリズム、51・53小節のオクターブ、最後に17〜20小節のサビ
+# 1/2 持ち主「246でいく？で421てきな。減り方」→ 画面の玉の数＝鳴る旋律の数が、2小節ごとに 2, 4, 6, 4, 2, 1。ROWS＝各列に玉が入る周（1個の玉は坂を2周ぶんで下りる。-1 は坂の真ん中から始まる玉）。長尺は27場面ぜんぶの横長版にする構想（「2つずつ増やして省略して、長尺化でフルに」）
 # 1/2 持ち主「サビがやっぱめっちゃ早くなるな」→ 全体を3割ゆっくり（4分音符1秒）。「サビの後の落ちサビみたいなのもめっちゃ好き」→ サビ（17〜20小節）を最後に玉の補給を止め、空になった坂を1個だけが21〜24小節を弾いて下りる
 def events():   # (時刻, 高さ, 強さ, 位置, 長さ秒, ばちの硬さ, 低音か)
     ev = []
@@ -91,7 +92,7 @@ def events():   # (時刻, 高さ, 強さ, 位置, 長さ秒, ばちの硬さ, �
         TT, DU, MI = LN[a_]; lo, hi = MI.min(), MI.max()
         for r in rows(a_):
             for t, d, m in zip(TT, DU, MI):
-                if a_ < SABI and t >= P - 1e-6 and r + 1 in rows(a_): continue   # 下の段の玉は、次に入った玉と同じ音を同じ瞬間に打つ＝1回の音にまとめる
+                if r < 0 and t < P - 1e-6: continue
                 T = T0 + r * P + t
                 if T > DUR + .5: continue
                 new = math.exp(-max(0, T - T0 - ENT[a_] * P - P * .7) / (P * .35)); v = .38 + .38 * min(1, new)       # 入ったばかりの列は前に、やがて周りに溶ける
@@ -105,7 +106,7 @@ def events():   # (時刻, 高さ, 強さ, 位置, 長さ秒, ばちの硬さ, �
     for e in ev:
         h = [k for k in keep if k[0] < e[0] + min(e[4], .35) - .01 and e[0] < k[0] + min(k[4], .35) - .01 and abs(k[1] - e[1]) % 12 in (1, 11)]; n_ += bool(h); keep.append((e[0], e[1], e[2] * (.38 if h else 1), *e[3:]))
     ev = keep; print('音', len(ev), 'うち小さくした音', n_)
-    for n in range(8 * NR): ev.append((T0 + n * Q, [50, 45, 47, 42, 43, 38, 43, 45][n % 8], (.60 if n % 4 == 0 else .52) * (.72 if n >= 40 else 1), 0., Q, .15, True))   # 原曲の通奏低音を、拍の頭で
+    for n in range(8 * NR): ev.append((T0 + n * Q, [50, 45, 47, 42, 43, 38, 43, 45][n % 8], (.60 if n % 4 == 0 else .52) * (.72 if n >= 32 else 1), 0., Q, .15, True))   # 原曲の通奏低音を、拍の頭で
     return ev
 def wav(p): import canonsound as CS; return CS.render(events(), DUR + 1.5, p)
 if __name__ == '__main__':
