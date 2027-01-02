@@ -4,7 +4,7 @@
 import sys, os, math, subprocess, ctypes, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); E = lambda k, d: float(os.environ.get(k, d))
 src = open(os.path.join(HERE, 'canonlanes.py')).read(); exec(src.split('ALLM = np.concatenate')[0].split('import sys, os', 1)[0] + 'import sys, os' + src.split('import sys, os', 1)[1].split('ALLM = np.concatenate')[0]); exec('def wav(p):' + src.split('def wav(p):', 1)[1].split("if __name__ == '__main__':")[0])
-S = E('S', 1.5); W0, H0 = 720, 1280; W, H = int(W0 * S), int(H0 * S); FPS = int(E('FPS', 30)); FL_, CX_, CY_ = FL * S, W / 2, (E('CYR', 668)) * S; PH = E('PH', .11); MREF = 71; BK = .52; NRC = NR
+S = E('S', 1.5); W0, H0 = 720, 1280; W, H = int(W0 * S), int(H0 * S); FPS = int(E('FPS', 30)); FL_, CX_, CY_ = FL * S, W / 2, (E('CYR', 668)) * S; PH = E('PH', .11); MREF = 71; BK = .60; NRC = NR
 yof = lambda m: (m - MREF) * PH
 lin = lambda c: np.where(np.asarray(c, float) <= .04045, np.asarray(c, float) / 12.92, ((np.asarray(c, float) + .055) / 1.055) ** 2.4)
 BX, LS, IDX = [], [0], []
@@ -27,13 +27,16 @@ FT = [TK.fnt(int(s * S)) for s in (26, 21, 15)]; _t = Image.new('L', (W, H), 0);
 for s, yv, f, v in (('Canon in D', 76, FT[0], 235), ('パッヘルベルのカノン', 106, FT[1], 215), ('J. Pachelbel  ·  Kanon in D-Dur', 130, FT[2], 130)): _d.text((W / 2, yv * S), s, font=f, fill=v, anchor='mm')
 TXT = np.asarray(_t, np.float32)[..., None] / 255; XC = [-HWI + LW * (a_ + .5) for a_ in range(NL)]; DITH = (np.random.default_rng(1).random((H, W, 1)).astype(np.float32) - .5) / 255
 POOL = (1.12 - .62 * np.clip(np.hypot((xx - W / 2) / (430 * S), (yy - 660 * S) / (700 * S)), 0, 1.25) ** 2).clip(.12, 2)[..., None].astype(np.float32)   # 明かりは真ん中に集まり、上下の端は暗くなる（坂のカノンの暗さに合わせる）
-HOPQ = E('HOPQ', 1.05)   # 4分音符の跳ぶ高さ（1/2 持ち主「広い床の球が跳ねすぎてる」→ 2.4 から下げた）
+HOPQ = E('HOPQ', .34)   # 4分音符の跳ぶ高さ（1/2 持ち主「広い床の球が跳ねすぎてる」→ 2.4 から下げた）
 def ball(a_, tau):   # 玉の中心（x, y, z）と透明度
     TT, DU, MI = LN[a_]; n = len(TT); k = int(np.searchsorted(TT, tau + 1e-9, 'right')) - 1; Y = lambda j: py(TT[j]) + yof(MI[j])
     if k < 0: q = (TT[0] - tau) / (TT[0] + .75); return XC[a_], Y(0) + 14.6 * q * q + RB, pz(max(tau, 0)), 1.
     if tau >= NP * P: e = tau - NP * P; return XC[a_], py(NP * P) + yof(MI[-1]) + RB - 9 * e - 30 * e * e, pz(tau) + 2 * e, max(0., 1 - e / .55)
     e = tau - TT[k]; t1, y1 = (TT[k + 1], Y(k + 1)) if k < n - 1 else (NP * P, py(NP * P) + yof(MI[k])); d = t1 - TT[k]; u = e / d
-    return XC[a_], Y(k) * (1 - u) + y1 * u + 4 * HOPQ * min(1.1, d / Q) ** 1.5 * u * (1 - u) + RB, pz(tau), 1.
+    ue = max(0., 1 - BK / (VZ * d)); hq = HOPQ * min(1.1, d / Q) ** 1.5
+    # 下りは、板の上をほぼ水平に進み、縁を越えてからポトンと落ち、拍の頭で次の板に着く（1/2 持ち主「ポトンって感じでもいいけどね」）
+    if y1 < Y(k) and ue > .2: w = max(0., (u - ue) / (1 - ue)); g_ = min(1., u / ue); return XC[a_], Y(k) + 4 * hq * g_ * (1 - g_) * .6 + (y1 - Y(k)) * w ** 3 + 4 * .12 * w * (1 - w) + RB, pz(tau), 1.
+    return XC[a_], Y(k) * (1 - u) + y1 * u + 4 * hq * u * (1 - u) + RB, pz(tau), 1.
 def ride(a_, tau, dy):   # 玉は、乗っている板・次に乗る板の上下についていく
     TT = LN[a_][0]; n = len(TT); k = int(np.searchsorted(TT, tau + 1e-9, 'right')) - 1; o = LS[a_]
     if k < 0: return float(dy[o]) * max(0., 1 - (TT[0] - tau) / .5)
@@ -47,10 +50,10 @@ for a_ in range(NL):
     TT, DU, MI = LN[a_]; n = len(TT); N_ = int(NP * P * RT_) + 1; yb = np.array([ball(a_, i / RT_)[1] for i in range(N_)]); fl = np.array([_floor(a_, float(pz(i / RT_))) for i in range(N_)])
     for k in range(n):
         t1 = TT[k + 1] if k < n - 1 else NP * P; i = np.arange(int(np.ceil(TT[k] * RT_)), min(N_, int(np.ceil(t1 * RT_)))); u = (i / RT_ - TT[k]) / (t1 - TT[k]); w = 4 * u * (1 - u); ok = (u > .08) & (u < .97)
-        if ok.any(): yb[i] += min(2.2 * min(1., (t1 - TT[k]) / (Q * .5)) ** 1.6, max(0., float(((fl[i] - yb[i]) / np.maximum(w, .05))[ok].max()))) * w
-    L_ = np.maximum(0, fl - yb); K_ = 20; best = L_.copy()
+        if ok.any() and k < n - 1 and MI[k + 1] * PH + py(TT[k + 1]) > MI[k] * PH + py(TT[k]): yb[i] += min(2.2 * min(1., (t1 - TT[k]) / (Q * .5)) ** 1.6, max(0., float(((fl[i] - yb[i]) / np.maximum(w, .05))[ok].max()))) * w
+    L_ = np.maximum(0, fl - yb); dist = np.abs(np.arange(N_)[:, None] / RT_ - np.r_[TT, NP * P][None]).min(1); K_ = 20 if DU.min() < Q * .4 else 8; best = L_.copy()
     for dl in range(-K_, K_ + 1): best = np.maximum(best, np.roll(L_, dl) * math.cos(dl / (K_ + 1) * math.pi / 2) ** 2)
-    PATH.append(yb + best)
+    PATH.append(yb + np.maximum(L_, best * np.clip(dist / .03, 0, 1) ** 2))   # 着地の瞬間は持ち上げない
 def path(a_, tau, y): return float(np.interp(tau * RT_, np.arange(len(PATH[a_])), PATH[a_])) if 0 <= tau < NP * P - 1 / RT_ else y
 def onto(a_, tau, y, z, dy):   # 玉の丸みが触れる板（前後の板も）より下へは行かない＝板に埋まらない
     if tau >= NP * P - .02: return y
