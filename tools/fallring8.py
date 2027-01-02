@@ -63,7 +63,7 @@ def txt(lines):
 TT = txt([(142, 'Canon in D', 38, 1, 225), (190, 'カノン進行', 32, 1, 215), (230, 'J. Pachelbel   ·   Kanon in D-Dur', 23, 0, 165)]); CT = {}
 def chord(c):   # 中央のコード：頭の文字を大きく、♯と m は小さく
     im = Image.new('L', (620, 300), 0); dr = ImageDraw.Draw(im); fd = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../bigface/fonts/ZenOldMincho-Medium.ttf'); f1, f2, f3 = ImageFont.truetype(fd, 190), ImageFont.truetype(fd, 112), ImageFont.truetype('/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc', 84)
-    pr = [(c[0], f1, 0)] + [('♯', f3, -66) if x == '#' else (x, f2, 0) for x in c[1:]]; bb = [f.getbbox(x, anchor='ls') for x, f, _ in pr]; gp = [-6 if x == '♯' else 8 for x, _, _ in pr[1:]] + [0]; wd = sum(k[2] - k[0] for k in bb) + sum(gp); x0 = 310 - wd / 2   # 字の形そのものの幅で詰める
+    pr = [(c[0], f1, 0)] + [('♯', f3, -66) if x == '#' else (x, f2, 0) for x in c[1:]]; bb = [f.getbbox(x, anchor='ls') for x, f, _ in pr]; gp = [-6 if x == '♯' else (-16 if p_ == '♯' else 8) for (p_, _, _), (x, _, _) in zip(pr, pr[1:])] + [0]; wd = sum(k[2] - k[0] for k in bb) + sum(gp); x0 = 310 - wd / 2   # 字の形そのものの幅で詰める
     for (x, f, dy), k, g in zip(pr, bb, gp): dr.text((x0 - k[0], 225 + dy), x, font=f, fill=235, anchor='ls'); x0 += k[2] - k[0] + g
     return np.array(im, np.float32)[..., None] / 255 * .92
 CTX = [chord(c) for c in ['D', 'A', 'Bm', 'F#m', 'G', 'D', 'G', 'A']]; _cy = int(proj(np.array([0, 0, E('CHZ', 11.2)]))[1]); CBX = (slice(_cy - 160, _cy + 140), slice(W // 2 - 310, W // 2 + 310))
