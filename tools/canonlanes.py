@@ -1,0 +1,88 @@
+# canonlanes.py — 8つの旋律のカノン（試作）。1/2 持ち主「これなら普通にそれぞれ旋律やっていんじゃね」
+#   カノンは2小節で和音がひとまわりするので、曲のどの2小節も同じ和音の上にある。27個の2小節から、全部同時に鳴らしても半音でぶつからない組を計算で選ぶ（最大11個。ここでは8個）
+#   1列＝1つの旋律（2小節）。左から曲に出てくる順。2小節ごとに1列ずつ増え、玉は全員が同じ速さで下りるので、拍の頭で横一列に揃う。板の奥行き＝音の長さ
+#   元：canonrank.py
+import sys, os, math, subprocess, numpy as np, cv2
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import canonfull as F
+import trendkit as TK, kalimba as K
+W, H, FPS = 720, 1280, 30; E = lambda k, d: float(os.environ.get(k, d)); Q = E('Q', .7); P = 8 * Q; NP = 2; SEL = [int(v) for v in os.environ.get('SEL', '1,2,7,12,16,20,26,27').split(',')]; NL = len(SEL)
+ALL = F.notes(1.0); LN = []
+for p_ in SEL:   # 2小節の旋律（拍で）。坂は2小節×NP なので、同じ旋律が NP 回ならぶ
+    b0 = 8. * (p_ - 1); ph = [(n[0] - b0, min(n[1], b0 + 8 - n[0]), n[3]) for n in ALL if b0 - 1e-6 <= n[0] < b0 + 8 - 1e-6]
+    if ph[0][0] > 1e-6: ph = ph   # 頭が休みやタイなら、そのまま空ける
+    LN.append([(np.array([(t + 8 * c) * Q for c in range(NP) for t, _, _ in ph]), np.array([d * Q for c in range(NP) for _, d, _ in ph]), np.array([m for c in range(NP) for _, _, m in ph]))][0])
+NR = NL + 1; T0 = .7; DUR = T0 + P * NR + .2
+SP, DRP, GAP = E('SP', 2.25), E('DRP', 1.125), 1.0; HWI = 8.9; LW = 2 * HWI / NL; RB = .44; VZ, VY = SP / Q, DRP / Q   # 1秒あたり進む距離・下がる高さ
+G = 8 * E('HOP', 2.4) / Q ** 2; L = NP * P * VZ
+pz = lambda t: t * VZ; py = lambda t: -t * VY
+C0 = np.array([0, E('CAMY', 18), L + E('CAMZ', 24)]); AT = np.array([0, -NP * P * VY * .54, L * E('ATZ', .53)]); fw = (AT - C0) / np.linalg.norm(AT - C0); rt = np.array([1., 0, 0]); up = np.cross(rt, fw); up *= np.sign(up[1]); FL = E('FL', 1438)
+def pr(x, y, z): d = np.stack(np.broadcast_arrays(x, y, z), -1).astype(float) - C0; w = d @ fw; return W / 2 + FL * (d @ rt) / w, E('CY', 650) - FL * (d @ up) / w, w
+rg = np.random.default_rng(3); SS = 2
+ALLM = np.concatenate([l[2] for l in LN]); MN, MX = ALLM.min(), ALLM.max()
+def plank(L_, k):
+    TT, DU, MI = LN[L_]; XA, XB = -HWI + LW * L_ + .07, -HWI + LW * (L_ + 1) - .07
+    z0 = pz(TT[k]) - SP * .10; z1 = z0 + DU[k] * VZ - .14; y = py(TT[k]); th = .5; tone = (MI[k] - MN) / (MX - MN); base = np.array([.33, .165, .075]) * (1 - tone) + np.array([.60, .36, .18]) * tone
+    tx = cv2.GaussianBlur(rg.normal(size=(120, 700)).astype(np.float32), (0, 0), sigmaX=45, sigmaY=1.1); tx = tx / tx.std(); tx2 = cv2.GaussianBlur(rg.normal(size=(120, 700)).astype(np.float32), (0, 0), sigmaX=90, sigmaY=6); g = 1 + .11 * tx + .10 * tx2 / tx2.std(); u = np.linspace(-1, 1, 700)[None]; v = np.linspace(0, 1, 120)[:, None]
+    top = (base * (g * (1.05 - .22 * u ** 2) * (.80 + .25 * v) + .35 * np.exp(-((1 - v) / .035) ** 2))[..., None]).astype(np.float32); fr = (base * .42 * (g * (1.0 - .2 * u ** 2) * (1.1 - .7 * v))[..., None]).astype(np.float32)
+    q = [pr(np.array([XA, XB, XB, XA]), *yz)[:2] for yz in ((np.array([y, y, y, y]), np.array([z0, z0, z1, z1])), (np.array([y, y, y - th, y - th]), np.array([z1] * 4)))]; allp = np.hstack(q); x0, y0 = np.floor(allp.min(1)).astype(int) - 3; x1, y1 = np.ceil(allp.max(1)).astype(int) + 3; out = np.zeros(((y1 - y0) * SS, (x1 - x0) * SS, 4), np.float32)
+    for im, (px, pyy) in ((fr, q[1]), (top, q[0])):
+        dst = (np.stack([px - x0, pyy - y0], 1) * SS).astype(np.float32); M = cv2.getPerspectiveTransform(np.float32([[0, 0], [700, 0], [700, 120], [0, 120]]), dst); a = cv2.warpPerspective(np.dstack([im, np.ones(im.shape[:2], np.float32)]), M, (out.shape[1], out.shape[0]), flags=cv2.INTER_LINEAR); out = out * (1 - a[..., 3:]) + a
+    o = cv2.resize(out, None, fx=1 / SS, fy=1 / SS, interpolation=cv2.INTER_AREA); al = o[..., 3:]; o[..., :3] = np.where(al > .003, o[..., :3] / np.maximum(al, .003), 0); return o, (x0 + x1) / 2, (y0 + y1) / 2, pr(0, y, z0)[2], pr(0, y, (z0 + z1) / 2)
+PL = [[plank(a_, k) for k in range(len(LN[a_][0]))] for a_ in range(NL)]; yy, xx = np.mgrid[0:H, 0:W]; BG = (np.array([.012, .010, .009]) + np.exp(-(((xx - W / 2) / 420) ** 2 + ((yy - 620) / 560) ** 2))[..., None] * np.array([.034, .024, .017])).astype(np.float32)
+_c = np.array([[238, 128, 150.], [246, 170, 104], [240, 214, 112]]); PAL = [tuple(_c[0] + (_c[1] - _c[0]) * u * 2 if u < .5 else _c[1] + (_c[2] - _c[1]) * (u * 2 - 1)) for u in np.linspace(0, 1, NL)]; SPR = [TK.sprite(c, 30) for c in PAL]; SH = np.zeros((64, 64, 4), np.float32); _y, _x = np.mgrid[-1:1:64j, -1:1:64j]; SH[..., 3] = np.exp(-(_x ** 2 + _y ** 2) * 4)
+SC = lambda sp, w, h: cv2.resize(sp, (max(3, int(round(w))), max(3, int(round(h)))), interpolation=cv2.INTER_AREA)
+lin = lambda c: (np.array(c) / 255.) ** 2.2
+FT = [TK.fnt(s) for s in (26, 21, 15)]
+from PIL import Image, ImageDraw
+_t = Image.new('L', (W, H), 0); _d = ImageDraw.Draw(_t)
+for s, yv, f, v in (('Canon in D', 76, FT[0], 235), ('パッヘルベルのカノン', 106, FT[1], 215), ('J. Pachelbel  ·  Kanon in D-Dur', 130, FT[2], 130)): _d.text((W / 2, yv), s, font=f, fill=v, anchor='mm')
+TXT = np.asarray(_t, np.float32)[..., None] / 255
+XC = [-HWI + LW * (a_ + .5) for a_ in range(NL)]
+def frame(t):
+    im = BG.copy(); LITP, DIPP, balls = [], [], []
+    for a_ in range(NL):
+        TT, DU, MI = LN[a_]; NK = len(TT); lit = np.zeros(NK); dip = np.zeros(NK)
+        for r in range(a_, NR):   # a_ 番目の列は a_ 周めから玉が入る
+            tau = t - T0 - r * P
+            if tau < -.75 or tau > NP * P + .8: continue
+            e = tau - TT; on = (e >= 0) & (e < 1.6); lit = np.maximum(lit, np.where(on, np.exp(-np.maximum(e, 0) / .24), 0)); dip = np.maximum(dip, np.where(on, np.exp(-np.maximum(e, 0) / .12) * np.sin(np.clip(e / .05, 0, 1) * np.pi / 2), 0)); balls.append((tau, a_))
+        LITP.append(lit); DIPP.append(dip)
+    for zo, a_, k in ORD:
+        o, cx, cy, _, c = PL[a_][k]; l_ = LITP[a_][k]
+        if l_ > .01: o = o.copy(); o[..., :3] = o[..., :3] * (1 + .6 * l_) + (lin(PAL[a_]) * .18 * l_).astype(np.float32)
+        TK.blit(im, o, cx, cy + DIPP[a_][k] * .22 * FL / c[2], 1.)
+    for tau, a_ in sorted(balls):
+        TT, DU, MI = LN[a_]; NK = len(TT); k = int(np.searchsorted(TT, tau + 1e-9, 'right')) - 1; x = XC[a_]; e = 9; sq = 0; gy = None
+        if k < 0: q = TT[0] - tau; y = py(TT[0]) + 26 * q * q if tau < 0 or TT[0] > 1e-6 else py(0); z = pz(max(tau, 0)); gy = py(TT[0])
+        elif tau >= NP * P: e = tau - NP * P; y = py(NP * P) - 14 * e - 30 * e * e; z = pz(NP * P) + VZ * e
+        else:
+            e = tau - TT[k]; t1 = TT[k + 1] if k < NK - 1 else NP * P; d = t1 - TT[k]; u = e / d; y = py(TT[k]) * (1 - u) + py(t1) * u + .5 * G * min(1., (Q / d) ** 1.0 if d > Q else 1.) * e * (d - e); z = pz(tau); k2 = k if u < .5 or k == NK - 1 else k + 1; gy, sq = py(TT[k2]), .16 * math.exp(-e / .045) * min(1, d / Q + .3)
+        if gy is not None:
+            X, Y, w = pr(x, gy + .02, z); h = max(0, y - gy); s = FL / w * RB * (2.5 + .5 * h); TK.blit(im, SC(SH, s * 1.25, s * .62), float(X), float(Y), .62 / (1 + .55 * h))
+        X, Y, w = pr(x, y + RB, z); s = FL / w * RB * SPR[0].shape[0] / 30; al = 1. if tau < NP * P else max(0, 1 - e / .7); TK.blit(im, SC(SPR[a_], s * (1 + sq * .5), s * (1 - sq)), float(X), float(Y + s * sq * .3), al)
+    return im, 0
+ORD = sorted((LN[a_][0][k], a_, k) for a_ in range(NL) for k in range(len(LN[a_][0])))
+def out8(im): im = im * (1 - TXT) + TXT * np.array([.95, .90, .80], np.float32); return (np.clip(im, 0, 1) ** (1 / 1.0) * 255 + .5).astype(np.uint8)
+# 画面の値はそのまま（sRGB の値で描いている）
+def wav(p):
+    a = TK.Audio(DUR + 1.5, mat='rosewood', max_same=12, window=.012)
+    for a_ in range(NL):
+        TT, DU, MI = LN[a_]; half = TT < P - 1e-6
+        for r in range(a_, NR):
+            for t, d, m in zip(TT, DU, MI):
+                if t >= P - 1e-6 and r + 1 < NR: continue   # 下の段の玉は、次に入った玉と同じ音を同じ瞬間に打つ＝1回の音にまとめる
+                v = (.74 if r == a_ else .50) * (1. if d >= Q * .9 else .80 if d >= Q * .45 else .62); T = T0 + r * P + t
+                if T < DUR + 1: a.note(T, m, v, .2 + .6 * a_ / (NL - 1))
+    u = K.pad([(r, r + 12, f + 12) for r, _, f in K.CANON], Q, P * NR + 1.5, .035); return a.write(p, room=(.10, .9), under=np.concatenate([np.zeros(int(TK.SR * T0), np.float32), u])[:int(TK.SR * (DUR + 1.5))])
+if __name__ == '__main__':
+    o = sys.argv[1]
+    if o.endswith('.png'):
+        cv2.imwrite(o, np.hstack([out8(frame(float(s))[0]) for s in sys.argv[2].split(',')])[..., ::-1]); sys.exit()
+    wv = o[:-4] + '.wav'; wav(wv); n = int(DUR * FPS); from multiprocessing import Pool
+    ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-i', wv, '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-t', str(DUR), '-af', f'afade=t=out:st={DUR-.6}:d=0.6', o], stdin=subprocess.PIPE)
+    global job
+    def job(i): return out8(frame(i / FPS)[0]).tobytes()
+    with Pool(2) as p:
+        for b in p.imap(job, range(n), chunksize=8): ff.stdin.write(b)
+    ff.stdin.close(); print('ffmpeg', ff.wait(), n)
