@@ -4,7 +4,8 @@
 Rolling Canon | Pachelbel's Canon in D
 
 ## EN description
-The melody of Pachelbel's Canon from beginning to end, built as a wooden slope with 27 lanes. The steps are the score.
+The melody of Pachelbel's Canon from beginning to end, built as a wooden slope with 27 lanes.
+Long notes are long planks, short notes are short planks. When a ball lands on a plank, its note sounds.
 Each lane is two bars long. The lanes follow the order of the piece from left to right.
 
 A new ball drops in every two bars.
@@ -12,7 +13,7 @@ Each ball plays the melody of its own lane three times and then leaves the slope
 That is why there are three balls on the slope: three voices, the same melody, two bars apart. This is exactly how the Canon works.
 In the original, the three voices end together. Here they end one by one, and the last ball comes to rest on a D.
 
-The depth of a plank is the length of the note. The color is the pitch: the lighter the wood, the higher the note.
+The color of a plank is the pitch: the lighter the wood, the higher the note.
 The camera never cuts.
 
 It starts with slow quarter notes.
@@ -32,7 +33,8 @@ Short version with 3 balls on one spiral slope: https://youtube.com/shorts/vYlAo
 Rollender Kanon | Pachelbels Kanon in D-Dur
 
 ## DE description
-Die Melodie von Pachelbels Kanon von Anfang bis Ende, gebaut als Holztreppe mit 27 Bahnen. Die Stufen sind die Noten.
+Die Melodie von Pachelbels Kanon von Anfang bis Ende, gebaut als Holztreppe mit 27 Bahnen.
+Lange Töne sind lange Stufen, kurze Töne sind kurze Stufen. Landet eine Kugel auf einer Stufe, erklingt ihr Ton.
 Jede Bahn ist zwei Takte lang. Die Bahnen folgen von links nach rechts dem Verlauf des Stücks.
 
 Alle zwei Takte fällt eine neue Kugel herein.
@@ -40,7 +42,7 @@ Jede Kugel spielt die Melodie ihrer Bahn dreimal und verlässt dann die Treppe.
 Deshalb sind es drei Kugeln: drei Stimmen, dieselbe Melodie, jeweils zwei Takte versetzt. Genau so funktioniert der Kanon.
 Im Original enden die drei Stimmen gemeinsam. Hier enden sie nacheinander, und die letzte Kugel bleibt auf einem D liegen.
 
-Die Tiefe einer Stufe ist die Länge des Tons. Die Farbe ist die Tonhöhe: je heller das Holz, desto höher der Ton.
+Die Farbe einer Stufe ist die Tonhöhe: je heller das Holz, desto höher der Ton.
 Die Kamera schneidet nie.
 
 Am Anfang stehen ruhige Viertelnoten.
