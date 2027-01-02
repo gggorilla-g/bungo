@@ -27,12 +27,13 @@ FT = [TK.fnt(int(s * S)) for s in (26, 21, 15)]; _t = Image.new('L', (W, H), 0);
 for s, yv, f, v in (('Canon in D', 76, FT[0], 235), ('パッヘルベルのカノン', 106, FT[1], 215), ('J. Pachelbel  ·  Kanon in D-Dur', 130, FT[2], 130)): _d.text((W / 2, yv * S), s, font=f, fill=v, anchor='mm')
 TXT = np.asarray(_t, np.float32)[..., None] / 255; XC = [-HWI + LW * (a_ + .5) for a_ in range(NL)]; DITH = (np.random.default_rng(1).random((H, W, 1)).astype(np.float32) - .5) / 255
 POOL = (1.12 - .62 * np.clip(np.hypot((xx - W / 2) / (430 * S), (yy - 660 * S) / (700 * S)), 0, 1.25) ** 2).clip(.12, 2)[..., None].astype(np.float32)   # 明かりは真ん中に集まり、上下の端は暗くなる（坂のカノンの暗さに合わせる）
+HOPQ = E('HOPQ', 1.05)   # 4分音符の跳ぶ高さ（1/2 持ち主「広い床の球が跳ねすぎてる」→ 2.4 から下げた）
 def ball(a_, tau):   # 玉の中心（x, y, z）と透明度
     TT, DU, MI = LN[a_]; n = len(TT); k = int(np.searchsorted(TT, tau + 1e-9, 'right')) - 1; Y = lambda j: py(TT[j]) + yof(MI[j])
     if k < 0: q = (TT[0] - tau) / (TT[0] + .75); return XC[a_], Y(0) + 14.6 * q * q + RB, pz(max(tau, 0)), 1.
     if tau >= NP * P: e = tau - NP * P; return XC[a_], py(NP * P) + yof(MI[-1]) + RB - 9 * e - 30 * e * e, pz(tau) + 2 * e, max(0., 1 - e / .55)
     e = tau - TT[k]; t1, y1 = (TT[k + 1], Y(k + 1)) if k < n - 1 else (NP * P, py(NP * P) + yof(MI[k])); d = t1 - TT[k]; u = e / d
-    return XC[a_], Y(k) * (1 - u) + y1 * u + .5 * G * min(1., Q / d) * e * (d - e) + RB, pz(tau), 1.
+    return XC[a_], Y(k) * (1 - u) + y1 * u + 4 * HOPQ * min(1.1, d / Q) ** 1.5 * u * (1 - u) + RB, pz(tau), 1.
 def ride(a_, tau, dy):   # 玉は、乗っている板・次に乗る板の上下についていく
     TT = LN[a_][0]; n = len(TT); k = int(np.searchsorted(TT, tau + 1e-9, 'right')) - 1; o = LS[a_]
     if k < 0: return float(dy[o]) * max(0., 1 - (TT[0] - tau) / .5)
@@ -55,20 +56,16 @@ def onto(a_, tau, y, z, dy):   # 玉の丸みが触れる板（前後の板も�
     if tau >= NP * P - .02: return y
     i, j = LS[a_], LS[a_ + 1]; B_ = BX[i:j]; d = np.maximum(0, np.maximum(B_[:, 3] - z, z - B_[:, 4])); m = d < RB
     return max(y, float((B_[m, 2] + dy[i:j][m] + np.sqrt(RB ** 2 - d[m] ** 2)).max())) if m.any() else y
-# 板の沈みと盛り上がり（1/2 持ち主「ちょっと凹んだりもりあがったりしたい」）：玉が当たると板が沈み、ゆれが輪になって広がって、まわりの板を持ち上げる。深さは音の長さで決まる（長い音ほど深い）
-CXZ = np.stack([(BX[:, 0] + BX[:, 1]) / 2, (BX[:, 3] + BX[:, 4]) / 2], 1); HITS = []
-for a_ in range(NL):
-    TT, DU, MI = LN[a_]
-    for r in range(a_, NR):
-        for k in range(len(TT)): HITS.append((T0 + r * P + TT[k], XC[a_], float(pz(TT[k]) - BK + min(DU[k] * VZ / 2, 1.1)), math.sqrt(min(1., DU[k] / Q))))
-HITS = np.array(sorted(HITS)); DEP, WV, UPW = E('DEP', .62), E('WV', 7.5), E('UPW', .55)
+# 板の沈み：当たった板だけが浅く沈み、はね返らずに静かにもどる（1/2 持ち主「ボヨンって感じがやかましいな」→ まわりへ広がるゆれと盛り上がりはやめた）。深さは音の長さで決まる
+DEP = E('DEP', .24)
 def dent(t):
-    h = HITS[(HITS[:, 0] <= t) & (HITS[:, 0] > t - 1.3)]
-    if not len(h): return np.zeros(len(BX), np.float32)
-    e = (t - h[:, 0])[None]; d = np.hypot(CXZ[:, :1] - h[None, :, 1], CXZ[:, 1:] - h[None, :, 2]); s = np.sin(np.minimum(1, e / .07) * np.pi / 2)
-    # 沈み＝いちばん強く当たった1つで決まる（同時に何個当たっても消えない）。輪＝重ね合わせ。当たったばかりの板には輪を重ねない
-    A_ = h[None, :, 3]; g = np.exp(-(d / 1.05) ** 2) * np.exp(-e / .20) * A_; dip = (g * s).max(1); q = d - 1.7 - WV * e; W_ = UPW * np.exp(-(q / 1.9) ** 2) * np.cos(1.15 * q) * np.exp(-e / .32) * s * np.clip((1.3 - e) / .3, 0, 1) * A_
-    n_ = np.array([max(1, (abs(h[:, 0] - v) < .01).sum()) for v in h[:, 0]]) ** .5; D = (-dip + (W_ / n_).sum(1) * (1 - g.max(1)).clip(0, 1)) * DEP; return (.8 * np.tanh(D / .8)).astype(np.float32)
+    D = np.zeros(len(BX), np.float32)
+    for a_ in range(NL):
+        TT, DU, MI = LN[a_]; A_ = np.sqrt(np.minimum(1, DU / Q)); v = np.zeros(len(TT))
+        for r in range(a_, NR):
+            e = t - T0 - r * P - TT; on = (e > 0) & (e < 1.6); x = np.clip(e / .09, 0, 1); v = np.maximum(v, np.where(on, x * x * (3 - 2 * x) * (1 + np.maximum(e - .09, 0) / .17) * np.exp(-np.maximum(e - .09, 0) / .17), 0))
+        D[LS[a_]:LS[a_ + 1]] = -v * A_ * DEP
+    return D
 _w = None
 def frame(t):
     global _w
