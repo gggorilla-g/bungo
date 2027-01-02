@@ -15,9 +15,10 @@ m3, m7 = mean(3), mean(7)
 sc = math.log2((m3 + 0.06) / m7)
 kana["_"] = f"normal {math.exp(m3):.0f}Hz tsun {math.exp(m7):.0f}Hz scale {sc:.3f}"
 for k, v in L.items():
-    q = q_(v, 7)
-    q.speed_scale, q.pitch_scale, q.intonation_scale = 1.05, sc, 1.1
+    st = v.get('s', 7)  # 3=ノーマル（穏やか） 7=ツンツン
+    q = q_(v, st)
+    q.speed_scale, q.pitch_scale, q.intonation_scale = v.get('sp', 1.05), sc if st == 7 else math.log2((m3 + 0.06) / m3), 1.1
     q.pre_phoneme_length = q.post_phoneme_length = 0.05
     kana[k] = q.kana
-    open(f"out/{k}.wav", "wb").write(s.synthesis(q, style_id=7))
+    open(f"out/{k}.wav", "wb").write(s.synthesis(q, style_id=st))
 json.dump(kana, open("out/kana.json", "w"), ensure_ascii=False, indent=0)
