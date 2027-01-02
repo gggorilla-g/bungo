@@ -5,7 +5,7 @@ import sys, os, math, subprocess, ctypes, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); E = lambda k, d: float(os.environ.get(k, d))
 src = open(os.path.join(HERE, 'canonlanes.py')).read(); exec(src.split('ALLM = np.concatenate')[0].split('import sys, os', 1)[0] + 'import sys, os' + src.split('import sys, os', 1)[1].split('ALLM = np.concatenate')[0]); exec('def events():' + src.split('def events():', 1)[1].split("if __name__ == '__main__':")[0])
 S = E('S', 1.5); W0, H0 = 720, 1280; W, H = int(W0 * S), int(H0 * S); FPS = int(E('FPS', 30)); ONLYWAV = E('ONLYWAV', 0); FL_, CX_, CY_ = FL * S, W / 2, (E('CYR', 668)) * S; PH = E('PH', .11); MREF = 71; BK = .60; NRC = NR
-RB = E('RB', .54)
+RB = E('RB', .57)
 yof = lambda m: (m - MREF) * PH
 lin = lambda c: np.where(np.asarray(c, float) <= .04045, np.asarray(c, float) / 12.92, ((np.asarray(c, float) + .055) / 1.055) ** 2.4)
 BX, LS, IDX = [], [0], []
@@ -67,7 +67,7 @@ def dent(t):
     D = np.zeros(len(BX), np.float32)
     for a_ in range(NL):
         TT, DU, MI = LN[a_]; A_ = np.sqrt(np.minimum(1, DU / Q)); v = np.zeros(len(TT))
-        for r in range(a_, NR):
+        for r in rows(a_):
             e = t - T0 - r * P - TT; on = (e > 0) & (e < 1.6); x = np.clip(e / .09, 0, 1); v = np.maximum(v, np.where(on, x * x * (3 - 2 * x) * (1 + np.maximum(e - .09, 0) / .17) * np.exp(-np.maximum(e - .09, 0) / .17), 0))
         D[LS[a_]:LS[a_ + 1]] = -v * A_ * DEP
     return D
@@ -81,7 +81,7 @@ def frame(t):
     for r in range(NR):
         tau = t - T0 - r * P
         if tau < -.75 or tau > NP * P + .55: continue
-        for a_ in range(min(r + 1, NL)):
+        for a_ in [v for v in range(NL) if r in rows(v)]:
             x, y, z, al = ball(a_, tau); y = onto(a_, tau, path(a_, tau, y) + ride(a_, tau, dy), z, dy); bl.append([x, y, z, RB, *PAL[a_], al, r, a_]); e = tau - LN[a_][0]; on = (e >= 0) & (e < 1.4); lit[LS[a_]:LS[a_ + 1]] += (np.where(on, np.exp(-np.maximum(e, 0) / .22), 0)[:, None] * PAL[a_] * E('LIT', .55)).astype(np.float32)
     bl.sort(key=lambda b: b[2]); ix = {(b[8], b[9]): i for i, b in enumerate(bl)}; seg = [(i, ix[(r, a + 1)]) for (r, a), i in ix.items() if STRG and (r, a + 1) in ix]
     A = np.array([b[:8] for b in bl] or [[0, 0, 0, 0, 0, 0, 0, 0]], np.float32); SG = np.array(seg or [[0, 0]], np.int32); out = np.zeros((H, W, 3), np.float32)
