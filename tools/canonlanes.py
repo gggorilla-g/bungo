@@ -6,12 +6,13 @@ import sys, os, math, subprocess, numpy as np, cv2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import canonfull as F
 import trendkit as TK, kalimba as K
-W, H, FPS = 720, 1280, 30; E = lambda k, d: float(os.environ.get(k, d)); Q = E('Q', .7); P = 8 * Q; NP = 2; SEL = [int(v) for v in os.environ.get('SEL', '1,2,7,12,16,20,26,27').split(',')]; NL = len(SEL)
+W, H, FPS = 720, 1280, 30; E = lambda k, d: float(os.environ.get(k, d)); Q = E('Q', .7); P = 8 * Q; NP = 2; SEL = [int(v) for v in os.environ.get('SEL', '1,2,12,16,20,26,27,9').split(',')]; SABI = NL_ = len(SEL) - 1; NL = len(SEL)
 ALL = F.notes(1.0); LN = []
 for p_ in SEL:   # 2小節の旋律（拍で）。坂は2小節×NP なので、同じ旋律が NP 回ならぶ
-    b0 = 8. * (p_ - 1); ph = [(n[0] - b0, min(n[1], b0 + 8 - n[0]), n[3]) for n in ALL if b0 - 1e-6 <= n[0] < b0 + 8 - 1e-6]
-    if ph[0][0] > 1e-6: ph = ph   # 頭が休みやタイなら、そのまま空ける
-    LN.append([(np.array([(t + 8 * c) * Q for c in range(NP) for t, _, _ in ph]), np.array([d * Q for c in range(NP) for _, d, _ in ph]), np.array([m for c in range(NP) for _, _, m in ph]))][0])
+    # 最後の列はサビ（1/2 持ち主「最後の一段はサビ持ってこようか」）：坂の前半に17〜18小節、後半に19〜20小節。ほかの列は同じ2小節のくり返し
+    def cut(q_): b0 = 8. * (q_ - 1); return [(n[0] - b0, min(n[1], b0 + 8 - n[0]), n[3]) for n in ALL if b0 - 1e-6 <= n[0] < b0 + 8 - 1e-6]
+    seq = [cut(p_ + (c if len(LN) == SABI else 0)) for c in range(NP)]
+    LN.append((np.array([(t + 8 * c) * Q for c in range(NP) for t, _, _ in seq[c]]), np.array([d * Q for c in range(NP) for _, d, _ in seq[c]]), np.array([m for c in range(NP) for _, _, m in seq[c]])))
 NR = NL + 1; T0 = .7; DUR = T0 + P * NR + .2
 SP, DRP, GAP = E('SP', 2.25), E('DRP', 1.125), 1.0; HWI = 8.9; LW = 2 * HWI / NL; RB = .44; VZ, VY = SP / Q, DRP / Q   # 1秒あたり進む距離・下がる高さ
 G = 8 * E('HOP', 2.4) / Q ** 2; L = NP * P * VZ
@@ -23,7 +24,7 @@ ALLM = np.concatenate([l[2] for l in LN]); MN, MX = ALLM.min(), ALLM.max()
 def plank(L_, k):
     TT, DU, MI = LN[L_]; XA, XB = -HWI + LW * L_ + .07, -HWI + LW * (L_ + 1) - .07
     # 色と作りは坂のカノン（canonbowl.py）に合わせる（1/2 持ち主「板の色は坂カノンのアートディレクション参考にして」）：高い音ほど淡いメープル、下まで詰まった柱、下へ行くほど暗い
-    z0 = pz(TT[k]) - SP * .10; z1 = z0 + DU[k] * VZ - .07; y = py(TT[k]); th = TH_; u = min(1, max(0, (MI[k] - 59) / 24)); tone = np.array([.66, .43, .26], np.float32) * (1 - u) + np.array([.95, .80, .56], np.float32) * u
+    z0 = pz(TT[k]) - SP * .10; z1 = z0 + DU[k] * VZ - min(.07, .16 * DU[k] * VZ); y = py(TT[k]); th = TH_; u = min(1, max(0, (MI[k] - 59) / 24)); tone = np.array([.66, .43, .26], np.float32) * (1 - u) + np.array([.95, .80, .56], np.float32) * u
     tw, td = 220, max(24, int(220 * (z1 - z0) / (XB - XA))); bd = TK.wood_stack(tw, td, 1, seed=200 + k * 9 + L_, gap=0, tones=(tone, tone * .80)); bd = (bd[..., :3] * bd[..., 3:4] + tone * .9 * (1 - bd[..., 3:4])).astype(np.float32); td, tw = bd.shape[:2]
     gr = (1 - .78 * np.linspace(0, 1, 120) ** .55)[:, None, None].astype(np.float32); ed = np.ones((td, tw, 1), np.float32); ed[-max(1, td // 40):] = 1.12
     top = bd * ed * .93; fr = np.repeat(tone[None, None] * .60 * gr, 60, 1).astype(np.float32); sd = np.repeat(tone[None, None] * .42 * gr, 60, 1).astype(np.float32); xs = XB if XB < 0 else XA if XA > 0 else None; Z = np.array
@@ -88,11 +89,14 @@ def wav(p):
         TT, DU, MI = LN[a_]; half = TT < P - 1e-6
         for r in range(a_, NR):
             for t, d, m in zip(TT, DU, MI):
-                if t >= P - 1e-6 and r + 1 < NR: continue   # 下の段の玉は、次に入った玉と同じ音を同じ瞬間に打つ＝1回の音にまとめる
+                if a_ != SABI and t >= P - 1e-6 and r + 1 < NR: continue   # 下の段の玉は、次に入った玉と同じ音を同じ瞬間に打つ＝1回の音にまとめる
                 v = (.74 if r == a_ else .50) * (1. if d >= Q * .9 else .80 if d >= Q * .45 else .62); T = T0 + r * P + t
+                if a_ == SABI: v = (.86 if t < P - 1e-6 or r == SABI else .60) * (1. if r == SABI else .72 if t < P - 1e-6 else 1.) * (1. if d >= Q * .2 else .86)   # サビの列は前に出す
                 if T < DUR + 1: a.note(T, m, v, .2 + .6 * a_ / (NL - 1))
-    # 裏の低音：1/2 持ち主「走りすぎてる もう少し落として」→ 音量を半分以下、pad は拍の fade/2 秒前から入るのでその分おくらせて拍の頭から入れる
-    u = K.pad([(r, r + 12, f + 12) for r, _, f in K.CANON], Q, P * NR + 1.5, .016); return a.write(p, room=(.10, .9), under=np.concatenate([np.zeros(int(TK.SR * (T0 + Q * .2)), np.float32), u])[:int(TK.SR * (DUR + 1.5))])
+    # 低音：持続音（pad）は立ち上がりに0.3秒かかり、拍に合って聞こえない（1/2 持ち主「低音がリズムにあってない感じ」）→ 原曲の通奏低音を、拍の頭で1音ずつ弾く
+    for n in range(8 * NR): a.note(T0 + n * Q, [50, 45, 47, 42, 43, 38, 43, 45][n % 8], BV, .5, 'rosewoodlong')
+    return a.write(p, room=(.10, .9))
+BV = E('BV', .50)
 if __name__ == '__main__':
     o = sys.argv[1]
     if o.endswith('.png'):
