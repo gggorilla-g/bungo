@@ -15,8 +15,14 @@ def run(d, x, y, t, size, face, tr=0., col=CR, al='l'):
     for c in t: d.text((xx, y), c, font=f, fill=col, anchor='ls'); xx += f.getlength(c) + tr * size
     return w
 ROLL = [('Music by', ['JOHANN PACHELBEL']), ('Played on', ['EIGHTY WOODEN BARS']), ('Played with', ['THREE BALLS', '4.8 SECONDS APART'])]
+def title(d, x, y, t, size, tr):   # 1/2 持ち主「タイトルだけもっと詰めて太いセリフ体でいい」→ 字の組ごとの詰め（カーニング）も効かせる
+    f = ImageFont.truetype(os.environ.get('TF', f'{FD}/title.ttf'), size); L = f.getlength; p = [0.]
+    for a, b in zip(t, t[1:]): p.append(p[-1] + L(a + b) - L(b) + tr * size + (.05 * size if ' ' in (a, b) else 0))
+    bb = [f.getbbox(c, anchor='ls') for c in t]; l = bb[0][0]; r = p[-1] + bb[-1][2]; x0 = x - (l + r) / 2
+    for c, q in zip(t, p): d.text((x0 + q, y), c, font=f, fill=CR, anchor='ls')
+    return r - l
 def credits(t, zoom=1.14):   # 1/2 持ち主「中央揃えとかでいい」→ 役割（斜体・小）の下に名前（大文字）、全部まん中
-    im = shot(t, zoom, .86); d = ImageDraw.Draw(im); run(d, 540, 226, 'CANON IN D', 138, 'title', .09, CR, 'm'); y = 1372
+    im = shot(t, zoom, .86); d = ImageDraw.Draw(im); print('幅', title(d, 540, 240, 'CANON in D', int(os.environ.get('TS', '158')), float(os.environ.get('TT', '-.022')))); y = 1372
     for role, names in ROLL:
         run(d, 540, y, role, 38, 'role', .01, DIM, 'm'); y += 56
         for n in names: run(d, 540, y, n, 46, 'name', .10, CR, 'm'); y += 58
