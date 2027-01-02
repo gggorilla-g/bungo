@@ -10,7 +10,9 @@ KIND = dict(
     pale=dict(p=((2, .05, .7), (4, .035, .35)), atk=.006, len=1.25, tube=(.55, .07), hit=(.02, 900, 3800)),            # かえで：ほぼ澄んだ1音。筒の響きが遅れてふくらむ
     dark=dict(p=((3, .34, .55), (5, .13, .35), (7, .05, .2)), atk=.0018, len=.85, tube=(.12, .02), hit=(.05, 300, 1600)),   # ウォルナット：3倍・5倍だけ＝中が空いたような、こもった音
     red=dict(p=((2, .38, .8), (3, .16, .6), (4, .09, .45)), atk=.0035, len=1.1, tube=(.25, .04), hit=(.035, 200, 1100)),    # さくら：2倍が強い＝厚みのある温かい音
-    gold=dict(p=((2, .42, .7), (3, .34, .6), (4, .24, .5), (5, .16, .42), (6, .10, .36), (8, .05, .25)), atk=.0012, len=.95, tube=(.18, .03), hit=(.06, 700, 5200)))   # けやき：倍音が多い＝張りのある明るい音
+    # けやき：はじめは倍音を2〜8倍まで全部並べて「ギターっぽすぎる」（1/3 持ち主）＝弦と同じ並びだった。板の倍音（2オクターブ上の4倍と、約10倍）だけにする
+    gold=dict(p=((4, .46, .42), (9.9, .13, .16)), atk=.0008, len=.8, tube=(.30, .02), hit=(.10, 1200, 6000)),             # A：かたい木琴
+    goldb=dict(p=((4, .30, .6), (9.9, .05, .2)), atk=.004, len=1.35, tube=(.45, .05), hit=(.03, 900, 4000), trem=(5.2, .30)))   # B：筒のふたが回って音がゆれる（ビブラフォンのしくみ）
 _c = {}
 def bar(kind, m, vel, dur):
     k = (kind, m, round(vel, 2), round(dur, 3))
@@ -20,6 +22,7 @@ def bar(kind, m, vel, dur):
     for r, a, s in K['p']:
         if f * r < 11000: x += a * (.5 + .7 * vel) * d(T * s) * np.sin(2 * np.pi * f * r * t + rg.uniform(0, 1))
     x += K['tube'][0] * (1 - np.exp(-t / K['tube'][1])) * d(T * 1.05) * np.sin(2 * np.pi * f * t + .7); x *= 1 - np.exp(-t / K['atk'])
+    if 'trem' in K: x *= 1 - K['trem'][1] * (.5 - .5 * np.cos(2 * np.pi * K['trem'][0] * t)) * np.clip(t / .25, 0, 1)
     nn = int(SR * .04); z = sosfilt(butter(2, K['hit'][1:], 'band', fs=SR, output='sos'), rg.normal(0, 1, nn) * np.exp(-np.arange(nn) / SR / .005)); x[:nn] += z * K['hit'][0] * 2; x *= np.clip((n / SR - t) / .08, 0, 1)
     e = np.sqrt((x[:int(SR * .25)] ** 2).mean()); _c[k] = (x / e * .2 * vel).astype(np.float32); return _c[k]   # 木がちがっても、最初の1/4秒の大きさはそろえる
 def drum(v, rg):
@@ -30,7 +33,8 @@ def put(st, x, t, pan):
 if __name__ == '__main__':
     from PIL import Image, ImageDraw; import trendkit as TK
     A = [n for n in BS.themeA() if n[0] < 12]; SEQ = [(('pale',), 'かえで', 'フルートの列'), (('dark',), 'ウォルナット', 'クラリネット・オーボエの列'), (('red',), 'さくら', 'ファゴット・弦の列'), (('gold',), 'けやき', 'トランペット・サックスの列'), (('pale', 'dark', 'red', 'gold'), '4つ全部', '同じ旋律を一緒に')]
-    COL = dict(pale=(233, 207, 166), dark=(133, 96, 66), red=(178, 110, 71), gold=(205, 152, 84)); LEN = 12 * Q + 1.4; DUR = LEN * 5 + 1.5; st = np.zeros((int(SR * DUR), 2)); dr = np.zeros_like(st); rg = np.random.default_rng(3)
+    if len(sys.argv) > 2: SEQ = [(('gold',), 'けやき A', 'かたい木琴'), (('goldb',), 'けやき B', '音がゆっくりゆれる'), (('pale', 'dark', 'red', 'gold'), '全部（けやき A）', '同じ旋律を一緒に'), (('pale', 'dark', 'red', 'goldb'), '全部（けやき B）', '同じ旋律を一緒に')]
+    COL = dict(pale=(233, 207, 166), dark=(133, 96, 66), red=(178, 110, 71), gold=(205, 152, 84), goldb=(205, 152, 84)); LEN = 12 * Q + 1.4; DUR = LEN * len(SEQ) + 1.5; st = np.zeros((int(SR * DUR), 2)); dr = np.zeros_like(st); rg = np.random.default_rng(3)
     for i, (ks, *_r) in enumerate(SEQ):
         t0 = .5 + i * LEN
         for j, k in enumerate(ks):
@@ -44,6 +48,6 @@ if __name__ == '__main__':
     for i, (ks, a, b) in enumerate(SEQ):
         im = Image.new('RGB', (1280, 720), (14, 10, 8)); d = ImageDraw.Draw(im); w = 560 // len(ks)
         for j, k in enumerate(ks): d.rectangle([360 + j * w, 190, 360 + (j + 1) * w - 4, 400], fill=COL[k])
-        d.text((640, 480), a, font=TK.fnt(52), fill=(240, 228, 205), anchor='mm'); d.text((640, 545), b, font=TK.fnt(28), fill=(190, 175, 150), anchor='mm'); p = f'/dev/shm/bo/lab{i}.png'; im.save(p); L.append(f"file '{p}'\nduration {LEN + (.5 if i == 0 else 1. if i == 4 else 0)}\n")
-    open('/dev/shm/bo/lab.txt', 'w').write(''.join(L) + f"file '/dev/shm/bo/lab4.png'\n")
+        d.text((640, 480), a, font=TK.fnt(52), fill=(240, 228, 205), anchor='mm'); d.text((640, 545), b, font=TK.fnt(28), fill=(190, 175, 150), anchor='mm'); p = f'/dev/shm/bo/lab{i}.png'; im.save(p); L.append(f"file '{p}'\nduration {LEN + (.5 if i == 0 else 1. if i == len(SEQ) - 1 else 0)}\n")
+    open('/dev/shm/bo/lab.txt', 'w').write(''.join(L) + f"file '/dev/shm/bo/lab{len(SEQ) - 1}.png'\n")
     subprocess.check_call(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', '/dev/shm/bo/lab.txt', '-i', wv, '-r', '30', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-c:a', 'aac', '-b:a', '256k', '-t', str(DUR), '-movflags', '+faststart', sys.argv[1]])
