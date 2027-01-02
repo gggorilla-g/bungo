@@ -22,14 +22,20 @@ rg = np.random.default_rng(3); SS = 2
 ALLM = np.concatenate([l[2] for l in LN]); MN, MX = ALLM.min(), ALLM.max()
 def plank(L_, k):
     TT, DU, MI = LN[L_]; XA, XB = -HWI + LW * L_ + .07, -HWI + LW * (L_ + 1) - .07
-    z0 = pz(TT[k]) - SP * .10; z1 = z0 + DU[k] * VZ - .14; y = py(TT[k]); th = .5; tone = (MI[k] - MN) / (MX - MN); base = np.array([.33, .165, .075]) * (1 - tone) + np.array([.60, .36, .18]) * tone
-    tx = cv2.GaussianBlur(rg.normal(size=(120, 700)).astype(np.float32), (0, 0), sigmaX=45, sigmaY=1.1); tx = tx / tx.std(); tx2 = cv2.GaussianBlur(rg.normal(size=(120, 700)).astype(np.float32), (0, 0), sigmaX=90, sigmaY=6); g = 1 + .11 * tx + .10 * tx2 / tx2.std(); u = np.linspace(-1, 1, 700)[None]; v = np.linspace(0, 1, 120)[:, None]
-    top = (base * (g * (1.05 - .22 * u ** 2) * (.80 + .25 * v) + .35 * np.exp(-((1 - v) / .035) ** 2))[..., None]).astype(np.float32); fr = (base * .42 * (g * (1.0 - .2 * u ** 2) * (1.1 - .7 * v))[..., None]).astype(np.float32)
-    q = [pr(np.array([XA, XB, XB, XA]), *yz)[:2] for yz in ((np.array([y, y, y, y]), np.array([z0, z0, z1, z1])), (np.array([y, y, y - th, y - th]), np.array([z1] * 4)))]; allp = np.hstack(q); x0, y0 = np.floor(allp.min(1)).astype(int) - 3; x1, y1 = np.ceil(allp.max(1)).astype(int) + 3; out = np.zeros(((y1 - y0) * SS, (x1 - x0) * SS, 4), np.float32)
-    for im, (px, pyy) in ((fr, q[1]), (top, q[0])):
-        dst = (np.stack([px - x0, pyy - y0], 1) * SS).astype(np.float32); M = cv2.getPerspectiveTransform(np.float32([[0, 0], [700, 0], [700, 120], [0, 120]]), dst); a = cv2.warpPerspective(np.dstack([im, np.ones(im.shape[:2], np.float32)]), M, (out.shape[1], out.shape[0]), flags=cv2.INTER_LINEAR); out = out * (1 - a[..., 3:]) + a
-    o = cv2.resize(out, None, fx=1 / SS, fy=1 / SS, interpolation=cv2.INTER_AREA); al = o[..., 3:]; o[..., :3] = np.where(al > .003, o[..., :3] / np.maximum(al, .003), 0); return o, (x0 + x1) / 2, (y0 + y1) / 2, pr(0, y, z0)[2], pr(0, y, (z0 + z1) / 2)
-PL = [[plank(a_, k) for k in range(len(LN[a_][0]))] for a_ in range(NL)]; yy, xx = np.mgrid[0:H, 0:W]; BG = (np.array([.012, .010, .009]) + np.exp(-(((xx - W / 2) / 420) ** 2 + ((yy - 620) / 560) ** 2))[..., None] * np.array([.034, .024, .017])).astype(np.float32)
+    # 色と作りは坂のカノン（canonbowl.py）に合わせる（1/2 持ち主「板の色は坂カノンのアートディレクション参考にして」）：高い音ほど淡いメープル、下まで詰まった柱、下へ行くほど暗い
+    z0 = pz(TT[k]) - SP * .10; z1 = z0 + DU[k] * VZ - .07; y = py(TT[k]); th = TH_; u = min(1, max(0, (MI[k] - 59) / 24)); tone = np.array([.66, .43, .26], np.float32) * (1 - u) + np.array([.95, .80, .56], np.float32) * u
+    tw, td = 220, max(24, int(220 * (z1 - z0) / (XB - XA))); bd = TK.wood_stack(tw, td, 1, seed=200 + k * 9 + L_, gap=0, tones=(tone, tone * .80)); bd = (bd[..., :3] * bd[..., 3:4] + tone * .9 * (1 - bd[..., 3:4])).astype(np.float32); td, tw = bd.shape[:2]
+    gr = (1 - .78 * np.linspace(0, 1, 120) ** .55)[:, None, None].astype(np.float32); ed = np.ones((td, tw, 1), np.float32); ed[-max(1, td // 40):] = 1.12
+    top = bd * ed * .93; fr = np.repeat(tone[None, None] * .60 * gr, 60, 1).astype(np.float32); sd = np.repeat(tone[None, None] * .42 * gr, 60, 1).astype(np.float32); xs = XB if XB < 0 else XA if XA > 0 else None; Z = np.array
+    Fs = [(fr, [XA, XB, XB, XA], [y, y, y - th, y - th], [z1] * 4), (top, [XA, XB, XB, XA], [y] * 4, [z0, z0, z1, z1])]
+    if xs is not None: Fs.insert(0, (sd, [xs] * 4, [y, y, y - th, y - th], [z0, z1, z1, z0]))
+    q = [pr(Z(a), Z(b), Z(c))[:2] for _, a, b, c in Fs]; allp = np.hstack(q); x0, y0 = np.floor(allp.min(1)).astype(int) - 3; x1, y1 = np.ceil(allp.max(1)).astype(int) + 3; out = np.zeros(((y1 - y0) * SS, (x1 - x0) * SS, 4), np.float32); tm = np.zeros(out.shape[:2], np.float32)
+    for n_, ((im, *_), (px, pyy)) in enumerate(zip(Fs, q)):
+        h_, w_ = im.shape[:2]; dst = (np.stack([px - x0, pyy - y0], 1) * SS).astype(np.float32); M = cv2.getPerspectiveTransform(np.float32([[0, 0], [w_, 0], [w_, h_], [0, h_]]), dst); a = cv2.warpPerspective(np.dstack([im, np.ones(im.shape[:2], np.float32)]), M, (out.shape[1], out.shape[0]), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT); out = out * (1 - a[..., 3:]) + a
+        if n_ == len(Fs) - 1: tm = a[..., 3]
+    o = cv2.resize(out, None, fx=1 / SS, fy=1 / SS, interpolation=cv2.INTER_AREA); tm = cv2.resize(tm, (o.shape[1], o.shape[0]), interpolation=cv2.INTER_AREA); al = o[..., 3:]; o[..., :3] = np.where(al > .003, o[..., :3] / np.maximum(al, .003), 0); return o, (x0 + x1) / 2, (y0 + y1) / 2, tm[..., None], pr(0, y, (z0 + z1) / 2)
+TH_ = E('TH', 4.6)
+PL = [[plank(a_, k) for k in range(len(LN[a_][0]))] for a_ in range(NL)]; yy, xx = np.mgrid[0:H, 0:W]; BG = (np.array([.17, .115, .08]) * (np.clip(1.08 - np.hypot((xx - W / 2) / 533, (yy - 690) / 700), .10, 1) ** 1.7)[..., None] * .8).astype(np.float32)
 _c = np.array([[238, 128, 150.], [246, 170, 104], [240, 214, 112]]); PAL = [tuple(_c[0] + (_c[1] - _c[0]) * u * 2 if u < .5 else _c[1] + (_c[2] - _c[1]) * (u * 2 - 1)) for u in np.linspace(0, 1, NL)]; SPR = [TK.sprite(c, 30) for c in PAL]; SH = np.zeros((64, 64, 4), np.float32); _y, _x = np.mgrid[-1:1:64j, -1:1:64j]; SH[..., 3] = np.exp(-(_x ** 2 + _y ** 2) * 4)
 SC = lambda sp, w, h: cv2.resize(sp, (max(3, int(round(w))), max(3, int(round(h)))), interpolation=cv2.INTER_AREA)
 lin = lambda c: (np.array(c) / 255.) ** 2.2
@@ -50,7 +56,7 @@ def frame(t):
         LITP.append(lit); DIPP.append(dip)
     for zo, a_, k in ORD:
         o, cx, cy, _, c = PL[a_][k]; l_ = LITP[a_][k]
-        if l_ > .01: o = o.copy(); o[..., :3] = o[..., :3] * (1 + .6 * l_) + (lin(PAL[a_]) * .18 * l_).astype(np.float32)
+        if l_ > .01: m_ = (.30 + .70 * _) * .50 * l_; o = o.copy(); o[..., :3] = 1 - (1 - o[..., :3]) * (1 - m_ * (np.array(PAL[a_]) / 255).astype(np.float32))   # 当たった板は玉の色に染まる
         TK.blit(im, o, cx, cy + DIPP[a_][k] * .22 * FL / c[2], 1.)
     DR = []; PT = {}
     for tau, a_, r_ in sorted(balls):
@@ -73,7 +79,7 @@ def frame(t):
             im[Y0:Y1, X0:X1] = im[Y0:Y1, X0:X1] * (1 - m_) + m_ * np.array([.96, .90, .78], np.float32)
     for d_ in DR: TK.blit(im, *d_)
     return im, 0
-ORD = sorted((LN[a_][0][k], a_, k) for a_ in range(NL) for k in range(len(LN[a_][0])))
+ORD = sorted(((LN[a_][0][k], a_, k) for a_ in range(NL) for k in range(len(LN[a_][0]))), key=lambda v: (round(v[0], 4), -abs(v[1] - (NL - 1) / 2)))
 def out8(im): im = im * (1 - TXT) + TXT * np.array([.95, .90, .80], np.float32); return (np.clip(im, 0, 1) ** (1 / 1.0) * 255 + .5).astype(np.uint8)
 # 画面の値はそのまま（sRGB の値で描いている）
 def wav(p):
