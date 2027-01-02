@@ -7,7 +7,7 @@ import sys, os, math, subprocess, ctypes, time, numpy as np, cv2
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); E = lambda k, d: float(os.environ.get(k, d))
 import canonfull as F, canonsound as CS
 from PIL import Image
-Q = E('Q', 1.5); STR = 2.; VZ, VY = 2.25 * STR, 1.125 * STR; PH = .033; LW, RB, BK = 2.97, .57, .60; C27 = 27; TH = 7.   # VZ・VY＝1拍で進む・下がる量
+Q = E('Q', 1.5); STR = 2.; VZ, VY = 2.25 * STR, 1.125 * STR; PH = .033; LW, RB = 2.97, .57; G = E('G', 18); C27 = 27; TH = 7.   # VZ・VY＝1拍で進む・下がる量
 FROM, SEC = E('FROM', 9.55), E('SEC', 15); B0 = FROM * 8; NOW = lambda t: (B0 + t / Q) / 8   # いまの周（1周＝2小節＝8拍）
 ALL = F.notes(1.0); lin = lambda c: np.where(np.asarray(c, float) <= .04045, np.asarray(c, float) / 12.92, ((np.asarray(c, float) + .055) / 1.055) ** 2.4)
 def cut(q): b = 8. * q; return [(n[0] - b, min(n[1], b + 8 - n[0]), n[3]) for n in ALL if b - 1e-6 <= n[0] < b + 8 - 1e-6]
@@ -18,14 +18,16 @@ xl = lambda a: LW * a; zb = lambda b: (b - B0) * VZ; yb_ = lambda b: -(b - B0) *
 def focus(t): n = NOW(t); return np.array([xl(n - 1.5 + .5), yb_(n * 8) + .5, zb(n * 8)])
 def camera(t): return focus(t) + back * D
 # ---- 板 ----
-n0, n1 = NOW(0), NOW(SEC); LA = list(range(max(0, int(n0) - 6), min(C27, int(n1) + int(E('AHEAD', 9))))); NL = len(LA); BX, LS, LN = [], [0], []
+n0, n1 = NOW(0), NOW(SEC); LA = list(range(max(0, int(n0) - 6), min(C27, int(n1) + int(E('AHEAD', 9))))); NL = len(LA); BX, LS, LN, BKS = [], [0], [], []
 for a in LA:
     N = [(8. * c + t, d, m) for c in range(int(n0) - 3, min(a + 3, int(n1) + 4)) for t, d, m in cut(a)]
     N = [(t, (N[i + 1][0] if i < len(N) - 1 else min(a + 3, int(n1) + 4) * 8.) - t, m) for i, (t, d, m) in enumerate(N)]   # 板は次の音までつなげる（小節をまたぐ音・休みで穴をあけない）
     LN.append(tuple(np.array(v) for v in zip(*N)) if N else (np.zeros(0),) * 3)
-    for t, d, m in N: u = min(1, max(0, (m - 59) / 24)); BX.append([xl(a) + .035, xl(a + 1) - .035, yb_(t) + (m - 71) * PH, zb(t) - BK, zb(t + d) - BK - .025, *lin(np.array([.66, .43, .26]) * (1 - u) + np.array([.95, .80, .56]) * u)])
+    # 1/2 持ち主「ちょっと重力強すぎるかな」→ 落ちる・段を下りる・消える、を全部同じ重力 G にそろえる（前は 42、段は決まった0.2秒で落としていたので深い段ほど急だった）。段の深さから落ちる秒数を出し、そのぶん手前で前の板を終わらせる
+    Yp = [yb_(t) + (m - 71) * PH for t, d, m in N]; bk = [.6 if i == 0 else max(.28, min(.5 * VZ * N[i][1], math.sqrt(2 * max(.05, Yp[i - 1] - Yp[i]) / G) * VZ / Q)) for i in range(len(N))] + [0.]; BKS.append(bk)
+    for i_, (t, d, m) in enumerate(N): u = min(1, max(0, (m - 59) / 24)); BX.append([xl(a) + .035, xl(a + 1) - .035, yb_(t) + (m - 71) * PH, zb(t) - bk[i_], zb(t + d) - bk[i_ + 1] - .025, *lin(np.array([.66, .43, .26]) * (1 - u) + np.array([.95, .80, .56]) * u)])
     LS.append(len(BX))
-keepl = [i for i in range(NL) if LS[i + 1] > LS[i]]; LA = [LA[i] for i in keepl]; LN = [LN[i] for i in keepl]; LS = [0] + [LS[i + 1] for i in keepl]; NL = len(LA)
+keepl = [i for i in range(NL) if LS[i + 1] > LS[i]]; LA = [LA[i] for i in keepl]; LN = [LN[i] for i in keepl]; BKS = [BKS[i] for i in keepl]; LS = [0] + [LS[i + 1] for i in keepl]; NL = len(LA)
 BX = np.array(BX, np.float32); LS = np.array(LS, np.int32); NB = len(BX); SABI = {8, 9}
 def events():
     ev = []; b1 = B0 + SEC / Q + 1
@@ -42,7 +44,7 @@ def events():
 def wav(p): CS.RING, CS.WET = E('RING', 1.6), E('WET', .26); return CS.render(events(), SEC + 1.5, p)
 if sys.argv[1].endswith('.wav'): print(wav(sys.argv[1])); sys.exit()
 # ---- 玉の道（240分の1拍の表） ----
-RT_ = 360; PATH = []; G = 42.
+RT_ = 360; PATH = []
 def floor_(i, z, dy=None): B_ = BX[LS[i]:LS[i + 1]]; d = np.maximum(0, np.maximum(B_[:, 3] - z, z - B_[:, 4])); m = d < RB; return float((B_[m, 2] + (0 if dy is None else dy[LS[i]:LS[i + 1]][m]) + np.sqrt(RB ** 2 - d[m] ** 2)).max()) if m.any() else -1e9
 for i, a in enumerate(LA):
     TT, DU, MI = LN[i]; s, e = max(8. * a, float(TT[0])), 8. * (a + 3); e = min(e, float(TT[-1] + DU[-1]))
@@ -51,8 +53,9 @@ for i, a in enumerate(LA):
     for k in range(len(TT)):
         t1 = TT[k] + DU[k]; j = np.nonzero((tt >= TT[k] - 1e-9) & (tt < t1 - 1e-9))[0]; u = (tt[j] - TT[k]) / DU[k]; y0 = Y[k]; y1 = Y[k + 1] if k < len(TT) - 1 else y0 
         if len(j) == 0: continue
-        ue = max(0., 1 - BK / (VZ * DU[k])); hq = .26 * min(1.1, DU[k]) ** 1.5
-        if ue > .2: w = np.maximum(0, (u - ue) / (1 - ue)); g = np.minimum(1, u / ue); y[j] = y0 + 2.4 * hq * g * (1 - g) + (y1 - y0) * w ** 2.2
+        ue = max(0., 1 - BKS[i][k + 1] / (VZ * DU[k])); hq = .26 * min(1.1, DU[k]) ** 1.5
+        if ue >= 1: y[j] = y0
+        elif ue > .2: w = np.maximum(0, (u - ue) / (1 - ue)); g = np.minimum(1, u / ue); y[j] = y0 + 2.4 * hq * g * (1 - g) + (y1 - y0) * w ** 2
         else: y[j] = y0 * (1 - u) + y1 * u + 4 * hq * u * (1 - u)
     PATH.append((s, e, np.maximum(y, [floor_(i, zb(t)) for t in tt])))
 def dent(b):
