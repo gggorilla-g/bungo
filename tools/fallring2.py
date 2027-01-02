@@ -1,4 +1,5 @@
 # fallring2.py — fallring.py に旋律の輪を足した版（1/2 持ち主「メロディと絡められないかな 輪を増やしたりして」）
+#   音の大きさ（持ち主「音楽のサナギみたいなコンセプト」「揃いの気持ちよさを損なわないように」）：旋律は和音にまぎれて始まり、揃う瞬間へ近づくほど浮かび上がる。揃った一打がいちばん強く、そのあとは旋律がまた沈む。「半周遅れ」は1小節遅れで、原曲の2小節遅れとは違う
 #   旋律：内側の16個の鋲＝カノンの旋律16音（盤の1回転）。中心からの遠さ＝音の高さ。銀の球は手前の同じ向きではね、盤が回って次の鋲が下へ来る。真向かいの2つめの球は半回転（2小節）遅れで同じ鋲をたどる＝カノン。はねる高さは金の球と同じ重力
 # 元： 落ちるカノンの作り直し：12個の球が輪になってはね、最後に全部そろう（1/2 持ち主「落ちるカノンをブラッシュアップ」「揃う気持ちよさ 楽曲は任せる 落ちるとか回るとかがやっぱり強い」）
 #   きまり：T 秒のあいだに、球は 12, 13, … 23 回はねる（遅い球から左右に分かれて速くなる順に輪に並べる）。円盤は揃った瞬間から回り、次に揃うまでにちょうど1回転。揃ったあとも止まらず、はねて回り続ける（持ち主「最後ビタってつかないで」）。1回転＝カノン進行の8つの和音なので、盤に和音の名前を彫り、手前に来た和音がいま鳴っている和音（持ち主「コードがわかるように」→「ダサすぎる なしで」。ふだんは出さない。CHORD=1 で出る）。はねる高さは周期の2乗に比例（同じ重力）。音は着地の瞬間だけ、高さは今のカノン進行の和音の音。球をつなぐ輪は、そろうと完全な円に戻る
@@ -20,14 +21,15 @@ def hgt(t):
     q = t - INTRO
     if q < 0: d = np.maximum(0, q + PER / 2); return G * PER ** 2 / 8 - .5 * G * d * d   # 最初は、自分がはねる高さに止まっていて、同時に着地するように順に落ち始める
     f = q % PER; return .5 * G * f * (PER - f)
+def grow(q): x = max(0, q / CYC); return x ** 1.7 if x < 1 - 1e-6 else max(0, .55 - (x - 1) * 5)   # 0＝まぎれている 1＝はっきり
 def wav(p):
     a = TK.Audio(DUR, mat='wood', max_same=12, window=.012)
     for t, i in EV:
-        ci = int((t - INTRO + 1e-6) // CHL) % 8; m = K.canon_tones(ci, 50, 112)[:NB][CNT[i] - 12]; al = t < INTRO + .01 or abs(t - INTRO - CYC) < .01; a.note(t, m, vel=(.62 + .25 * (1 - (CNT[i] - 12) / NB)) * (.80 if al else .60), pan=.5 + .35 * BX[i] / RR, mat=('wood', 'bamboo', 'hollow')[i % 3])
+        ci = int((t - INTRO + 1e-6) // CHL) % 8; m = K.canon_tones(ci, 50, 112)[:NB][CNT[i] - 12]; al = t < INTRO + .01 or abs(t - INTRO - CYC) < .01; a.note(t, m, vel=(.62 + .25 * (1 - (CNT[i] - 12) / NB)) * (1.15 if al else .78 - .26 * min(1, grow(t - INTRO))), pan=.5 + .35 * BX[i] / RR, mat=('wood', 'bamboo', 'hollow')[i % 3])
     for v in (0, 1):
         for j in range(40):
             t = INTRO + MS[v] + j * MP
-            if t < DUR - .05: a.note(t, int(MEL[j % 16]), vel=1.0 if v == 0 else .88, pan=.5 if v == 0 else .56, mat='rosewoodlong')
+            if t < DUR - .05: a.note(t, int(MEL[j % 16]), vel=(1.1 if abs(t - INTRO - CYC) < .01 else .13 + .80 * grow(t - INTRO)) * (1 if v == 0 else .8), pan=.5 if v == 0 else .56, mat='rosewoodlong')
     u = K.pad([(r, r + 12, f + 12) for r, _, f in K.CANON], CHL, DUR + .5, .035); return a.write(p, room=(.14, 1.1), under=np.concatenate([np.zeros(int(TK.SR * INTRO), np.float32), u])[:int(TK.SR * DUR)])
 el, D, F = np.radians(E('EL', 31)), 140., E('FOC', 5.25) * W; tgt = np.array([0, 0, E('TZ', 3.2)]); org = tgt + D * np.array([0, -np.cos(el), np.sin(el)]); fw = (tgt - org) / D; rt = np.array([1., 0, 0]); up = np.cross(rt, fw)
 def proj(p): d = p - org; z = d @ fw; return W / 2 + F * (d @ rt) / z, H / 2 - F * (d @ up) / z, z
