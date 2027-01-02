@@ -118,3 +118,22 @@ float tt;int ff;float vis=0;unsigned s=12345;for(int k=0;k<4;k++){if(hit(add(P,m
     V r=sub(d,mul(N,2*dot(d,N)));float F=.045f+.95f*powf(1-cl(-dot(d,N),0,1),5);V e;int hb=hit(add(P,mul(N,.01f)),r,0,30,&tt,&ff);if(hb<0)e=env(r);else{V Q=sub(add(P,mul(r,tt)),C0);float qw=dot(Q,FW);int sx=CX+FL*dot(Q,RT)/qw,sy=CY-FL*dot(Q,UP)/qw;e=v3(.12f,.08f,.05f);if(sx>=0&&sx<W&&sy>=0&&sy<H){int j=sy*W+sx;e=v3(key[3*j]+amb[3*j],key[3*j+1]+amb[3*j+1],key[3*j+2]+amb[3*j+2]);}}
     o=add(mul(o,1-F),mul(e,F)); out[3*i]=out[3*i]*(1-cov)+o.x*cov;out[3*i+1]=out[3*i+1]*(1-cov)+o.y*cov;out[3*i+2]=out[3*i+2]*(1-cov)+o.z*cov;}}
 }
+// ---- 流れる坂（canonflow.py）：板ごとに光を焼きつけておき、コマごとに貼る ----
+void cam(const float*p){C0=v3(p[0],p[1],p[2]);}
+static inline V facep(const float*q,int f,float u,float v,float h){return f==0?v3(q[0]+u*(q[1]-q[0]),q[2],q[3]+v*(q[4]-q[3])):f==1?v3(q[0]+u*(q[1]-q[0]),q[2]-v*h,q[4]):v3(f==2?q[1]:q[0],q[2]-v*h,q[3]+u*(q[4]-q[3]));}
+// fi：板×3面の (横, 縦, 置き場所)、fh：面の高さ、vz vy：坂の進み（z, y）、c0：列が z=0 にあるときのカメラ
+void bake(int nb,const int*fi,const float*fh,int spp,float sl,const float*c0,float*tx){
+ #pragma omp parallel for schedule(dynamic,4)
+ for(int b=0;b<nb;b++)for(int f=0;f<4;f++){int w=fi[12*b+3*f],h=fi[12*b+3*f+1],o=fi[12*b+3*f+2];const float*q=B+8*b;
+  for(int y=0;y<h;y++)for(int x=0;x<w;x++){unsigned s=((o+y*w+x)*2654435761u)^0x51ed27u;if(!s)s=1;rnd(&s);rnd(&s);V K=v3(0,0,0),A=K,AL=K;
+   for(int k=0;k<spp;k++){V P=facep(q,f,(x+rnd(&s))/w,(y+rnd(&s))/h,fh[4*b+f]);V C=v3(c0[0],c0[1]-sl*P.z,c0[2]+P.z);V d=nrm(sub(P,C)),k1,a1,l1,m;if(f==2)d.x=-.05f;if(f==3)d.x=.05f;shade(b,f==0?1:f==1?2:0,P,d,&s,&k1,&a1,&l1,&m);K=add(K,k1);A=add(A,a1);AL=add(AL,l1);}
+   float g=1.f/spp;float*t=tx+9*(size_t)(o+y*w+x);t[0]=K.x*g;t[1]=K.y*g;t[2]=K.z*g;t[3]=A.x*g;t[4]=A.y*g;t[5]=A.z*g;t[6]=AL.x*g;t[7]=AL.y*g;t[8]=AL.z*g;}}}
+void flow(const float*b1,const float*dy,const int*fi,const float*fh,const float*tx,float*key,float*amb,float*pos,float*nor,int*ids,float*alb){
+ static const float jx[5]={.3f,.9f,.1f,.7f,.5f},jy[5]={.1f,.3f,.7f,.9f,.5f};B=b1;
+ for(int i=0;i<W*H;i++){int x=i%W,y=i/W;float c[9]={0};int got=0;ids[i]=-1;
+  for(int p=4;p>=0;p--){V d=ray(x+jx[p],y+jy[p]);float t;int f;int b=hit(C0,d,0,1e6f,&t,&f);if(b<0)continue;V P=add(C0,mul(d,t));
+   if(p==4){V m;unsigned s=1;shade(b,f,P,d,&s,0,0,0,&m);ids[i]=b;put(pos,i,P);put(nor,i,m);}
+   const float*q=b1+8*b;int k=f==1?0:f==2?1:P.x>(q[0]+q[1])/2?2:3;int w=fi[12*b+3*k],h=fi[12*b+3*k+1],o=fi[12*b+3*k+2];float u=k>=2?(P.z-q[3])/(q[4]-q[3]):(P.x-q[0])/(q[1]-q[0]),v=k==0?(P.z-q[3])/(q[4]-q[3]):(q[2]-P.y)/fh[4*b+k];if(v>1)continue;float dk=fh[4*b+k]>5?cl((1-v)*1.25f,0,1):1;dk*=dk;  // 焼いていない深い所は闇
+   float fx=cl(u*w-.5f,0,w-1.001f),fy=cl(v*h-.5f,0,h-1.001f);int ix=fx,iy=fy;fx-=ix;fy-=iy;int ix1=ix+1<w?ix+1:ix,iy1=iy+1<h?iy+1:iy;const float*a=tx+9*(size_t)(o+iy*w+ix),*e=tx+9*(size_t)(o+iy*w+ix1),*g=tx+9*(size_t)(o+iy1*w+ix),*r=tx+9*(size_t)(o+iy1*w+ix1);
+   float w0=(1-fx)*(1-fy),w1=fx*(1-fy),w2=(1-fx)*fy,w3=fx*fy;for(int j=0;j<9;j++)c[j]+=(a[j]*w0+e[j]*w1+g[j]*w2+r[j]*w3)*dk;}
+  for(int j=0;j<3;j++){key[3*i+j]=c[j]*.2f;amb[3*i+j]=c[3+j]*.2f;alb[3*i+j]=c[6+j]*.2f;}(void)got;}}
