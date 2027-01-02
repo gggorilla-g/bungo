@@ -1,10 +1,10 @@
 # カノン全曲の横長版（canonfullslope）英語・ドイツ語
 
 ## EN title
-Pachelbel's Canon in D, the Whole Piece on a Wooden Slope | 3 Balls, 27 Lanes
+Rolling Canon | Pachelbel's Canon in D
 
 ## EN description
-The melody of Pachelbel's Canon from beginning to end, laid out on a wooden slope with 27 lanes.
+The melody of Pachelbel's Canon from beginning to end, built as a wooden slope with 27 lanes. The steps are the score.
 Each lane is two bars long. The lanes follow the order of the piece from left to right.
 
 A new ball drops in every two bars.
@@ -29,10 +29,10 @@ Visuals: original, made with Python and C. No voice.
 Short version with 3 balls on one spiral slope: https://youtube.com/shorts/vYlAoIke4G4
 
 ## DE title
-Pachelbels Kanon in D-Dur, das ganze Stück auf einer Holztreppe | 3 Kugeln, 27 Bahnen
+Rollender Kanon | Pachelbels Kanon in D-Dur
 
 ## DE description
-Die Melodie von Pachelbels Kanon von Anfang bis Ende, ausgelegt auf einer Holztreppe mit 27 Bahnen.
+Die Melodie von Pachelbels Kanon von Anfang bis Ende, gebaut als Holztreppe mit 27 Bahnen. Die Stufen sind die Noten.
 Jede Bahn ist zwei Takte lang. Die Bahnen folgen von links nach rechts dem Verlauf des Stücks.
 
 Alle zwei Takte fällt eine neue Kugel herein.

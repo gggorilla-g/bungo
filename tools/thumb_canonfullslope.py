@@ -9,7 +9,8 @@ def line(d, x, y, t, font, size, col, tr):   # tr：字ごとの送り（px）�
     for i, c in enumerate(t): d.text((x, y), c, font=f, fill=col, anchor='ls'); x += f.getlength(t[i:i + 2]) - f.getlength(t[i + 1:i + 2]) + (tr[i] if isinstance(tr, list) and i < len(tr) else 0 if isinstance(tr, list) else tr)
 def make(name, rows):
     im = BG.copy(); L = Image.new('RGBA', im.size, (0, 0, 0, 0)); d = ImageDraw.Draw(L); [line(d, *r) for r in rows]; sh = Image.new('RGB', im.size, 0); im.paste(sh, (0, 0), L.split()[3].filter(ImageFilter.GaussianBlur(12)).point(lambda v: int(v * .8))); im.paste(L, (0, 0), L); im.save(f'{D}/thumb_{name}.jpg', quality=93); return im
-A = [make('ja', [(52, 268, 'カノン', MIN, 168, CR, [-34, -30]), (56, 448, '全曲', MIN, 168, CR, [-8]), (62, 540, '27列の木の坂', MIN, 50, DIM, 0), (62, 640, 'Canon in D, the whole piece', GR, 40, CR, 0)]),
-     make('en', [(50, 282, 'Canon', GAR, 206, CR, -4), (54, 462, 'in D', GAR, 206, CR, -4), (62, 556, 'THE WHOLE PIECE', GN, 46, DIM, 4), (62, 618, '3 BALLS  ·  27 LANES', GN, 40, CR, 3)]),
-     make('de', [(50, 282, 'Kanon', GAR, 200, CR, -4), (54, 440, 'in D-Dur', GAR, 140, CR, -3), (62, 540, 'DAS GANZE STÜCK', GN, 46, DIM, 4), (62, 602, '3 KUGELN  ·  27 BAHNEN', GN, 38, CR, 2)])]
+# 1/2 持ち主「この動画の特徴を一言で突き刺したい」→「転がるカノンにします」
+A = [make('ja', [(50, 300, '転がる', MIN, 168, CR, [2, -14]), (48, 490, 'カノン', MIN, 168, CR, [-34, -30]), (60, 604, 'Pachelbel’s Canon in D', GR, 46, DIM, 0)]),
+     make('en', [(50, 312, 'Rolling', GAR, 196, CR, -4), (48, 494, 'Canon', GAR, 206, CR, -4), (60, 604, 'Pachelbel’s Canon in D', GR, 46, DIM, 0)]),
+     make('de', [(50, 300, 'Rollender', GAR, 146, CR, -4), (48, 486, 'Kanon', GAR, 200, CR, -4), (60, 598, 'Pachelbels Kanon in D-Dur', GR, 44, DIM, 0)])]
 m = Image.new('RGB', (1680, 1440 + 720), 'white'); [(m.paste(i, (0, 720 * n)), m.paste(i.resize((360, 202), Image.LANCZOS), (1300, 720 * n + 20))) for n, i in enumerate(A)]; m.save('/dev/shm/tm.jpg')
