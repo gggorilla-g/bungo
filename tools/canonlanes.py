@@ -85,7 +85,8 @@ def wav(p):
                 if t >= P - 1e-6 and r + 1 < NR: continue   # 下の段の玉は、次に入った玉と同じ音を同じ瞬間に打つ＝1回の音にまとめる
                 v = (.74 if r == a_ else .50) * (1. if d >= Q * .9 else .80 if d >= Q * .45 else .62); T = T0 + r * P + t
                 if T < DUR + 1: a.note(T, m, v, .2 + .6 * a_ / (NL - 1))
-    u = K.pad([(r, r + 12, f + 12) for r, _, f in K.CANON], Q, P * NR + 1.5, .035); return a.write(p, room=(.10, .9), under=np.concatenate([np.zeros(int(TK.SR * T0), np.float32), u])[:int(TK.SR * (DUR + 1.5))])
+    # 裏の低音：1/2 持ち主「走りすぎてる もう少し落として」→ 音量を半分以下、pad は拍の fade/2 秒前から入るのでその分おくらせて拍の頭から入れる
+    u = K.pad([(r, r + 12, f + 12) for r, _, f in K.CANON], Q, P * NR + 1.5, .016); return a.write(p, room=(.10, .9), under=np.concatenate([np.zeros(int(TK.SR * (T0 + Q * .2)), np.float32), u])[:int(TK.SR * (DUR + 1.5))])
 if __name__ == '__main__':
     o = sys.argv[1]
     if o.endswith('.png'):
