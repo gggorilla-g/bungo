@@ -67,7 +67,7 @@ def _f(t): return frame(t).tobytes()
 if __name__ == '__main__':
     if sys.argv[1].endswith('.png'): cv2.imwrite(sys.argv[1], frame(float(sys.argv[2]))); sys.exit()
     fps = int(sys.argv[2]) if len(sys.argv) > 2 else 60; N = int(DUR * fps); w_ = sys.argv[1] + '.wav'; wav(w_); from multiprocessing import Pool
-    ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}', '-r', str(fps), '-i', '-', '-i', w_, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-af', f'afade=t=out:st={DUR - .9:.2f}:d=.9', '-c:a', 'aac', '-b:a', '192k', '-t', f'{N / fps:.3f}', '-movflags', '+faststart', sys.argv[1]], stdin=subprocess.PIPE)
+    ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}', '-r', str(fps), '-i', '-', '-i', w_, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-af', f'afade=t=out:st={DUR - .9:.2f}:d=0.9', '-c:a', 'aac', '-b:a', '192k', '-t', f'{N / fps:.3f}', '-movflags', '+faststart', sys.argv[1]], stdin=subprocess.PIPE)
     with Pool(2) as po:
         for im in po.imap(_f, (i / fps for i in range(N)), chunksize=8): ff.stdin.write(im)
     ff.stdin.close(); ff.wait(); os.remove(w_); print('ok', N, '着地', len(EV))
