@@ -59,7 +59,7 @@ NL = len(L); BX, LS, up_ = [], [0], 0
 for a, N in enumerate(L):
     N.sort(); N = [[t, (N[i + 1][0] if i < len(N) - 1 else t + d) - t, m] for i, (t, d, m) in enumerate(N)]; L[a] = N; PB = 0 if a == 0 else PH
     N = [[t + j * d / k, d / k, m] for t, d, m in N for k in [max(1, math.ceil(d / E('CAP', 1.01)))] for j in range(k)]; L[a] = N   # 長くのばす音は1拍ずつの段に分ける（1枚のままだと坂から水平に突き出して形がこわれる）
-    Y = [-t * VY + (m - 71) * PB for t, d, m in N]; bk = [.6 if i == 0 else max(.28, min(.5 * VZ * N[i][1], math.sqrt(2 * max(.05, Y[i - 1] - Y[i]) / G) * VZ / Q)) for i in range(len(N))] + [0.]; up_ += sum(Y[i + 1] > Y[i] + 1e-6 for i in range(len(N) - 1))
+    Y = [-t * VY + (m - 71) * PB for t, d, m in N]; bk = [.6 if i == 0 else .28 if min(N[i][1], N[i - 1][1]) < .3 else max(.28, min(.5 * VZ * N[i][1], math.sqrt(2 * max(.05, Y[i - 1] - Y[i]) / G) * VZ / Q)) for i in range(len(N))] + [0.]; up_ += sum(Y[i + 1] > Y[i] + 1e-6 for i in range(len(N) - 1))
     if a == 0: bk = [.28] * len(N) + [0.]
     for i, (t, d, m) in enumerate(N):
         u = min(1, max(0, (m - 55) / 30)); c = np.array([.66, .43, .26]) * (1 - u) + np.array([.95, .80, .56]) * u
