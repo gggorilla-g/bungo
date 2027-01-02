@@ -55,6 +55,8 @@ else:
          rh(76, 74), rh(64, 62), bt([48, 60, 60, 60], 4), rh(72, 71), rh(79, 76), M(BI, lb), M([[t, d, p - 12] for t, d, p in BI], lb), M(BI, lb), rh(67, 67), rh(74, 72), bt([64, 64, 62, 64, 64, 62, 62], 7), bt(BL, 7),
          M(BI, lb), M(BQ, lq), rh(79, 79), rh(72, 71), M(BS, ls_), M(BI, lb)]
 lin = lambda c: np.where(np.asarray(c, float) <= .04045, np.asarray(c, float) / 12.92, ((np.asarray(c, float) + .055) / 1.055) ** 2.4)
+WOOD = dict(drum=([.34, .20, .13], [.46, .29, .19]), pale=([.74, .60, .44], [.95, .86, .70]), dark=([.38, .255, .175], [.66, .48, .33]), red=([.55, .30, .185], [.84, .57, .38]), gold=([.66, .44, .22], [.95, .75, .45]))   # くるみ（小太鼓）／かえで（フルート）／ウォルナット（クラリネット・オーボエ）／さくら（ファゴット・弦）／けやき（金管・サックス）
+KIND = 'drum pale dark red dark dark gold gold gold gold dark gold dark red red red red gold red'.split()
 NL = len(L); BX, LS, up_ = [], [0], 0
 for a, N in enumerate(L):
     N.sort(); N = [[t, (N[i + 1][0] if i < len(N) - 1 else t + d) - t, m] for i, (t, d, m) in enumerate(N)]; L[a] = N; PB = 0 if a == 0 else PH
@@ -64,6 +66,9 @@ for a, N in enumerate(L):
     for i, (t, d, m) in enumerate(N):
         u = min(1, max(0, (m - 55) / 30)); c = np.array([.66, .43, .26]) * (1 - u) + np.array([.95, .80, .56]) * u
         if a == 0: c = np.array([.40, .245, .155])   # 小太鼓の列だけ濃い木。最初から最後まで変わらない
+        if E('TIM', 0):   # 1/3 持ち主「パートごとに単色になるのも、色が氾濫してカラフルになりすぎるのも避けたい」→ 全部木のまま、楽器の仲間ごとに樹種を変える。明るさは高さ＋1枚ごとの個体差で、となりの列と幅が重なる
+            lo, hi = WOOD[KIND[a]]; j = ((int(round(t * 12)) * 7919 + a * 104729) * 2654435761 % 2 ** 32) / 2 ** 32; j2 = ((int(round(t * 12)) * 31337 + a * 7) * 2654435761 % 2 ** 32) / 2 ** 32
+            u = min(1, max(0, (m - 50) / 38)); u = min(1, max(0, .5 + (u - .5) * .7 + (j - .5) * E('JIT', .55))); k_ = 1. if a == 0 else E('TIM', 0); w_ = np.array(lo) * (1 - u) + np.array(hi) * u; base = np.array([.66, .43, .26]) * (1 - u) + np.array([.95, .80, .56]) * u; c = base * (1 - k_) + w_ * k_; c = c * (1 + .05 * (j2 - .5) * np.array([1, 0, -1]))
         BX.append([LW * a + .035, LW * (a + 1) - .035, Y[i], t * VZ - bk[i], (t + d) * VZ - bk[i + 1] - .025, *lin(c)])
     LS.append(len(BX))
 BX = np.array(BX, np.float32); LS = np.array(LS, np.int32); print('列', NL, '板', len(BX), '登る段', up_)
