@@ -6,7 +6,7 @@ import sys, os, math, subprocess, numpy as np, cv2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import canonfull as F
 import trendkit as TK, kalimba as K
-W, H, FPS = 720, 1280, 30; E = lambda k, d: float(os.environ.get(k, d)); Q = E('Q', .7); P = 8 * Q; NP = 2; SEL = [int(v) for v in os.environ.get('SEL', '1,2,12,16,20,26,27,9').split(',')]; SABI = NL_ = len(SEL) - 1; NL = len(SEL)
+W, H, FPS = 720, 1280, 30; E = lambda k, d: float(os.environ.get(k, d)); Q = E('Q', .7); P = 8 * Q; NP = 2; SEL = [int(v) for v in os.environ.get('SEL', '1,3,5,7,22,26,27,9').split(',')]; SABI = NL_ = len(SEL) - 1; NL = len(SEL)
 ALL = F.notes(1.0); LN = []
 for p_ in SEL:   # 2小節の旋律（拍で）。坂は2小節×NP なので、同じ旋律が NP 回ならぶ
     # 最後の列はサビ（1/2 持ち主「最後の一段はサビ持ってこようか」）：坂の前半に17〜18小節、後半に19〜20小節。ほかの列は同じ2小節のくり返し
@@ -83,6 +83,7 @@ def frame(t):
 ORD = sorted(((LN[a_][0][k], a_, k) for a_ in range(NL) for k in range(len(LN[a_][0]))), key=lambda v: (round(v[0], 4), -abs(v[1] - (NL - 1) / 2)))
 def out8(im): im = im * (1 - TXT) + TXT * np.array([.95, .90, .80], np.float32); return (np.clip(im, 0, 1) ** (1 / 1.0) * 255 + .5).astype(np.uint8)
 # 画面の値はそのまま（sRGB の値で描いている）
+# 1/2 持ち主「カノンのいいところだけダイジェストみたいなラインナップにするか」→ 列は曲の名場面：1小節の主題、5小節の歌う8分、9小節の16分、13小節の跳躍、43小節の弾むリズム、51・53小節のオクターブ、最後に17〜20小節のサビ
 def events():   # (時刻, 高さ, 強さ, 位置, 長さ秒, ばちの硬さ, 低音か)
     ev = []
     for a_ in range(NL):
@@ -92,11 +93,16 @@ def events():   # (時刻, 高さ, 強さ, 位置, 長さ秒, ばちの硬さ, �
                 if a_ != SABI and t >= P - 1e-6 and r + 1 < NR: continue   # 下の段の玉は、次に入った玉と同じ音を同じ瞬間に打つ＝1回の音にまとめる
                 T = T0 + r * P + t
                 if T > DUR + .5: continue
-                new = math.exp(-max(0, T - T0 - a_ * P - P * .7) / (P * .35)); v = .44 + .30 * min(1, new)       # 入ったばかりの列は前に、やがて周りに溶ける
+                new = math.exp(-max(0, T - T0 - a_ * P - P * .7) / (P * .35)); v = .38 + .38 * min(1, new)       # 入ったばかりの列は前に、やがて周りに溶ける
                 if a_ == SABI: v = .80 if t < P - 1e-6 and r == SABI or t >= P - 1e-6 else .50                     # サビの列は最後まで前に
                 bt = (t / Q) % 8; v *= 1.07 if abs(bt) < .01 or abs(bt - 4) < .01 else 1. if abs(bt - round(bt)) < .01 else .90   # 小節の頭を少し強く、裏を少し弱く
                 v *= (.94 + .12 * (m - lo) / max(1, hi - lo)) * (1. if d >= Q * .9 else .90 if d >= Q * .45 else .78 if d >= Q * .2 else .72)   # 山なりの旋律は高い所を少し強く、細かい音は軽く
                 ev.append((T, int(m), v, -.62 + 1.24 * a_ / (NL - 1), float(d), .62 if a_ == SABI else .42, False))
+    # 半音（長7度・短9度も）でぶつかる瞬間は、後ろにいるほうの音だけを小さくする（音の高さは変えない）
+    ev.sort(key=lambda e: -e[2]); keep = []; n_ = 0
+    for e in ev:
+        h = [k for k in keep if k[0] < e[0] + min(e[4], .35) - .01 and e[0] < k[0] + min(k[4], .35) - .01 and abs(k[1] - e[1]) % 12 in (1, 11)]; n_ += bool(h); keep.append((e[0], e[1], e[2] * (.38 if h else 1), *e[3:]))
+    ev = keep; print('音', len(ev), 'うち小さくした音', n_)
     for n in range(8 * NR): ev.append((T0 + n * Q, [50, 45, 47, 42, 43, 38, 43, 45][n % 8], .60 if n % 4 == 0 else .52, 0., Q, .15, True))   # 原曲の通奏低音を、拍の頭で
     return ev
 def wav(p): import canonsound as CS; return CS.render(events(), DUR + 1.5, p)

@@ -3,8 +3,8 @@
 #   使い方：canonreal.py o.mp4 / o.png 秒,秒    S=1.0（720x1280）/1.5（1080x1920）、SPP、FPS
 import sys, os, math, subprocess, ctypes, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); E = lambda k, d: float(os.environ.get(k, d))
-src = open(os.path.join(HERE, 'canonlanes.py')).read(); exec(src.split('ALLM = np.concatenate')[0].split('import sys, os', 1)[0] + 'import sys, os' + src.split('import sys, os', 1)[1].split('ALLM = np.concatenate')[0]); exec('def wav(p):' + src.split('def wav(p):', 1)[1].split("if __name__ == '__main__':")[0])
-S = E('S', 1.5); W0, H0 = 720, 1280; W, H = int(W0 * S), int(H0 * S); FPS = int(E('FPS', 30)); FL_, CX_, CY_ = FL * S, W / 2, (E('CYR', 668)) * S; PH = E('PH', .11); MREF = 71; BK = .60; NRC = NR
+src = open(os.path.join(HERE, 'canonlanes.py')).read(); exec(src.split('ALLM = np.concatenate')[0].split('import sys, os', 1)[0] + 'import sys, os' + src.split('import sys, os', 1)[1].split('ALLM = np.concatenate')[0]); exec('def events():' + src.split('def events():', 1)[1].split("if __name__ == '__main__':")[0])
+S = E('S', 1.5); W0, H0 = 720, 1280; W, H = int(W0 * S), int(H0 * S); FPS = int(E('FPS', 30)); ONLYWAV = E('ONLYWAV', 0); FL_, CX_, CY_ = FL * S, W / 2, (E('CYR', 668)) * S; PH = E('PH', .11); MREF = 71; BK = .60; NRC = NR
 RB = E('RB', .54)
 yof = lambda m: (m - MREF) * PH
 lin = lambda c: np.where(np.asarray(c, float) <= .04045, np.asarray(c, float) / 12.92, ((np.asarray(c, float) + .055) / 1.055) ** 2.4)
