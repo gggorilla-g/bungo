@@ -4,15 +4,18 @@
 import sys, os, math, subprocess, ctypes, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); E = lambda k, d: float(os.environ.get(k, d))
 src = open(os.path.join(HERE, 'canonlanes.py')).read(); exec(src.split('ALLM = np.concatenate')[0].split('import sys, os', 1)[0] + 'import sys, os' + src.split('import sys, os', 1)[1].split('ALLM = np.concatenate')[0]); exec('def events():' + src.split('def events():', 1)[1].split("if __name__ == '__main__':")[0])
-S = E('S', 1.5); W0, H0 = 720, 1280; W, H = int(W0 * S), int(H0 * S); FPS = int(E('FPS', 30)); ONLYWAV = E('ONLYWAV', 0); FL_, CX_, CY_ = FL * S, W / 2, (E('CYR', 700)) * S; PH = E('PH', .11); MREF = 71; BK = .60; NRC = NR
+S = E('S', 1.5); W0, H0 = 720, 1280; W, H = int(W0 * S), int(H0 * S); FPS = int(E('FPS', 30)); ONLYWAV = E('ONLYWAV', 0); FL_, CX_, CY_ = FL * S * .965, W / 2, (E('CYR', 738)) * S; PH = E('PH', .11); MREF = 71; BK = .60; NRC = NR
 RB = E('RB', .58)
 yof = lambda m: (m - MREF) * PH
 lin = lambda c: np.where(np.asarray(c, float) <= .04045, np.asarray(c, float) / 12.92, ((np.asarray(c, float) + .055) / 1.055) ** 2.4)
-PLAT = 1.6; BX, LS, IDX = [], [0], []   # PLAT：坂の上の平らな所（拍）。玉はここを転がって入ってくる。上から降らせない
+BX, LS, IDX = [], [0], []
+# 棚：1/2 持ち主「ぼやーって出てくるのが恣意的」→ 使う玉を全部、最初から坂の上の棚に並べておく。そこから転がり出し、縁から1段めへ落ちて拍の頭に着く。列の玉がなくなると、その列は終わる
+SPC = 2 * RB + .07; ZF = -BK - RB - .30; SHY = max(py(0) + yof(l[2][0]) for l in LN) + .75; SHZ = ZF - SPC * (max(len(v) for v in ROWS) - 1) - RB - .35; TR = 2 * -ZF / VZ   # 列の先頭の位置、棚の高さ、棚の奥、転がり出してから着くまでの秒
 for a_ in range(NL):
     TT, DU, MI = LN[a_]
+    BX.append([-HWI + LW * a_ + .035, -HWI + LW * (a_ + 1) - .035, SHY, SHZ, -BK - .025, *lin(np.array([.80, .60, .40]))]); IDX.append((a_, -1))
     for k in range(len(TT)):
-        u = min(1, max(0, (MI[k] - 59) / 24)); t_ = lin(np.array([.66, .43, .26]) * (1 - u) + np.array([.95, .80, .56]) * u); z0 = pz(TT[k]) - BK - (PLAT * VZ if k == 0 else 0); nx = TT[k + 1] if k < len(TT) - 1 else NP * P; z1 = pz(TT[k] + DU[k]) - BK - .025
+        u = min(1, max(0, (MI[k] - 59) / 24)); t_ = lin(np.array([.66, .43, .26]) * (1 - u) + np.array([.95, .80, .56]) * u); z0 = pz(TT[k]) - BK; nx = TT[k + 1] if k < len(TT) - 1 else NP * P; z1 = pz(TT[k] + DU[k]) - BK - .025
         BX.append([-HWI + LW * a_ + .035, -HWI + LW * (a_ + 1) - .035, py(TT[k]) + yof(MI[k]), z0, z1, *t_]); IDX.append((a_, k))
     LS.append(len(BX))
 BX = np.array(BX, np.float32); LS = np.array(LS, np.int32); SLP = VY / VZ; OFF = float((BX[:, 2] + SLP * BX[:, 4]).max()) + .8
@@ -32,16 +35,17 @@ POOL = (1.12 - .62 * np.clip(np.hypot((xx - W / 2) / (430 * S), (yy - 660 * S) /
 HOPQ = E('HOPQ', .34)   # 4分音符の跳ぶ高さ（1/2 持ち主「広い床の球が跳ねすぎてる」→ 2.4 から下げた）
 def ball(a_, tau):   # 玉の中心（x, y, z）と透明度
     TT, DU, MI = LN[a_]; n = len(TT); k = int(np.searchsorted(TT, tau + 1e-9, 'right')) - 1; Y = lambda j: py(TT[j]) + yof(MI[j])
-    if k < 0: return XC[a_], Y(0) + RB, pz(tau), float(np.clip((tau + PLAT) / .35, 0, 1))
-    if tau >= NP * P: e = tau - NP * P; return XC[a_], py(NP * P) + yof(MI[-1]) + RB - 9 * e - 30 * e * e, pz(tau) + 2 * e, max(0., 1 - e / .55)
+    if k < 0:
+        z = ZF + .5 * (VZ / TR) * max(0., tau + TR) ** 2; w = min(1., max(0., (z + BK) / BK)); return XC[a_], SHY + (Y(0) - SHY) * w ** 3 + 4 * .10 * w * (1 - w) + RB, z, 1.
+    if tau >= NP * P: e = tau - NP * P; return XC[a_], py(NP * P) + yof(MI[-1]) + RB - 9 * e - 30 * e * e, pz(tau) + 2 * e, 1.
     e = tau - TT[k]; t1, y1 = (TT[k + 1], Y(k + 1)) if k < n - 1 else (NP * P, py(NP * P) + yof(MI[k])); d = t1 - TT[k]; u = e / d
     ue = max(0., 1 - BK / (VZ * d)); hq = HOPQ * min(1.1, d / Q) ** 1.5
     # 下りは、板の上をほぼ水平に進み、縁を越えてからポトンと落ち、拍の頭で次の板に着く（1/2 持ち主「ポトンって感じでもいいけどね」）
     if y1 < Y(k) and ue > .2: w = max(0., (u - ue) / (1 - ue)); g_ = min(1., u / ue); return XC[a_], Y(k) + 4 * hq * g_ * (1 - g_) * .6 + (y1 - Y(k)) * w ** 3 + 4 * .12 * w * (1 - w) + RB, pz(tau), 1.
     return XC[a_], Y(k) * (1 - u) + y1 * u + 4 * hq * u * (1 - u) + RB, pz(tau), 1.
 def ride(a_, tau, dy):   # 玉は、乗っている板・次に乗る板の上下についていく
-    TT = LN[a_][0]; n = len(TT); k = int(np.searchsorted(TT, tau + 1e-9, 'right')) - 1; o = LS[a_]
-    if k < 0: return float(dy[o]) * max(0., 1 - (TT[0] - tau) / .5)
+    TT = LN[a_][0]; n = len(TT); k = int(np.searchsorted(TT, tau + 1e-9, 'right')) - 1; o = LS[a_] + 1
+    if k < 0: return 0.
     if tau >= NP * P: return 0.
     if k == n - 1: return float(dy[o + k]) * (1 - (tau - TT[k]) / (NP * P - TT[k]))
     u = (tau - TT[k]) / (TT[k + 1] - TT[k]); return float(dy[o + k]) * (1 - u) + float(dy[o + k + 1]) * u
@@ -69,7 +73,7 @@ def dent(t):
         TT, DU, MI = LN[a_]; A_ = np.sqrt(np.minimum(1, DU / Q)); v = np.zeros(len(TT))
         for r in rows(a_):
             e = t - T0 - r * P - TT; on = (e > 0) & (e < 1.6) & ((r >= 0) | (TT >= P - 1e-6)); x = np.clip(e / .09, 0, 1); v = np.maximum(v, np.where(on, x * x * (3 - 2 * x) * (1 + np.maximum(e - .09, 0) / .17) * np.exp(-np.maximum(e - .09, 0) / .17), 0))
-        D[LS[a_]:LS[a_ + 1]] = -v * A_ * DEP
+        D[LS[a_] + 1:LS[a_ + 1]] = -v * A_ * DEP
     return D
 _w = None
 def frame(t):
@@ -80,12 +84,14 @@ def frame(t):
     bl, seg, lit = [], [], np.zeros((len(BX), 3), np.float32)
     for r in range(-1, NR):
         tau = t - T0 - r * P
-        if tau < -PLAT or tau > NP * P + .55 or (r < 0 and tau < P - .75): continue
+        if tau > NP * P + .8 or (r < 0 and tau < P - .75): continue
         for a_ in [v for v in range(NL) if r in rows(v)]:
+            if tau < -TR:   # 棚で待っている玉：前の玉が出るたびに1つ前へつめる
+                i_ = rows(a_).index(r); adv = sum(np.clip((t - T0 - r2 * P + TR - .12) / .8, 0, 1) ** 2 * (3 - 2 * np.clip((t - T0 - r2 * P + TR - .12) / .8, 0, 1)) for r2 in rows(a_)[:i_]); bl.append([XC[a_], SHY + RB, ZF - SPC * (i_ - float(adv)), RB, *PAL[a_], 1., r, a_]); continue
             x, y, z, al = ball(a_, tau)
             if r < 0 and tau < P: k0 = int(np.searchsorted(LN[a_][0], P - 1e-6)); y = py(LN[a_][0][k0]) + yof(LN[a_][2][k0]) + RB + 14.6 * ((P - tau) / .75) ** 2; z = pz(P)   # はじめの1個は、坂の真ん中へ落ちてくる
-            else: y = onto(a_, tau, path(a_, tau, y) + ride(a_, tau, dy), z, dy)
-            bl.append([x, y, z, RB, *PAL[a_], al, r, a_]); e = tau - LN[a_][0]; on = (e >= 0) & (e < 1.4) & ((r >= 0) | (LN[a_][0] >= P - 1e-6)); lit[LS[a_]:LS[a_ + 1]] += (np.where(on, np.exp(-np.maximum(e, 0) / .22), 0)[:, None] * PAL[a_] * E('LIT', .55)).astype(np.float32)
+            elif tau >= 0: y = onto(a_, tau, path(a_, tau, y) + ride(a_, tau, dy), z, dy)
+            bl.append([x, y, z, RB, *PAL[a_], al, r, a_]); e = tau - LN[a_][0]; on = (e >= 0) & (e < 1.4) & ((r >= 0) | (LN[a_][0] >= P - 1e-6)); lit[LS[a_] + 1:LS[a_ + 1]] += (np.where(on, np.exp(-np.maximum(e, 0) / .22), 0)[:, None] * PAL[a_] * E('LIT', .55)).astype(np.float32)
     bl.sort(key=lambda b: b[2]); ix = {(b[8], b[9]): i for i, b in enumerate(bl)}; seg = [(i, ix[(r, a + 1)]) for (r, a), i in ix.items() if STRG and (r, a + 1) in ix]
     A = np.array([b[:8] for b in bl] or [[0, 0, 0, 0, 0, 0, 0, 0]], np.float32); SG = np.array(seg or [[0, 0]], np.int32); out = np.zeros((H, W, 3), np.float32)
     LIB.frame(*[ptr(a) for a in _w[:6]], ptr(bg), len(bl), ptr(A), len(seg), ptr(SG), ptr(lit), ctypes.c_float(.05), ptr(out))
