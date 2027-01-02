@@ -77,7 +77,7 @@ def frame(t):
     global _w
     if _w is None: _w = [np.empty_like(a) for a in (key, amb, pos, nor, ids, alb)] + [np.empty((H, W), np.uint8)]
     for a, b in zip(_w, (key, amb, pos, nor, ids, alb)): np.copyto(a, b)
-    dy = dent(t); dy[abs(dy) < .002] = 0; B1 = BX.copy(); B1[:, 2] += dy; LIB.move(ptr(B1), ptr(dy), ptr(key), ptr(amb), ptr(alb), ptr(ids), *[ptr(a) for a in _w])
+    dy = dent(t); dy[abs(dy) < .002] = 0; B1 = BX.copy(); B1[:, 2] += dy; LIB.rest(ptr(BX)); LIB.move(ptr(B1), ptr(dy), ptr(key), ptr(amb), ptr(alb), ptr(ids), *[ptr(a) for a in _w])
     bl, seg, lit = [], [], np.zeros((len(BX), 3), np.float32)
     for r in range(-1, NR):
         tau = t - T0 - r * P
