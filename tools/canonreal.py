@@ -14,7 +14,7 @@ for a_ in range(NL):
         u = min(1, max(0, (MI[k] - 59) / 24)); t_ = lin(np.array([.66, .43, .26]) * (1 - u) + np.array([.95, .80, .56]) * u); z0 = pz(TT[k]) - BK; nx = TT[k + 1] if k < len(TT) - 1 else NP * P; z1 = pz(TT[k] + DU[k]) - BK - .025
         BX.append([-HWI + LW * a_ + .035, -HWI + LW * (a_ + 1) - .035, py(TT[k]) + yof(MI[k]), z0, z1, *t_]); IDX.append((a_, k))
     LS.append(len(BX))
-BX = np.array(BX, np.float32); LS = np.array(LS, np.int32); SLP = VY / VZ; OFF = float((BX[:, 2] + SLP * BX[:, 4]).max()) + .01
+BX = np.array(BX, np.float32); LS = np.array(LS, np.int32); SLP = VY / VZ; OFF = float((BX[:, 2] + SLP * BX[:, 4]).max()) + .8
 so = '/tmp/canonreal.so'; subprocess.check_call(['gcc', '-O3', '-march=native', '-ffast-math', '-fopenmp', '-shared', '-fPIC', '-w', os.path.join(HERE, 'canonreal.c'), '-o', so, '-lm']); LIB = ctypes.CDLL(so); ptr = lambda a: a.ctypes.data_as(ctypes.c_void_p)
 KL = np.array([-.52, .80, .36]); PR = np.array([SLP, OFF, FL_, CX_, CY_, *C0, *fw, *rt, *up, W, H, *KL, E('KA', .17)], np.float32); LIB.setup(NL, ptr(LS), ptr(BX), ptr(PR))
 key, amb, pos, nor, alb = [np.zeros((H, W, 3), np.float32) for _ in range(5)]; ids = np.zeros((H, W), np.int32)
@@ -33,16 +33,41 @@ def ball(a_, tau):   # 玉の中心（x, y, z）と透明度
     if tau >= NP * P: e = tau - NP * P; return XC[a_], py(NP * P) + yof(MI[-1]) + RB - 9 * e - 30 * e * e, pz(tau) + 2 * e, max(0., 1 - e / .55)
     e = tau - TT[k]; t1, y1 = (TT[k + 1], Y(k + 1)) if k < n - 1 else (NP * P, py(NP * P) + yof(MI[k])); d = t1 - TT[k]; u = e / d
     return XC[a_], Y(k) * (1 - u) + y1 * u + .5 * G * min(1., Q / d) * e * (d - e) + RB, pz(tau), 1.
+def ride(a_, tau, dy):   # 玉は、乗っている板・次に乗る板の上下についていく
+    TT = LN[a_][0]; n = len(TT); k = int(np.searchsorted(TT, tau + 1e-9, 'right')) - 1; o = LS[a_]
+    if k < 0: return float(dy[o]) * max(0., 1 - (TT[0] - tau) / .5)
+    if tau >= NP * P: return 0.
+    if k == n - 1: return float(dy[o + k]) * (1 - (tau - TT[k]) / (NP * P - TT[k]))
+    u = (tau - TT[k]) / (TT[k + 1] - TT[k]); return float(dy[o + k]) * (1 - u) + float(dy[o + k + 1]) * u
+# 板の沈みと盛り上がり（1/2 持ち主「ちょっと凹んだりもりあがったりしたい」）：玉が当たると板が沈み、ゆれが輪になって広がって、まわりの板を持ち上げる。深さは音の長さで決まる（長い音ほど深い）
+CXZ = np.stack([(BX[:, 0] + BX[:, 1]) / 2, (BX[:, 3] + BX[:, 4]) / 2], 1); HITS = []
+for a_ in range(NL):
+    TT, DU, MI = LN[a_]
+    for r in range(a_, NR):
+        for k in range(len(TT)): HITS.append((T0 + r * P + TT[k], XC[a_], float(pz(TT[k]) - BK + min(DU[k] * VZ / 2, 1.1)), math.sqrt(min(1., DU[k] / Q))))
+HITS = np.array(sorted(HITS)); DEP, WV, UPW = E('DEP', .62), E('WV', 7.5), E('UPW', .55)
+def dent(t):
+    h = HITS[(HITS[:, 0] <= t) & (HITS[:, 0] > t - 1.3)]
+    if not len(h): return np.zeros(len(BX), np.float32)
+    e = (t - h[:, 0])[None]; d = np.hypot(CXZ[:, :1] - h[None, :, 1], CXZ[:, 1:] - h[None, :, 2]); s = np.sin(np.minimum(1, e / .07) * np.pi / 2)
+    # 沈み＝いちばん強く当たった1つで決まる（同時に何個当たっても消えない）。輪＝重ね合わせ。当たったばかりの板には輪を重ねない
+    A_ = h[None, :, 3]; g = np.exp(-(d / 1.05) ** 2) * np.exp(-e / .20) * A_; dip = (g * s).max(1); q = d - 1.7 - WV * e; W_ = UPW * np.exp(-(q / 1.9) ** 2) * np.cos(1.15 * q) * np.exp(-e / .32) * s * np.clip((1.3 - e) / .3, 0, 1) * A_
+    n_ = np.array([max(1, (abs(h[:, 0] - v) < .01).sum()) for v in h[:, 0]]) ** .5; D = (-dip + (W_ / n_).sum(1) * (1 - g.max(1)).clip(0, 1)) * DEP; return (.8 * np.tanh(D / .8)).astype(np.float32)
+_w = None
 def frame(t):
+    global _w
+    if _w is None: _w = [np.empty_like(a) for a in (key, amb, pos, nor, ids, alb)] + [np.empty((H, W), np.uint8)]
+    for a, b in zip(_w, (key, amb, pos, nor, ids, alb)): np.copyto(a, b)
+    dy = dent(t); dy[abs(dy) < .002] = 0; B1 = BX.copy(); B1[:, 2] += dy; LIB.move(ptr(B1), ptr(dy), ptr(key), ptr(amb), ptr(alb), ptr(ids), *[ptr(a) for a in _w])
     bl, seg, lit = [], [], np.zeros((len(BX), 3), np.float32)
     for r in range(NR):
         tau = t - T0 - r * P
         if tau < -.75 or tau > NP * P + .55: continue
         for a_ in range(min(r + 1, NL)):
-            x, y, z, al = ball(a_, tau); bl.append([x, y, z, RB, *PAL[a_], al, r, a_]); e = tau - LN[a_][0]; on = (e >= 0) & (e < 1.4); lit[LS[a_]:LS[a_ + 1]] += (np.where(on, np.exp(-np.maximum(e, 0) / .22), 0)[:, None] * PAL[a_] * E('LIT', .55)).astype(np.float32)
+            x, y, z, al = ball(a_, tau); y += ride(a_, tau, dy); bl.append([x, y, z, RB, *PAL[a_], al, r, a_]); e = tau - LN[a_][0]; on = (e >= 0) & (e < 1.4); lit[LS[a_]:LS[a_ + 1]] += (np.where(on, np.exp(-np.maximum(e, 0) / .22), 0)[:, None] * PAL[a_] * E('LIT', .55)).astype(np.float32)
     bl.sort(key=lambda b: b[2]); ix = {(b[8], b[9]): i for i, b in enumerate(bl)}; seg = [(i, ix[(r, a + 1)]) for (r, a), i in ix.items() if (r, a + 1) in ix]
     A = np.array([b[:8] for b in bl] or [[0, 0, 0, 0, 0, 0, 0, 0]], np.float32); SG = np.array(seg or [[0, 0]], np.int32); out = np.zeros((H, W, 3), np.float32)
-    LIB.frame(ptr(key), ptr(amb), ptr(pos), ptr(nor), ptr(ids), ptr(alb), ptr(bg), len(bl), ptr(A), len(seg), ptr(SG), ptr(lit), ctypes.c_float(.05), ptr(out))
+    LIB.frame(*[ptr(a) for a in _w[:6]], ptr(bg), len(bl), ptr(A), len(seg), ptr(SG), ptr(lit), ctypes.c_float(.05), ptr(out))
     x = out * POOL * E('EXP', .60); x = x * (1 + x / 5.0) / (1 + x * .62) * 1.05; x = np.clip(x, 0, 1); x = np.where(x < .0031308, x * 12.92, 1.055 * x ** (1 / 2.4) - .055); x = x * (1 - TXT) + TXT * np.array([.95, .90, .80], np.float32)
     return (np.clip(x + DITH, 0, 1) * 255 + .5).astype(np.uint8)
 if __name__ == '__main__':

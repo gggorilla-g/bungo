@@ -39,23 +39,43 @@ static V env(V d){ float u=cl(d.y*.5f+.5f,0,1); V c=v3(.030f+.10f*u*u,.024f+.085
   V r2=nrm(v3(.85f,.35f,.25f)); float e=dot(d,r2); c=add(c,mul(v3(.55f,.62f,.75f),.45f*cl((e-.90f)*12,0,1))); return c; }
 static V cosd(V n,unsigned*s){float a=6.2831853f*rnd(s),r=rnd(s),q=sqrtf(r);V t=fabsf(n.y)<.9f?v3(0,1,0):v3(1,0,0);t=nrm(crs(t,n));V b=crs(n,t);return nrm(add(add(mul(t,q*cosf(a)),mul(b,q*sinf(a))),mul(n,sqrtf(1-r))));}
 static V keyd(unsigned*s){V sx=nrm(crs(KL,v3(0,1,0))),sy=crs(sx,KL);return nrm(add(KL,add(mul(sx,KA*1.25f*(2*rnd(s)-1)),mul(sy,KA*(2*rnd(s)-1)))));}
+// 1つの光線が木に当たった点の色。K=明かり、A=まわりの光、AL=材の色
+static void shade(int b,int f,V P,V d,unsigned*s,V*K,V*A,V*AL,V*mo){const float*q=B+8*b;V n=f==0?v3(d.x>0?-1:1,0,0):f==1?v3(0,1,0):v3(0,0,d.z>0?-1:1);
+   float bv=fminf(.055f,(q[4]-q[3])*.16f); V m=n; float ex=P.x<(q[0]+q[1])/2?q[0]-P.x+bv:P.x-q[1]+bv; float ez=P.z<(q[3]+q[4])/2?q[3]-P.z+bv:P.z-q[4]+bv; float ey=P.y-q[2]+bv; // 面取り
+   if(f!=0&&ex>0)m.x+=(P.x<(q[0]+q[1])/2?-1:1)*ex/bv*.9f; if(f!=2&&ez>0)m.z+=(P.z<(q[3]+q[4])/2?-1:1)*ez/bv*.9f; if(f!=1&&ey>0)m.y+=ey/bv*.9f; m=nrm(m); *mo=m; if(!K)return;
+   float g;V a=wood(q,b,P,&g); float fo; {float fz=P.y+SLP*P.z; fo=cl(1+(fz-OFF+3.2f)*.16f,0.f,1);} V O=add(P,mul(n,2e-3f));
+   V l=keyd(s);float c=dot(m,l);float tt;int ff;float vis=c>0&&dot(n,l)>-.2f&&hit(O,l,0,60,&tt,&ff)<0?1:0; V kc=v3(1.f,.90f,.76f); V dif=mul(v3(a.x*kc.x,a.y*kc.y,a.z*kc.z),2.05f*fmaxf(c,0)*vis);
+   V h=nrm(sub(l,d));float sp=powf(fmaxf(dot(m,h),0),46)*.16f*g*vis*(c>0); dif=add(dif,mul(kc,sp)); // うすいニス
+   V r=sub(d,mul(m,2*dot(d,m))); float F=.035f+.5f*powf(1-fmaxf(-dot(d,m),0),5);
+   V w=cosd(m,s); V am; int hb=hit(O,w,0,40,&tt,&ff); if(hb<0){V e=env(w);float kk=dot(w,KL);if(kk>.9f)e=v3(.12f,.10f,.085f);am=mul(e,2.6f);}else{const float*z=B+8*hb;float ff2=ff==1?.30f:.10f;am=mul(v3(z[5],z[6]*.92f,z[7]*.8f),ff2*(tt<.3f?.5f:1));}
+   V sA=v3(a.x*am.x,a.y*am.y,a.z*am.z); if(hit(O,r,0,30,&tt,&ff)<0){V e=env(r);if(dot(r,KL)>.9f)e=v3(.1f,.09f,.08f);sA=add(sA,mul(e,F*g));}
+   *K=mul(dif,fo);*A=mul(sA,fo);*AL=mul(a,fo);}
+static inline V ray(float u,float v){return nrm(add(FW,add(mul(RT,(u-CX)/FL),mul(UP,-(v-CY)/FL))));}
+static inline void put(float*p,int i,V a){p[3*i]=a.x;p[3*i+1]=a.y;p[3*i+2]=a.z;} static inline V get(const float*p,int i){return v3(p[3*i],p[3*i+1],p[3*i+2]);}
 // 動かない木。key・amb（RGB）と、点の位置・向き・番号・材の色を返す
 void still(int spp,float*key,float*amb,float*pos,float*nor,int*ids,float*alb){
  #pragma omp parallel for schedule(dynamic,8)
- for(int y=0;y<H;y++)for(int x=0;x<W;x++){int i=y*W+x;unsigned s=(i*2654435761u)^0x9e3779b9u;if(!s)s=1;for(int k=0;k<4;k++)rnd(&s);V K=v3(0,0,0),A=K,AL=K;ids[i]=-1;int nh=0;
-  for(int p=-1;p<spp;p++){float u=p<0?.5f:rnd(&s),v=p<0?.5f:rnd(&s);V d=nrm(add(FW,add(mul(RT,(x+u-CX)/FL),mul(UP,-(y+v-CY)/FL))));float t;int f;int b=hit(C0,d,0,1e6f,&t,&f);
-   if(b<0)continue;const float*q=B+8*b;V P=add(C0,mul(d,t));V n=f==0?v3(d.x>0?-1:1,0,0):f==1?v3(0,1,0):v3(0,0,d.z>0?-1:1);
-   float bv=fminf(.055f,(q[4]-q[3])*.16f); V m=n; float ex=P.x<(q[0]+q[1])/2?q[0]-P.x+bv:P.x-q[1]+bv; float ez=P.z<(q[3]+q[4])/2?q[3]-P.z+bv:P.z-q[4]+bv; float ey=P.y-q[2]+bv; // 面取り
-   if(f!=0&&ex>0)m.x+=(P.x<(q[0]+q[1])/2?-1:1)*ex/bv*.9f; if(f!=2&&ez>0)m.z+=(P.z<(q[3]+q[4])/2?-1:1)*ez/bv*.9f; if(f!=1&&ey>0)m.y+=ey/bv*.9f; m=nrm(m);
-   if(p<0){ids[i]=b;pos[3*i]=P.x;pos[3*i+1]=P.y;pos[3*i+2]=P.z;nor[3*i]=m.x;nor[3*i+1]=m.y;nor[3*i+2]=m.z;continue;}
-   nh++; float g;V a=wood(q,b,P,&g); float dep=(q[2]-P.y); float fo=1; {float fz=P.y+SLP*P.z; fo=cl(1+(fz-OFF+3.2f)*.16f,0.f,1);} V O=add(P,mul(n,2e-3f));
-   V l=keyd(&s);float c=dot(m,l);float tt;int ff;float vis=c>0&&dot(n,l)>-.2f&&hit(O,l,0,60,&tt,&ff)<0?1:0; V kc=v3(1.f,.90f,.76f); V dif=mul(v3(a.x*kc.x,a.y*kc.y,a.z*kc.z),2.05f*fmaxf(c,0)*vis);
-   V h=nrm(sub(l,d));float sp=powf(fmaxf(dot(m,h),0),46)*.16f*g*vis*(c>0); dif=add(dif,mul(kc,sp)); // うすいニス
-   V r=sub(d,mul(m,2*dot(d,m))); float F=.035f+.5f*powf(1-fmaxf(-dot(d,m),0),5);
-   V w=cosd(m,&s); V am; int hb=hit(O,w,0,40,&tt,&ff); if(hb<0){V e=env(w);float kk=dot(w,KL);if(kk>.9f)e=v3(.12f,.10f,.085f);am=mul(e,2.6f);}else{const float*z=B+8*hb;float ff2=ff==1?.30f:.10f;am=mul(v3(z[5],z[6]*.92f,z[7]*.8f),ff2*(tt<.3f?.5f:1));}
-   V sA=v3(a.x*am.x,a.y*am.y,a.z*am.z); if(hit(O,r,0,30,&tt,&ff)<0){V e=env(r);if(dot(r,KL)>.9f)e=v3(.1f,.09f,.08f);sA=add(sA,mul(e,F*g));}
-   K=add(K,mul(dif,fo));A=add(A,mul(sA,fo));AL=add(AL,mul(a,fo)); (void)dep;}
-  float q=1.f/spp;key[3*i]=K.x*q;key[3*i+1]=K.y*q;key[3*i+2]=K.z*q;amb[3*i]=A.x*q;amb[3*i+1]=A.y*q;amb[3*i+2]=A.z*q;alb[3*i]=AL.x*q;alb[3*i+1]=AL.y*q;alb[3*i+2]=AL.z*q;(void)nh;}}
+ for(int y=0;y<H;y++)for(int x=0;x<W;x++){int i=y*W+x;unsigned s=(i*2654435761u)^0x9e3779b9u;if(!s)s=1;for(int k=0;k<4;k++)rnd(&s);V K=v3(0,0,0),A=K,AL=K;ids[i]=-1;
+  for(int p=-1;p<spp;p++){float u=p<0?.5f:rnd(&s),v=p<0?.5f:rnd(&s);V d=ray(x+u,y+v);float t;int f;int b=hit(C0,d,0,1e6f,&t,&f);if(b<0)continue;V P=add(C0,mul(d,t)),m,k1,a1,l1;
+   if(p<0){shade(b,f,P,d,&s,0,0,0,&m);ids[i]=b;put(pos,i,P);put(nor,i,m);continue;} shade(b,f,P,d,&s,&k1,&a1,&l1,&m);K=add(K,k1);A=add(A,a1);AL=add(AL,l1);}
+  float q=1.f/spp;put(key,i,mul(K,q));put(amb,i,mul(A,q));put(alb,i,mul(AL,q));}}
+// 板が上下したコマ：動いた板のまわりだけ描き直す。板の光は止まっているときの計算を板ごとずらして使い、新しく見えた所だけその場で計算する
+// b1：動いたあとの箱、dy：板ごとの上下。*0 は止まっているときの絵、うしろの並びは書きこみ先（先に *0 を写しておく）
+int move(const float*b1,const float*dy,const float*key0,const float*amb0,const float*alb0,const int*ids0,float*key,float*amb,float*pos,float*nor,int*ids,float*alb,unsigned char*mk){
+ const float*keep=B;memset(mk,0,W*H);int cnt=0;
+ for(int l=0;l<NL;l++)for(int b=LS[l];b<LS[l+1];b++){if(fabsf(dy[b])<.002f)continue;const float*q=keep+8*b;float X0=1e9,X1=-1e9,Y0=1e9,Y1=-1e9;float lo=b==LS[l+1]-1?6:b+1<LS[l+1]?fmaxf(.3f,q[2]-keep[8*(b+1)+2]+.9f):2;
+  for(int k=0;k<8;k++){V P=sub(v3(k&1?q[1]:q[0],k&2?q[2]+fmaxf(0,dy[b]):q[2]-lo,k&4?q[4]:q[3]),C0);float w=dot(P,FW),sx=CX+FL*dot(P,RT)/w,sy=CY-FL*dot(P,UP)/w;X0=fminf(X0,sx);X1=fmaxf(X1,sx);Y0=fminf(Y0,sy);Y1=fmaxf(Y1,sy);}
+  int x0=cl(X0-2,0,W-1),x1=cl(X1+2,0,W-1),y0=cl(Y0-2,0,H-1),y1=cl(Y1+2,0,H-1);for(int y=y0;y<=y1;y++)memset(mk+y*W+x0,1,x1-x0+1);}
+ B=b1; static const float jx[4]={.375f,.875f,.125f,.625f},jy[4]={.125f,.375f,.625f,.875f};
+ for(int i=0;i<W*H;i++){if(!mk[i])continue;int x=i%W,y=i/W;unsigned s=(i*2654435761u)^0x1234567u;if(!s)s=1;rnd(&s);rnd(&s);V K=v3(0,0,0),A=K,AL=K;
+  {V d=ray(x+.5f,y+.5f);float t;int f;int b=hit(C0,d,0,1e6f,&t,&f);ids[i]=b;if(b>=0){V P=add(C0,mul(d,t)),m;shade(b,f,P,d,&s,0,0,0,&m);put(pos,i,P);put(nor,i,m);}}
+  for(int p=0;p<4;p++){V d=ray(x+jx[p],y+jy[p]);float t;int f;int b=hit(C0,d,0,1e6f,&t,&f);if(b<0)continue;V P=add(C0,mul(d,t));V Q=P;Q.y-=dy[b];Q=sub(Q,C0);float w=dot(Q,FW),sx=CX+FL*dot(Q,RT)/w-.5f,sy=CY-FL*dot(Q,UP)/w-.5f;int ix=floorf(sx),iy=floorf(sy);float fx=sx-ix,fy=sy-iy,W_=0;V k=v3(0,0,0),a=k,l=k;
+   for(int e=0;e<4;e++){int xx=ix+(e&1),yy=iy+(e>>1);if(xx<0||yy<0||xx>=W||yy>=H)continue;int j=yy*W+xx;if(ids0[j]!=b)continue;float ww=(e&1?fx:1-fx)*(e>>1?fy:1-fy);W_+=ww;k=add(k,mul(get(key0,j),ww));a=add(a,mul(get(amb0,j),ww));l=add(l,mul(get(alb0,j),ww));}
+   if(W_>.15f){float q=1/W_;K=add(K,mul(k,q));A=add(A,mul(a,q));AL=add(AL,mul(l,q));}
+   else{cnt++;V m,k1,a1,l1,ks=v3(0,0,0),as=ks,ls=ks;for(int e=0;e<5;e++){shade(b,f,P,d,&s,&k1,&a1,&l1,&m);ks=add(ks,k1);as=add(as,a1);ls=add(ls,l1);}K=add(K,mul(ks,.2f));A=add(A,mul(as,.2f));AL=add(AL,mul(ls,.2f));}}
+  put(key,i,mul(K,.25f));put(amb,i,mul(A,.25f));put(alb,i,mul(AL,.25f));}
+ return cnt;}
+void rest(void*keep){B=keep;}
 // 1コマ。玉：x y z r R G B 透明度、ひも：玉の番号2つ、lit：板ごとの光（RGB）
 void frame(const float*key,const float*amb,const float*pos,const float*nor,const int*ids,const float*alb,const float*bg,int nb,const float*bl,int ns_,const int*sg,const float*lit,float sr,float*out){
  V ax=nrm(crs(KL,v3(0,1,0)));(void)ax;
