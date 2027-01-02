@@ -83,20 +83,23 @@ def frame(t):
 ORD = sorted(((LN[a_][0][k], a_, k) for a_ in range(NL) for k in range(len(LN[a_][0]))), key=lambda v: (round(v[0], 4), -abs(v[1] - (NL - 1) / 2)))
 def out8(im): im = im * (1 - TXT) + TXT * np.array([.95, .90, .80], np.float32); return (np.clip(im, 0, 1) ** (1 / 1.0) * 255 + .5).astype(np.uint8)
 # 画面の値はそのまま（sRGB の値で描いている）
-def wav(p):
-    a = TK.Audio(DUR + 1.5, mat='rosewood', max_same=12, window=.012)
+def events():   # (時刻, 高さ, 強さ, 位置, 長さ秒, ばちの硬さ, 低音か)
+    ev = []
     for a_ in range(NL):
-        TT, DU, MI = LN[a_]; half = TT < P - 1e-6
+        TT, DU, MI = LN[a_]; lo, hi = MI.min(), MI.max()
         for r in range(a_, NR):
             for t, d, m in zip(TT, DU, MI):
                 if a_ != SABI and t >= P - 1e-6 and r + 1 < NR: continue   # 下の段の玉は、次に入った玉と同じ音を同じ瞬間に打つ＝1回の音にまとめる
-                v = (.74 if r == a_ else .50) * (1. if d >= Q * .9 else .80 if d >= Q * .45 else .62); T = T0 + r * P + t
-                if a_ == SABI: v = (.86 if t < P - 1e-6 or r == SABI else .60) * (1. if r == SABI else .72 if t < P - 1e-6 else 1.) * (1. if d >= Q * .2 else .86)   # サビの列は前に出す
-                if T < DUR + 1: a.note(T, m, v, .2 + .6 * a_ / (NL - 1))
-    # 低音：持続音（pad）は立ち上がりに0.3秒かかり、拍に合って聞こえない（1/2 持ち主「低音がリズムにあってない感じ」）→ 原曲の通奏低音を、拍の頭で1音ずつ弾く
-    for n in range(8 * NR): a.note(T0 + n * Q, [50, 45, 47, 42, 43, 38, 43, 45][n % 8], BV, .5, 'rosewoodlong')
-    return a.write(p, room=(.10, .9))
-BV = E('BV', .50)
+                T = T0 + r * P + t
+                if T > DUR + .5: continue
+                new = math.exp(-max(0, T - T0 - a_ * P - P * .7) / (P * .35)); v = .44 + .30 * min(1, new)       # 入ったばかりの列は前に、やがて周りに溶ける
+                if a_ == SABI: v = .80 if t < P - 1e-6 and r == SABI or t >= P - 1e-6 else .50                     # サビの列は最後まで前に
+                bt = (t / Q) % 8; v *= 1.07 if abs(bt) < .01 or abs(bt - 4) < .01 else 1. if abs(bt - round(bt)) < .01 else .90   # 小節の頭を少し強く、裏を少し弱く
+                v *= (.94 + .12 * (m - lo) / max(1, hi - lo)) * (1. if d >= Q * .9 else .90 if d >= Q * .45 else .78 if d >= Q * .2 else .72)   # 山なりの旋律は高い所を少し強く、細かい音は軽く
+                ev.append((T, int(m), v, -.62 + 1.24 * a_ / (NL - 1), float(d), .62 if a_ == SABI else .42, False))
+    for n in range(8 * NR): ev.append((T0 + n * Q, [50, 45, 47, 42, 43, 38, 43, 45][n % 8], .60 if n % 4 == 0 else .52, 0., Q, .15, True))   # 原曲の通奏低音を、拍の頭で
+    return ev
+def wav(p): import canonsound as CS; return CS.render(events(), DUR + 1.5, p)
 if __name__ == '__main__':
     o = sys.argv[1]
     if o.endswith('.png'):
