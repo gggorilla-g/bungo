@@ -82,7 +82,8 @@ def ball(i, b, dy):
     y = float(np.interp((b - s) * RT_, np.arange(len(P)), P)); TT, DU, _ = LN[i]; k = int(np.searchsorted(TT, b + 1e-9, 'right')) - 1; u = (b - TT[k]) / DU[k]; d1 = float(dy[LS[i] + k + 1]) if k < len(TT) - 1 else 0.
     return x, max(y + float(dy[LS[i] + k]) * (1 - u) + d1 * u, floor_(i, zb(b), dy)), zb(b), 1.
 # ---- 光を焼きつける（見える板だけ、近さに合わせた細かさで） ----
-OFF = float((BX[:, 2] + SLP * BX[:, 4]).max()) + .3; so = f'/tmp/canonlm{os.getpid()}.so'; subprocess.check_call(['gcc', '-O3', '-march=native', '-ffast-math', '-fopenmp', '-shared', '-fPIC', '-w', os.path.join(HERE, 'canonreal.c'), '-o', so, '-lm']); LIB = ctypes.CDLL(so); os.remove(so); ptr = lambda a: a.ctypes.data_as(ctypes.c_void_p)
+OFF = 3.64; assert float((BX[:, 2] + SLP * BX[:, 4]).max()) < OFF   # 全曲で同じ値にする（区切って書き出しても、木の暗さが変わらないように）
+if 1: pass; so = f'/tmp/canonlm{os.getpid()}.so'; subprocess.check_call(['gcc', '-O3', '-march=native', '-ffast-math', '-fopenmp', '-shared', '-fPIC', '-w', os.path.join(HERE, 'canonreal.c'), '-o', so, '-lm']); LIB = ctypes.CDLL(so); os.remove(so); ptr = lambda a: a.ctypes.data_as(ctypes.c_void_p)
 C0 = camera(0); PR = np.array([SLP, OFF, FL, CX, CY, *C0, *fw, *rt, *up, W, H, -.52, .80, .36, .17], np.float32); LIB.silver(1); LIB.brel(1); LIB.setup(NL, ptr(LS), ptr(BX), ptr(PR)); BX0 = BX.copy()
 near = np.full(NB, 1e9); cn = np.stack([np.stack([BX[:, x], BX[:, 2] - h, BX[:, z]], 1) for x in (0, 1) for z in (3, 4) for h in (0, 4)], 1)
 for t in np.linspace(0, SEC, 31 if SEC > 1 else 2):
@@ -98,7 +99,7 @@ POOL = (1.12 - .55 * np.clip(rr * 1.1, 0, 1.25) ** 2).clip(.15, 2)[..., None].as
 import trendkit as TK
 from PIL import ImageDraw
 _i = Image.new('L', (W, H), 0); _d = ImageDraw.Draw(_i)
-for s_, yv, sz, v in (('Canon in D', 596, 38, 240), ('パッヘルベルのカノン', 634, 19, 205), ('J. Pachelbel  ·  Kanon in D-Dur', 663, 18, 165)): _d.text((52 * S, yv * S), s_, font=TK.fnt(int(sz * S)), fill=v, anchor='lm')
+for s_, yv, sz, v in (('Canon in D', 578, 36, 240), ('パッヘルベルのカノン', 615, 18, 205), ('Kanon in D-Dur', 643, 18, 165), ('J. Pachelbel', 669, 18, 165)): _d.text((44 * S, yv * S), s_, font=TK.fnt(int(sz * S)), fill=v, anchor='lm')
 TXT = np.asarray(_i, np.float32)[..., None] / 255; sm = lambda x: min(1, max(0, x)) ** 2 * (3 - 2 * min(1, max(0, x)))
 def frame(t):
     global _w
@@ -114,7 +115,7 @@ def frame(t):
         v = np.array(p[:3]) - C; w = v @ fw; cv2.circle(dz, (int(CX + FL * (v @ rt) / w), int(CY - FL * (v @ up) / w)), int(FL * RB / w + 2), float(w), -1)
     coc = cv2.GaussianBlur(np.clip((np.abs(dz - D) / np.maximum(dz, 1) - .12) * E('DOF', 11) * S, 0, 5 * S).astype(np.float32), (0, 0), 2 * S); lv = [0, 1.2 * S, 2.6 * S, 5 * S]; o2 = np.zeros_like(out)
     for i in range(4): o2 += (out if i == 0 else cv2.GaussianBlur(out, (0, 0), lv[i] * .6)) * np.interp(coc, lv, np.eye(4)[i]).astype(np.float32)[..., None]
-    x = o2 * POOL * E('EXP', .62) + HAZE; x = x * (1 + x / 5.) / (1 + x * .62) * 1.05; x = np.clip(x, 0, 1); x = np.where(x < .0031308, x * 12.92, 1.055 * x ** (1 / 2.4) - .055); tt_ = b * Q; x = x * sm((tt_ + 3) / 1.8) * (1 - sm(((b - LASTB) * Q - 4.2) / 2.2)); a_ = sm((tt_ + 2.2) / 1.2) * (1 - sm((tt_ - 5) / 1.5)); x = x * (1 - TXT * a_) + TXT * a_ * np.array([.95, .90, .80], np.float32)   # 始めは闇から、題名は最初の数秒だけ。終わりは玉が止まってから暗くなる
+    x = o2 * POOL * E('EXP', .62) + HAZE; x = x * (1 + x / 5.) / (1 + x * .62) * 1.05; x = np.clip(x, 0, 1); x = np.where(x < .0031308, x * 12.92, 1.055 * x ** (1 / 2.4) - .055); tt_ = b * Q; x = x * sm((tt_ + 3) / 1.8) * (1 - sm(((b - LASTB) * Q - 4.2) / 2.2)); a_ = sm((tt_ + 2.2) / 1.2) * (1 - sm(((b - LASTB) * Q - 4.2) / 2.2)); x = x * (1 - TXT * a_) + TXT * a_ * np.array([.95, .90, .80], np.float32)   # 始めは闇から、題名は左下にずっと出しておく（1/2 持ち主「左下のキャプションずっと出してていい」）。終わりは玉が止まってから暗くなる
     return (np.clip(x + DITH, 0, 1) * 255 + .5).astype(np.uint8)
 if __name__ == '__main__':
     o = sys.argv[1]
