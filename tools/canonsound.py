@@ -3,13 +3,15 @@
 #   ここでは：倍音を 1・4・10 倍に調律したマリンバの板（基音・2オクターブ上・約3オクターブ上の長3度）、共鳴管、やわらかいばち、列ごとの立ち位置、ホールの響き。歪ませる処理は使わない
 import numpy as np, wave
 from scipy.signal import fftconvolve, butter, sosfilt, sosfiltfilt
-SR = 48000; mtof = lambda m: 440. * 2 ** ((m - 69) / 12.); _c = {}
+SR = 48000; RING = 1.; WET = .20   # RING＝余韻の長さの倍率（ゆっくりの長尺で使う）
+mtof = lambda m: 440. * 2 ** ((m - 69) / 12.); _c = {}
 def bar(m, vel, dur, tone=.5, var=0, bass=False):
     """マリンバの板1打（ステレオではない）。vel 0..1＝強いほど倍音が増える、dur＝音符の長さ（細かい音は響きを短くして次の音に場所をゆずる）、tone＝ばちの硬さ"""
     k = (m, round(vel, 2), round(dur, 3), round(tone, 2), var, bass)
     if k in _c: return _c[k]
     f = mtof(m); rg = np.random.default_rng(m * 97 + var * 13 + 5); T = min(2.4, max(.5, 1.75 * (262 / f) ** .62)); T = min(T, 2.2 * dur + .42)
     if bass: T = 1.7
+    T *= RING
     n = int(SR * min(3.2, T * 1.25 + .05)); t = np.arange(n) / SR; d = lambda s: np.exp(-6.91 * t / s); br = (.35 + .65 * vel) * (.55 + .9 * tone)
     # 基音：わずかに高さの違う2つのゆれ（板のたてよこ）＋少しおくれてふくらむ管の共鳴
     x = .62 * d(T) * np.sin(2 * np.pi * f * t) + .30 * d(T * 1.12) * np.sin(2 * np.pi * f * 1.0006 * t + .4) + .22 * (1 - np.exp(-t / .035)) * d(T * .9) * np.sin(2 * np.pi * f * t + .9)
@@ -38,7 +40,7 @@ def render(ev, dur, path, lufs_rms=.118):
         if a >= N: continue
         x = x[:N - a]; th = (p + 1) * np.pi / 4; lag = int(abs(p) * .00028 * SR)      # 左右は大きさと、ごくわずかな時間差で
         gl, gr = np.cos(th), np.sin(th); L0, R0 = (lag, 0) if p > 0 else (0, lag); st[a + L0:a + len(x), 0] += gl * x[:len(x) - L0]; st[a + R0:a + len(x), 1] += gr * x[:len(x) - R0]
-    st = hall(st); st = sosfilt(butter(2, 32, 'high', fs=SR, output='sos'), st, axis=0); tt = np.arange(N) / SR; st *= np.clip((dur - tt) / .5, 0, 1)[:, None]
+    st = hall(st, WET); st = sosfilt(butter(2, 32, 'high', fs=SR, output='sos'), st, axis=0); tt = np.arange(N) / SR; st *= np.clip((dur - tt) / .5, 0, 1)[:, None]
     # 大きさ：ゆっくりした音量の調整だけ（0.4秒の窓で大きい所をなだらかに下げる）。波形は潰さない
     e = np.sqrt(np.convolve((st ** 2).mean(1), np.hanning(int(SR * .8)) / np.hanning(int(SR * .8)).sum(), 'same') + 1e-9) if False else None
     from scipy.ndimage import uniform_filter1d, maximum_filter1d
