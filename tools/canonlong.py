@@ -5,7 +5,8 @@ import sys, os, math, subprocess, ctypes, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); E = lambda k, d: float(os.environ.get(k, d))
 import canonfull as F, trendkit as TK
 from PIL import Image, ImageDraw
-S = E('S', 1.5); W, H = int(1280 * S), int(720 * S); Q, P, NP, NL = 1., 8., 3, 27; LW = 2.97; RB = .57; BK = .60; PH = .11; STR = E('STR', 1.5); VZ, VY = 2.25 * STR, 1.125 * STR;  # STR＝板の伸び（1.5倍ゆっくりにして玉の速さは同じ。1/2 持ち主「で長くなるんじゃない今ガッチリ詰まってるから」）
+S = E('S', 1.5); W, H = int(1280 * S), int(720 * S); Q, P, NP, NL = 1., 8., 3, 27; LW = 2.97; RB = .57; BK = .60; PH = E('PH', .033); STR = E('STR', 2.0); VZ, VY = 2.25 * STR, 1.125 * STR;  # STR＝板の伸び（1.5倍ゆっくりにして玉の速さは同じ。1/2 持ち主「で長くなるんじゃない今ガッチリ詰まってるから」）
+# 1/2 持ち主「もう少し伸ばしますか。ディティールが見える分段差の矛盾が目立つ」→ 下り坂なのに次の板が高い所（1.5倍・1半音.11 で 592段のうち106段）を0にする：STR/PH が 60.4 以上（17半音を16分音符で上がる所が限界）なら必ず下る
 X0 = -LW * NL / 2
 ALL = F.notes(1.0); lin = lambda c: np.where(np.asarray(c, float) <= .04045, np.asarray(c, float) / 12.92, ((np.asarray(c, float) + .055) / 1.055) ** 2.4)
 def cut(q): b = 8. * q; return [(n[0] - b, min(n[1], b + 8 - n[0]), n[3]) for n in ALL if b - 1e-6 <= n[0] < b + 8 - 1e-6]
@@ -14,7 +15,7 @@ BX, LS = [], [0]
 for a, L in enumerate(LN):
     for t, d, m in L: u = min(1, max(0, (m - 59) / 24)); BX.append([X0 + LW * a + .035, X0 + LW * (a + 1) - .035, -t * VY + (m - 71) * PH, t * VZ - BK, (t + d) * VZ - BK - .025, *lin(np.array([.66, .43, .26]) * (1 - u) + np.array([.95, .80, .56]) * u)])
     LS.append(len(BX))
-BX = np.array(BX, np.float32); LS = np.array(LS, np.int32); SLP = VY / VZ; OFF = float((BX[:, 2] + SLP * BX[:, 4]).max()) + .8; ZL = NP * P * VZ
+print('登る段', sum(BX[i + 1][2] > BX[i][2] + 1e-6 for a in range(NL) for i in range(LS[a], LS[a + 1] - 1)), '/', len(BX)); BX = np.array(BX, np.float32); LS = np.array(LS, np.int32); SLP = VY / VZ; OFF = float((BX[:, 2] + SLP * BX[:, 4]).max()) + .8; ZL = NP * P * VZ
 mode, now = sys.argv[2], float(sys.argv[3]); nrm = lambda v: v / np.linalg.norm(v); az, el = math.radians(E('AZ', -20 if mode == 'wide' else -24)), math.radians(E('EL', 42 if mode == 'wide' else 40)); FL = E('FL', 1900) * S
 back = np.array([math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el)]); fw = -back; rt = nrm(np.cross(fw, [0, 1., 0])); up = np.cross(rt, fw)
 if mode == 'wide': pts = np.array([[x, -z * SLP + h, z] for x in (X0, -X0) for z in (0, ZL) for h in (-1, 2)]); mx, my = .46, .40; CYc = H * .545
