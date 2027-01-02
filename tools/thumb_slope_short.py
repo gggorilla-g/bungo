@@ -14,10 +14,15 @@ def seg(d, y, parts, gap=16):   # 書体の違う字を1行に並べて、行ご
         xx = x
         for k in t: d.text((xx, y), k, font=ft, fill=c, anchor='ls'); xx += ft.getlength(k) + tr * s
         x += w + gap
-def poster(t, title='Canon in D', width=900, up=116, ty=1404):
+# 1/2 持ち主「トラジャンとかでいいかも」「ギャラモンとか」→ 3つ並べて「bで」= ギャラモンの大文字・小文字
+def poster(t, title='Canon in D', width=900, up=116, ty=1372, tr=float(os.environ.get('TT', '-.02')), P=os.environ.get('TF', f'{FD}/title.ttf')):
     b0 = shot(t, 1.14, .86); im = Image.new('RGB', b0.size, b0.getpixel((540, 1910))); im.paste(b0, (0, -up)); a = np.asarray(im).astype(float); a *= 1 - .55 * np.clip((np.arange(1920) - 1130) / 260, 0, 1)[:, None, None]; im = Image.fromarray(a.astype('uint8'))
-    P = f'{FD}/script.ttf'; b = ImageFont.truetype(P, 300).getbbox(title, anchor='ls'); f = ImageFont.truetype(P, int(300 * width / (b[2] - b[0]))); b = f.getbbox(title, anchor='ls'); x = 540 - (b[0] + b[2]) / 2
-    d = ImageDraw.Draw(im); d.text((x, ty), title, font=f, fill=CR, anchor='ls')
+    def lay(s):   # 字の組ごとの詰め（カーニング）を効かせて1字ずつ置く
+        f = ImageFont.truetype(P, s); L = f.getlength; p = [0.]
+        for m, n in zip(title, title[1:]): p.append(p[-1] + L(m + n) - L(n) + tr * s)
+        return f, p, f.getbbox(title[0], anchor='ls')[0], p[-1] + f.getbbox(title[-1], anchor='ls')[2]
+    f, p, l, r = lay(300); f, p, l, r = lay(int(300 * width / (r - l))); d = ImageDraw.Draw(im)
+    for c, q in zip(title, p): d.text((540 - (l + r) / 2 + q, ty), c, font=f, fill=CR, anchor='ls')
     for y, l in ((146, 'THREE BALLS'), (202, 'ONE MELODY')): seg(d, y, [(l, 'name', 36, .34, CR)])
     for k, (r, n) in enumerate((('music by', 'JOHANN PACHELBEL'), ('played on', 'EIGHTY WOODEN BARS'), ('starting', '4.8 SECONDS APART'))): seg(d, ty + 188 + 76 * k, [(r, 'role', 38, .01, DIM), (n, 'billing', 58, .08, CR)])
     return im
