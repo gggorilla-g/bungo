@@ -11,7 +11,7 @@ AN = np.pi * (.5 - 2 * np.arange(NB) / NB) + np.pi; BX, BY = RR * np.cos(AN), RR
 EV = sorted([(INTRO + n * PER[i], i) for i in range(NB) for n in range(CNT[i] + 9) if n * PER[i] < CYC + OUTRO - .05])
 def hgt(t):
     q = t - INTRO
-    if q < 0: return np.full(NB, .5 * G * q * q)   # 最初は同じ高さから一緒に落ちる
+    if q < 0: d = np.maximum(0, q + PER / 2); return G * PER ** 2 / 8 - .5 * G * d * d   # 最初は、自分がはねる高さに止まっていて、同時に着地するように順に落ち始める
     f = q % PER; return .5 * G * f * (PER - f)
 def wav(p):
     a = TK.Audio(DUR, mat='wood', max_same=12, window=.012)
