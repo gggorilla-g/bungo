@@ -1,5 +1,5 @@
 # fallring.py — 落ちるカノンの作り直し：12個の球が輪になってはね、最後に全部そろう（1/2 持ち主「落ちるカノンをブラッシュアップ」「揃う気持ちよさ 楽曲は任せる 落ちるとか回るとかがやっぱり強い」）
-#   きまり：T 秒のあいだに、球は 12, 13, … 23 回はねる（遅い球から左右に分かれて速くなる順に輪に並べる）。円盤は揃った瞬間から回り、次に揃うまでにちょうど1回転。揃ったあとも止まらず、はねて回り続ける（持ち主「最後ビタってつかないで」）。1回転＝カノン進行の8つの和音なので、盤に和音の名前を彫り、手前に来た和音がいま鳴っている和音（持ち主「コードがわかるように」）。はねる高さは周期の2乗に比例（同じ重力）。音は着地の瞬間だけ、高さは今のカノン進行の和音の音。球をつなぐ輪は、そろうと完全な円に戻る
+#   きまり：T 秒のあいだに、球は 12, 13, … 23 回はねる（遅い球から左右に分かれて速くなる順に輪に並べる）。円盤は揃った瞬間から回り、次に揃うまでにちょうど1回転。揃ったあとも止まらず、はねて回り続ける（持ち主「最後ビタってつかないで」）。1回転＝カノン進行の8つの和音なので、盤に和音の名前を彫り、手前に来た和音がいま鳴っている和音（持ち主「コードがわかるように」→「ダサすぎる なしで」。ふだんは出さない。CHORD=1 で出る）。はねる高さは周期の2乗に比例（同じ重力）。音は着地の瞬間だけ、高さは今のカノン進行の和音の音。球をつなぐ輪は、そろうと完全な円に戻る
 #   使い方：fallring.py o.mp4 [fps] / fallring.py o.png 秒
 import sys, os, math, subprocess, numpy as np, cv2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -25,7 +25,7 @@ def plane(z): h = org + ray * ((z - org[2]) / ray[..., 2])[..., None]; return h[
 PX, PY = plane(0.); rad = np.hypot(PX, PY); DR, TH = 12.1, 1.15; rg = np.random.default_rng(5); nz = lambda sx, sy, s: cv2.GaussianBlur(rg.normal(size=(600, 600)).astype(np.float32), (0, 0), sigmaX=sx, sigmaY=sy) * s
 TX = nz(26, 1.1, 2.6) + nz(60, 3, 4.5) + nz(8, .7, .7); ins = np.nonzero(rad < DR + .1); IPX, IPY, IR = PX[ins].astype(np.float32), PY[ins].astype(np.float32), rad[ins].astype(np.float32)
 LITE = ((1.12 - .25 * (IR / DR) ** 2 + .16 * np.clip(IPY / DR, -1, 1)) * (1 - .20 * np.clip(1.5 - abs(IR - RR) / .95 * 1.5, 0, 1)) * (1 - .4 * np.clip(1.5 - abs(IR - DR + .45) / .05 * 1.5, 0, 1)))[:, None]
-CHN = ['D', 'A', 'Bm', 'F#m', 'G', 'D', 'G', 'A']; TS = 1400; PXU = TS / (2 * DR); CL = []   # 盤に彫る和音の名前（手前に来たとき正面から読める向き）
+CHN = ['D', 'A', 'Bm', 'F#m', 'G', 'D', 'G', 'A'] if E('CHORD', 0) else []; TS = 1400; PXU = TS / (2 * DR); CL = []   # 盤に彫る和音の名前（手前に来たとき正面から読める向き）
 for k_, c_ in enumerate(CHN):
     a_ = -np.pi / 2 - 2 * np.pi * (k_ + .5) / 8; im_ = Image.new('L', (TS, TS), 0); ImageDraw.Draw(im_).text((TS / 2, TS / 2 + E('LR', 6.35) * PXU), c_, font=TK.fnt(int(E('LS', 2.5) * PXU)), fill=255, anchor='mm'); CL.append(np.array(im_.rotate(np.degrees(a_ + np.pi / 2), resample=Image.BICUBIC), np.float32) / 255)
 LBL = np.zeros((TS, TS), np.float32); LID = np.zeros((TS, TS), np.int8)
@@ -36,6 +36,7 @@ def top(ph, q_):
     col = col * (1 - k) + k * np.array([.34, .19, .06]); iu, iv = ((u / DR * .5 + .5) * (TS - 1)), ((.5 - v / DR * .5) * (TS - 1)); i0, j0 = iu.clip(0, TS - 2).astype(int), iv.clip(0, TS - 2).astype(int); fu, fv = iu - i0, iv - j0
     lb = (LBL[j0, i0] * (1 - fu) * (1 - fv) + LBL[j0, i0 + 1] * fu * (1 - fv) + LBL[j0 + 1, i0] * (1 - fu) * fv + LBL[j0 + 1, i0 + 1] * fu * fv)[:, None]; on = np.zeros(8)
     if q_ >= 0: c0 = int((q_ + 1e-6) // CHL); f = min(1, (q_ - c0 * CHL) / .12); on[c0 % 8] = f; on[(c0 - 1) % 8] = max(on[(c0 - 1) % 8], (1 - f) if c0 else 0)
+    if not CHN: return col
     g_ = on[LID[j0, i0]][:, None]; return col * (1 - lb) + lb * (np.array([.040, .017, .007]) * (1 - g_) + np.array([.95, .62, .24]) * g_)
 BG = np.array([.006, .005, .0045]) + np.exp(-(((xx - W / 2) / 620) ** 2 + ((yy - 980) / 820) ** 2))[..., None] * np.array([.016, .011, .008]); m = np.clip((DR - rad) * 24 + .5, 0, 1)
 for s in range(48, 0, -1):   # 円盤の厚み
