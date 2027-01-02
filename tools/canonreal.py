@@ -25,8 +25,8 @@ _c = np.array([[238, 128, 150.], [246, 170, 104], [240, 214, 112]]); PAL = [lin(
 if SIL: PAL = [np.array([.42, .36, .29])] * NL   # 銀の玉：当たった板は、色ではなくあたたかい明かりで少しだけ明るくなる（1/2 持ち主「銀の玉にして紐消して」）
 from PIL import Image, ImageDraw, ImageFont
 import trendkit as TK
-FT = [TK.fnt(int(s * S)) for s in (26, 21, 15)]; _t = Image.new('L', (W, H), 0); _d = ImageDraw.Draw(_t)
-for s, yv, f, v in (('Canon in D', 76, FT[0], 235), ('パッヘルベルのカノン', 106, FT[1], 215), ('J. Pachelbel  ·  Kanon in D-Dur', 130, FT[2], 130)): _d.text((W / 2, yv * S), s, font=f, fill=v, anchor='mm')
+FT = [TK.fnt(int(s * S)) for s in (36, 21, 20)]; _t = Image.new('L', (W, H), 0); _d = ImageDraw.Draw(_t)
+for s, yv, f, v in (('Canon in D', 66, FT[0], 240), ('パッヘルベルのカノン', 104, FT[1], 205), ('J. Pachelbel  ·  Kanon in D-Dur', 134, FT[2], 165)): _d.text((W / 2, yv * S), s, font=f, fill=v, anchor='mm')
 TXT = np.asarray(_t, np.float32)[..., None] / 255; XC = [-HWI + LW * (a_ + .5) for a_ in range(NL)]; DITH = (np.random.default_rng(1).random((H, W, 1)).astype(np.float32) - .5) / 255
 POOL = (1.12 - .62 * np.clip(np.hypot((xx - W / 2) / (430 * S), (yy - 660 * S) / (700 * S)), 0, 1.25) ** 2).clip(.12, 2)[..., None].astype(np.float32)   # 明かりは真ん中に集まり、上下の端は暗くなる（坂のカノンの暗さに合わせる）
 HOPQ = E('HOPQ', .34)   # 4分音符の跳ぶ高さ（1/2 持ち主「広い床の球が跳ねすぎてる」→ 2.4 から下げた）
