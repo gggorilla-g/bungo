@@ -6,14 +6,14 @@ import sys, os, math, subprocess, numpy as np, cv2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import canonfull as F
 import trendkit as TK, kalimba as K
-W, H, FPS = 720, 1280, 30; E = lambda k, d: float(os.environ.get(k, d)); Q = E('Q', 1.0); P = 8 * Q; NP = 2; SEL = [int(v) for v in os.environ.get('SEL', '1,3,5,7,27,9,11').split(',')]; SABI, OCHI = 5, 6; ROWS = [[0, 1, 2], [0, 1, 2], [1, 2, 3], [1, 2, 3], [2, 3, 4], [2, 3, 4], [6]]; ENT = [v[0] for v in ROWS]; rows = lambda a: ROWS[a]; NL = len(SEL)
+W, H, FPS = 720, 1280, 30; E = lambda k, d: float(os.environ.get(k, d)); Q = E('Q', 1.0); P = 8 * Q; NP = 2; SEL = [int(v) for v in os.environ.get('SEL', '1,3,5,7,27,9').split(',')]; SABI, OCHI = 5, 99; ROWS = [[0, 1, 2], [0, 1, 2], [1, 2, 3], [1, 2, 3], [2, 3, 4], [2, 3, 4, 5]]; ENT = [v[0] for v in ROWS]; rows = lambda a: ROWS[a]; NL = len(SEL)
 ALL = F.notes(1.0); LN = []
 for p_ in SEL:   # 2小節の旋律（拍で）。坂は2小節×NP なので、同じ旋律が NP 回ならぶ
     # 最後の列はサビ（1/2 持ち主「最後の一段はサビ持ってこようか」）：坂の前半に17〜18小節、後半に19〜20小節。ほかの列は同じ2小節のくり返し
     def cut(q_): b0 = 8. * (q_ - 1); return [(n[0] - b0, min(n[1], b0 + 8 - n[0]), n[3]) for n in ALL if b0 - 1e-6 <= n[0] < b0 + 8 - 1e-6]
     seq = [cut(p_ + (c if len(LN) in (SABI, OCHI) else 0)) for c in range(NP)]
     LN.append((np.array([(t + 8 * c) * Q for c in range(NP) for t, _, _ in seq[c]]), np.array([d * Q for c in range(NP) for _, d, _ in seq[c]]), np.array([m for c in range(NP) for _, _, m in seq[c]])))
-NR = 7; T0 = .7; DUR = T0 + P * NR + .2
+NR = 7; T0 = 1.5; DUR = T0 + P * NR + .2
 SP, DRP, GAP = E('SP', 2.25), E('DRP', 1.125), 1.0; HWI = 8.9; LW = 2 * HWI / NL; RB = .44; VZ, VY = SP / Q, DRP / Q   # 1秒あたり進む距離・下がる高さ
 G = 8 * E('HOP', 2.4) / Q ** 2; L = NP * P * VZ
 pz = lambda t: t * VZ; py = lambda t: -t * VY
@@ -86,6 +86,7 @@ def out8(im): im = im * (1 - TXT) + TXT * np.array([.95, .90, .80], np.float32);
 # 1/2 持ち主「カノンのいいところだけダイジェストみたいなラインナップにするか」→ 列は曲の名場面：1小節の主題、5小節の歌う8分、9小節の16分、13小節の跳躍、43小節の弾むリズム、51・53小節のオクターブ、最後に17〜20小節のサビ
 # 1/2 持ち主「246でいく？で421てきな。減り方」→ 画面の玉の数＝鳴る旋律の数が、2小節ごとに 2, 4, 6, 4, 2, 1。ROWS＝各列に玉が入る周（1個の玉は坂を2周ぶんで下りる。-1 は坂の真ん中から始まる玉）。長尺は27場面ぜんぶの横長版にする構想（「2つずつ増やして省略して、長尺化でフルに」）
 # 1/2 持ち主「順番に増える感減る感は欲しいんだよな」→ 横一列の隊列で、左から2列ずつ埋まり（2・4・6）、左から2列ずつ抜け（4・2）、1周あけて右端の1個（落ちサビ）
+# 1/2 持ち主「途中から降ってくること（が恣意的）」「どんどん増える機構は良かった」→ 玉は必ず坂の上の縁から転がって入る。隊列は 2・4・6・4・2・1。最後の1個はサビの列に残った玉で、1人でサビを弾いて終わる（別の列・落ちサビの列はなし）
 # 1/2 持ち主「サビがやっぱめっちゃ早くなるな」→ 全体を3割ゆっくり（4分音符1秒）。「サビの後の落ちサビみたいなのもめっちゃ好き」→ サビ（17〜20小節）を最後に玉の補給を止め、空になった坂を1個だけが21〜24小節を弾いて下りる
 def events():   # (時刻, 高さ, 強さ, 位置, 長さ秒, ばちの硬さ, 低音か)
     ev = []
@@ -97,11 +98,11 @@ def events():   # (時刻, 高さ, 強さ, 位置, 長さ秒, ばちの硬さ, �
                 T = T0 + r * P + t
                 if T > DUR + .5: continue
                 new = math.exp(-max(0, T - T0 - ENT[a_] * P - P * .7) / (P * .35)); v = .38 + .38 * min(1, new)       # 入ったばかりの列は前に、やがて周りに溶ける
-                if a_ == SABI: v = .80 if r == 2 else .66 if r == 4 and t >= P - 1e-6 else .48   # サビは2小節おくれで自分を追いかける（もとの曲のカノンと同じ）。はじめの1個を前に
+                if a_ == SABI: v = .80 if r == 2 else .64 if r == 5 else .48   # サビは2小節おくれで自分を追いかける（もとの曲のカノンと同じ）。はじめの1個を前に
                 if a_ == OCHI: v = .56
                 bt = (t / Q) % 8; v *= 1.07 if abs(bt) < .01 or abs(bt - 4) < .01 else 1. if abs(bt - round(bt)) < .01 else .90   # 小節の頭を少し強く、裏を少し弱く
                 v *= (.94 + .12 * (m - lo) / max(1, hi - lo)) * (1. if d >= Q * .9 else .90 if d >= Q * .45 else .78 if d >= Q * .2 else .72)   # 山なりの旋律は高い所を少し強く、細かい音は軽く
-                ev.append((T, int(m), v, -.62 + 1.24 * a_ / (NL - 1) if a_ != OCHI else .25, float(d), .62 if a_ == SABI else .25 if a_ == OCHI else .42, False))
+                ev.append((T, int(m), v, -.62 + 1.24 * a_ / (NL - 1) if a_ != OCHI else .25, float(d), .36 if a_ == SABI and r == 5 else .62 if a_ == SABI else .25 if a_ == OCHI else .42, False))
     # 半音（長7度・短9度も）でぶつかる瞬間は、後ろにいるほうの音だけを小さくする（音の高さは変えない）
     ev.sort(key=lambda e: -e[2]); keep = []; n_ = 0
     for e in ev:

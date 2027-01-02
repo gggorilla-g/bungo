@@ -4,15 +4,15 @@
 import sys, os, math, subprocess, ctypes, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); E = lambda k, d: float(os.environ.get(k, d))
 src = open(os.path.join(HERE, 'canonlanes.py')).read(); exec(src.split('ALLM = np.concatenate')[0].split('import sys, os', 1)[0] + 'import sys, os' + src.split('import sys, os', 1)[1].split('ALLM = np.concatenate')[0]); exec('def events():' + src.split('def events():', 1)[1].split("if __name__ == '__main__':")[0])
-S = E('S', 1.5); W0, H0 = 720, 1280; W, H = int(W0 * S), int(H0 * S); FPS = int(E('FPS', 30)); ONLYWAV = E('ONLYWAV', 0); FL_, CX_, CY_ = FL * S, W / 2, (E('CYR', 668)) * S; PH = E('PH', .11); MREF = 71; BK = .60; NRC = NR
-RB = E('RB', .57)
+S = E('S', 1.5); W0, H0 = 720, 1280; W, H = int(W0 * S), int(H0 * S); FPS = int(E('FPS', 30)); ONLYWAV = E('ONLYWAV', 0); FL_, CX_, CY_ = FL * S, W / 2, (E('CYR', 700)) * S; PH = E('PH', .11); MREF = 71; BK = .60; NRC = NR
+RB = E('RB', .58)
 yof = lambda m: (m - MREF) * PH
 lin = lambda c: np.where(np.asarray(c, float) <= .04045, np.asarray(c, float) / 12.92, ((np.asarray(c, float) + .055) / 1.055) ** 2.4)
-BX, LS, IDX = [], [0], []
+PLAT = 1.6; BX, LS, IDX = [], [0], []   # PLAT：坂の上の平らな所（拍）。玉はここを転がって入ってくる。上から降らせない
 for a_ in range(NL):
     TT, DU, MI = LN[a_]
     for k in range(len(TT)):
-        u = min(1, max(0, (MI[k] - 59) / 24)); t_ = lin(np.array([.66, .43, .26]) * (1 - u) + np.array([.95, .80, .56]) * u); z0 = pz(TT[k]) - BK; nx = TT[k + 1] if k < len(TT) - 1 else NP * P; z1 = pz(TT[k] + DU[k]) - BK - .025
+        u = min(1, max(0, (MI[k] - 59) / 24)); t_ = lin(np.array([.66, .43, .26]) * (1 - u) + np.array([.95, .80, .56]) * u); z0 = pz(TT[k]) - BK - (PLAT * VZ if k == 0 else 0); nx = TT[k + 1] if k < len(TT) - 1 else NP * P; z1 = pz(TT[k] + DU[k]) - BK - .025
         BX.append([-HWI + LW * a_ + .035, -HWI + LW * (a_ + 1) - .035, py(TT[k]) + yof(MI[k]), z0, z1, *t_]); IDX.append((a_, k))
     LS.append(len(BX))
 BX = np.array(BX, np.float32); LS = np.array(LS, np.int32); SLP = VY / VZ; OFF = float((BX[:, 2] + SLP * BX[:, 4]).max()) + .8
@@ -32,7 +32,7 @@ POOL = (1.12 - .62 * np.clip(np.hypot((xx - W / 2) / (430 * S), (yy - 660 * S) /
 HOPQ = E('HOPQ', .34)   # 4分音符の跳ぶ高さ（1/2 持ち主「広い床の球が跳ねすぎてる」→ 2.4 から下げた）
 def ball(a_, tau):   # 玉の中心（x, y, z）と透明度
     TT, DU, MI = LN[a_]; n = len(TT); k = int(np.searchsorted(TT, tau + 1e-9, 'right')) - 1; Y = lambda j: py(TT[j]) + yof(MI[j])
-    if k < 0: q = (TT[0] - tau) / (TT[0] + .75); return XC[a_], Y(0) + 14.6 * q * q + RB, pz(max(tau, 0)), 1.
+    if k < 0: return XC[a_], Y(0) + RB, pz(tau), float(np.clip((tau + PLAT) / .35, 0, 1))
     if tau >= NP * P: e = tau - NP * P; return XC[a_], py(NP * P) + yof(MI[-1]) + RB - 9 * e - 30 * e * e, pz(tau) + 2 * e, max(0., 1 - e / .55)
     e = tau - TT[k]; t1, y1 = (TT[k + 1], Y(k + 1)) if k < n - 1 else (NP * P, py(NP * P) + yof(MI[k])); d = t1 - TT[k]; u = e / d
     ue = max(0., 1 - BK / (VZ * d)); hq = HOPQ * min(1.1, d / Q) ** 1.5
@@ -80,7 +80,7 @@ def frame(t):
     bl, seg, lit = [], [], np.zeros((len(BX), 3), np.float32)
     for r in range(-1, NR):
         tau = t - T0 - r * P
-        if tau < -.75 or tau > NP * P + .55 or (r < 0 and tau < P - .75): continue
+        if tau < -PLAT or tau > NP * P + .55 or (r < 0 and tau < P - .75): continue
         for a_ in [v for v in range(NL) if r in rows(v)]:
             x, y, z, al = ball(a_, tau)
             if r < 0 and tau < P: k0 = int(np.searchsorted(LN[a_][0], P - 1e-6)); y = py(LN[a_][0][k0]) + yof(LN[a_][2][k0]) + RB + 14.6 * ((P - tau) / .75) ** 2; z = pz(P)   # はじめの1個は、坂の真ん中へ落ちてくる
