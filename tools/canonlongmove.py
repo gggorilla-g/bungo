@@ -15,13 +15,17 @@ def cut(q): b = 8. * q; return [(n[0] - b, min(n[1], b + 8 - n[0]), n[3]) for n 
 S = E('S', 1); W, H = int(1280 * S), int(720 * S); FPS = int(E('FPS', 30)); az, el, D = math.radians(E('AZ', -35)), math.radians(E('EL', 36)), E('D', 22.7); FL = E('FL', 1600) * S; CX, CY = W * E('CXF', .45), H * E('CYF', .47)
 back = np.array([math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el)]); fw = -back; rt = np.cross(fw, [0, 1., 0]); rt /= np.linalg.norm(rt); up = np.cross(rt, fw); SLP = VY / VZ
 xl = lambda a: LW * a; zb = lambda b: (b - B0) * VZ; yb_ = lambda b: -(b - B0) * VY
-def focus(t): n = NOW(t); return np.array([xl(n - 1.5 + .5), yb_(n * 8) + .5, zb(n * 8)])
+LASTB = 8. * (C27 + 2)   # 最後の玉が最後の板（レ）に着く拍。1/2 持ち主「つまり。の方でいい」＝ほかの玉は縁から落ちて消え、最後の1個だけが着地して終わる
+def stop(b): x = (b - LASTB) * Q; return b if x <= 0 else LASTB + .75 * (1 - math.exp(-x / .75)) / Q   # 着いたあと、なめらかに止まる（玉もカメラも同じ）
+def mid(n): return 0. if n <= .5 else (n - .5) ** 2 / 4 if n < 2.5 else n - 1.5 if n <= C27 - .5 else C27 - 1 - (C27 + 1.5 - n) ** 2 / 4 if n < C27 + 1.5 else C27 - 1.   # いま走っている玉の真ん中の列（始めと終わりは1個なので、そこへなめらかに寄る）
+def focus(t): n = NOW(t); b = stop(n * 8); return np.array([xl(mid(n) + .5), yb_(b) + .5, zb(b)])
 def camera(t): return focus(t) + back * D
 # ---- 板 ----
-n0, n1 = NOW(0), NOW(SEC); LA = list(range(max(0, int(n0) - 6), min(C27, int(n1) + int(E('AHEAD', 9))))); NL = len(LA); BX, LS, LN, BKS = [], [0], [], []
+n0, n1 = math.floor(NOW(0)), NOW(SEC); LA = list(range(max(0, int(n0) - 6), min(C27, int(n1) + int(E('AHEAD', 9))))); NL = len(LA); BX, LS, LN, BKS = [], [0], [], []
 for a in LA:
     N = [(8. * c + t, d, m) for c in range(int(n0) - 3, min(a + 3, int(n1) + 4)) for t, d, m in cut(a)]
     N = [(t, (N[i + 1][0] if i < len(N) - 1 else min(a + 3, int(n1) + 4) * 8.) - t, m) for i, (t, d, m) in enumerate(N)]   # 板は次の音までつなげる（小節をまたぐ音・休みで穴をあけない）
+    if a == C27 - 1 and n1 > C27 + 1: N.append((LASTB, 6.5 / VZ, 74))
     LN.append(tuple(np.array(v) for v in zip(*N)) if N else (np.zeros(0),) * 3)
     # 1/2 持ち主「ちょっと重力強すぎるかな」→ 落ちる・段を下りる・消える、を全部同じ重力 G にそろえる（前は 42、段は決まった0.2秒で落としていたので深い段ほど急だった）。段の深さから落ちる秒数を出し、そのぶん手前で前の板を終わらせる
     Yp = [yb_(t) + (m - 71) * PH for t, d, m in N]; bk = [.6 if i == 0 else max(.28, min(.5 * VZ * N[i][1], math.sqrt(2 * max(.05, Yp[i - 1] - Yp[i]) / G) * VZ / Q)) for i in range(len(N))] + [0.]; BKS.append(bk)
@@ -35,11 +39,12 @@ def events():
         TT, DU, MI = LN[i]; lo, hi = (MI.min(), MI.max())
         for t, d, m in zip(TT, DU, MI):
             if not (8 * a - 1e-6 <= t and B0 - 1e-6 <= t < b1): continue
-            g = (t / 8 - a); v = .70 - .20 * min(1, max(0, (g - .8) / .4)); bt = t % 8; v *= 1.06 if abs(bt) < .01 or abs(bt - 4) < .01 else 1. if abs(bt - round(bt)) < .01 else .91   # 入ったばかりの旋律を少し前に
-            v *= (.94 + .12 * (m - lo) / max(1, hi - lo)) * (1. if d >= .9 else .92 if d >= .45 else .82 if d >= .2 else .74); ev.append(((t - B0) * Q, int(m), v, float(np.clip(.36 * (a - (t / 8 - 1.5)), -.6, .6)), float(d * Q), .36, False))
+            g = (t / 8 - a); v = .70 - .20 * min(1, max(0, (g - .8) / .4)) * (0 if t >= LASTB - 8 else 1); bt = t % 8; v *= 1.06 if abs(bt) < .01 or abs(bt - 4) < .01 else 1. if abs(bt - round(bt)) < .01 else .91   # 入ったばかりの旋律を少し前に
+            v *= (.94 + .12 * (m - lo) / max(1, hi - lo)) * (1. if d >= .9 else .92 if d >= .45 else .82 if d >= .2 else .74); ev.append(((t - B0) * Q, int(m), v, float(np.clip(.36 * (a - (t / 8 - 1.5)), -.6, .6)), float(d * Q if t < LASTB else 5.), .36, False))
     ev.sort(key=lambda e: -e[2]); keep = []; n_ = 0
     for e in ev: h = any(k[0] < e[0] + min(e[4], .5) - .01 and e[0] < k[0] + min(k[4], .5) - .01 and abs(k[1] - e[1]) % 12 in (1, 11) for k in keep); n_ += h; keep.append((e[0], e[1], e[2] * (.45 if h else 1), *e[3:]))
-    for b in range(math.ceil(B0 - 1e-6), int(b1) + 1): keep.append(((b - B0) * Q, [50, 45, 47, 42, 43, 38, 43, 45][b % 8], .60 if b % 4 == 0 else .52, 0., Q, .15, True))
+    for b in range(max(0, math.ceil(B0 - 1e-6)), min(int(LASTB), int(b1)) + 1): keep.append(((b - B0) * Q, [50, 45, 47, 42, 43, 38, 43, 45][b % 8], .60 if b % 4 == 0 else .52, 0., Q, .15, True))
+    if b1 > LASTB: keep.append(((LASTB - B0) * Q, 38, .5, 0., 5., .15, True))
     print('音', len(keep), '小さくした音', n_); return keep
 def wav(p): CS.RING, CS.WET = E('RING', 1.6), E('WET', .26); return CS.render(events(), SEC + 1.5, p)
 if sys.argv[1].endswith('.wav'): print(wav(sys.argv[1])); sys.exit()
@@ -47,7 +52,7 @@ if sys.argv[1].endswith('.wav'): print(wav(sys.argv[1])); sys.exit()
 RT_ = 360; PATH = []
 def floor_(i, z, dy=None): B_ = BX[LS[i]:LS[i + 1]]; d = np.maximum(0, np.maximum(B_[:, 3] - z, z - B_[:, 4])); m = d < RB; return float((B_[m, 2] + (0 if dy is None else dy[LS[i]:LS[i + 1]][m]) + np.sqrt(RB ** 2 - d[m] ** 2)).max()) if m.any() else -1e9
 for i, a in enumerate(LA):
-    TT, DU, MI = LN[i]; s, e = max(8. * a, float(TT[0])), 8. * (a + 3); e = min(e, float(TT[-1] + DU[-1]))
+    TT, DU, MI = LN[i]; s, e = max(8. * a, float(TT[0])), 8. * (a + 3); e = min(e, float(TT[-1] + DU[-1])) if a < C27 - 1 or TT[-1] < LASTB - 1e-6 else float(TT[-1] + DU[-1])
     if e <= s: PATH.append((s, e, np.zeros(1))); continue
     tt = s + np.arange(int((e - s) * RT_)) / RT_; Y = [yb_(t) + (m - 71) * PH + RB for t, m in zip(TT, MI)]; y = np.zeros(len(tt))
     for k in range(len(TT)):
@@ -62,6 +67,7 @@ def dent(b):
     D_ = np.zeros(NB, np.float32)
     for i, a in enumerate(LA): TT, DU, _ = LN[i]; e = (b - TT) * Q; on = (e > 0) & (e < 1.8) & (TT >= 8 * a - 1e-6); x = np.clip(e / .09, 0, 1); g = np.maximum(e - .09, 0) / .19; D_[LS[i]:LS[i + 1]] = -np.where(on, x * x * (3 - 2 * x) * (1 + g) * np.exp(-g), 0) * np.sqrt(np.minimum(1, DU)) * .13
     return D_
+TTL = lambda i: LA[i] == C27 - 1 and LN[i][0][-1] > LASTB - 1e-6
 def ball(i, b, dy):
     a = LA[i]; s, e, P = PATH[i]; x = xl(a + .5)
     if len(P) < 2: return None
@@ -69,6 +75,7 @@ def ball(i, b, dy):
         if s > 8 * a + 1e-6: return None
         q = (s - b) * Q; T_ = math.sqrt(2 * 19 / G)
         return None if q > T_ else (x, P[0] + 19 - .5 * G * (T_ - q) ** 2, zb(b), 1.)   # 画面の外からの自由落下
+    if b >= LASTB and TTL(i): z = zb(stop(b)); return x, floor_(i, z, dy), z, 1.
     if b >= e - 1.5 / RT_:
         if e < 8 * (a + 3) - 1e-6: return None
         q = (b - e) * Q; return None if q > 1.6 else (x, P[-1] - .5 * G * max(0, q) ** 2, zb(b), 1.)   # 列の終わりの縁から、そのまま落ちる
@@ -88,6 +95,11 @@ for i in range(NL):
 TX = np.zeros((off, 9), np.float32); _t = time.time(); LIB.bake(NB, ptr(FI), ptr(FH), int(E('SPP', 24)), ctypes.c_float(SLP), ptr((back * D).astype(np.float32)), ptr(TX)); print('板', NB, '見える', int((near < 1e8).sum()), '焼きつけ', round(off / 1e6, 1), '百万点', round(time.time() - _t, 1), '秒', flush=True)
 yy, xx = np.mgrid[0:H, 0:W]; rr = np.hypot((xx - W / 2) / (W * .56), (yy - H * .5) / (H * .72)); bg = np.zeros((H, W, 3), np.float32); HAZE = (lin(np.array([.17, .115, .08])) * (np.clip(1.08 - rr, 0, 1) ** 1.5)[..., None] * .35 + .0006).astype(np.float32)
 POOL = (1.12 - .55 * np.clip(rr * 1.1, 0, 1.25) ** 2).clip(.15, 2)[..., None].astype(np.float32); DITH = (np.random.default_rng(1).random((H, W, 1)).astype(np.float32) - .5) / 255; WARM = np.array([.42, .36, .29]); _w = None
+import trendkit as TK
+from PIL import ImageDraw
+_i = Image.new('L', (W, H), 0); _d = ImageDraw.Draw(_i)
+for s_, yv, sz, v in (('Canon in D', 596, 38, 240), ('パッヘルベルのカノン', 634, 19, 205), ('J. Pachelbel  ·  Kanon in D-Dur', 663, 18, 165)): _d.text((52 * S, yv * S), s_, font=TK.fnt(int(sz * S)), fill=v, anchor='lm')
+TXT = np.asarray(_i, np.float32)[..., None] / 255; sm = lambda x: min(1, max(0, x)) ** 2 * (3 - 2 * min(1, max(0, x)))
 def frame(t):
     global _w
     if _w is None: _w = [np.zeros((H, W, 3), np.float32) for _ in range(4)] + [np.zeros((H, W), np.int32), np.zeros((H, W, 3), np.float32)]; cv2.setNumThreads(1)
@@ -102,7 +114,8 @@ def frame(t):
         v = np.array(p[:3]) - C; w = v @ fw; cv2.circle(dz, (int(CX + FL * (v @ rt) / w), int(CY - FL * (v @ up) / w)), int(FL * RB / w + 2), float(w), -1)
     coc = cv2.GaussianBlur(np.clip((np.abs(dz - D) / np.maximum(dz, 1) - .12) * E('DOF', 11) * S, 0, 5 * S).astype(np.float32), (0, 0), 2 * S); lv = [0, 1.2 * S, 2.6 * S, 5 * S]; o2 = np.zeros_like(out)
     for i in range(4): o2 += (out if i == 0 else cv2.GaussianBlur(out, (0, 0), lv[i] * .6)) * np.interp(coc, lv, np.eye(4)[i]).astype(np.float32)[..., None]
-    x = o2 * POOL * E('EXP', .62) + HAZE; x = x * (1 + x / 5.) / (1 + x * .62) * 1.05; x = np.clip(x, 0, 1); x = np.where(x < .0031308, x * 12.92, 1.055 * x ** (1 / 2.4) - .055); return (np.clip(x + DITH, 0, 1) * 255 + .5).astype(np.uint8)
+    x = o2 * POOL * E('EXP', .62) + HAZE; x = x * (1 + x / 5.) / (1 + x * .62) * 1.05; x = np.clip(x, 0, 1); x = np.where(x < .0031308, x * 12.92, 1.055 * x ** (1 / 2.4) - .055); tt_ = b * Q; x = x * sm((tt_ + 3) / 1.8) * (1 - sm(((b - LASTB) * Q - 4.2) / 2.2)); a_ = sm((tt_ + 2.2) / 1.2) * (1 - sm((tt_ - 5) / 1.5)); x = x * (1 - TXT * a_) + TXT * a_ * np.array([.95, .90, .80], np.float32)   # 始めは闇から、題名は最初の数秒だけ。終わりは玉が止まってから暗くなる
+    return (np.clip(x + DITH, 0, 1) * 255 + .5).astype(np.uint8)
 if __name__ == '__main__':
     o = sys.argv[1]
     if o.endswith('.png'): _t = time.time(); im = [frame(float(s)) for s in sys.argv[2].split(',')]; print('1コマ', round((time.time() - _t) / len(im), 2), '秒'); Image.fromarray(np.vstack([np.hstack(im[i:i + 2]) for i in range(0, len(im), 2)])).save(o); sys.exit()
