@@ -61,9 +61,18 @@ def picks():
     src = open('tools/thumb_compile14.py').read(); i = src.index('# ---- 宇宙版'); g = {'__name__': 'c'}; sys.argv = ['x']; exec(src[:src.index('if __name__')] + src[i:].split('if __name__')[0], g); im = g['cosmic_base']('build_thumb/c14/orb100_33.5.png'); X = 672
     big = [('Satisfying', 112, (255, 244, 222, 255), X + 4, 344, -3), ('Canon', 176, (255, 214, 140, 255), X - 8, 492, -5)]; im = g['reverb'](im, g['italic'](g['text_layer'](big))); L = g['italic'](g['text_layer']([('Every ball lines up', 54, (255, 236, 200, 255), X, 580, 0), ('PHYSICS / MATH / HARMONY', 30, (240, 214, 160, 255), X, 634, 0)])); im.paste(L, (0, 0), L)
     d = ImageDraw.Draw(im); d.rectangle((1064, 64, 1214, 138), outline=(232, 200, 140), width=3); d.text((1139, 101), '14 WAYS', font=ft(ZB, 33), fill=(240, 214, 160), anchor='mm'); g['tags'](im, ('SLEEP', 'STUDY'), y=154); g['seal'](im); return im
+# 国別（1/2 持ち主「必要なら主要視聴国籍ごとのサムネも作っていい」）：坂の1時間版。英語版の字だけを入れかえる
+LANG = {'ko': (1, '수면 · 공부용', '캐논 변주곡', 128, '파헬벨  ·  1시간', '전곡  ·  18회 반복'), 'zh-TW': (3, '助眠 · 讀書', '卡農', 150, '帕海貝爾  ·  1小時', '完整版  ·  重複18次'),
+        'id': (0, 'UNTUK TIDUR & BELAJAR', 'Canon in D', 140, 'PACHELBEL  ·  1 JAM', 'VERSI LENGKAP  ·  18 KALI'), 'pt': (0, 'PARA DORMIR E ESTUDAR', 'Cânone em Ré', 126, 'PACHELBEL  ·  1 HORA', 'VERSÃO COMPLETA  ·  18 VEZES'),
+        'es': (0, 'PARA DORMIR Y ESTUDIAR', 'Canon en Re', 132, 'PACHELBEL  ·  1 HORA', 'VERSIÓN COMPLETA  ·  18 VECES'), 'de': (0, 'ZUM SCHLAFEN & LERNEN', 'Kanon in D', 140, 'PACHELBEL  ·  1 STUNDE', 'GANZES STÜCK  ·  18-MAL')}
+def slope_lang(k):
+    i, top, big, sz, sub, small = LANG[k]; sys.argv = ['x']
+    return patched('tools/thumb_moso_shibui.py', [('"カノンの坂", fk(136), CREAM, [-30, -22, -14, -8, -10]', f'"{big}", S.F(S.SERIF_K, {sz}, {i}), CREAM, [-3] * {len(big)}'), ('"睡眠用・作業用  全曲フル  1時間", fk(40), M + 2, [3, 3, -8, -8, 3, 3, 0, 0, 0, 3, 0, -7, 0, 0, 0, 3, 3]', f'"{top}", S.F(S.SERIF_K, 40, {i}), M + 2, [3] * {len(top)}'),
+        ('else "PACHELBEL\'S CANON", S.F(S.SERIF_K, 50, S.SKI)', f'else "{sub}", S.F(S.SERIF_K, 50, {i})'), ('"FULL VERSION  ·  1 HOUR  ·  18 LOOPS", S.F(S.SERIF_K, 19, S.SKI)', f'"{small}", S.F(S.SERIF_K, 21, {i})')])['canonslope60']()
 JOB = {'EjKJWQjXWPE': picks, 'E5_Zg6tvz1c': lambda: slope(False), 'oIzuj5KA6Xs': lambda: slope(True), 'GSjFNzeI0Vk': lambda: balls(True), 'LrN-gf_43WI': lambda: balls(False), 'fGqFnRMm4Pw': spin, 'nzVuZ8x5eFA': swap, '5TWnPrumFRw': bowl, 'qWqqaGloyHc': merge, '5H2ceSjpIJ8': one, 'mPHWyM1Urds': scales}
 if __name__ == '__main__':
     import traceback
+    for k in LANG: JOB['E5_Zg6tvz1c_' + k] = (lambda k=k: slope_lang(k))
     for k in sys.argv[1:] or list(JOB):
         try: JOB[k]().convert('RGB').save(f'{OUT}/{k}.jpg', quality=93); print('ok', k, flush=True)
         except Exception: print('NG', k); traceback.print_exc(limit=3)
