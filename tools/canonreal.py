@@ -5,6 +5,7 @@ import sys, os, math, subprocess, ctypes, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); E = lambda k, d: float(os.environ.get(k, d))
 src = open(os.path.join(HERE, 'canonlanes.py')).read(); exec(src.split('ALLM = np.concatenate')[0].split('import sys, os', 1)[0] + 'import sys, os' + src.split('import sys, os', 1)[1].split('ALLM = np.concatenate')[0]); exec('def wav(p):' + src.split('def wav(p):', 1)[1].split("if __name__ == '__main__':")[0])
 S = E('S', 1.5); W0, H0 = 720, 1280; W, H = int(W0 * S), int(H0 * S); FPS = int(E('FPS', 30)); FL_, CX_, CY_ = FL * S, W / 2, (E('CYR', 668)) * S; PH = E('PH', .11); MREF = 71; BK = .60; NRC = NR
+RB = E('RB', .54)
 yof = lambda m: (m - MREF) * PH
 lin = lambda c: np.where(np.asarray(c, float) <= .04045, np.asarray(c, float) / 12.92, ((np.asarray(c, float) + .055) / 1.055) ** 2.4)
 BX, LS, IDX = [], [0], []
@@ -16,11 +17,12 @@ for a_ in range(NL):
     LS.append(len(BX))
 BX = np.array(BX, np.float32); LS = np.array(LS, np.int32); SLP = VY / VZ; OFF = float((BX[:, 2] + SLP * BX[:, 4]).max()) + .8
 so = '/tmp/canonreal.so'; subprocess.check_call(['gcc', '-O3', '-march=native', '-ffast-math', '-fopenmp', '-shared', '-fPIC', '-w', os.path.join(HERE, 'canonreal.c'), '-o', so, '-lm']); LIB = ctypes.CDLL(so); ptr = lambda a: a.ctypes.data_as(ctypes.c_void_p)
-KL = np.array([-.52, .80, .36]); PR = np.array([SLP, OFF, FL_, CX_, CY_, *C0, *fw, *rt, *up, W, H, *KL, E('KA', .17)], np.float32); LIB.setup(NL, ptr(LS), ptr(BX), ptr(PR))
+KL = np.array([-.52, .80, .36]); PR = np.array([SLP, OFF, FL_, CX_, CY_, *C0, *fw, *rt, *up, W, H, *KL, E('KA', .17)], np.float32); SIL = int(E('SILVER', 1)); STRG = int(E('STRG', 0)); LIB.silver(SIL); LIB.setup(NL, ptr(LS), ptr(BX), ptr(PR))
 key, amb, pos, nor, alb = [np.zeros((H, W, 3), np.float32) for _ in range(5)]; ids = np.zeros((H, W), np.int32)
 import time; _t0 = time.time(); LIB.still(int(E('SPP', 48)), ptr(key), ptr(amb), ptr(pos), ptr(nor), ptr(ids), ptr(alb)); print('木の計算', round(time.time() - _t0, 1), '秒', flush=True)
 yy, xx = np.mgrid[0:H, 0:W]; bg = (lin(np.array([.17, .115, .08])) * (np.clip(1.08 - np.hypot((xx - W / 2) / (560 * S), (yy - 690 * S) / (720 * S)), 0, 1) ** 1.5)[..., None] * 1.0 + .0008).astype(np.float32)
 _c = np.array([[238, 128, 150.], [246, 170, 104], [240, 214, 112]]); PAL = [lin((_c[0] + (_c[1] - _c[0]) * u * 2 if u < .5 else _c[1] + (_c[2] - _c[1]) * (u * 2 - 1)) / 255) ** 1.25 for u in np.linspace(0, 1, NL)]
+if SIL: PAL = [np.array([.42, .36, .29])] * NL   # 銀の玉：当たった板は、色ではなくあたたかい明かりで少しだけ明るくなる（1/2 持ち主「銀の玉にして紐消して」）
 from PIL import Image, ImageDraw, ImageFont
 import trendkit as TK
 FT = [TK.fnt(int(s * S)) for s in (26, 21, 15)]; _t = Image.new('L', (W, H), 0); _d = ImageDraw.Draw(_t)
@@ -81,7 +83,7 @@ def frame(t):
         if tau < -.75 or tau > NP * P + .55: continue
         for a_ in range(min(r + 1, NL)):
             x, y, z, al = ball(a_, tau); y = onto(a_, tau, path(a_, tau, y) + ride(a_, tau, dy), z, dy); bl.append([x, y, z, RB, *PAL[a_], al, r, a_]); e = tau - LN[a_][0]; on = (e >= 0) & (e < 1.4); lit[LS[a_]:LS[a_ + 1]] += (np.where(on, np.exp(-np.maximum(e, 0) / .22), 0)[:, None] * PAL[a_] * E('LIT', .55)).astype(np.float32)
-    bl.sort(key=lambda b: b[2]); ix = {(b[8], b[9]): i for i, b in enumerate(bl)}; seg = [(i, ix[(r, a + 1)]) for (r, a), i in ix.items() if (r, a + 1) in ix]
+    bl.sort(key=lambda b: b[2]); ix = {(b[8], b[9]): i for i, b in enumerate(bl)}; seg = [(i, ix[(r, a + 1)]) for (r, a), i in ix.items() if STRG and (r, a + 1) in ix]
     A = np.array([b[:8] for b in bl] or [[0, 0, 0, 0, 0, 0, 0, 0]], np.float32); SG = np.array(seg or [[0, 0]], np.int32); out = np.zeros((H, W, 3), np.float32)
     LIB.frame(*[ptr(a) for a in _w[:6]], ptr(bg), len(bl), ptr(A), len(seg), ptr(SG), ptr(lit), ctypes.c_float(.05), ptr(out))
     x = out * POOL * E('EXP', .60); x = x * (1 + x / 5.0) / (1 + x * .62) * 1.05; x = np.clip(x, 0, 1); x = np.where(x < .0031308, x * 12.92, 1.055 * x ** (1 / 2.4) - .055); x = x * (1 - TXT) + TXT * np.array([.95, .90, .80], np.float32)
